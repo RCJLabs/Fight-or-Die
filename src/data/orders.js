@@ -11,8 +11,8 @@
  *   needs   'ranged': only with a ranged weapon
  *   bot     when smart bots issue it (src/engine/bot.js): { mine, foe },
  *           each 'ranged', 'melee' or 'any': their own build (a ranged
- *           weapon or not) and the opponent's style (its warrior's iconic
- *           kit). null: never, as bots don't know the battlefield ahead.
+ *           weapon or not) and the opponent's (the build it last fought
+ *           with). null: never, as bots don't know the battlefield ahead.
  *   log     how the fight log puts it ("Your Viking … laid an ambush.")
  */
 import { CLOSE } from './constants.js';

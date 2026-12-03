@@ -691,6 +691,19 @@ test('rival bots issue fitting battle orders when they have the gold', async () 
   assert.ok(issued.greedy > 30 && issued.smart > issued.greedy, `orders issued: ${JSON.stringify(issued)}`);
 });
 
+test('rival bots read the build you last fought with', async () => {
+  const { shownBy, styleOf } = await import('../src/engine/bot.js');
+  const run = Run.createRun('mongol', 'shown');
+  assert.equal(shownBy(run), 'mongol', 'before your first fight, only your warrior');
+  assert.equal(styleOf('mongol'), 'ranged', "read from the Mongol's starting kit");
+  assert.equal(styleOf('knight'), 'melee');
+  assert.ok(Run.sellSlot(run, 'ranged').ok);
+  Run.recordResult(run, 'win');
+  assert.equal(run.history[0].style, 'melee');
+  assert.deepEqual(shownBy(run), { style: 'melee' });
+  assert.equal(styleOf(shownBy(run)), 'melee');
+});
+
 test('smart bots bank gold for interest, then spend it down', async () => {
   const { BOT_RULES } = await import('../src/data/bots.js');
   const { bankTarget, draftRun } = await import('../src/engine/bot.js');

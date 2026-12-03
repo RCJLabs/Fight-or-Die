@@ -9,8 +9,8 @@ import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { ITEMS, RELIC_IDS } from '../data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
-import { WARRIOR_IDS } from '../data/warriors.js';
-import { iconicBuild } from './builds.js';
+import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
+import { kitToLoadout } from './builds.js';
 import { rivalFor } from './lobby.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -48,12 +48,23 @@ function canSpend(run, personality, cost, v) {
 }
 
 /**
- * How a bot reads its opponent: 'ranged' or 'melee' by the warrior's
- * iconic kit (all a player knows of a rival, too), or null if unknown.
+ * How a bot reads its opponent: 'ranged' or 'melee', or null if unknown.
+ * foe: what it knows of them, either
+ *   { style }    the build they last fought with ('ranged' or 'melee'),
+ *                which the whole lobby saw (a run's history records it)
+ *   warriorId    only who they are: read from the warrior's starting kit,
+ *                as before their first fight
  */
-export function styleOf(warriorId) {
-  if (!warriorId) return null;
-  return iconicBuild(warriorId).loadout.ranged ? 'ranged' : 'melee';
+export function styleOf(foe) {
+  if (!foe) return null;
+  if (typeof foe === 'object') return foe.style ?? null;
+  return kitToLoadout(WARRIORS[foe].startingKit).ranged ? 'ranged' : 'melee';
+}
+
+/** What a run shows its rivals: the style of the build it last fought with, else just its warrior. */
+export function shownBy(run) {
+  for (let i = run.history.length - 1; i >= 0; i--) if (run.history[i].style) return { style: run.history[i].style };
+  return run.warriorId;
 }
 
 /** A bot's value for getting a previewed item (see valueOf). */
@@ -228,9 +239,10 @@ function issueOrder(run, rng, personality, foe) {
 /**
  * Draft a build by shopping for `rounds` rounds.
  * @param {'smart'|'greedy'|'random'} personality
- * @param {string|null} [foe] the warrior it fights in the last round.
- *   Smart bots issue a battle order only for that fight, the one played
- *   out, and pick it for the matchup (styleOf). The rounds before are
+ * @param {string|{style: string}|null} [foe] what it knows of whom it
+ *   fights in the last round (styleOf). Smart bots issue a battle order
+ *   only for that fight, the one played out, and pick it for the matchup
+ *   (orderFor). The rounds before are
  *   notional fights (bots' fights aren't simulated), so the gold stays
  *   in the bank; the build is the same either way, as orders end with
  *   the fight, so a rival met again has still grown from the build you
@@ -245,7 +257,6 @@ export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = 
   const rng = createRng(`${seed}:brain`);
   const run = Run.createRun(warriorId, `${seed}:bot`);
   run.tactics = randomTactics(rng);
-  const foeStyle = styleOf(foe);
   for (let r = 1; r <= rounds; r++) {
     if (r > 1) {
       // Rival bots meet the loot champions too, and sometimes win a relic.
@@ -253,9 +264,20 @@ export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = 
       Run.nextRound(run);
     }
     shopRound(run, rng, personality);
-    if (personality !== 'smart' || r === rounds) issueOrder(run, createRng(`${seed}:order:${r}`), personality, foeStyle);
+    if (personality !== 'smart') issueOrder(run, createRng(`${seed}:order:${r}`), personality, null);
   }
+  if (personality === 'smart') orderFor(run, seed, foe);
   return run;
+}
+
+/**
+ * A smart bot's battle order for the fight a draftRun ends on, read from
+ * foe (styleOf). It replaces any order the bot held, so a sim can draft
+ * both sides first and then order each for the other's build.
+ */
+export function orderFor(run, seed, foe) {
+  Run.setOrder(run, null);
+  issueOrder(run, createRng(`${seed}:order:${run.round}`), 'smart', styleOf(foe));
 }
 
 /**
@@ -286,7 +308,7 @@ export function championOpponent(seed, round, champ) {
 /**
  * The opponent a run faces in a given round, deterministic per (seed,
  * round): a smart bot (BOT_RULES.smartShare) or a random one. foe: the
- * run's warrior, for the smart bot's battle order.
+ * run's shown build (shownBy), for the smart bot's battle order.
  */
 export function opponentFor(seed, round, foe = null) {
   const key = `${seed}:opp:${round}`;
@@ -311,6 +333,6 @@ export function rivalOpponent(seed, rival, round, foe = null) {
 export function opponentForRun(run) {
   const champ = Run.championRound(run);
   if (champ) return championOpponent(run.seed, run.round, champ);
-  if (!run.lobby) return opponentFor(run.seed, run.round, run.warriorId);
-  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, run.warriorId);
+  if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run));
+  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run));
 }

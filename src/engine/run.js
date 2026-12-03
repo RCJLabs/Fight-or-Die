@@ -583,6 +583,8 @@ export function recordResult(run, outcome, summary = {}) {
   run.history.push({
     round: run.round,
     outcome,
+    // What the lobby saw you fight with: rival bots read it (bot.js styleOf).
+    style: run.loadout.ranged ? 'ranged' : 'melee',
     ...(champ ? { champion: champ.id } : {}),
     ...(run.order ? { order: run.order } : {}),
     ...summary,

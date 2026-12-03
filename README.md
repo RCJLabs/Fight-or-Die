@@ -16,7 +16,7 @@ npm run sim -- matchup --a roman --b spartan       # 1000 fights, iconic kits
 npm run sim -- matchup --a roman --b spartan --round 6   # bot-drafted builds from round 6
 npm run sim -- drafts --rounds 3,6,9 -n 4000       # balance report from random bot drafts
 npm run sim -- champions --rounds 4,8,15 -n 4000   # drafted builds against the champions
-npm run sim -- bots --a smart --b greedy           # bot personalities head to head
+npm run sim -- bots --a smart --b greedy           # bot personalities head to head (--bots '{…}' tries BOT_RULES)
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -128,7 +128,7 @@ test/                   node --test
 
     What each is worth (`npm run sim -- orders`, 1,500 drafted pairs × 4 fights per round, the same seeds with and without): most fights are ranged against ranged, where scouts, stakes and a night raid each add 2–3 points. Orders pay more where they fit. An ambush adds 6–12 points for a build without a ranged weapon against one that has one, and battle fury and a night raid add 4–6 against an opponent without one. Choosing the ground adds 1–3 points only when the battlefield hurts you.
 
-    Rival bots order for the matchup (see [Opponents](#run-rules)): an ambush when their build has no ranged weapon and your warrior's iconic kit does, battle fury or a night raid against one without, stakes behind their own bow. They issue one in 57–100% of fights from round 5, against 15–39% for the old greedy bot, which spent its gold first.
+    Rival bots order for the matchup (see [Opponents](#run-rules)): an ambush when their build has no ranged weapon and the build you last fought with has one, battle fury or a night raid against one without, stakes behind their own bow. They issue one in 57–100% of fights from round 5, against 15–39% for the old greedy bot, which spent its gold first.
 - **Determinism:** `(buildA, buildB, seed)` fully determines a fight. That's what will make replays, share links and server-side validation of async PvP possible.
 
 ## Run rules
@@ -183,7 +183,7 @@ From `RULES` in `src/engine/run.js`:
 - **Rival bots** (`src/engine/bot.js`, numbers in `src/data/bots.js`): three in four are smart, the rest buy at random. A smart bot runs an economy, as a TFT player does:
   - Through round 3 it spends freely, filling its kit. Then it banks the interest cap (15g; 25g with a war chest) and breaks the bank only for a strong buy: a weapon or armor for an empty slot, a perk, a relic. Upgrades, swaps, rerolls and market tiers wait for gold above the bank. From round 9 it spends the bank down.
   - It buys the most value for its gold, not the most value.
-  - It issues a battle order only for the fight that's played (bots' other fights aren't simulated), picked for the matchup by your warrior's iconic kit.
+  - It issues a battle order only for the fight that's played (bots' other fights aren't simulated), picked for the matchup by the build you last fought with, which the whole lobby saw (before your first fight, by your warrior's starting kit). Reading your build instead of guessing from your warrior moves no warrior's score more than 0.9 points.
 
   Against the old greedy bot, which spends everything every round (`npm run sim -- bots`, 3,000 mirror pairs per round, both seatings, two seeds): 50% at round 3, 52% at round 5, 46–48% at round 7 while it holds 12g in the bank, then 54–56% at round 9 and 53–54% at rounds 11–13. Champions are still greedy drafts.
 

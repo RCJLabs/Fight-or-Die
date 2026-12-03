@@ -507,8 +507,10 @@ function draftCases() {
     for (const rounds of [1, 2, 3, 5, 6, 9, 11]) {
       for (const personality of ['smart', 'greedy', 'random']) {
         const seed = `golden:bot:${warriorId}:${rounds}:${personality}`;
-        // Smart bots know their foe (half the cases), for the battle order.
-        const foe = personality === 'smart' && rounds % 2 ? WARRIOR_IDS[(w + rounds) % WARRIOR_IDS.length] : null;
+        // What smart bots know of their foe, for the battle order (styleOf):
+        // nothing, the warrior, or the style of the build it last showed.
+        const foes = [null, WARRIOR_IDS[(w + rounds) % WARRIOR_IDS.length], { style: 'ranged' }, { style: 'melee' }];
+        const foe = personality === 'smart' ? foes[(w + rounds) % foes.length] : null;
         const run = draftRun(warriorId, rounds, seed, personality, foe);
         out.push({ warriorId, rounds, seed, personality, foe, build: Run.toBuild(run), gold: run.gold });
       }
@@ -541,7 +543,7 @@ function opponentCases() {
   const out = [];
   for (let k = 0; k < 5; k++)
     for (const round of [1, 3, 6, 9]) {
-      const foe = k % 2 ? WARRIOR_IDS[k + round] : null;
+      const foe = [null, WARRIOR_IDS[k + round], { style: 'melee' }, { style: 'ranged' }, null][k];
       out.push({ seed: `golden:opp:${k}`, round, foe, ...opponentFor(`golden:opp:${k}`, round, foe) });
     }
   return out;

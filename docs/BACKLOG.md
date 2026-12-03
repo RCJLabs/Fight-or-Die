@@ -81,9 +81,10 @@ the Godot port (see CLAUDE.md).
   - [ ] Follow-up: the Legionary scores 60.4% at round 9 with smart bots
     (57.3% before), the highest of any warrior. Look at the Legionary kit
     synergy if players find it strong too.
-  - [ ] Follow-up: bots read your warrior by its iconic kit. Most drafted
-    builds carry a ranged weapon by round 6 whatever the warrior, so they
-    could read the build you showed them last time instead.
+  - [x] ~~Follow-up: bots read your warrior by its iconic kit.~~ They
+    read the build you last fought with (a run's history records whether
+    it had a ranged weapon). No warrior moves more than 0.9 points: the
+    Knight, Māori and Legionary shifts come from the bank, not the orders.
 - [x] **Top bar fits the window** (S): on a 1280-wide desktop, long names
   (Persian Immortal) pushed every screen off its right edge, and on phones
   the bar was 14 px too wide for every warrior. It now gives up the name,
