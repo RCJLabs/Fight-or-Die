@@ -50,13 +50,16 @@ const SFX := {
 	"fall": [STEPS, "Land Step Grass "],
 }
 
-## Music mood -> [pack, exact file name without .wav]. Several entries
-## rotate (the fight music changes from fight to fight).
+## Music mood -> [pack, exact file name without .wav, layered?]. Several
+## entries rotate (the fight music changes from fight to fight). A layered
+## track also brings its calmer "Intensity 1" and "Intensity 2" versions,
+## the same length, which Music crossfades between as a fight heats up.
 const MUSIC := {
 	"menu": [[DARK, "DarkFantasy The Oath Main"]],
 	"draft": [[FANTASY, "Fantasy Suspense Main"]],
 	"shop": [[FANTASY, "Fantasy Exploration Main"]],
-	"fight": [[FANTASY, "Fantasy Fight 1 Main"], [FANTASY, "Fantasy Fight 2 Main"], [DARK, "DarkFantasy The Beast Main"]],
+	"fight": [[FANTASY, "Fantasy Fight 1 Main", true], [FANTASY, "Fantasy Fight 2 Main", true],
+		[DARK, "DarkFantasy The Beast Main", true]],
 	"win": [[FANTASY, "Fantasy Victory cut 30"]],
 	"lose": [[FANTASY, "Fantasy Defeat cut 30"]],
 }
@@ -150,14 +153,34 @@ func _run(from: String) -> bool:
 				printerr("No '%s' in %s" % [entry[1], entry[0]])
 				ok = false
 				continue
-			var file: String = entry[1].to_lower().replace(" ", "_").replace("'", "") + ".wav"
-			_write(OUT + "/music/" + file, z.read_file(all[entry[1]]))
-			_write_import(OUT + "/music/" + file, true)
-			music[mood].append({"file": file, "loop": mood not in ["win", "lose"]})
-			print("music %-6s %s" % [mood, file])
+			var file := _music_file(z, all, entry[1])
+			var track := {"file": file, "loop": mood not in ["win", "lose"]}
+			if entry.size() > 2 and entry[2]:
+				# Calmest first; the main version is the most intense.
+				var base: String = entry[1].trim_suffix(" Main")
+				var layers: Array = []
+				for v in ["Intensity 1", "Intensity 2"]:
+					var name := "%s %s" % [base, v]
+					if not all.has(name):
+						printerr("No '%s' in %s" % [name, entry[0]])
+						ok = false
+						continue
+					layers.append(_music_file(z, all, name))
+				if layers.size() == 2:
+					track["layers"] = layers
+			music[mood].append(track)
+			print("music %-6s %s%s" % [mood, file, " + 2 layers" if track.has("layers") else ""])
 	_write(OUT + "/music/manifest.json", JSON.stringify(music, "\t").to_utf8_buffer())
 	print("Done. Now run: godot --headless --path godot --import")
 	return ok
+
+
+## Copies one music file out of a pack; returns its file name.
+func _music_file(z: ZIPReader, all: Dictionary, name: String) -> String:
+	var file: String = name.to_lower().replace(" ", "_").replace("'", "") + ".wav"
+	_write(OUT + "/music/" + file, z.read_file(all[name]))
+	_write_import(OUT + "/music/" + file, true)
+	return file
 
 
 func _write(path: String, bytes: PackedByteArray) -> void:

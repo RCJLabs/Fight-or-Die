@@ -13,8 +13,9 @@ the Godot port (see CLAUDE.md).
   - [ ] Follow-up: rival bots shop for the battlefield (they don't yet).
 - [x] **Armory / codex screen** (S): every item by culture, with stats,
   historical note, kit and synergy membership, drawn on its warrior (Godot).
-- [ ] **Music that rises with the fight** (S): switch to the tracks'
-  Intensity 1 and 2 versions as health drops.
+- [x] **Music that rises with the fight** (S): the fight tracks' calmer
+  versions play in sync and crossfade up as the fighters close in and bleed.
+  Rebuild the audio folder (tools/import_audio.gd) to get the new layers.
 - [ ] **Daily challenge** (S–M): one shared draft seed per day; leaderboard
   later.
 - [ ] **Fighter portraits** (S–M): replace the colored-initial tokens with

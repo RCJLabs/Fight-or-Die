@@ -16,6 +16,8 @@ var _ticks: Array = []
 var _events_at := {}
 var _lines: Array = []
 var _k := 0
+## How intense the music is (Music.set_intensity); only rises.
+var _music_level := 0
 var _shown := 0
 var _done := false
 var _timer: Timer
@@ -44,6 +46,8 @@ func build() -> void:
 	_lines = Report.log_lines(_result)
 	_k = 0
 	_shown = 0
+	_music_level = 0
+	Music.set_intensity(0)
 	_done = false
 	main.update_bar(main.run if f["revealed"] else f["before"])
 
@@ -236,8 +240,23 @@ func _on_tick() -> void:
 	_reveal_lines(int(tick["t"]))
 	_apply_tick(tick)
 	_stage_view.play_tick(tick, _events_at.get(tick["t"], []))
+	_raise_music(tick)
 	_k += 1
 	_update_tick_label()
+
+
+## The music rises with the fight and never falls back: calm at long range,
+## tense once they close in or someone is hurt, full when someone is close
+## to dying.
+func _raise_music(tick: Dictionary) -> void:
+	var low := mini(int(tick["a"]["blood"]), int(tick["b"]["blood"]))
+	var level := 0
+	if low < 40:
+		level = 2
+	elif low < 75 or int(tick["band"]) >= 2:
+		level = 1
+	_music_level = maxi(_music_level, level)
+	Music.set_intensity(_music_level)
 
 
 func _update_tick_label() -> void:
