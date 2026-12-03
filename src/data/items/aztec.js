@@ -87,6 +87,16 @@ export const AZTEC_ITEMS = [
     material: 'padded', coverage: 0.75, weight: 1.5,
     note: 'Carved wooden helmet worn as an open jaguar head, the face looking out from the jaws.',
   },
+  {
+    id: 'matemecatl', name: 'Matemecatl', culture: C, kind: 'armor', slot: 'arms', tier: 1, cost: 2,
+    material: 'padded', coverage: 0.45, weight: 0.5,
+    note: 'Leather arm bands worn by warriors of rank. How much they protected is unclear, so the game gives them little coverage.',
+  },
+  {
+    id: 'cotzehuatl', name: 'Cotzehuatl', culture: C, kind: 'armor', slot: 'legs', tier: 2, cost: 3,
+    material: 'padded', coverage: 0.6, weight: 1,
+    note: 'Greaves of wood or bark covered with leather, some sheathed in gold, worn by nobles. The game counts them as padded.',
+  },
 
   // ── Training ────────────────────────────────────────────
   {

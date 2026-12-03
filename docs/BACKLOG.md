@@ -69,8 +69,14 @@ the Godot port (see CLAUDE.md).
 
 ## Content
 
-- [ ] **More armor for thin pools** (S–M): several warriors lack arm or leg
-  armor, a known late-game weakness.
+- [x] **More armor for thin pools** (S–M): limb armor with a historical
+  basis for the Viking (Valsgärde splints), Spartan (bronze arm guard) and
+  Jaguar Warrior (matemecatl, cotzehuatl). Viking +7 and Spartan +4.5 at
+  round 9.
+  - [ ] Follow-up: the Zulu, Māori, Comanche, Apache and Inca wore no limb
+    armor and max out their pools by round 9 (build value 51–71g against
+    78–89g). They need gold sinks open to every warrior: rare items and
+    market upgrades.
 - [ ] **Second wave of warriors** (L): e.g. Varangian, Shaolin, Swiss
   pikeman.
 

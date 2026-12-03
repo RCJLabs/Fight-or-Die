@@ -1061,6 +1061,32 @@
   "note": "Modeled on the Gjermundbu helmet, the only near-complete Viking-age helmet found. No horns. Those are a 19th-century invention."
  },
  {
+  "id": "splint-vambraces",
+  "name": "Splinted vambraces",
+  "culture": "viking",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.6,
+  "weight": 1.5,
+  "note": "Iron splints riveted to leather, after the arm guards in the Valsgärde 8 boat grave in Sweden. That grave is from the Vendel period, a century or more before the Viking age; the game lets the style carry on."
+ },
+ {
+  "id": "splint-greaves",
+  "name": "Splinted greaves",
+  "culture": "viking",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.6,
+  "weight": 2,
+  "note": "Splinted shin guards from the same Valsgärde 8 grave. Rare even then: most Viking fighters wore wool leg wraps and nothing more."
+ },
+ {
   "id": "shield-drill",
   "name": "Shield work",
   "culture": "viking",
@@ -1571,6 +1597,19 @@
   "note": "Knemides: shin guards shaped to the leg. They held on by their own spring."
  },
  {
+  "id": "greek-arm-guard",
+  "name": "Bronze arm guard",
+  "culture": "spartan",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "bronze",
+  "coverage": 0.5,
+  "weight": 1.5,
+  "note": "Bronze guards for the upper and lower arm are known from Archaic dedications at Olympia. By the Classical period hoplites had dropped them; the game keeps them in the Spartan’s pool."
+ },
+ {
   "id": "pale",
   "name": "Palē",
   "culture": "spartan",
@@ -1867,6 +1906,32 @@
   "coverage": 0.75,
   "weight": 1.5,
   "note": "Carved wooden helmet worn as an open jaguar head, the face looking out from the jaws."
+ },
+ {
+  "id": "matemecatl",
+  "name": "Matemecatl",
+  "culture": "aztec",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.45,
+  "weight": 0.5,
+  "note": "Leather arm bands worn by warriors of rank. How much they protected is unclear, so the game gives them little coverage."
+ },
+ {
+  "id": "cotzehuatl",
+  "name": "Cotzehuatl",
+  "culture": "aztec",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 1,
+  "note": "Greaves of wood or bark covered with leather, some sheathed in gold, worn by nobles. The game counts them as padded."
  },
  {
   "id": "calmecac",

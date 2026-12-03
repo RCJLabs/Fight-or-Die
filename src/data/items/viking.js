@@ -91,6 +91,16 @@ export const VIKING_ITEMS = [
     material: 'plate', coverage: 0.7, weight: 2,
     note: 'Modeled on the Gjermundbu helmet, the only near-complete Viking-age helmet found. No horns. Those are a 19th-century invention.',
   },
+  {
+    id: 'splint-vambraces', name: 'Splinted vambraces', culture: C, kind: 'armor', slot: 'arms', tier: 2, cost: 3,
+    material: 'lamellar', coverage: 0.6, weight: 1.5,
+    note: 'Iron splints riveted to leather, after the arm guards in the Valsgärde 8 boat grave in Sweden. That grave is from the Vendel period, a century or more before the Viking age; the game lets the style carry on.',
+  },
+  {
+    id: 'splint-greaves', name: 'Splinted greaves', culture: C, kind: 'armor', slot: 'legs', tier: 2, cost: 3,
+    material: 'lamellar', coverage: 0.6, weight: 2,
+    note: 'Splinted shin guards from the same Valsgärde 8 grave. Rare even then: most Viking fighters wore wool leg wraps and nothing more.',
+  },
 
   // ── Training ────────────────────────────────────────────
   {

@@ -72,6 +72,11 @@ export const SPARTAN_ITEMS = [
     material: 'bronze', coverage: 0.65, weight: 2.5,
     note: 'Knemides: shin guards shaped to the leg. They held on by their own spring.',
   },
+  {
+    id: 'greek-arm-guard', name: 'Bronze arm guard', culture: C, kind: 'armor', slot: 'arms', tier: 2, cost: 3,
+    material: 'bronze', coverage: 0.5, weight: 1.5,
+    note: 'Bronze guards for the upper and lower arm are known from Archaic dedications at Olympia. By the Classical period hoplites had dropped them; the game keeps them in the Spartan’s pool.',
+  },
 
   // ── Training ────────────────────────────────────────────
   {

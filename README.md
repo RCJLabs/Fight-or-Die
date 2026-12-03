@@ -227,18 +227,14 @@ Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Sa
 ## Known gaps
 
 - **Balance numbers reflect bot drafting**, which is naive (greedy heuristics + random). Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
-- **The late game favors warriors who can fill every slot.** At round 9, bots fill these slots out of 9, and their scores follow:
+- **Warriors from cultures that wore little armor run out of things to buy.** By round 9, bots have maxed every item their pool offers. Their build is then worth 51g for the Zulu and 62–71g for the Comanche, Māori, Apache and Inca, against 78–89g for full pools. They trail at round 9: Zulu 43%, Māori 45%, Comanche 45%, Inca 46%, against 59.5% for the Legionary (two seeds × 20,000 drafted fights). These cultures didn't wear limb armor, so the fix is gold sinks open to every warrior, not invented armor.
 
-  | Warrior | Slots | Round 9 |
-  |---|---|---|
-  | Legionary | 9.0 | 58.6% |
-  | Knight | 8.8 | 57.0% |
-  | Spartan | 8.0 | 50.5% |
-  | Samurai | 8.0 | 44.8% |
-  | Jaguar Warrior | 7.0 | 45.8% |
-  | Viking | 7.0 | 43.8% |
+  In December 2026 three pools gained limb armor with a historical basis:
+  - Viking: splinted arm and leg guards after the Valsgärde 8 grave.
+  - Spartan: an archaic bronze arm guard.
+  - Jaguar Warrior: matemecatl arm bands and cotzehuatl greaves.
 
-  The Viking and Jaguar pools have no arm or leg armor; the Spartan has no arm armor; the Samurai has no shield. Arms take a quarter of all hits, and arm wounds compound. Removing the Legionary's only arm item cost it 11 points. The fix is pool content (more items for the thin pools), not stat tweaks.
+  At round 9 the Viking went from 45.5% to 52.5% and the Spartan from 48.7% to 53.2%. The Aztec pieces made no difference: the Jaguar Warrior fills every slot already, and its late-game trouble lies elsewhere.
 
   Events between rounds stretch this a little, because they make gold go further. Over two seeds of 20,000 drafted fights, the spread of warrior scores at round 9 is 4.0 points (standard deviation) with events and 3.4 without. Most of that comes from the veteran's half-price techniques. No warrior moves by more than 3 points; the Legionary, already on top, goes from 56.5% to 58.8%.
 - **The Knight scales steeply:** 43% at round 3, 57% at round 9. It's the only shield warrior with no shield in its starting kit, and its plate arrives at tier 3.
