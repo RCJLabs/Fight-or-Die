@@ -8,6 +8,7 @@ var rng: Rng
 var max_ticks: int
 var builds: Dictionary ## {a, b}: the Build Dictionaries, shared
 var names: Dictionary ## {a, b}
+var arena = null ## the battlefield id, or null
 var a: Combatant
 var b: Combatant
 var band: int = 0

@@ -54,6 +54,12 @@ func build() -> void:
 	var vs := Ui.rich(head, "[color=%s]%s[/color]  %s  [color=%s]%s[/color]" % [Ui.hex("side_a"), Ui.esc(_result["names"]["a"]),
 		Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 14 if compact else 16)
 	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var arena_id := str(_result.get("arena", "open-field"))
+	if arena_id != "open-field":
+		var a: Dictionary = GameData.arenas()[arena_id]
+		var chip := Ui.chip(head, str(a["name"]).to_upper(), Ui.c("muted"))
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chip.tooltip_text = a["desc"]
 	# On a phone the result card's button is below the fold: this one shows
 	# in the header once the fight is over.
 	_head_continue = Ui.button(head, "Continue  →", main.after_fight, "PrimaryButton")
@@ -139,7 +145,8 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	_stage_view = FightStage.new()
 	holder.add_child(_stage_view)
 	Ui.fill(_stage_view)
-	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), int(f["round"]) - 1)
+	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]),
+		FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"])))
 	_stage_view.set_speed(main.fight_speed)
 	# Blood and stamina over the top corners, fighting-game style.
 	var hud := HBoxContainer.new()

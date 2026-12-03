@@ -1,0 +1,60 @@
+# Backlog
+
+Ideas from the December 2026 brainstorm, roughly in the order we plan to
+take them. Effort: S = under a day, M = a couple of days, L = a week or more.
+Rule and data changes still go JS first, then `npm run export:godot`, then
+the Godot port (see CLAUDE.md).
+
+## Recommended first
+
+- [x] **Arenas and conditions** (M): open field, rain, mud, forest, night
+  and desert heat, drawn from the run seed from round 2 and shown in the
+  shop. At round 6 they move warriors by up to about 9 points.
+  - [ ] Follow-up: rival bots shop for the battlefield (they don't yet).
+- [ ] **Armory / codex screen** (S): browse every item by culture with its
+  historical note and a fighter preview.
+- [ ] **Music that rises with the fight** (S): switch to the tracks'
+  Intensity 1 and 2 versions as health drops.
+- [ ] **Daily challenge** (S–M): one shared draft seed per day; leaderboard
+  later.
+- [ ] **Fighter portraits** (S–M): replace the colored-initial tokens with
+  fighters drawn by the fight-stage renderer.
+
+## Gameplay depth
+
+- [ ] **Events between rounds** (M): a smith, a lingering wound, a veteran
+  teaching a perk cheaply.
+- [ ] **Conditional tactics** (M): "if below 40% health, defend"; "close
+  in once their ammo is gone".
+- [ ] **Final champion fight** (M): a boss build to end a run.
+- [ ] **Fix the leg-targeting trap** (S): legs win 43–45%, arms 55%.
+- [ ] **Two-ply fight AI** (L): baits and feints.
+
+## Progression
+
+- [ ] **Unlocks** (M): start with about 12 warriors, unlock the rest.
+- [ ] **Achievements** (S–M).
+- [ ] **Replays and share codes** (M): fights are deterministic.
+- [ ] **Async PvP ghosts** (L): needs a backend.
+
+## Presentation and feel
+
+- [ ] **Fight juice** (S): slow motion on the killing blow, screen shake on
+  heavy hits, phone vibration.
+- [ ] **Battlefield ambience** (S): wind, distant battle, an arena crowd.
+- [ ] **First-run tutorial** (M).
+- [ ] **Fight speed and skip on phones** (S): review the controls.
+
+## Content
+
+- [ ] **More armor for thin pools** (S–M): several warriors lack arm or leg
+  armor, a known late-game weakness.
+- [ ] **Second wave of warriors** (L): e.g. Varangian, Shaolin, Swiss
+  pikeman.
+
+## Housekeeping and release
+
+- [ ] **README refresh** (S): sound is in, the Knight notes are stale.
+- [ ] **Web version parity** (M): music for the browser build.
+- [ ] **Store readiness** (M): release-signed Android build, icons, Play
+  Store listing; a Windows installer.

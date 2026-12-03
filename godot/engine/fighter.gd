@@ -106,7 +106,9 @@ static func build_synergies(build: Dictionary) -> Array:
 
 
 ## JS deriveFighter(build).
-static func derive(build: Dictionary) -> Fighter:
+## arena_id: the battlefield (GameData.arenas()), whose effects apply on top
+## of the build.
+static func derive(build: Dictionary, arena_id = null) -> Fighter:
 	var warrior_id: String = build["warriorId"]
 	if not GameData.warriors().has(warrior_id):
 		push_error("Unknown warrior: %s" % warrior_id)
@@ -125,6 +127,13 @@ static func derive(build: Dictionary) -> Fighter:
 				_add_mods(f.mods, GameData.item(perk_id).get("mods"))
 	for s in active:
 		_add_mods(f.mods, s["mods"])
+	var arena = null
+	if arena_id != null:
+		if not GameData.arenas().has(arena_id):
+			push_error("Unknown arena: %s" % arena_id)
+			return null
+		arena = GameData.arenas()[arena_id]
+		_add_mods(f.mods, arena.get("mods"))
 
 	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
 	var loadout: Dictionary = build["loadout"]
@@ -143,6 +152,12 @@ static func derive(build: Dictionary) -> Fighter:
 				var w := _scale_weapon(item, q)
 				if w["slot"] == "ranged":
 					w["ammo"] = float(w.get("ammo", 0.0)) + float(f.mods["ammo"])
+				if arena != null:
+					if arena.get("misfire") and w.get("misfire"):
+						w["misfire"] = minf(0.9, float(w["misfire"]) + float(arena["misfire"]))
+					var slot_acc: Dictionary = arena.get("slotAccuracy", {})
+					if slot_acc.has(w["slot"]):
+						w["accuracy"] = float(w["accuracy"]) + float(slot_acc[w["slot"]])
 				f.weapons.append(w)
 			"armor":
 				f.armor[item["slot"]] = {

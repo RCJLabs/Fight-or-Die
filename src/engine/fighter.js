@@ -1,4 +1,5 @@
 import { GEAR_SLOTS, QUALITY_BONUS } from '../data/constants.js';
+import { ARENAS } from '../data/arenas.js';
 import { ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
 import { synergyStatus } from '../data/synergies.js';
@@ -55,9 +56,10 @@ export function buildSynergies(build) {
 
 /**
  * Turn a Build (plain JSON) into the derived stats combat works with.
- * Pure: no fight state lives here.
+ * Pure: no fight state lives here. arenaId: the battlefield (data/arenas.js),
+ * whose effects apply on top of the build.
  */
-export function deriveFighter(build) {
+export function deriveFighter(build, arenaId = null) {
   const warrior = WARRIORS[build.warriorId];
   if (!warrior) throw new Error(`Unknown warrior: ${build.warriorId}`);
 
@@ -66,6 +68,9 @@ export function deriveFighter(build) {
   addMods(mods, warrior.passive.mods);
   for (const perkId of build.perks ?? []) addMods(mods, ITEMS[perkId]?.mods);
   for (const s of synergies) addMods(mods, s.mods);
+  const arena = arenaId ? ARENAS[arenaId] : null;
+  if (arenaId && !arena) throw new Error(`Unknown arena: ${arenaId}`);
+  if (arena) addMods(mods, arena.mods);
 
   const weapons = [];
   const armor = {};
@@ -82,6 +87,8 @@ export function deriveFighter(build) {
     if (item.kind === 'weapon') {
       const w = scaleWeapon(item, q);
       if (w.slot === 'ranged') w.ammo = (w.ammo ?? 0) + mods.ammo;
+      if (arena?.misfire && w.misfire) w.misfire = Math.min(0.9, w.misfire + arena.misfire);
+      if (arena?.slotAccuracy?.[w.slot]) w.accuracy += arena.slotAccuracy[w.slot];
       weapons.push(w);
     } else if (item.kind === 'armor') {
       armor[item.slot] = {

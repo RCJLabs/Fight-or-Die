@@ -28,6 +28,8 @@ static var _constants: Dictionary = {}
 static var _all_items: Array = []
 static var _items: Dictionary = {}
 static var _warriors: Dictionary = {}
+static var _arenas: Dictionary = {}
+static var _arena_ids: Array[String] = []
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -76,6 +78,14 @@ static func ensure_loaded() -> void:
 		for warrior in w:
 			_warriors[warrior["id"]] = warrior
 			_warrior_ids.append(warrior["id"])
+
+	var ar = load_json("arenas.json")
+	_arenas = {}
+	_arena_ids.clear()
+	if ar is Array:
+		for arena in ar:
+			_arenas[arena["id"]] = arena
+			_arena_ids.append(arena["id"])
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -136,6 +146,17 @@ static func warrior(id: String) -> Dictionary:
 static func warrior_ids() -> Array[String]:
 	ensure_loaded()
 	return _warrior_ids
+
+
+## Battlefields (src/data/arenas.js), id -> arena, in arenas.json order.
+static func arenas() -> Dictionary:
+	ensure_loaded()
+	return _arenas
+
+
+static func arena_ids() -> Array[String]:
+	ensure_loaded()
+	return _arena_ids
 
 
 static func materials() -> Dictionary:

@@ -20,6 +20,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
 import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
@@ -27,6 +28,7 @@ import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/syne
 import { DEFAULT_TACTICS, TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
+import { arenaFor } from '../src/engine/arena.js';
 import { draftBot, opponentFor, opponentForRun } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
@@ -69,6 +71,7 @@ const dataFile = (obj) => `${JSON.stringify(obj, null, 1)}\n`;
 function exportData() {
   const emptyCtx = { warriorId: '', loadout: {}, perks: [], weight: 0 };
   return {
+    'godot/data/arenas.json': dataFile(ARENA_IDS.map((id) => ARENAS[id])),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -406,6 +409,8 @@ function fightCases(pool) {
   const rng = createRng('golden:fights');
   for (let i = 0; i < 70; i++) {
     const opts = i % 10 === 7 ? { startBand: rng.int(1, 4) } : i % 10 === 9 ? { maxTicks: rng.int(4, 9) } : {};
+    // Every arena but the open field, in turn (no rng draw, so other cases don't shift).
+    if (i % 10 === 5) opts.arena = ARENA_IDS[1 + (Math.floor(i / 10) % (ARENA_IDS.length - 1))];
     cases.push(tracedFight(rng.pick(pool), rng.pick(pool), `golden:fight:${i}`, opts));
   }
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.
@@ -484,7 +489,8 @@ function lobbyCases() {
       run.round = round;
       return { round, ...opponentForRun(run) };
     });
-    out.push({ seed, created, available, ops, draft: structuredClone(draft), lobby: Lobby.lobbyOf(draft), run: startRun, opponents });
+    const arenas = Array.from({ length: 10 }, (_, r) => arenaFor(seed, r + 1));
+    out.push({ seed, created, available, ops, draft: structuredClone(draft), lobby: Lobby.lobbyOf(draft), run: startRun, opponents, arenas });
   }
   return out;
 }

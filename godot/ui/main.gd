@@ -514,7 +514,7 @@ func start_fight() -> void:
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var them: String = GameData.warrior(opponent["warriorId"])["name"]
 	var result := Combat.simulate_fight(Run.to_build(r), opponent["build"], "%s:fight:%d" % [r["seed"], int(r["round"])],
-		{"names": {"a": "Your %s" % you, "b": "Rival %s" % them}})
+		{"names": {"a": "Your %s" % you, "b": "Rival %s" % them}, "arena": Arena.arena_for_run(r)})
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}

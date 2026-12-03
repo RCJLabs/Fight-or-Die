@@ -2,11 +2,13 @@
  * Text-first UI with a minimal fight HUD. All game logic lives in
  * src/engine; this file only renders and dispatches.
  */
+import { ARENAS } from '../data/arenas.js';
 import { BAND_LABELS, GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
 import { SYNERGIES } from '../data/synergies.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
+import { arenaForRun } from '../engine/arena.js';
 import { opponentForRun } from '../engine/bot.js';
 import { iconicBuild } from '../engine/builds.js';
 import { simulateFight } from '../engine/combat.js';
@@ -278,6 +280,7 @@ function shopView() {
   return `
     ${statusBar(r)}
     ${flash()}
+    ${arenaNote(arenaForRun(r))}
     <section>
       <div class="row"><h2>Shop</h2>
         <button data-act="reroll" ${r.gold < Run.RULES.rerollCost ? 'disabled' : ''}>Reroll (${Run.RULES.rerollCost}g)</button>
@@ -361,6 +364,7 @@ function fightView() {
       <div class="row"><h2>Round ${round}: you vs. a rival ${esc(WARRIORS[opponent.warriorId].name)}</h2>
         <button class="small" data-act="skip" id="skip">Skip to result</button></div>
       <p class="small"><span class="muted">Rival build:</span> ${gearList(opponent.build)}</p>
+      ${result.arena && result.arena !== 'open-field' ? `<p class="small"><span class="muted">Battlefield:</span> ${esc(ARENAS[result.arena].name)}. ${esc(ARENAS[result.arena].desc)}</p>` : ''}
       ${stageView(result, run.warriorId, opponent.warriorId)}
       <ol class="log" id="log" aria-live="polite">${lines}</ol>
     </section>
@@ -567,6 +571,13 @@ function apply(res) {
   saveRun();
 }
 
+/** The battlefield of the coming fight, shown above the shop. */
+function arenaNote(id) {
+  const a = ARENAS[id];
+  return `<section class="arena"><p><strong>Next battlefield: ${esc(a.name)}.</strong> ${esc(a.desc)}</p>
+    <p class="small muted">${esc(a.note)}</p></section>`;
+}
+
 function doFight() {
   const r = state.run;
   const opponent = opponentForRun(r);
@@ -574,6 +585,7 @@ function doFight() {
   const them = WARRIORS[opponent.warriorId].name;
   const result = simulateFight(Run.toBuild(r), opponent.build, `${r.seed}:fight:${r.round}`, {
     names: { a: `Your ${you}`, b: `Rival ${them}` },
+    arena: arenaForRun(r),
   });
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
   const round = r.round;

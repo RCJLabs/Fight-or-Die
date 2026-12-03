@@ -40,9 +40,11 @@ static func simulate_fight(build_a: Dictionary, build_b: Dictionary, seed_value,
 
 ## JS createFight(buildA, buildB, seed, opts). opts: {maxTicks?, startBand?, names?}.
 static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, opts := {}) -> Fight:
-	var fa := Fighter.derive(build_a)
-	var fb := Fighter.derive(build_b)
+	var arena = opts.get("arena")
+	var fa := Fighter.derive(build_a, arena)
+	var fb := Fighter.derive(build_b, arena)
 	var fight := Fight.new()
+	fight.arena = arena
 	fight.seed = Rng.seed_string(seed_value)
 	fight.rng = Rng.new(seed_value)
 	var max_ticks = opts.get("maxTicks")
@@ -53,6 +55,8 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	fight.a = Combatant.create(fa, "a")
 	fight.b = Combatant.create(fb, "b")
 	var start_band = opts.get("startBand")
+	if start_band == null and arena != null:
+		start_band = GameData.arenas()[arena].get("startBand")
 	fight.band = 0 if start_band == null else int(start_band)
 	return fight
 
@@ -67,6 +71,7 @@ static func clone_fight(fight: Fight, seed_value) -> Fight:
 	copy.max_ticks = fight.max_ticks
 	copy.builds = fight.builds
 	copy.names = fight.names
+	copy.arena = fight.arena
 	copy.a = fight.a.clone()
 	copy.b = fight.b.clone()
 	copy.band = fight.band
@@ -199,7 +204,7 @@ static func _final_snapshot(c: Combatant) -> Dictionary:
 static func fight_result(fight: Fight) -> Dictionary:
 	var outcome := fight_outcome(fight)
 	fight.events.append({"t": fight.t, "type": "end", "winner": outcome["winner"], "method": outcome["method"]})
-	return {
+	var result := {
 		"seed": fight.seed,
 		"winner": outcome["winner"],
 		"method": outcome["method"],
@@ -212,6 +217,9 @@ static func fight_result(fight: Fight) -> Dictionary:
 		"ticksAt": fight.ticks_at,
 		"events": fight.events,
 	}
+	if fight.arena != null:
+		result["arena"] = fight.arena
+	return result
 
 
 static func _snapshot_tick(t: int, band: int, a: Combatant, b: Combatant) -> Dictionary:
