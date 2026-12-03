@@ -16,8 +16,9 @@ the Godot port (see CLAUDE.md).
 - [x] **Music that rises with the fight** (S): the fight tracks' calmer
   versions play in sync and crossfade up as the fighters close in and bleed.
   Rebuild the audio folder (tools/import_audio.gd) to get the new layers.
-- [ ] **Daily challenge** (S–M): one shared draft seed per day; leaderboard
-  later.
+- [x] **Daily challenge** (S–M): one draft seed per local date, one try a
+  day, a streak, and a copyable result (Godot).
+  - [ ] Follow-up: a leaderboard (needs a backend).
 - [ ] **Fighter portraits** (S–M): replace the colored-initial tokens with
   fighters drawn by the fight-stage renderer.
 
@@ -56,6 +57,7 @@ the Godot port (see CLAUDE.md).
 ## Housekeeping and release
 
 - [ ] **README refresh** (S): sound is in, the Knight notes are stale.
-- [ ] **Web version parity** (M): music and the armory for the browser build.
+- [ ] **Web version parity** (M): music, the armory and the daily challenge
+  for the browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.

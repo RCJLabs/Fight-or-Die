@@ -15,9 +15,12 @@ func build() -> void:
 	var r = main.run
 	var page := Ui.hbox(Ui.margin(self, 24), 24)
 
-	# Left: name, continue, lab, how to play.
-	var left := Ui.vbox(page, 14)
-	left.custom_minimum_size.x = 340
+	# Left: name, continue, daily, lab, how to play. Scrolls if it must.
+	var left_host := Ui.vbox(page, 0)
+	left_host.custom_minimum_size.x = 340
+	left_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := Ui.scroll(left_host, 14)
+	left.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	Ui.label(left, "Fight or Die", "Display")
 	Ui.label(left, "A loadout auto-battler with historical warriors. Gear up between fights; the duel plays itself.", "Muted")
 	if r != null and r["status"] == "shopping":
@@ -34,6 +37,7 @@ func build() -> void:
 		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10))
 		var b := Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
 		b.tooltip_text = "C"
+	_daily_card(left, false)
 	var lab := Ui.card(left, "Card", 6)
 	Ui.label(lab, "Lab and armory", "H3")
 	Ui.label(lab, "Pit any two warriors against each other up to 5,000 times, or browse every item and its history.", "SmallMuted")
@@ -92,6 +96,7 @@ func _build_compact() -> void:
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# The picker scrolls if the screen is short; the run card stays in view.
 	var left := Ui.scroll(col, 8)
+	_daily_card(left, true)
 	Ui.label(left, "The warriors", "H2")
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -187,6 +192,34 @@ func _detail(parent: Node, id: String) -> void:
 	start.custom_minimum_size = Vector2(260, 46)
 
 
+## Today's challenge: play it, continue it, or its result and the streak.
+func _daily_card(parent: Node, compact: bool) -> void:
+	var date := Daily.today()
+	var rec = main.daily["days"].get(date)
+	var card := Ui.card(parent, "Card", 4 if compact else 6)
+	var head := Ui.hbox(card, 8)
+	Ui.label(head, "Daily challenge", "H3", false)
+	Ui.spacer(head)
+	var streak := Daily.streak(main.daily["days"], date)
+	if streak > 0:
+		Ui.chip(head, "STREAK %d" % streak, Ui.c("gold")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if Daily.finished(rec):
+		var line := "Abandoned." if rec["status"] == "abandoned" and not rec.has("warriorId") else "%s%s: %d wins, %d losses." % [
+			"Abandoned · " if rec["status"] == "abandoned" else "", GameData.warrior(rec["warriorId"])["name"],
+			int(rec["wins"]), int(rec["losses"])]
+		Ui.label(card, line, "Small")
+		Ui.label(card, "A new challenge comes tomorrow.", "SmallMuted")
+		if rec.has("warriorId"):
+			Ui.button(card, "Copy result", func(): main.copy_daily(date), "SmallButton")
+		return
+	if not compact:
+		Ui.label(card, "%s. The same draft, rivals and shops for everyone today; one try." % Daily.pretty(date), "SmallMuted")
+	var going: bool = rec is Dictionary
+	var b := Ui.button(card, "Continue today's challenge" if going else "Play today's challenge", main.request_daily,
+		"PrimaryButton" if not compact and main.run == null else "")
+	b.tooltip_text = "D"
+
+
 ## Runs start with a draft: you and five rivals take turns picking warriors.
 func _draft_label() -> String:
 	return "Back to the draft  →" if main.draft != null else "Draft your warrior  →"
@@ -216,6 +249,8 @@ func on_key(k: Key) -> bool:
 			main.open_lab()
 		KEY_A:
 			main.open_armory()
+		KEY_D:
+			main.request_daily()
 		_:
 			return false
 	return true

@@ -131,6 +131,7 @@ From `RULES` in `src/engine/run.js`:
 
   The fight AI accounts for them, but rival bots don't yet shop for them.
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
+- **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 

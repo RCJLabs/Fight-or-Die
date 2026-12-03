@@ -26,7 +26,7 @@ func build() -> void:
 	var text := Ui.expand(Ui.vbox(row, 4))
 	var title := Ui.label(text, "Run complete" if won else "Run over", "H1" if compact else "Display")
 	title.add_theme_color_override("font_color", color)
-	Ui.label(text, "%s · %d rounds" % [w["name"], r["history"].size()], "Muted")
+	Ui.label(text, "%s%s · %d rounds" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], r["history"].size()], "Muted")
 	var record := Ui.hbox(row, 28)
 	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
 		var v := Ui.vbox(record, 0)
@@ -74,6 +74,8 @@ func build() -> void:
 	var again := Ui.button(actions, "Draft a new run  →", func(): main.start_draft(), "PrimaryButton")
 	again.custom_minimum_size.x = 260
 	again.tooltip_text = "Enter"
+	if r.get("daily") != null:
+		Ui.button(actions, "Copy result", func(): main.copy_daily(r["daily"]), "GhostButton").tooltip_text = "To share: one square per round"
 	Ui.button(actions, "Home", main.clear_run, "GhostButton")
 	Ui.button(actions, "Matchup lab", main.open_lab, "GhostButton")
 
