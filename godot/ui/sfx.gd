@@ -1,9 +1,14 @@
 class_name Sfx
 extends Node
-## Sound effects, synthesized in code the first time each is played: no
-## audio files ship with the game. Main adds one Sfx node; everything else
-## calls Sfx.play("name"), which does nothing when there's no Sfx node (tests,
+## Sound effects. Each name plays a recorded sample when the licensed packs
+## have been imported (res://audio/sfx/, see tools/import_audio.gd: not in
+## git), picking a random variant; otherwise it's synthesized in code the
+## first time it's played. Main adds one Sfx node; everything else calls
+## Sfx.play("name"), which does nothing when there's no Sfx node (tests,
 ## tools) or sound is switched off.
+##
+## Samples play at the loudness of the synthesized sound they replace, so
+## the mix tuned for those still holds. Sfx also keeps the music setting.
 ##
 ## Presentation only. Its random numbers (pitch wobble, noise) never touch
 ## the engine's.
@@ -11,11 +16,17 @@ extends Node
 const RATE := 22050
 const VOICES := 12
 const SETTINGS_PATH := "user://settings.json"
+const SAMPLE_DIR := "res://audio/sfx/"
+## The loudness tools/import_audio.gd evens the samples out to (dBFS).
+const SAMPLE_TARGET_DB := -16.0
 
 static var _inst: Sfx = null
 
 var enabled := true
+var music_enabled := true
 var _cache := {}
+var _manifest := {}  ## name -> [{file, gain_db}] from the importer
+var _samples := {}  ## name -> [[AudioStream, gain_db]]
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _rng := RandomNumberGenerator.new()
@@ -29,6 +40,11 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_load_settings()
+	var m := SAMPLE_DIR + "manifest.json"
+	if FileAccess.file_exists(m):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(m))
+		if d is Dictionary:
+			_manifest = d
 
 
 ## Builds the sounds one per frame after startup, so the first swing or the
@@ -46,6 +62,7 @@ func _process(_delta: float) -> void:
 	_warm_i += 1
 	if not _cache.has(n):
 		_cache[n] = _make(n)
+	_samples_for(n)
 
 
 func _exit_tree() -> void:
@@ -72,17 +89,78 @@ static func set_on(on: bool) -> void:
 	_inst._save_settings()
 
 
+static func music_on() -> bool:
+	return _inst != null and _inst.music_enabled
+
+
+static func set_music_on(on: bool) -> void:
+	if _inst == null:
+		return
+	_inst.music_enabled = on
+	_inst._save_settings()
+	Music.refresh()
+
+
+## The recorded variants for a sound, each with the gain that brings it to
+## the synthesized sound's loudness. Empty when the packs aren't imported.
+func _samples_for(name: String) -> Array:
+	if _samples.has(name):
+		return _samples[name]
+	var out := []
+	if _manifest.has(name):
+		var synth: AudioStreamWAV = _cache.get(name)
+		if synth == null:
+			synth = _make(name)
+			_cache[name] = synth
+		var match_db := _loudest_db(synth) - SAMPLE_TARGET_DB if synth != null else 0.0
+		for e in _manifest[name]:
+			var s = load(SAMPLE_DIR + str(e["file"]))
+			if s is AudioStream:
+				# Capped: a very quiet recording boosted further only adds noise.
+				out.append([s, minf(float(e["gain_db"]) + match_db, 10.0)])
+	_samples[name] = out
+	return out
+
+
+## The loudest 50 ms of a synthesized sound, in dBFS.
+static func _loudest_db(s: AudioStreamWAV) -> float:
+	var d := s.data
+	var win := RATE / 20
+	var best := 0.0
+	var acc := 0.0
+	var n := 0
+	for i in range(0, d.size() - 1, 2):
+		var v := d.decode_s16(i) / 32768.0
+		acc += v * v
+		n += 1
+		if n == win:
+			best = maxf(best, acc / n)
+			acc = 0.0
+			n = 0
+	if n > 0:
+		best = maxf(best, acc / n)
+	return linear_to_db(sqrt(best)) if best > 0.0 else SAMPLE_TARGET_DB
+
+
 func _play(name: String, volume_db: float, vary: float) -> void:
-	var stream: AudioStreamWAV = _cache.get(name)
-	if stream == null:
-		stream = _make(name)
+	var stream: AudioStream = null
+	var gain := 0.0
+	var variants := _samples_for(name)
+	if not variants.is_empty():
+		var v: Array = variants[_rng.randi() % variants.size()]
+		stream = v[0]
+		gain = v[1]
+	else:
+		stream = _cache.get(name)
 		if stream == null:
-			return
-		_cache[name] = stream
+			stream = _make(name)
+			if stream == null:
+				return
+			_cache[name] = stream
 	var p := _players[_next]
 	_next = (_next + 1) % VOICES
 	p.stream = stream
-	p.volume_db = volume_db - 4.0
+	p.volume_db = volume_db - 4.0 + gain
 	p.pitch_scale = 1.0 + _rng.randf_range(-vary, vary)
 	p.play()
 
@@ -93,12 +171,13 @@ func _load_settings() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 	if d is Dictionary:
 		enabled = bool(d.get("sound", true))
+		music_enabled = bool(d.get("music", true))
 
 
 func _save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"sound": enabled}))
+		f.store_string(JSON.stringify({"sound": enabled, "music": music_enabled}))
 
 
 # --- Synthesis ------------------------------------------------------------

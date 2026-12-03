@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 *.log
 dist/
+# Licensed audio (Ovani Sound): shipped inside builds, never committed.
+# Rebuild it with godot/tools/import_audio.gd (see godot/audio/README.md).
+/godot/audio/*
+!/godot/audio/README.md

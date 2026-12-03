@@ -98,7 +98,7 @@ func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) ->
 	var seat: String = d["order"][i]
 	var mine := seat == Lobby.PLAYER
 	var now := i == shown and not done
-	var panel := PanelContainer.new()
+	var panel := Ui.panel()
 	var border := Ui.c("accent") if now else (Ui.c("side_a") if mine else Ui.c("line"))
 	panel.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), border, 8, 2 if (now or mine) else 1, 8, 5))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL

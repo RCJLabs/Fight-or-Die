@@ -369,7 +369,7 @@ func _item_head(box: VBoxContainer, it: Dictionary, q: int, right: String) -> vo
 
 
 func _item_body(box: VBoxContainer, it: Dictionary, q: int) -> void:
-	var stats := PanelContainer.new()
+	var stats := Ui.panel()
 	stats.theme_type_variation = "Inset"
 	box.add_child(stats)
 	var v := Ui.vbox(stats, 3)

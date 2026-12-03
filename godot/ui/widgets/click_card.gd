@@ -4,6 +4,10 @@ extends PanelContainer
 ## click. Children are laid out normally; buttons inside it still work.
 ## Containers pass clicks up to it; other non-button controls should ignore
 ## the mouse (Ui.rich and Pips already do).
+##
+## It passes presses on to its parents, so a drag that starts on a card
+## scrolls the list it sits in, and a release after a drag is not a tap
+## (Ui.was_drag).
 
 signal pressed
 
@@ -21,7 +25,7 @@ var _styles := {}
 
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_NONE
 	_styles = {
@@ -45,20 +49,22 @@ func _restyle() -> void:
 
 
 ## Touch arrives as emulated mouse events too (Godot's default), so only
-## the mouse ones are handled. A press that moved far (scrolling a list on a
-## phone) isn't a tap.
-var _down_at := Vector2.INF
+## the mouse ones are handled.
+var _down := false
 
 
 func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if event.pressed:
-		_down_at = event.global_position
+		_down = true
 		return
-	var moved: float = _down_at.distance_to(event.global_position) if _down_at != Vector2.INF else 0.0
-	_down_at = Vector2.INF
-	if get_global_rect().has_point(event.global_position) and moved < 14.0:
+	var was_down := _down
+	_down = false
+	# A button inside the card handles its own press.
+	if get_viewport().gui_get_hovered_control() is BaseButton:
+		return
+	if was_down and not Ui.was_drag() and get_global_rect().has_point(event.global_position):
 		accept_event()
 		Sfx.play("click", -10.0)
 		pressed.emit()

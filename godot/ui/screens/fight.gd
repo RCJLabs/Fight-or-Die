@@ -126,7 +126,7 @@ func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 
 
 func _stage(parent: Node, f: Dictionary) -> void:
-	var card := PanelContainer.new()
+	var card := Ui.panel()
 	card.add_theme_stylebox_override("panel", UiTheme.box(Color("#1b1512"), Ui.c("line"), 10, 1, 0, 0))
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.size_flags_stretch_ratio = 1.8 if main.compact else 1.25
@@ -314,7 +314,7 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	var b := Report.breakdown(_result)
 	var outcome: String = f["outcome"]
 	var color := Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw"))
-	var res := PanelContainer.new()
+	var res := Ui.panel()
 	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 14, 12)
 	sb.border_color = color
 	sb.border_width_left = 5

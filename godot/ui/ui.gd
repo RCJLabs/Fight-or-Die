@@ -79,8 +79,45 @@ static func rich(parent: Node, bbcode: String, font_size := 15) -> RichTextLabel
 	return r
 
 
+# ── Touch: telling a tap from a scroll ─────────────────────────────────────
+## How far a press may wander before it counts as a drag, not a tap.
+const DRAG_PX := 12.0
+static var _press_at := Vector2.INF
+static var _dragged := false
+
+
+## Main feeds every input event here before the GUI sees it, so taps and
+## drags are told apart the same way everywhere.
+static func track_pointer(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_press_at = event.position
+		_dragged = false
+	elif event is InputEventMouseMotion and _press_at != Vector2.INF and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		if event.position.distance_to(_press_at) > DRAG_PX:
+			_dragged = true
+
+
+## True when the press that is ending moved like a scroll: callers then
+## ignore the release instead of treating it as a tap.
+static func was_drag() -> bool:
+	return _dragged
+
+
+static func _scroll_container() -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A finger resting on a card shouldn't nudge the list.
+	s.scroll_deadzone = int(DRAG_PX)
+	return s
+
+
 static func button(parent: Node, text: String, on_press: Callable, variation := "") -> Button:
 	var b := Button.new()
+	# Let a drag that starts on a button reach the list behind it, so the
+	# list scrolls; was_drag() then keeps the release from pressing it.
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.text = text
 	if variation != "":
 		b.theme_type_variation = variation
@@ -91,15 +128,27 @@ static func button(parent: Node, text: String, on_press: Callable, variation := 
 		b.custom_minimum_size.y = 32 if variation == "SmallButton" else 40
 	# Keyboard shortcuts drive the game; a focused button would also eat Space/Enter.
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(func(): Sfx.play("click", -10.0))
-	b.pressed.connect(on_press)
+	b.pressed.connect(func():
+		if was_drag():
+			return
+		Sfx.play("click", -10.0)
+		on_press.call())
 	parent.add_child(b)
 	return b
 
 
+## A PanelContainer that lets presses through to what's behind it (a tile
+## to tap, a list to scroll). Godot's default stops them, which on a phone
+## made drags starting on a panel do nothing.
+static func panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	return p
+
+
 ## A bordered card; returns its content column.
 static func card(parent: Node, variation := "Card", sep := 4) -> VBoxContainer:
-	var p := PanelContainer.new()
+	var p := panel()
 	p.theme_type_variation = variation
 	parent.add_child(p)
 	return vbox(p, sep)
@@ -130,10 +179,7 @@ static func fill(node: Control) -> Control:
 
 ## A vertical page that scrolls; returns its content column.
 static func scroll_page(parent: Node, sep := 16) -> VBoxContainer:
-	var s := ScrollContainer.new()
-	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var s := _scroll_container()
 	parent.add_child(s)
 	if not (parent is Container):
 		fill(s)
@@ -147,7 +193,7 @@ static func scroll_page(parent: Node, sep := 16) -> VBoxContainer:
 
 ## A placeholder warrior token: a colored circle with the warrior's initial.
 static func token(warrior_id: String, diameter := 38) -> PanelContainer:
-	var p := PanelContainer.new()
+	var p := panel()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = UiTheme.WARRIOR_COLORS.get(warrior_id, Color("#777777"))
 	sb.set_corner_radius_all(diameter / 2)
@@ -285,7 +331,14 @@ static func segmented(parent: Node, items: Array, selected, on_select: Callable,
 		if it.size() > 2:
 			b.tooltip_text = it[2]
 		var value = it[1]
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.set_meta("value", value)
 		b.pressed.connect(func():
+			if was_drag():
+				# A scroll that ended on this button: put the selection back.
+				for o in group.get_buttons():
+					o.set_pressed_no_signal(o.get_meta("value") == selected)
+				return
 			Sfx.play("click", -10.0)
 			if value != selected:
 				on_select.call(value))
@@ -348,10 +401,7 @@ static func margin(parent: Node, m := 16) -> MarginContainer:
 
 ## A vertical scroll area inside a container slot; returns its content column.
 static func scroll(parent: Node, sep := 10) -> VBoxContainer:
-	var s := ScrollContainer.new()
-	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var s := _scroll_container()
 	parent.add_child(s)
 	var v := vbox(s, sep)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL

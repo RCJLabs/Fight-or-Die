@@ -14,7 +14,7 @@ func build() -> void:
 	else:
 		page = Ui.vbox(Ui.margin(self, 24), 16)
 
-	var banner := PanelContainer.new()
+	var banner := Ui.panel()
 	var color := Ui.c("win") if won else Ui.c("loss")
 	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 12, 1, 20, 16)
 	sb.border_color = color
@@ -43,7 +43,7 @@ func build() -> void:
 	page.add_child(rounds)
 	for h in r["history"]:
 		var oc: String = h["outcome"]
-		var tile := PanelContainer.new()
+		var tile := Ui.panel()
 		var tsb := UiTheme.box(Ui.c("card"), Ui.c({"win": "win", "loss": "loss"}.get(oc, "draw")), 10, 2, 10, 8)
 		tile.add_theme_stylebox_override("panel", tsb)
 		tile.custom_minimum_size.x = 104
