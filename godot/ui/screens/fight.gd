@@ -81,6 +81,7 @@ func build() -> void:
 	_pause.tooltip_text = "Space"
 	Ui.segmented(_controls, [["1×", 1, "Normal speed (1)"], ["2×", 2, "Double speed (2)"], ["4×", 4, "Fast (4)"]], main.fight_speed, _set_speed)
 	Ui.button(_controls, "Skip  →|", finish, "SmallButton").tooltip_text = "Enter"
+	pulse_targets["tip:controls"] = _controls
 
 	_stage(page, f)
 
@@ -357,10 +358,31 @@ func _finish(snap: bool) -> void:
 			_conts.append(_cont_after)
 		for b in _conts:
 			b.set_meta("text", b.text)
+	main.show_tips()
+
+
+var _tip_held := false
+var _tip_at := 0.0
+
+
+## A tip holds the fight and the countdown to the shop until it's closed.
+func tip_shown(open: bool) -> void:
+	if open:
+		_tip_at = RunClock.now()
+		if not _done and _timer != null and not _timer.paused:
+			toggle_pause()
+			_tip_held = true
+		return
+	if _auto_at > 0.0:
+		_auto_at += RunClock.now() - _tip_at
+	if _tip_held:
+		_tip_held = false
+		if not _done and _timer != null and _timer.paused:
+			toggle_pause()
 
 
 func _process(_delta: float) -> void:
-	if _auto_at <= 0.0:
+	if _auto_at <= 0.0 or main.has_tip():
 		return
 	var left := _auto_at - RunClock.now()
 	if left <= 0.0:
@@ -382,6 +404,7 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	sb.border_width_left = 5
 	res.add_theme_stylebox_override("panel", sb)
 	box.add_child(res)
+	pulse_targets["tip:result"] = res
 	var rb := Ui.vbox(res, 4)
 	var title := Ui.label(rb, {"win": "Victory", "loss": "Defeat"}.get(outcome, "Draw"), "H1")
 	title.add_theme_color_override("font_color", color)

@@ -33,6 +33,12 @@ func clock_on(b: Button) -> void:
 	_clock_text = b.text
 
 
+## A tip (TipOverlay) opened or closed over this screen. The fight screen
+## holds its playback meanwhile.
+func tip_shown(_open: bool) -> void:
+	pass
+
+
 ## Main's clock, a few times a second: seconds left in this phase.
 func clock_tick(left: float) -> void:
 	if _clock_btn != null and is_instance_valid(_clock_btn):
@@ -49,3 +55,5 @@ func rebuild() -> void:
 	if main.pulse_key != "" and pulse_targets.has(main.pulse_key):
 		Ui.pulse(pulse_targets[main.pulse_key])
 	main.pulse_key = ""
+	# A tip about what this build put on screen, once laid out.
+	main.show_tips.call_deferred()

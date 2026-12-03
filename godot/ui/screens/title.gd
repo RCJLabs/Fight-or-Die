@@ -60,6 +60,7 @@ func build() -> void:
 		"Buying what you own upgrades it. Banked gold earns interest.",
 	]:
 		Ui.label(how, "•  " + line, "SmallMuted")
+	_tips_button(how)
 
 	# Right: warrior picker and details.
 	var right := Ui.expand(Ui.vbox(page, 12))
@@ -67,6 +68,7 @@ func build() -> void:
 	var heading := Ui.hbox(right, 10)
 	Ui.label(heading, "The warriors", "H2", false)
 	_roster_count(heading)
+	pulse_targets["tip:roster"] = heading
 	var grid := GridContainer.new()
 	grid.columns = mini(_ids.size(), 8)
 	grid.add_theme_constant_override("h_separation", 8)
@@ -105,6 +107,7 @@ func _build_compact() -> void:
 	var heading := Ui.hbox(left, 8)
 	Ui.label(heading, "The warriors", "H2", false)
 	_roster_count(heading)
+	pulse_targets["tip:roster"] = heading
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -125,6 +128,7 @@ func _build_compact() -> void:
 		n.clip_text = true
 		_lock_tag(v, id)
 		tile.pressed.connect(func(): _pick(id))
+	_tips_button(left)
 	if r != null and r["status"] == "shopping":
 		var cont := Ui.card(col, "Card", 6)
 		var head := Ui.hbox(cont, 10)
@@ -164,6 +168,7 @@ func _build_compact() -> void:
 		Run.RULES["winsToFinish"], Run.RULES["lives"]], "SmallMuted")
 	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size.y = 48
+	pulse_targets["tip:start"] = start
 
 
 func _detail(parent: Node, id: String) -> void:
@@ -204,6 +209,7 @@ func _detail(parent: Node, id: String) -> void:
 	Ui.spacer(foot)
 	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size = Vector2(260, 46)
+	pulse_targets["tip:start"] = start
 
 
 ## Today's challenge: play it, continue it, or its result and the streak.
@@ -235,6 +241,13 @@ func _daily_card(parent: Node, compact: bool) -> void:
 
 
 const _LOCKED_EXTRA := "The daily challenge lets anyone play any warrior."
+
+
+## Shows the tutorial's tips again (Main.replay_tips).
+func _tips_button(parent: Node) -> void:
+	var row := Ui.hbox(parent, 8)
+	var b := Ui.button(row, "Show the tips again" if main.tips_on else "Turn the tips back on", main.replay_tips, "SmallButton")
+	b.tooltip_text = "The short tips that explain each screen"
 
 
 ## "12 of 22 recruited", beside the warriors' heading.

@@ -102,7 +102,10 @@ the Godot port (see CLAUDE.md).
 
 ## Progression
 
-- [ ] **Unlocks** (M): start with about 12 warriors, unlock the rest.
+- [x] **Unlocks** (M): start with the 12 first-wave warriors; beat one
+  of the others twice (as a rival or a champion's warrior) to recruit it.
+  Drafts always offer six you can pick; the daily offers everyone (Godot).
+  The web version keeps every warrior open.
 - [ ] **Achievements** (S–M).
 - [ ] **Replays and share codes** (M): fights are deterministic.
 - [ ] **Async PvP ghosts** (L): needs a backend.
@@ -112,7 +115,10 @@ the Godot port (see CLAUDE.md).
 - [x] **Fight juice** (S): slow motion and shake were already in; added
   hit-stop on heavy blows and phone vibration (follows the sound setting).
 - [ ] **Battlefield ambience** (S): wind, distant battle, an arena crowd.
-- [ ] **First-run tutorial** (M).
+- [x] **First-run tutorial** (M): one-time tips that point at each
+  screen's controls, plus ones that wait for events, champions, relics and
+  recruits. The clock stops while a tip is open; Skip, and a title-screen
+  button to see them again (Godot).
 - [ ] **Fight speed and skip on phones** (S): review the controls.
 - [x] **Art pass on the fighters** (M): heads in profile with nose, jaw,
   eye, brow, mouth and ear; hair and helmets the right way round; beards
@@ -136,6 +142,7 @@ the Godot port (see CLAUDE.md).
 
 - [ ] **README refresh** (S): sound is in, the Knight notes are stale.
 - [ ] **Web version parity** (M): music, the armory, the daily challenge,
-  portraits, turn timers and the art pass for the browser build.
+  portraits, turn timers, unlocks, the tips and the art pass for the
+  browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.

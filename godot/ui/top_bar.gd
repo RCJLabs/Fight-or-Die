@@ -115,6 +115,11 @@ func update(r, screen_name: String) -> void:
 	_last = {"warriorId": r["warriorId"], "gold": gold}
 
 
+## A control a tutorial tip can point at (Tips), by name.
+func anchor(name: String) -> Control:
+	return {"gold": _gold, "clock": _clock, "wins": _wins_holder, "lives": _lives_holder}.get(name)
+
+
 ## The clock's text ("" hides it); urgent turns it red.
 func set_clock(text: String, urgent: bool) -> void:
 	var was := _clock.visible

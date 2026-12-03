@@ -47,6 +47,11 @@ var daily_path := "user://daily.json"
 ## elsewhere.
 var profile := {}
 var profile_path := "user://profile.json"
+## The tutorial (Tips): the tips you've seen, and whether you skipped them,
+## saved at tips_path. Tests set tips_on false.
+var tips_on := true
+var tips_seen := {}
+var tips_path := "user://tips.json"
 ## The armory's culture and selected item.
 var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id}
@@ -73,6 +78,9 @@ var _clock_acc := 0.0
 var _clock_warned := false
 ## A run that ended while you were on another screen; Home shows its end.
 var _end_unseen := false
+## The tip on screen (TipOverlay), and when it opened: the clock waits.
+var _tip: TipOverlay = null
+var _tip_since := 0.0
 
 
 func _ready() -> void:
@@ -110,6 +118,7 @@ func _ready() -> void:
 		draft_seen = int(draft["turn"])
 	daily = Daily.load_from(daily_path)
 	profile = _load_profile()
+	_load_tips()
 	# Saves from before the clock: theirs starts now.
 	if run != null and run["status"] == "shopping" and run.get("deadline") == null:
 		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
@@ -233,6 +242,8 @@ func pad() -> int:
 
 
 func show_screen(name: String) -> void:
+	if _tip != null:
+		close_tip()
 	if name == "end":
 		_end_unseen = false
 	if screen != null:
@@ -328,7 +339,8 @@ func _clock_holder() -> Variant:
 ## Moves the draft or run on when its time is up (RunClock), and shows the
 ## time left in the top bar and on the screen.
 func tick_clock() -> void:
-	if _bar == null:
+	# The clock stands still while a tip is open (close_tip moves it on).
+	if _bar == null or _tip != null:
 		return
 	var holder = _clock_holder()
 	# The fight screen counts down to the shop on its own.
@@ -441,6 +453,84 @@ func catch_up() -> Array:
 	return lines
 
 
+# ── Tips ────────────────────────────────────────────────────────────────────
+
+## Shows the next tip due on this screen, if any (Tips). Screens ask after
+## each build; the fight screen again when the result shows.
+func show_tips() -> void:
+	if not tips_on or _tip != null or screen == null or not is_inside_tree():
+		return
+	var t = Tips.next_for(self)
+	if t == null:
+		return
+	_tip = TipOverlay.new(self, t)
+	add_child(_tip)
+	Ui.fill(_tip)
+	_tip_since = RunClock.now()
+	screen.tip_shown(true)
+
+
+func has_tip() -> bool:
+	return _tip != null
+
+
+## Closes the tip on screen as seen; skip_all turns the tips off. The
+## clock moves on by the time it was open, then the next tip, if any.
+func close_tip(skip_all := false) -> void:
+	if _tip == null:
+		return
+	tips_seen[_tip.tip["id"]] = true
+	if skip_all:
+		tips_on = false
+	save_tips()
+	remove_child(_tip)
+	_tip.queue_free()
+	_tip = null
+	var held := ceili(RunClock.now() - _tip_since)
+	var holder = _clock_holder()
+	if holder != null and holder.get("deadline") != null and held > 0:
+		holder["deadline"] = int(holder["deadline"]) + held
+		if draft != null:
+			save_draft()
+		else:
+			save_run()
+	if screen != null:
+		screen.tip_shown(false)
+	show_tips.call_deferred()
+
+
+## Every tip again, from this screen on (the title screen's button).
+func replay_tips() -> void:
+	tips_seen = {}
+	tips_on = true
+	save_tips()
+	show_tips()
+
+
+## A control in the top bar a tip can point at.
+func bar_anchor(name: String) -> Control:
+	return _bar.anchor(name) if _bar != null else null
+
+
+func _load_tips() -> void:
+	if not FileAccess.file_exists(tips_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(tips_path))
+	if not (d is Dictionary):
+		return
+	if d.get("off", false) == true:
+		tips_on = false
+	if d.get("seen") is Array:
+		for id in d["seen"]:
+			tips_seen[str(id)] = true
+
+
+func save_tips() -> void:
+	var f := FileAccess.open(tips_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"seen": tips_seen.keys(), "off": not tips_on}))
+
+
 # ── Input ───────────────────────────────────────────────────────────────────
 
 func _input(event: InputEvent) -> void:
@@ -450,7 +540,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE:
+	if _tip != null:
+		_tip.on_key(event.keycode)
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_ESCAPE:
 		go_back()
 		get_viewport().set_input_as_handled()
 	elif screen != null and screen.on_key(event.keycode):
@@ -459,7 +552,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if screen_name == "title":
+		if _tip != null:
+			close_tip()
+		elif screen_name == "title":
 			get_tree().quit()
 		else:
 			go_back()

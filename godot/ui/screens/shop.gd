@@ -77,6 +77,7 @@ func _market_bar(parent: Control) -> void:
 		var up := Ui.button(row, "Market tier %d  %dg" % [int(_r["market"]) + 1, price], main.upgrade_market, "SmallButton")
 		up.disabled = _r["gold"] < price
 		up.tooltip_text = "Better gear in the market. The price drops 1g each round you wait (U)"
+		pulse_targets["tip:tier"] = up
 		Ui.label(row, "−1g a round", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	else:
 		Ui.label(row, "Top market tier", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -108,6 +109,7 @@ func _market_grid(col: Control, columns: int) -> void:
 	grid.add_theme_constant_override("v_separation", 8 if main.compact else 10)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(grid)
+	pulse_targets["tip:market"] = grid
 	for i in _r["shop"].size():
 		_market_tile(grid, i)
 
@@ -186,6 +188,7 @@ func _discovery(col: Control, columns: int) -> void:
 	grid.add_theme_constant_override("h_separation", 8 if main.compact else 10)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(grid)
+	pulse_targets["tip:discovery"] = grid
 	var options: Array = d["options"]
 	for i in options.size():
 		var p := Run.preview_item(_r, options[i])
@@ -367,6 +370,7 @@ func _champion_card(parent: Control) -> void:
 	panel.tooltip_text = c["note"]
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(panel)
+	pulse_targets["tip:champion"] = panel
 	var row := Ui.hbox(panel, 10)
 	row.add_child(Ui.token(c["warriorId"], 36))
 	var who := Ui.esc(Ui.champion_who(champ["id"]))
@@ -394,6 +398,7 @@ func _event_card(parent: Control) -> void:
 	panel.tooltip_text = data["note"]
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(panel)
+	pulse_targets["tip:event"] = panel
 	var row := Ui.hbox(panel, 10)
 	var text := Ui.rich(row, "[b]%s.[/b] %s" % [Ui.esc(data["name"]), Ui.esc(t["text"])], 13)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -412,7 +417,7 @@ func _build_compact() -> void:
 	var avail: float = main.size.x - main.pad() * 2 - 10
 	var left := Ui.expand(Ui.vbox(cols, 8), 1.7)
 	var head := Ui.hbox(left, 8)
-	Ui.segmented(head, [["Market", "market"], ["Loadout", "loadout"], ["Tactics", "tactics"]], main.shop_pane, main.set_shop_pane)
+	pulse_targets["tip:tactics"] = Ui.segmented(head, [["Market", "market"], ["Loadout", "loadout"], ["Tactics", "tactics"]], main.shop_pane, main.set_shop_pane)
 	Ui.spacer(head)
 	match main.shop_pane:
 		"market":
@@ -454,6 +459,7 @@ func _build_compact() -> void:
 	var row := Ui.hbox(right, 8)
 	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
 	clock_on(fight)
+	pulse_targets["tip:fight"] = fight
 	fight.tooltip_text = _fight_tip()
 	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fight.custom_minimum_size.y = 48
@@ -498,6 +504,7 @@ func _inspector(col: VBoxContainer) -> void:
 		main.shop_tab, main.set_shop_tab)
 	for b in tabs.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pulse_targets["tip:tactics"] = tabs
 	var card := Ui.card(col, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var body := Ui.scroll(card, 8)
@@ -508,6 +515,7 @@ func _inspector(col: VBoxContainer) -> void:
 
 	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
 	clock_on(fight)
+	pulse_targets["tip:fight"] = fight
 	fight.custom_minimum_size.y = 50
 	fight.add_theme_font_size_override("font_size", 17)
 	fight.tooltip_text = _fight_tip() + " (F)"

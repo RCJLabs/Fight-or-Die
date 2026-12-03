@@ -393,6 +393,9 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
       - `["setTactic", key, value]`
       - `["recordResult", outcome]` (result null)
     - Compare the whole run object after each step.
+  - `unlockDraft`: `createDraft(seed, unlocked)` for a part-recruited roster: the draft as created, `pickable`, then each `pick` (some refused as not recruited) and the draft after.
+  - `profile`: a fresh `createProfile()` through a series of `recordFight(profile, opponent, outcome, seed)`: each result, the profile after it and `recruitProgress`. Unknown warriors and draws count for nothing.
+  - `profileMigration`: `migrateProfile` of saved profiles, broken ones included.
 
 **`matchups.json`**
 - `runDraftedMatchup` and `runMatchup` aggregates: `{n, wins, draws, methods, avgTicks, killers}`.

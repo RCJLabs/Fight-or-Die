@@ -11,6 +11,7 @@ extends RefCounted
 const SAVE := "user://ui_smoke_test.json"
 const DRAFT := "user://ui_smoke_draft.json"
 const PROFILE := "user://ui_smoke_profile.json"
+const TIPS := "user://ui_smoke_tips.json"
 const LOGGER_SOURCE := """extends Logger
 var errors: Array = []
 func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtraces: Array) -> void:
@@ -31,7 +32,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT, PROFILE]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -54,13 +55,16 @@ static func _expect(cond: bool, what: String) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT, PROFILE]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
 	main.save_path = SAVE
 	main.draft_path = DRAFT
 	main.profile_path = PROFILE
+	# The tips get their own check below; here they'd hold the clock.
+	main.tips_path = TIPS
+	main.tips_on = false
 	tree.root.add_child(main)
 	var err := ""
 	err = _expect(main.screen_name == "title" and main.screen.get_child_count() > 0, "title screen did not build")
@@ -95,6 +99,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	main.start_drafted_run()
 	err = _expect(main.screen_name == "shop" and main.run != null and main.run.has("lobby") and main.draft == null
 		and not FileAccess.file_exists(DRAFT), "drafted run did not open the shop")
+	if err != "":
+		return _done(main, err)
+	err = _check_tips(main)
 	if err != "":
 		return _done(main, err)
 	main.home()
@@ -299,6 +306,33 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, a battle order, the final champion, lab iconic + drafted" % [
 		status, rounds, record, buys, events, away_rounds])
 	return _done(main, "")
+
+
+## The tutorial: the shop's first tip shows and holds the clock, Got it
+## moves on to the next and saves, Skip turns them off for good.
+static func _check_tips(main: Main) -> String:
+	main.tips_on = true
+	var before := int(main.run["deadline"])
+	main.show_tips()
+	if not main.has_tip() or main._tip.tip["id"] != "shop-gold":
+		return "the shop's first tip did not show"
+	RunClock.skew += 5.0
+	main.tick_clock()
+	main.close_tip()
+	RunClock.skew -= 5.0
+	if int(main.run["deadline"]) < before + 5:
+		return "the clock did not wait while a tip was open"
+	main.show_tips()
+	if not main.has_tip() or main._tip.tip["id"] != "shop-market":
+		return "Got it did not move on to the next tip"
+	main.close_tip(true)
+	main.show_tips()
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(TIPS))
+	if main.has_tip() or main.tips_on or not (saved is Dictionary) or saved.get("off") != true or not saved["seen"].has("shop-gold"):
+		return "Skip tips did not turn them off and save"
+	main.run["deadline"] = before
+	main.save_run()
+	return ""
 
 
 static func _done(main: Main, err: String) -> String:
