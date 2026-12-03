@@ -26,7 +26,8 @@ func build() -> void:
 	var text := Ui.expand(Ui.vbox(row, 4))
 	var title := Ui.label(text, "Crowned Champion" if r.get("crowned", false) else ("Run complete" if won else "Run over"), "H1" if compact else "Display")
 	title.add_theme_color_override("font_color", color)
-	Ui.label(text, "%s%s · %d rounds" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], r["history"].size()], "Muted")
+	var n_rounds: int = r["history"].size()
+	Ui.label(text, "%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
 	var record := Ui.hbox(row, 28)
 	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
 		var v := Ui.vbox(record, 0)
@@ -35,6 +36,17 @@ func build() -> void:
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var l := Ui.label(v, part[0].to_upper(), "Tag", false)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# Warriors this run recruited to your roster (Unlocks).
+	var recruited: Array = GameData.warrior_ids().filter(func(id): return main.profile["recruitedIn"].get(id) == str(r["seed"]))
+	if not recruited.is_empty():
+		var rc := Ui.card(page, "Card", 6)
+		Ui.label(rc, "Recruited this run", "H3")
+		var line := Ui.hbox(rc, 14)
+		for id in recruited:
+			var it := Ui.hbox(line, 6)
+			it.add_child(Ui.token(id, 26))
+			Ui.label(it, GameData.warrior(id)["name"], "Small", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	Ui.label(page, "Round by round", "H2")
 	var rounds := HFlowContainer.new()

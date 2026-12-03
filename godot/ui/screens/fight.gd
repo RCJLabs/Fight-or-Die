@@ -344,8 +344,11 @@ func _finish(snap: bool) -> void:
 	_side_live.get_parent().visible = false
 	_side_done.get_parent().visible = true
 	var f: Dictionary = main.fight
+	var first_look: bool = not f["revealed"]
 	f["revealed"] = true
 	main.update_bar()
+	if first_look and f.get("recruit", {}).get("recruited", false):
+		main.toast("Recruited: the %s joins your roster." % GameData.warrior(f["recruit"]["id"])["name"])
 	# Like the shop, the result doesn't wait: back to the shop by itself.
 	if main.run["status"] == "shopping":
 		_auto_at = RunClock.now() + RunClock.RESULT_SEC
@@ -388,6 +391,19 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	if f["opponent"].get("champion") is Dictionary:
 		var note := Ui.label(rb, Ui.champion_outcome(f["opponent"]["champion"], outcome), "H3")
 		note.add_theme_color_override("font_color", Ui.c("gold"))
+	var rec: Dictionary = f.get("recruit", {})
+	if not rec.is_empty():
+		var who: String = GameData.warrior(rec["id"])["name"]
+		var line := "Recruited: the %s joins your roster. You can draft them from now on." % who
+		if not rec["recruited"]:
+			if outcome == "win":
+				line = "%d of %d wins to recruit the %s." % [rec["wins"], rec["need"], who]
+			else:
+				line = "Beat the %s to recruit them (%d of %d wins)." % [who, rec["wins"], rec["need"]]
+		var rl := Ui.label(rb, line, "H3" if rec["recruited"] else "Small")
+		if rec["recruited"]:
+			rl.add_theme_color_override("font_color", Ui.c("gold"))
+		pulse_targets["tip:recruit"] = rl
 	var run: Dictionary = main.run
 	if run["status"] == "shopping" and run.has("lastIncome"):
 		var inc: Dictionary = run["lastIncome"]

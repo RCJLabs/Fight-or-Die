@@ -1,6 +1,7 @@
 extends Screen
-## Title: continue the saved run, pick a warrior and start a new run, or
-## open the Lab. Arrow keys pick, Enter starts, C continues, L opens the Lab.
+## Title: continue the saved run, browse the warriors (your roster and the
+## ones still to recruit) and draft a new run, or open the Lab. Arrow keys
+## browse, Enter drafts, C continues, L opens the Lab.
 
 var _ids: Array[String] = []
 
@@ -55,6 +56,7 @@ func build() -> void:
 		"Buy weapons, armor and training in the market, and set your tactics.",
 		"Your warrior then duels the next rival on their own. Rivals gear up too.",
 		"%d wins finishes a run. %d losses ends it." % [Run.RULES["winsToFinish"], Run.RULES["lives"]],
+		"You start with %d warriors. Beat the others twice to recruit them." % GameData.unlock_rules()["starting"].size(),
 		"Buying what you own upgrades it. Banked gold earns interest.",
 	]:
 		Ui.label(how, "•  " + line, "SmallMuted")
@@ -62,7 +64,9 @@ func build() -> void:
 	# Right: warrior picker and details.
 	var right := Ui.expand(Ui.vbox(page, 12))
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	Ui.label(right, "The warriors", "H2")
+	var heading := Ui.hbox(right, 10)
+	Ui.label(heading, "The warriors", "H2", false)
+	_roster_count(heading)
 	var grid := GridContainer.new()
 	grid.columns = mini(_ids.size(), 8)
 	grid.add_theme_constant_override("h_separation", 8)
@@ -78,11 +82,12 @@ func build() -> void:
 		var v := Ui.vbox(tile, 6)
 		var c := CenterContainer.new()
 		v.add_child(c)
-		c.add_child(Ui.token(id, 40))
+		c.add_child(_token(id, 40))
 		var n := Ui.label(v, w["name"], "Small", false)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.clip_text = true
+		_lock_tag(v, id)
 		tile.pressed.connect(func(): _pick(id))
 	_detail(right, main.title_pick)
 
@@ -97,7 +102,9 @@ func _build_compact() -> void:
 	# The picker scrolls if the screen is short; the run card stays in view.
 	var left := Ui.scroll(col, 8)
 	_daily_card(left, true)
-	Ui.label(left, "The warriors", "H2")
+	var heading := Ui.hbox(left, 8)
+	Ui.label(heading, "The warriors", "H2", false)
+	_roster_count(heading)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -111,11 +118,12 @@ func _build_compact() -> void:
 		var v := Ui.vbox(tile, 4)
 		var c := CenterContainer.new()
 		v.add_child(c)
-		c.add_child(Ui.token(id, 34))
+		c.add_child(_token(id, 34))
 		var n := Ui.label(v, GameData.warrior(id)["name"], "Small", false)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.clip_text = true
+		_lock_tag(v, id)
 		tile.pressed.connect(func(): _pick(id))
 	if r != null and r["status"] == "shopping":
 		var cont := Ui.card(col, "Card", 6)
@@ -142,6 +150,8 @@ func _build_compact() -> void:
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
 	Ui.label(names, w["blurb"], "Small")
+	if not Unlocks.is_unlocked(main.profile, id):
+		Ui.recruit_note(body, main.profile, id, _LOCKED_EXTRA)
 	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
 	Ui.label(body, w["passive"]["desc"], "SmallMuted")
 	Ui.label(body, "Starting kit", "H3")
@@ -171,6 +181,8 @@ func _detail(parent: Node, id: String) -> void:
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
 	Ui.label(info, w["blurb"])
+	if not Unlocks.is_unlocked(main.profile, id):
+		Ui.recruit_note(info, main.profile, id, _LOCKED_EXTRA)
 
 	var cols := Ui.hbox(info, 24)
 	var passive := Ui.expand(Ui.vbox(cols, 4))
@@ -220,6 +232,36 @@ func _daily_card(parent: Node, compact: bool) -> void:
 	var b := Ui.button(card, "Continue today's challenge" if going else "Play today's challenge", main.request_daily,
 		"PrimaryButton" if not compact and main.run == null else "")
 	b.tooltip_text = "D"
+
+
+const _LOCKED_EXTRA := "The daily challenge lets anyone play any warrior."
+
+
+## "12 of 22 recruited", beside the warriors' heading.
+func _roster_count(parent: Node) -> void:
+	var n: int = main.profile["unlocked"].size()
+	var total := _ids.size()
+	if n >= total:
+		return
+	var l := Ui.label(parent, "%d of %d recruited" % [n, total], "SmallMuted", false)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## A warrior's token, faded if you haven't recruited them.
+func _token(id: String, d: int) -> Control:
+	var t := Ui.token(id, d)
+	if not Unlocks.is_unlocked(main.profile, id):
+		t.modulate.a = 0.45
+	return t
+
+
+func _lock_tag(parent: Node, id: String) -> void:
+	if Unlocks.is_unlocked(main.profile, id):
+		return
+	var p := Unlocks.recruit_progress(main.profile, id)
+	var t := Ui.label(parent, "LOCKED %d/%d" % [p["wins"], p["need"]], "Tag", false)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_color_override("font_color", Ui.c("gold"))
 
 
 ## Runs start with a draft: you and five rivals take turns picking warriors.

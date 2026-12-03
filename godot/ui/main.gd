@@ -42,6 +42,11 @@ var title_pick := ""
 ## Daily challenge records (Daily), saved at daily_path.
 var daily := {"days": {}}
 var daily_path := "user://daily.json"
+## Your roster across runs (Unlocks): who you can draft, and progress
+## towards recruiting the rest. Saved at profile_path; tests point it
+## elsewhere.
+var profile := {}
+var profile_path := "user://profile.json"
 ## The armory's culture and selected item.
 var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id}
@@ -104,6 +109,7 @@ func _ready() -> void:
 	if draft != null:
 		draft_seen = int(draft["turn"])
 	daily = Daily.load_from(daily_path)
+	profile = _load_profile()
 	# Saves from before the clock: theirs starts now.
 	if run != null and run["status"] == "shopping" and run.get("deadline") == null:
 		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
@@ -381,7 +387,7 @@ func _on_time_up() -> void:
 ## Your draft pick when time runs out: the warrior you were looking at, if
 ## still free, else the first one free.
 func _auto_pick_id() -> String:
-	var free := Lobby.available(draft)
+	var free := Lobby.pickable(draft)
 	return title_pick if free.has(title_pick) else free[0]
 
 
@@ -422,6 +428,8 @@ func catch_up() -> Array:
 		if f["opponent"].has("champion"):
 			them = "%s, %s" % [f["opponent"]["champion"]["name"], "the final champion" if f["opponent"]["champion"]["kind"] == "final" else "a champion"]
 		lines.append("Round %d: %s %s." % [f["round"], {"win": "beat", "loss": "lost to"}.get(f["outcome"], "drew with"), them])
+		if f["recruit"].get("recruited", false):
+			lines.append("The %s joined your roster." % GameData.warrior(f["recruit"]["id"])["name"])
 		if run["status"] == "shopping":
 			run["deadline"] = at + RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"]))
 			save_run()
@@ -511,6 +519,19 @@ func save_draft() -> void:
 		f.store_string(JSON.stringify(draft))
 
 
+func _load_profile() -> Dictionary:
+	var data = null
+	if FileAccess.file_exists(profile_path):
+		data = JSON.parse_string(FileAccess.get_file_as_string(profile_path))
+	return Unlocks.migrate_profile(_whole_numbers_to_int(data))
+
+
+func save_profile() -> void:
+	var f := FileAccess.open(profile_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(profile))
+
+
 ## A run holds only whole numbers; JSON parsing gives floats back.
 static func _whole_numbers_to_int(v):
 	if v is float and v == floorf(v):
@@ -573,7 +594,8 @@ func request_daily() -> void:
 
 func start_daily() -> void:
 	var date := Daily.today()
-	start_draft(Daily.seed_for(date))
+	# The same draft for everyone: any warrior, recruited or not.
+	start_draft(Daily.seed_for(date), true)
 	draft["daily"] = date
 	save_draft()
 	daily["days"][date] = {"status": "drafting"}
@@ -601,11 +623,13 @@ func _drop_daily() -> void:
 	save_daily()
 
 
-func start_draft(seed_value = null) -> void:
+## every_warrior: let you pick any warrior (the daily challenge), not only
+## your roster.
+func start_draft(seed_value = null, every_warrior := false) -> void:
 	_drop_daily()
 	run = null
 	save_run()
-	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value)
+	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, null if every_warrior else profile["unlocked"])
 	draft_seen = 0
 	_set_draft_deadline()
 	save_draft()
@@ -878,7 +902,17 @@ func _resolve_round() -> Dictionary:
 	if r.get("daily") != null:
 		daily["days"][r["daily"]] = Daily.record_of(r)
 		save_daily()
-	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false}
+	# A win over a warrior you haven't recruited counts towards recruiting it.
+	var recruit := {}
+	var them_id: String = opponent["warriorId"]
+	if not Unlocks.is_unlocked(profile, them_id):
+		var got = Unlocks.record_fight(profile, them_id, outcome, r["seed"])
+		if outcome == "win":
+			save_profile()
+		var prog := Unlocks.recruit_progress(profile, them_id)
+		recruit = {"id": them_id, "recruited": got != null, "wins": prog["wins"], "need": prog["need"]}
+	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
+		"recruit": recruit}
 
 
 func after_fight() -> void:

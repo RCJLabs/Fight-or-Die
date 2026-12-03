@@ -484,6 +484,19 @@ static func chip(parent: Node, text: String, fg: Color, bg := Color.TRANSPARENT,
 	return p
 
 
+## What it takes to recruit a warrior you haven't (Unlocks), with your
+## progress. extra: a line for the context (the draft, the title screen).
+static func recruit_note(parent: Node, profile: Dictionary, id: String, extra := "") -> void:
+	var p := Unlocks.recruit_progress(profile, id)
+	var box := card(parent, "Inset", 4)
+	var head := hbox(box, 8)
+	chip(head, "NOT RECRUITED", c("gold"))
+	label(head, "%d of %d wins" % [p["wins"], p["need"]], "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var times := "twice" if int(p["need"]) == 2 else ("once" if int(p["need"]) == 1 else "%d times" % int(p["need"]))
+	label(box, ("Beat the %s %s, as a rival or a champion, to add them to your roster. %s" % [
+		GameData.warrior(id)["name"], times, extra]).strip_edges(), "Small")
+
+
 ## An item's stats as short lines: one per " | " group of describeItem.
 static func stat_lines(item: Dictionary, q := 1) -> String:
 	return Describe.describe_item(item, q).replace(" | ", "

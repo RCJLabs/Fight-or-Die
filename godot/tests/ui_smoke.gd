@@ -10,6 +10,7 @@ extends RefCounted
 
 const SAVE := "user://ui_smoke_test.json"
 const DRAFT := "user://ui_smoke_draft.json"
+const PROFILE := "user://ui_smoke_profile.json"
 const LOGGER_SOURCE := """extends Logger
 var errors: Array = []
 func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtraces: Array) -> void:
@@ -30,7 +31,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT]:
+	for f in [SAVE, DRAFT, PROFILE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -53,12 +54,13 @@ static func _expect(cond: bool, what: String) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT]:
+	for f in [SAVE, DRAFT, PROFILE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
 	main.save_path = SAVE
 	main.draft_path = DRAFT
+	main.profile_path = PROFILE
 	tree.root.add_child(main)
 	var err := ""
 	err = _expect(main.screen_name == "title" and main.screen.get_child_count() > 0, "title screen did not build")
@@ -73,7 +75,20 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		return _done(main, err)
 	main.draft_seen = int(main.draft["turn"])
 	main.refresh()
-	main.draft_pick(Lobby.available(main.draft)[0])
+	# A fresh roster: warriors you haven't recruited are on offer, but not to you.
+	var locked: Array = main.draft.get("locked", [])
+	var free_locked: Array = Lobby.available(main.draft).filter(func(w): return locked.has(w))
+	err = _expect(main.profile["unlocked"].size() == GameData.unlock_rules()["starting"].size() and not free_locked.is_empty(),
+		"a fresh profile's draft has no warrior left to recruit")
+	if err != "":
+		return _done(main, err)
+	main.title_pick = free_locked[0]
+	main.refresh()
+	main.draft_pick(free_locked[0])
+	err = _expect(Lobby.on_the_clock(main.draft) == Lobby.PLAYER, "drafted a warrior you haven't recruited")
+	if err != "":
+		return _done(main, err)
+	main.draft_pick(Lobby.pickable(main.draft)[0])
 	err = _expect(Lobby.is_done(main.draft) and FileAccess.file_exists(DRAFT), "draft did not finish and save")
 	if err != "":
 		return _done(main, err)
@@ -150,6 +165,22 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	err = GoldenCompare.compare(main.run, loaded, "saved run")
 	if err != "":
 		return _done(main, err)
+	# So does the roster, with any wins towards recruits.
+	main.save_profile()
+	err = GoldenCompare.compare(main.profile, main._load_profile(), "saved profile")
+	if err != "":
+		return _done(main, err)
+	# Recruiting: two wins over a warrior you haven't got.
+	var target: String = Unlocks.locked_ids(main.profile)[0]
+	main.profile["wins"][target] = int(GameData.unlock_rules()["winsToRecruit"]) - 1
+	err = _expect(Unlocks.record_fight(main.profile, target, "win", main.run["seed"]) == target, "a win did not recruit")
+	if err != "":
+		return _done(main, err)
+	main.show_screen("end")
+	err = _expect(main.screen.get_child_count() > 0, "end screen with a recruit did not build")
+	if err != "":
+		return _done(main, err)
+	main.show_screen("title")
 	var status: String = main.run["status"]
 	var record := "%d-%d-%d" % [main.run["wins"], main.run["losses"], main.run["draws"]]
 	main.clear_run()

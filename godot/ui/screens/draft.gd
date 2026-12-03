@@ -2,7 +2,8 @@ extends Screen
 ## Warrior draft: you and five rivals pick in a seeded random order, and
 ## each warrior goes to one seat (Lobby). The rivals' picks ahead of you are
 ## revealed one by one, then you pick, then the rest reveal and the run can
-## start. Keys: ← → browse, Enter picks or starts.
+## start. Warriors you haven't recruited (Unlocks) are on offer to the
+## rivals but not to you. Keys: ← → browse, Enter picks or starts.
 
 var _ids: Array[String] = []
 
@@ -25,7 +26,7 @@ func build() -> void:
 		seat_of[d["picks"][order[i]]] = order[i]
 	# On your turn, keep the highlight on someone you can still take.
 	if my_turn and seat_of.has(main.title_pick):
-		main.title_pick = Lobby.available(d)[0]
+		main.title_pick = Lobby.pickable(d)[0]
 	if not _ids.has(main.title_pick):
 		main.title_pick = _ids[0]
 
@@ -37,7 +38,10 @@ func build() -> void:
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not compact:
 		Ui.spacer(head)
-		Ui.label(head, "Each warrior goes to one seat.", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var hint := "Each warrior goes to one seat."
+		if d.has("locked"):
+			hint += " Beat a warrior you haven't recruited to recruit it."
+		Ui.label(head, hint, "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	# The six seats in pick order.
 	var seats := Ui.hbox(page, 6)
@@ -54,6 +58,7 @@ func build() -> void:
 	grid.add_theme_constant_override("h_separation", 6 if compact else 8)
 	grid.add_theme_constant_override("v_separation", 6 if compact else 8)
 	Ui.scroll(left, 0).add_child(grid)
+	pulse_targets["tip:seats"] = seats
 	for id in _ids:
 		_tile(grid, id, seat_of.get(id, ""), compact)
 
@@ -68,8 +73,12 @@ func build() -> void:
 	elif my_turn:
 		var id := main.title_pick
 		var free: bool = not seat_of.has(id)
-		btn = Ui.button(right, ("Pick the %s  →" % GameData.warrior(id)["name"]) if free else "Taken", func(): main.draft_pick(id), "PrimaryButton")
-		btn.disabled = not free
+		var locked: bool = _locked(d, id)
+		var text := ("Pick the %s  →" % GameData.warrior(id)["name"]) if free else "Taken"
+		if free and locked:
+			text = "Not recruited yet"
+		btn = Ui.button(right, text, func(): main.draft_pick(id), "PrimaryButton")
+		btn.disabled = not free or locked
 	else:
 		btn = Ui.button(right, "Rivals are picking…", func(): pass, "PrimaryButton")
 		btn.disabled = true
@@ -77,6 +86,7 @@ func build() -> void:
 	btn.tooltip_text = "Enter"
 	if done or my_turn:
 		clock_on(btn)
+	pulse_targets["tip:pick"] = btn
 
 	if revealing:
 		get_tree().create_timer(RunClock.DRAFT_REVEAL_SEC).timeout.connect(_reveal_next)
@@ -117,11 +127,17 @@ func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) ->
 		Ui.label(line, "Picking…" if now else "—", "SmallMuted", false)
 
 
+## A warrior on offer that you haven't recruited (and nobody has taken).
+func _locked(d: Dictionary, id: String) -> bool:
+	return d.get("locked", []).has(id)
+
+
 func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> void:
 	var tile := ClickCard.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.selected = id == main.title_pick
-	tile.dimmed = taken_by != "" and taken_by != Lobby.PLAYER
+	var locked := taken_by == "" and _locked(main.draft, id)
+	tile.dimmed = (taken_by != "" and taken_by != Lobby.PLAYER) or locked
 	grid.add_child(tile)
 	var v := Ui.vbox(tile, 4)
 	var c := CenterContainer.new()
@@ -137,6 +153,8 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 	var tag := "Yours" if taken_by == Lobby.PLAYER else (("Taken · " + _seat_name(taken_by)) if taken_by != "" else "Available")
 	if compact and taken_by != "" and taken_by != Lobby.PLAYER:
 		tag = "R" + taken_by.substr(1)
+	if locked:
+		tag = "Locked" if compact else "Not recruited"
 	var t := Ui.label(v, tag, "Tag", false)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if taken_by == Lobby.PLAYER:
@@ -157,6 +175,8 @@ func _detail(body: VBoxContainer, id: String) -> void:
 	Ui.label(names, w["blurb"], "Small")
 	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
 	Ui.label(body, w["passive"]["desc"], "SmallMuted")
+	if _locked(main.draft, id):
+		Ui.recruit_note(body, main.profile, id, "Rivals can still draft them.")
 	Ui.label(body, "Starting kit", "H3")
 	for slot in w["startingKit"]:
 		var row := Ui.hbox(body, 8)
@@ -182,7 +202,7 @@ func on_key(k: Key) -> bool:
 				return false
 			if Lobby.is_done(d):
 				main.start_drafted_run()
-			elif Lobby.available(d).has(main.title_pick):
+			elif Lobby.pickable(d).has(main.title_pick):
 				main.draft_pick(main.title_pick)
 		_:
 			return false
