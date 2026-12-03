@@ -60,7 +60,7 @@ export const ROMAN_ITEMS = [
   },
   {
     id: 'lorica-segmentata', name: 'Lorica segmentata', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
-    material: 'plate', coverage: 0.8, weight: 9,
+    material: 'plate', coverage: 0.75, weight: 9,
     note: 'Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal.',
   },
   {
@@ -70,8 +70,8 @@ export const ROMAN_ITEMS = [
   },
   {
     id: 'manica', name: 'Manica', culture: C, kind: 'armor', slot: 'arms', tier: 2, cost: 3,
-    material: 'plate', coverage: 0.7, weight: 1.5,
-    note: 'Segmented arm guard for the sword arm. Shown on the Adamclisi monument from the Dacian Wars.',
+    material: 'plate', coverage: 0.45, weight: 1.5,
+    note: 'Segmented arm guard for the sword arm only, hence the low coverage. Shown on the Adamclisi monument from the Dacian Wars.',
   },
   {
     id: 'ocrea', name: 'Ocrea', culture: C, kind: 'armor', slot: 'legs', tier: 2, cost: 2,
@@ -82,7 +82,7 @@ export const ROMAN_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'palus-drill', name: 'Drill at the post', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { accuracy: 0.03, block: 0.03 }, effect: '+3% accuracy, +3% shield block.',
+    mods: { block: 0.05 }, effect: '+5% shield block.',
     note: 'Vegetius describes recruits practicing against a wooden post with weighted wooden swords and wicker shields.',
   },
   {
@@ -92,7 +92,7 @@ export const ROMAN_ITEMS = [
   },
   {
     id: 'veteran', name: 'Veteran of the legion', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { defense: 0.03, staminaMax: 10 }, effect: '+3% defense, +10 max stamina.',
+    mods: { staminaMax: 10 }, effect: '+10 max stamina.',
     note: 'Enlistment ran around 20–25 years. A veteran had seen everything.',
   },
 ];

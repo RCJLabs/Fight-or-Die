@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: phase 2 prototype.** Six warriors, synergies, interest, a placeholder fight HUD, and bot opponents. Still no art, sound, PWA shell or real opponents.
+**Status: phase 2 prototype, AI reworked.** Six warriors, synergies, interest, a placeholder fight HUD, and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Still no art, sound, PWA shell or real opponents.
 
 ## Run it
 
@@ -15,6 +15,10 @@ npm run sim -- fight --a viking --b aztec          # one fight, iconic kits, ful
 npm run sim -- matchup --a roman --b spartan       # 1000 fights, iconic kits
 npm run sim -- matchup --a roman --b spartan --round 6   # bot-drafted builds from round 6
 npm run sim -- drafts --rounds 3,6,9 -n 4000       # balance report from random bot drafts
+node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
+node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
+node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
+node tools/ai-lab.js oracle                         # counterfactual check of single decisions
 ```
 
 The game is plain ES modules, so GitHub Pages can serve it straight from the repo root.
@@ -23,12 +27,12 @@ The game is plain ES modules, so GitHub Pages can serve it straight from the rep
 
 | Warrior | Passive | Starting kit | Signature synergy |
 |---|---|---|---|
-| Samurai | +5% ranged accuracy, +10 stamina | katana, tantō, dō-maru | Bow, spear and sword |
+| Samurai | +5% ranged accuracy, +3% defense, +10 stamina | katana, tantō, dō-maru | Bow, spear and sword |
 | Knight | carried weight costs 15% less stamina | arming sword, bollock dagger, mail hauberk | White harness (plate on all four locations) |
 | Viking | Seafarer: +10 stamina, better footwork | spear, bearded axe, round shield | Shield and spear |
-| Legionary | +2% accuracy | gladius, pugio, scutum | Legionary kit |
+| Legionary | carried weight costs 10% less stamina | gladius, pugio, scutum | Legionary kit |
 | Spartan | Agoge: +10 stamina | dory, xiphos, aspis | Hoplite panoply |
-| Jaguar Warrior | +8% grappling | macuahuitl, chimalli, ichcahuipilli | Jaguar regalia |
+| Jaguar Warrior | +8% grappling, +4% defense | macuahuitl, chimalli, ichcahuipilli | Jaguar regalia |
 
 Each warrior has 13–19 items across three tiers. Every item has a historical `note`, and the notes flag the liberties taken.
 
@@ -46,7 +50,7 @@ src/engine/             pure logic, no DOM. Runs identically in Node and the bro
   fighter.js            build JSON → derived stats (items, passive, perks, synergies)
   formulas.js           combat math shared by resolver and AI
   ai.js                 per-tick decisions (pure: no state mutation)
-  combat.js             simulateFight(buildA, buildB, seed)
+  combat.js             simulateFight, plus createFight / stepFight / cloneFight for tick-level tools
   run.js                auto-battler run: shop, gold, interest, upgrades, rounds, lives
   bot.js                bot drafters (opponents now, seed pool for async PvP later)
   matchup.js            N-fight aggregate: iconic kits or equal-budget drafts
@@ -54,6 +58,7 @@ src/engine/             pure logic, no DOM. Runs identically in Node and the bro
   describe.js           item stat strings
 src/ui/                 app.js renders, engine decides; style.css
 tools/sim.js            balance / debug CLI
+tools/ai-lab.js         AI diagnostics: tempo matrix, head-to-head duels, decision oracle
 tools/serve.js          zero-dependency static server
 test/                   node --test
 ```
@@ -61,7 +66,7 @@ test/                   node --test
 ## How a fight works
 
 - **Range bands:** long range → polearm range → sword range → the clinch. Fights start at long range. Each weapon has an effectiveness (0–100%) per band.
-- **Simultaneous ticks:** both fighters choose an action (attack, reload, advance, retreat, guard, recover) from the same state, without seeing the other's choice. Attacks resolve at the current range, faster weapon first, then movement. When both move in opposite directions, it becomes a footwork contest decided by mobility. Carried weight and leg wounds reduce mobility.
+- **Simultaneous ticks:** both fighters choose an action (attack, reload, advance, retreat, guard, recover) and a weapon to hold, from the same state, without seeing the other's choice. Attacks resolve at the current range, faster weapon first, then movement. When both move in opposite directions, it becomes a footwork contest decided by mobility. Carried weight and leg wounds reduce mobility.
 - **Damage vs. armor:** every attack is a cut, thrust or blunt blow, and each armor material stops a different share of each. Thrusts can find gaps in armor coverage. Some weapons pierce part of the armor's reduction.
 - **Wounds:** damage accumulates per location (head/torso/arms/legs) into wound levels 0–3.
   - Level 3 on the head or torso kills.
@@ -73,6 +78,8 @@ test/                   node --test
   - Attacking straight out of a guard is a **riposte**: +12% accuracy, ×1.15 power.
   - Attacking leaves you slightly more open.
   - Shields block fully against missiles and partially in melee. They're **useless in the clinch**.
+  - A shield needs a one-handed weapon in hand. **Two-handed blows beat shields:** only 40% of the block counts against them, the way great axes and polearms broke shield walls.
+  - Guarding with a two-handed weapon adds a +10% **parry**, which is what fighters without a shield relied on.
 - **Weapon specials:**
   - The **pilum** fouls a shield it hits, disabling it for the rest of the fight.
   - **Obsidian** edges (macuahuitl) chip on metal armor and lose power, down to a floor of 50%. They don't chip on cloth.
@@ -99,6 +106,35 @@ From `RULES` in `src/engine/run.js`:
 
 The result is recorded when the fight starts, so closing the tab mid-playback doesn't undo a loss. The header keeps the pre-fight numbers until the result is revealed.
 
+## AI
+
+Both fighters run the same AI (`src/engine/ai.js`); tactics are the player's only input. Each tick it does two things.
+
+1. **Footwork.** It scores each range by expected damage dealt minus damage taken, with a small bias for the range preference. It moves only when the better range, held for about 2 ticks, outweighs the attacks it gives up walking there. That gain is scaled by the chance the move works: the opponent may contest it, a clinch may be hard to escape, a leg may be crippled.
+2. **Attack, guard, recover or reload,** whichever is worth most this tick, measured in damage:
+   - damage dealt with each usable weapon, given the opponent's likely action
+   - minus damage taken, weighted by the tempo's risk, with or without the shield depending on the weapon in hand
+   - plus the riposte a guard sets up
+   - minus stamina spent below the tempo's reserve
+
+It predicts the opponent from which way they want to move and from their **habits**: how often they've attacked when they could. Against someone who always swings, guarding pays. Against someone who waits, it doesn't.
+
+**Tempo** sets how much damage taken counts (risk), how much stamina to keep in hand (reserve), and how cautious the footwork is. Measured at round 6, identical builds, both seatings:
+
+- All three tempos score 48.6–50.8% against the mixed field at rounds 3, 6 and 9.
+- **Patient** beats relentless 57% with heavy builds (25 kg+) and about 58% as Knight or Legionary.
+- **Relentless** beats patient 52% against heavy opponents.
+- Patient guards about 27% of ticks, relentless about 16%. The fight HUD shows each fighter's action.
+
+**How it was measured.**
+
+| Comparison | Current AI scores |
+|---|---|
+| vs the phase-2 AI (same builds and tactics, 6,000 games) | 66.5% |
+| vs the movement fix alone | 56.3% |
+
+The phase-2 AI spent about 60% of ticks walking back and forth. The oracle (`tools/ai-lab.js oracle`) found that moving when it could have attacked was its main mistake. It forces each candidate action for one tick at a sampled state, then plays the fight out 40 times. Its regret numbers run high, since picking the best of five noisy estimates inflates them; the duels are the reliable measure.
+
 ## Lab
 
 The Lab runs N fights between two warriors in one of two modes:
@@ -119,34 +155,60 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 49.4% | 48.9% | 50.6% |
-| Knight | 52.0% | 52.8% | 55.1% |
-| Viking | 54.7% | 49.7% | 45.2% |
-| Legionary | 46.5% | 52.3% | 52.9% |
-| Spartan | 47.4% | 47.6% | 48.1% |
-| Jaguar Warrior | 50.1% | 48.9% | 48.5% |
-| Avg fight length | 15.1 ticks | 14.4 ticks | 14.2 ticks |
+| Samurai | 53.9% | 46.8% | 44.8% |
+| Knight | 43.4% | 50.5% | 57.0% |
+| Viking | 54.7% | 48.4% | 43.8% |
+| Legionary | 47.7% | 55.5% | 58.6% |
+| Spartan | 51.3% | 50.4% | 50.5% |
+| Jaguar Warrior | 49.3% | 48.7% | 45.8% |
+| Avg fight length | 9.9 ticks | 9.8 ticks | 9.5 ticks |
 
 Each warrior's score is based on about 1,100 fights, so ±3 points is noise. Individual cells of the 6×6 matrix are based on about 110 fights each and swing ±10 between seeds. Don't tune off a single cell.
 
-All mirror matches sit at 49–51%. A side-bias bug (the AI mutated state before the opponent decided) once made one mirror 65/35.
+All mirror matches sit at 48–52% (2,000 fights each), so there's no side bias.
+
+**This is wider than the phase-2 snapshot (45–55.5%).** The smarter AI uses shields and armor properly, and it moved the meta a lot. Before the rebalance below, the Legionary was at 74% and the Samurai at 26% by round 9. The rebalance:
+
+- two-handed blows bypass 60% of shield block, and two-handed guards parry
+- synergies no longer add shield block
+- smaller nerfs to Shield work, the drill, the manica, lorica segmentata and the veteran perk
+- new defense on the Samurai and Jaguar Warrior passives
+- the Legionary passive changed from accuracy to carrying weight
+- better naginata and nodachi
 
 ### Iconic kits are lopsided by design
 
-Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Samurai 27g, Viking 26g. With those kits the knight beats everyone 75–98%. Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
+Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Samurai 27g, Viking 26g. With those kits the knight beats everyone 77–87%. Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
 
 ## Known gaps
 
 - **Balance numbers reflect bot drafting**, which is naive (greedy heuristics + random). Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
-- **The knight drifts up late** (55% at round 9). Tier-3 plate and the White harness synergy are the likely cause, but it's not confirmed.
-- **The Viking falls off late** (55% → 45% from round 3 to 9). The pool has fewer strong tier-3 items.
-- **Early grapple perks are outliers.** At round 3, Palē is +13.5, Armored wrestling +10.6 and Glíma +6.2. They were already cut once.
-- **Patient tempo underperforms** (46% vs. 54% for relentless). The riposte, guard regen and caution changes narrowed the gap but didn't close it. The AI's guard decisions are the likely cause, not the tactic's numbers.
-- **Arms targeting is consistently best** (~55%). Crippling the weapon arm compounds over the fight.
-- **Skirmisher is a trap** (43% when active). Light builds with missiles lose once the fight closes.
+- **The late game favors warriors who can fill every slot.** At round 9, bots fill these slots out of 9, and their scores follow:
+
+  | Warrior | Slots | Round 9 |
+  |---|---|---|
+  | Legionary | 9.0 | 58.6% |
+  | Knight | 8.8 | 57.0% |
+  | Spartan | 8.0 | 50.5% |
+  | Samurai | 8.0 | 44.8% |
+  | Jaguar Warrior | 7.0 | 45.8% |
+  | Viking | 7.0 | 43.8% |
+
+  The Viking and Jaguar pools have no arm or leg armor; the Spartan has no arm armor; the Samurai has no shield. Arms take a quarter of all hits, and arm wounds compound. Removing the Legionary's only arm item cost it 11 points. The fix is pool content (more items for the thin pools), not stat tweaks.
+- **The Knight scales steeply:** 43% at round 3, 57% at round 9. It's the only shield warrior with no shield in its starting kit, and its plate arrives at tier 3.
+- **Item outliers past ±6:**
+  - Vambraces +11.8 (round 3)
+  - Plate cuirass +7.9 (round 6)
+  - Dane axe −6 to −7 at every round
+  - Longsword −8.1 and estoc −7.9
+  - Mail byrnie −6.9
+- **Targeting legs is a trap** (43–45%), and arms is best (55–56%). Tempo and range preference are balanced; target isn't yet.
+- **Fights are shorter** (about 10 ticks, down from 14), because fighters attack instead of dancing.
+- **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.
 - **Historical liberties**, flagged in each item's `note`:
   - knight crossbow (not knightly)
   - heater shield alongside plate (anachronistic)
   - every warrior spans several centuries of gear
+  - the two-handed-vs-shield rule is a simplification
   - Aztec gear is the least certain, since the sources are mostly post-conquest Spanish accounts and codices. Worth a review by someone who knows the material.
 - No PWA shell, art, sound, async opponents or backend yet.

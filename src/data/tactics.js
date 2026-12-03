@@ -16,9 +16,17 @@ export const TACTIC_OPTIONS = {
     { id: 'legs', name: 'Legs', desc: 'Wounded legs lose footwork contests and can’t escape a clinch.' },
   ],
   tempo: [
-    { id: 'patient', name: 'Patient', desc: 'Guard until stamina is high or the opponent tires.' },
-    { id: 'balanced', name: 'Balanced', desc: 'Attack while stamina is comfortable.' },
-    { id: 'relentless', name: 'Relentless', desc: 'Attack whenever stamina allows.' },
+    {
+      id: 'patient',
+      name: 'Patient',
+      desc: 'Guard when they’re about to swing, then riposte. Keeps a deep stamina reserve. Best in heavy armor behind a shield.',
+    },
+    { id: 'balanced', name: 'Balanced', desc: 'Trade blows when the exchange favors you, guard when it doesn’t.' },
+    {
+      id: 'relentless',
+      name: 'Relentless',
+      desc: 'Keep swinging and spend stamina freely. Pays off against heavily armored opponents.',
+    },
   ],
 };
 

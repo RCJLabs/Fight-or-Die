@@ -42,7 +42,7 @@ export const SAMURAI_ITEMS = [
   {
     id: 'naginata', name: 'Naginata', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 5,
     hands: 2, weight: 3, bands: { reach: 1, close: 0.7 },
-    attacks: [{ type: 'cut', power: 27 }, { type: 'thrust', power: 16 }], accuracy: 0.68, speed: 6, stamina: 9,
+    attacks: [{ type: 'cut', power: 30 }, { type: 'thrust', power: 16 }], accuracy: 0.72, speed: 6, stamina: 9,
     note: 'Curved blade on a long shaft. Sweeping cuts that keep working as the range closes.',
   },
 
@@ -62,7 +62,7 @@ export const SAMURAI_ITEMS = [
   {
     id: 'nodachi', name: 'Nodachi', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 2, weight: 2.5, bands: { reach: 0.8, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'cut', power: 31 }, { type: 'thrust', power: 18 }], accuracy: 0.66, speed: 5, stamina: 11,
+    attacks: [{ type: 'cut', power: 34 }, { type: 'thrust', power: 18 }], accuracy: 0.7, speed: 5, stamina: 11,
     note: 'Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated.',
   },
 

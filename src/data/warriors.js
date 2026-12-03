@@ -11,7 +11,11 @@ export const WARRIORS = {
     culture: 'samurai',
     era: 'Japan, c. 1180–1600',
     blurb: 'An archer first and a swordsman second. Light, layered armor and a strong game at every range.',
-    passive: { name: 'Way of horse and bow', desc: '+5% ranged accuracy, +10 max stamina.', mods: { rangedAccuracy: 0.05, staminaMax: 10 } },
+    passive: {
+      name: 'Way of horse and bow',
+      desc: '+5% ranged accuracy, +3% defense, +10 max stamina.',
+      mods: { rangedAccuracy: 0.05, defense: 0.03, staminaMax: 10 },
+    },
     startingKit: { main: 'katana', dagger: 'tanto', torso: 'do-maru' },
     iconicKit: {
       ranged: 'yumi', long: 'yari', main: 'katana', dagger: 'tanto',
@@ -56,7 +60,7 @@ export const WARRIORS = {
     culture: 'roman',
     era: 'Rome, c. 100 BC–AD 200',
     blurb: 'A pilum volley, then shield and short sword up close. A drilled professional built for formation fighting.',
-    passive: { name: 'Professional soldier', desc: '+2% accuracy.', mods: { accuracy: 0.02 } },
+    passive: { name: 'Professional soldier', desc: 'Carried weight costs 10% less stamina.', mods: { weightPenalty: -0.1 } },
     startingKit: { main: 'gladius', dagger: 'pugio', shield: 'scutum' },
     iconicKit: {
       ranged: 'pilum', main: 'gladius', dagger: 'pugio', shield: 'scutum',
@@ -86,7 +90,11 @@ export const WARRIORS = {
     culture: 'aztec',
     era: 'Mexica Empire, c. 1428–1521',
     blurb: 'Light, fast and deadly against cloth. Obsidian chips on metal, so against armor bring a club or go for the clinch.',
-    passive: { name: 'Taker of captives', desc: '+8% accuracy in the clinch.', mods: { grapple: 0.08 } },
+    passive: {
+      name: 'Taker of captives',
+      desc: '+8% accuracy in the clinch, +4% defense.',
+      mods: { grapple: 0.08, defense: 0.04 },
+    },
     startingKit: { main: 'macuahuitl', shield: 'chimalli', torso: 'ichcahuipilli' },
     iconicKit: {
       ranged: 'atlatl', long: 'tepoztopilli', main: 'macuahuitl', dagger: 'tecpatl',

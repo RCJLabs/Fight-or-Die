@@ -35,8 +35,8 @@ export const SYNERGIES = [
     name: 'Sword and board',
     warriors: null,
     req: 'One-handed main weapon and a shield.',
-    effect: '+5% shield block, +2% defense.',
-    mods: { block: 0.05, defense: 0.02 },
+    effect: '+2% defense.',
+    mods: { defense: 0.02 },
     progress: (ctx) => ({ have: n(item(ctx, 'main')?.hands === 1, item(ctx, 'shield')), need: 2 }),
     possible: (pool) =>
       poolHas(pool, (it) => it.slot === 'main' && it.hands === 1) && poolHas(pool, (it) => it.kind === 'shield'),
@@ -68,8 +68,8 @@ export const SYNERGIES = [
     name: 'Bow, spear and sword',
     warriors: ['samurai'],
     req: 'Ranged weapon, polearm and main weapon all equipped.',
-    effect: '+4% accuracy with everything.',
-    mods: { accuracy: 0.04 },
+    effect: '+4% accuracy, +3% defense.',
+    mods: { accuracy: 0.04, defense: 0.03 },
     progress: (ctx) => ({ have: n(item(ctx, 'ranged'), item(ctx, 'long'), item(ctx, 'main')), need: 3 }),
   },
   {
@@ -86,8 +86,8 @@ export const SYNERGIES = [
     name: 'Shield and spear',
     warriors: ['viking'],
     req: 'Spear and round shield.',
-    effect: '+5% shield block, +3% accuracy, +3% defense.',
-    mods: { block: 0.05, accuracy: 0.03, defense: 0.03 },
+    effect: '+3% accuracy, +3% defense.',
+    mods: { accuracy: 0.03, defense: 0.03 },
     progress: (ctx) => ({ have: n(isOneOf(ctx, 'long', ['viking-spear']), isOneOf(ctx, 'shield', ['round-shield'])), need: 2 }),
   },
   {
@@ -95,8 +95,8 @@ export const SYNERGIES = [
     name: 'Legionary kit',
     warriors: ['roman'],
     req: 'Pilum, gladius or spatha, and scutum.',
-    effect: '+3% accuracy, +3% shield block.',
-    mods: { accuracy: 0.03, block: 0.03 },
+    effect: '+3% accuracy.',
+    mods: { accuracy: 0.03 },
     progress: (ctx) => ({
       have: n(isOneOf(ctx, 'ranged', ['pilum']), isOneOf(ctx, 'main', ['gladius', 'spatha']), isOneOf(ctx, 'shield', ['scutum'])),
       need: 3,
@@ -107,8 +107,8 @@ export const SYNERGIES = [
     name: 'Hoplite panoply',
     warriors: ['spartan'],
     req: 'Dory, aspis, a cuirass and a Corinthian helmet.',
-    effect: '+3% defense, +2% shield block.',
-    mods: { defense: 0.03, block: 0.02 },
+    effect: '+3% defense.',
+    mods: { defense: 0.03 },
     progress: (ctx) => ({
       have: n(
         isOneOf(ctx, 'long', ['dory']),

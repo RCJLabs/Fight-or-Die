@@ -7,7 +7,8 @@ import { MATERIALS } from '../src/data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { draftBot } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
-import { simulateFight } from '../src/engine/combat.js';
+import { cloneFight, createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
+import { decide } from '../src/engine/ai.js';
 import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
@@ -181,7 +182,7 @@ test('synergies activate from gear and apply their mods', () => {
   assert.ok(buildSynergies(withShield).find((s) => s.id === 'shield-and-spear').active);
   const f = deriveFighter(withShield);
   assert.ok(f.synergies.includes('shield-and-spear'));
-  assert.ok(f.shield.block > ITEMS['round-shield'].block, 'block bonus applied');
+  assert.ok(f.mods.accuracy > deriveFighter(plain).mods.accuracy, 'accuracy bonus applied');
 
   const full = build('knight', { head: 'bascinet', torso: 'plate-cuirass', arms: 'vambraces', legs: 'greaves' });
   const kf = deriveFighter(full);
@@ -250,4 +251,86 @@ test('fights emit one tick snapshot per tick for the HUD', () => {
   const ticks = r.events.filter((e) => e.type === 'tick');
   assert.equal(ticks.length, r.ticks);
   for (const tk of ticks) assert.ok(tk.band >= 0 && tk.band <= 3 && tk.a.blood >= 0 && tk.b.blood >= 0);
+});
+
+// ── AI and stepping ──────────────────────────────────────
+
+const drafted = (i, round = 6) => [
+  draftBot(WARRIOR_IDS[i % 6], round, `ai:${i}:A`).build,
+  draftBot(WARRIOR_IDS[(i * 5 + 1) % 6], round, `ai:${i}:B`).build,
+];
+
+test('stepping a fight tick by tick gives the same result as simulateFight', () => {
+  for (let i = 0; i < 20; i++) {
+    const [A, B] = drafted(i);
+    const fight = createFight(A, B, `step:${i}`);
+    while (!fight.over) stepFight(fight);
+    assert.deepEqual(fightResult(fight), simulateFight(A, B, `step:${i}`));
+  }
+});
+
+test('a cloned fight plays out without touching the original', () => {
+  const [A, B] = drafted(3);
+  const fight = createFight(A, B, 'clone');
+  for (let t = 0; t < 4 && !fight.over; t++) stepFight(fight);
+  const before = JSON.stringify([fight.a, fight.b, fight.band, fight.t]);
+  const copy = cloneFight(fight, 'rollout');
+  while (!copy.over) stepFight(copy, { a: { type: 'guard' } });
+  assert.equal(JSON.stringify([fight.a, fight.b, fight.band, fight.t]), before);
+  while (!fight.over) stepFight(fight);
+  assert.deepEqual(fightResult(fight).winner, simulateFight(A, B, 'clone').winner);
+});
+
+test('the AI decides without mutating either fighter', () => {
+  for (let i = 0; i < 10; i++) {
+    const [A, B] = drafted(i);
+    const fight = createFight(A, B, `pure:${i}`);
+    for (let t = 0; t < 3 && !fight.over; t++) stepFight(fight);
+    if (fight.over) continue;
+    const before = JSON.stringify([fight.a, fight.b]);
+    decide(fight.a, fight.b, fight.band, createRng('x'));
+    assert.equal(JSON.stringify([fight.a, fight.b]), before);
+  }
+});
+
+test('fighters build up habits the opponent can read', () => {
+  const [A, B] = drafted(1);
+  const fight = createFight(A, B, 'habits');
+  while (!fight.over) stepFight(fight);
+  for (const c of [fight.a, fight.b]) assert.ok(c.habits.attacks <= c.habits.chances);
+  assert.ok(fight.a.habits.chances + fight.b.habits.chances > 0);
+});
+
+test('two-handed blows beat a shield and parry when guarding', () => {
+  const c = createCombatant(deriveFighter(build('viking', { main: 'viking-sword', shield: 'round-shield' })), 'a');
+  const oneHand = ITEMS['arming-sword'];
+  const twoHand = ITEMS['dane-axe'];
+  const close = 2;
+  const vs = (w) => F.actionDefenseFor(c, w, close, 'guard', ITEMS['viking-sword']);
+  assert.ok(vs(twoHand) < vs(oneHand), 'a shield stops less of a two-handed blow');
+  // Holding the two-hander drops the shield, but it parries better than nothing.
+  assert.equal(F.shieldInPlay(c, close, twoHand), false);
+  const bare = createCombatant(deriveFighter(build('viking', { main: 'viking-sword' })), 'b');
+  assert.ok(
+    F.actionDefenseFor(bare, oneHand, close, 'guard', twoHand) > F.actionDefenseFor(bare, oneHand, close, 'guard', ITEMS['viking-sword']),
+    'two-handed parry applies',
+  );
+});
+
+test('a fighter with a shield guards with a one-handed weapon in hand', () => {
+  let guards = 0;
+  for (let i = 0; i < 40; i++) {
+    const A = build('knight', { long: 'poleaxe', main: 'arming-sword', shield: 'heater-shield', torso: 'mail-hauberk' });
+    const [, B] = drafted(i);
+    const fight = createFight(A, B, `guard:${i}`);
+    while (!fight.over) {
+      stepFight(fight);
+      // Once a pilum has fouled the shield, keeping the two-hander for its parry is right.
+      if (fight.a.action.type === 'guard' && !fight.a.shieldFouled) {
+        guards++;
+        assert.equal(fight.a.action.ready.hands, 1);
+      }
+    }
+  }
+  assert.ok(guards > 0, 'some guards happened');
 });

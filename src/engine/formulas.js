@@ -45,30 +45,52 @@ export function passiveDefense(def) {
   return d;
 }
 
-/** A shield only helps when the weapon in hand is one-handed. */
-export const shieldUsable = (c) => !!c.f.shield && !c.shieldFouled && (!c.ready || c.ready.hands === 1);
+/**
+ * Share of a shield's block that counts in melee: when guarding behind it, and
+ * passively otherwise. Against missiles the full block always counts (×1.5).
+ * Heavy two-handed blows mostly beat a shield: only 40% of its block counts,
+ * which is why great axes and polearms were the answer to shield walls.
+ */
+export const SHIELD = { guard: 1, passiveMelee: 0.35, vsTwoHanded: 0.4 };
+
+/**
+ * Extra guard from a two-handed melee weapon: two hands give the leverage to
+ * bind and parry, which is what fighters without a shield relied on.
+ */
+export const PARRY = { twoHanded: 0.1 };
+const parry = (ready) => (ready && ready.hands === 2 && !isRanged(ready) ? PARRY.twoHanded : 0);
+
+/** A shield only helps when the weapon in hand (`ready`) is one-handed. */
+export const shieldUsable = (c, ready = c.ready) => !!c.f.shield && !c.shieldFouled && (!ready || ready.hands === 1);
 
 /** Shields help at every range except the clinch, where a big shield is in the way. */
-export const shieldInPlay = (c, band) => shieldUsable(c) && band !== GRAPPLE;
+export const shieldInPlay = (c, band, ready = c.ready) => shieldUsable(c, ready) && band !== GRAPPLE;
 
-function shieldBlock(def, w, band) {
-  if (!shieldInPlay(def, band)) return 0;
-  return def.f.shield.block * (isRanged(w) ? 1.5 : 1);
+function shieldBlock(def, w, band, ready) {
+  if (!shieldInPlay(def, band, ready)) return 0;
+  if (isRanged(w)) return def.f.shield.block * 1.5;
+  return def.f.shield.block * (w.hands === 2 ? SHIELD.vsTwoHanded : 1);
 }
 
 /**
  * How much of the shield's block applies when not actively guarding.
  * Against missiles a raised shield works whatever you're doing.
  */
-const passiveShare = (w) => (isRanged(w) ? 1 : 0.35);
+const passiveShare = (w) => (isRanged(w) ? 1 : SHIELD.passiveMelee);
 
 /** Defense from what the defender is doing this tick. */
-export function actionDefense(def, w, band) {
-  const block = shieldBlock(def, w, band);
+export const actionDefense = (def, w, band) => actionDefenseFor(def, w, band, def.action?.type);
+
+/**
+ * Defense from a given action type and weapon in hand: the real ones, or
+ * hypothetical ones for the AI.
+ */
+export function actionDefenseFor(def, w, band, type, ready = def.ready) {
+  const block = shieldBlock(def, w, band, ready);
   const passive = block * passiveShare(w);
-  switch (def.action?.type) {
+  switch (type) {
     case 'guard':
-      return 0.18 + block;
+      return 0.18 + block * SHIELD.guard + parry(ready);
     case 'recover':
       return -0.08 + passive;
     case 'advance':
@@ -147,27 +169,39 @@ export function woundLevel(loc, totalDamage) {
 
 export const mobility = (c) => c.f.baseMobility - 0.15 * c.wounds.legs - (isExhausted(c) ? 0.15 : 0);
 
+/** Opposite moves: chance the one closing in wins the footwork contest. */
+export const pursuitChance = (adv, ret) => clamp(0.55 + (mobility(adv) - mobility(ret)), 0.15, 0.9);
+
+/** Backing out of the clinch against someone who's holding on. */
+export const escapeChance = (mover, holder) =>
+  clamp(0.45 + (mobility(mover) - mobility(holder)) * 0.5 + mover.f.mods.grapple - holder.f.mods.grapple, 0.15, 0.85);
+
+/** A disabled leg makes even an uncontested step unreliable. */
+export const stepChance = (c) => (c.wounds.legs >= 3 ? 0.35 : 1);
+
 /** Global scale on weapon stamina costs. At 1.0 almost nobody tired in a ~13-tick fight. */
 export const ATTACK_COST_MULT = 1.5;
 export const attackCost = (c, w) => w.stamina * ATTACK_COST_MULT * c.f.weightMult;
 export const moveCost = (c) => MOVE_COST * c.f.weightMult;
 
 /**
- * Expected damage per tick if `att` attacks `def` with `w` at `band`,
- * ignoring what the defender chooses to do. Used by the AI to pick ranges and weapons.
+ * Expected damage per tick if `att` attacks `def` with `w` at `band`.
+ * By default the defender is doing nothing in particular; the AI can ask
+ * "what if they guard" (`defAction`) or "what if this is a riposte".
  */
-export function expectedDamage(att, def, w, band) {
+export function expectedDamage(att, def, w, band, { defAction, defReady = def.ready, riposte = false } = {}) {
   if (!canUse(att, w, band)) return 0;
   const eff = weaponEff(w, band);
   const entries = locationEntries(att.f.tactics.target);
   const total = entries.reduce((s, [, wt]) => s + wt, 0);
-  const defense = passiveDefense(def) + shieldBlock(def, w, band) * passiveShare(w);
+  const defense =
+    passiveDefense(def) + actionDefenseFor(def, w, band, defAction, defReady) - (riposte ? RIPOSTE.accuracy : 0);
   let exp = 0;
   for (const [loc, wt] of entries) {
     const hit = clamp(accuracy(att, w, band, loc) - defense, 0.05, 0.95);
     exp += (wt / total) * hit * bestAttack(att, def, w, loc).exp;
   }
-  exp *= eff * powerMult(att) * edgeOf(att, w);
+  exp *= eff * powerMult(att) * edgeOf(att, w) * (riposte ? RIPOSTE.power : 1);
   if (isRanged(w)) {
     exp /= 1 + (w.reload ?? 0);
     exp *= 1 - (w.misfire ?? 0);

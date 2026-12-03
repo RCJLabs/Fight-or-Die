@@ -265,6 +265,7 @@ function stageView(result, aId, bId) {
   const hud = (side, wid) => `
     <div class="hud ${side}">
       <div class="hud-name">${esc(result.names[side])}</div>
+      <div class="hud-act" data-stance-label="${side}">&nbsp;</div>
       <div class="meter blood" title="Blood"><i data-bar="${side}-blood" style="width:100%"></i><span data-num="${side}-blood">100</span></div>
       <div class="meter stamina" title="Stamina"><i data-bar="${side}-stamina" style="width:100%"></i></div>
     </div>`;
@@ -415,6 +416,16 @@ const TOKEN_POS = [
   [44, 56],
 ];
 
+const STANCE_LABELS = {
+  attack: 'Attacking',
+  guard: 'Guarding',
+  recover: 'Catching breath',
+  advance: 'Closing in',
+  retreat: 'Backing off',
+  reload: 'Reloading',
+  stagger: 'Staggered',
+};
+
 function applyTick(snap, hits = []) {
   const max = state.fight.result.staminaMax;
   for (const side of ['a', 'b']) {
@@ -427,6 +438,9 @@ function applyTick(snap, hits = []) {
     const token = app.querySelector(`[data-token="${side}"]`);
     token.style.left = `${TOKEN_POS[snap.band][side === 'a' ? 0 : 1]}%`;
     token.classList.toggle('down', s.dead);
+    token.dataset.stance = s.dead ? '' : s.act;
+    const stance = app.querySelector(`[data-stance-label="${side}"]`);
+    if (stance) stance.textContent = s.dead ? 'Down' : (STANCE_LABELS[s.act] ?? '');
     if (hits.includes(side)) {
       token.classList.remove('hit');
       void token.offsetWidth; // restart the animation

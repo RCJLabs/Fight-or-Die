@@ -37,6 +37,8 @@ export function createCombatant(fighter, side) {
     shieldFouled: false,
     firstStrikeUsed: false,
     stunNext: false,
+    /** What the opponent's AI has seen: how often this fighter attacked when it could. */
+    habits: { chances: 0, attacks: 0 },
     dead: false,
     deathCause: null,
     wasExhausted: false,
@@ -61,86 +63,134 @@ const firstStrikeReady = (c, w, band) =>
  * @param {{maxTicks?: number, startBand?: number, names?: {a: string, b: string}}} [opts]
  */
 export function simulateFight(buildA, buildB, seed, opts = {}) {
-  const rng = createRng(seed);
-  const maxTicks = opts.maxTicks ?? DEFAULT_MAX_TICKS;
+  const fight = createFight(buildA, buildB, seed, opts);
+  while (!fight.over) stepFight(fight);
+  return fightResult(fight);
+}
+
+/** Fight state that can be advanced one tick at a time (and cloned for AI analysis). */
+export function createFight(buildA, buildB, seed, opts = {}) {
   const fa = deriveFighter(buildA);
   const fb = deriveFighter(buildB);
-  const a = createCombatant(fa, 'a');
-  const b = createCombatant(fb, 'b');
-  const names = opts.names ?? defaultNames(fa, fb);
-  const events = [];
-  const ticksAt = [0, 0, 0, 0];
-  let band = opts.startBand ?? 0;
-  let t = 0;
+  return {
+    seed: String(seed),
+    rng: createRng(seed),
+    maxTicks: opts.maxTicks ?? DEFAULT_MAX_TICKS,
+    builds: { a: buildA, b: buildB },
+    names: opts.names ?? defaultNames(fa, fb),
+    a: createCombatant(fa, 'a'),
+    b: createCombatant(fb, 'b'),
+    band: opts.startBand ?? 0,
+    t: 0,
+    ticksAt: [0, 0, 0, 0],
+    events: [],
+    over: false,
+  };
+}
 
-  while (t < maxTicks) {
-    t++;
+/**
+ * Copy of a fight that continues with its own rng, for rollouts. Items and
+ * derived fighters are immutable and shared; everything that changes is copied.
+ * Events start empty.
+ */
+export function cloneFight(fight, seed) {
+  const copy = ({ f, action, ready, decide: policy, tuning, ...rest }) => ({
+    ...structuredClone(rest),
+    f,
+    action,
+    ready,
+    decide: policy,
+    tuning,
+  });
+  return { ...fight, rng: createRng(seed), a: copy(fight.a), b: copy(fight.b), ticksAt: [...fight.ticksAt], events: [] };
+}
 
-    // 1. Choose actions simultaneously: both decide on the same state, then commit.
-    const choices = [
-      [a, b],
-      [b, a],
-    ].map(([me, opp]) => (me.stunNext ? { type: 'stagger', ready: me.ready } : decide(me, opp, band, rng)));
-    for (const [i, me] of [a, b].entries()) {
-      me.action = choices[i];
-      me.ready = choices[i].ready;
-      if (me.action.type === 'stagger') {
-        me.stunNext = false;
-        events.push({ t, type: 'stagger', who: me.side });
-      }
-      payCost(me);
+/**
+ * Advance one tick. `force` replaces the AI's choice for a side, e.g.
+ * `{ a: { type: 'guard' } }` (used by the decision oracle in tools/).
+ */
+export function stepFight(fight, force = {}) {
+  if (fight.over) return fight;
+  const { rng, a, b, events } = fight;
+  const t = ++fight.t;
+
+  // 1. Choose actions simultaneously: both decide on the same state, then commit.
+  const choices = [
+    [a, b],
+    [b, a],
+  ].map(([me, opp]) => {
+    if (me.stunNext) return { type: 'stagger', ready: me.ready };
+    const forced = force[me.side];
+    if (forced) return { ...forced, ready: forced.weapon ?? forced.ready ?? me.ready };
+    // `me.decide` / `me.tuning` let tools/ai-lab.js seat a different AI on one side.
+    return (me.decide ?? decide)(me, opp, fight.band, rng);
+  });
+  for (const [i, me] of [a, b].entries()) {
+    me.action = choices[i];
+    me.ready = choices[i].ready;
+    const type = me.action.type;
+    if (me.action.couldAttack && type !== 'advance' && type !== 'retreat') {
+      me.habits.chances++;
+      if (type === 'attack') me.habits.attacks++;
     }
-
-    // 2. Attacks at the current range. Initiative: weapon speed, fit for this range, luck.
-    const attackers = [a, b]
-      .filter((c) => c.action.type === 'attack')
-      .map((c) => {
-        const w = c.action.weapon;
-        const init = w.speed + 3 * F.weaponEff(w, band) + rng.range(0, 4) + (firstStrikeReady(c, w, band) ? 4 : 0);
-        return { c, init };
-      })
-      .sort((x, y) => y.init - x.init);
-    for (const { c } of attackers) {
-      if (c.dead) continue;
-      const opp = c === a ? b : a;
-      resolveAttack(c, opp, c.action.weapon, band, rng, t, events);
+    if (me.action.type === 'stagger') {
+      me.stunNext = false;
+      events.push({ t, type: 'stagger', who: me.side });
     }
-    for (const c of [a, b]) {
-      if (!c.dead && c.action.type === 'reload') doReload(c, t, events);
-    }
-    if (a.dead || b.dead) {
-      events.push(snapshotTick(t, band, a, b));
-      break;
-    }
+    payCost(me);
+  }
 
-    // 3. Movement.
-    band = resolveMovement(a, b, band, rng, t, events);
-    ticksAt[band]++;
-
-    // 4. Bleeding, regen.
-    endOfTick(a, t, events);
-    endOfTick(b, t, events);
+  // 2. Attacks at the current range. Initiative: weapon speed, fit for this range, luck.
+  const band = fight.band;
+  const attackers = [a, b]
+    .filter((c) => c.action.type === 'attack')
+    .map((c) => {
+      const w = c.action.weapon;
+      const init = w.speed + 3 * F.weaponEff(w, band) + rng.range(0, 4) + (firstStrikeReady(c, w, band) ? 4 : 0);
+      return { c, init };
+    })
+    .sort((x, y) => y.init - x.init);
+  for (const { c } of attackers) {
+    if (c.dead) continue;
+    const opp = c === a ? b : a;
+    resolveAttack(c, opp, c.action.weapon, band, rng, t, events);
+  }
+  for (const c of [a, b]) {
+    if (!c.dead && c.action.type === 'reload') doReload(c, t, events);
+  }
+  if (a.dead || b.dead) {
     events.push(snapshotTick(t, band, a, b));
-    a.prevAction = a.action.type;
-    b.prevAction = b.action.type;
-    if (a.dead || b.dead) break;
+    fight.over = true;
+    return fight;
   }
 
-  let winner = null;
-  let method;
-  if (a.dead && b.dead) {
-    method = 'mutual';
-  } else if (a.dead || b.dead) {
-    winner = a.dead ? 'b' : 'a';
-    method = (a.dead ? a : b).deathCause;
-  } else {
-    const diff = condition(a) - condition(b);
-    if (Math.abs(diff) < DECISION_MARGIN) method = 'draw';
-    else {
-      winner = diff > 0 ? 'a' : 'b';
-      method = 'decision';
-    }
-  }
+  // 3. Movement.
+  fight.band = resolveMovement(a, b, band, rng, t, events);
+  fight.ticksAt[fight.band]++;
+
+  // 4. Bleeding, regen.
+  endOfTick(a, t, events);
+  endOfTick(b, t, events);
+  events.push(snapshotTick(t, fight.band, a, b));
+  a.prevAction = a.action.type;
+  b.prevAction = b.action.type;
+  if (a.dead || b.dead || t >= fight.maxTicks) fight.over = true;
+  return fight;
+}
+
+/** Outcome of a finished (or timed-out) fight: winner, method, and per-side condition. */
+export function fightOutcome(fight) {
+  const { a, b } = fight;
+  if (a.dead && b.dead) return { winner: null, method: 'mutual' };
+  if (a.dead || b.dead) return { winner: a.dead ? 'b' : 'a', method: (a.dead ? a : b).deathCause };
+  const diff = condition(a) - condition(b);
+  if (Math.abs(diff) < DECISION_MARGIN) return { winner: null, method: 'draw' };
+  return { winner: diff > 0 ? 'a' : 'b', method: 'decision' };
+}
+
+export function fightResult(fight) {
+  const { a, b, t, events } = fight;
+  const { winner, method } = fightOutcome(fight);
   events.push({ t, type: 'end', winner, method });
 
   const snapshot = (c) => ({
@@ -151,22 +201,27 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
   });
 
   return {
-    seed: String(seed),
+    seed: fight.seed,
     winner,
     method,
     ticks: t,
-    names,
-    builds: { a: buildA, b: buildB },
-    staminaMax: { a: fa.staminaMax, b: fb.staminaMax },
-    synergies: { a: fa.synergies, b: fb.synergies },
+    names: fight.names,
+    builds: fight.builds,
+    staminaMax: { a: a.f.staminaMax, b: b.f.staminaMax },
+    synergies: { a: a.f.synergies, b: b.f.synergies },
     final: { a: snapshot(a), b: snapshot(b) },
-    ticksAt,
+    ticksAt: fight.ticksAt,
     events,
   };
 }
 
 function snapshotTick(t, band, a, b) {
-  const s = (c) => ({ blood: Math.max(0, Math.round(c.blood)), stamina: Math.round(c.stamina), dead: c.dead });
+  const s = (c) => ({
+    blood: Math.max(0, Math.round(c.blood)),
+    stamina: Math.round(c.stamina),
+    dead: c.dead,
+    act: c.action.type,
+  });
   return { t, type: 'tick', band, a: s(a), b: s(b) };
 }
 
@@ -312,8 +367,7 @@ function resolveMovement(a, b, band, rng, t, events) {
   if (da !== 0 && db !== 0) {
     const adv = da > 0 ? a : b;
     const ret = da > 0 ? b : a;
-    const pAdv = F.clamp(0.55 + (F.mobility(adv) - F.mobility(ret)), 0.15, 0.9);
-    const advWins = rng.chance(pAdv);
+    const advWins = rng.chance(F.pursuitChance(adv, ret));
     const to = clampBand(band + (advWins ? 1 : -1));
     events.push({ t, type: 'move', kind: 'contest', who: adv.side, winner: advWins ? adv.side : ret.side, from: band, to });
     return to;
@@ -327,15 +381,11 @@ function resolveMovement(a, b, band, rng, t, events) {
   if (to === band) return band;
 
   let kind = dir > 0 ? 'advance' : 'retreat';
-  let p = mover.wounds.legs >= 3 ? 0.35 : 1;
+  let p = F.stepChance(mover);
   if (band === GRAPPLE && dir < 0 && other.action.type !== 'recover' && other.action.type !== 'stagger') {
     // Breaking a clinch against someone who's holding on.
     kind = 'escape';
-    p *= F.clamp(
-      0.45 + (F.mobility(mover) - F.mobility(other)) * 0.5 + mover.f.mods.grapple - other.f.mods.grapple,
-      0.15,
-      0.85,
-    );
+    p *= F.escapeChance(mover, other);
   }
   const ok = rng.chance(p);
   events.push({ t, type: 'move', kind, who: mover.side, ok, from: band, to: ok ? to : band });
