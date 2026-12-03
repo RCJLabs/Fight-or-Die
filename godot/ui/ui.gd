@@ -192,6 +192,14 @@ static func scroll_page(parent: Node, sep := 16) -> VBoxContainer:
 
 
 ## A placeholder warrior token: a colored circle with the warrior's initial.
+## The warrior drawn full-length in their historical kit, standing.
+static func figure(warrior_id: String, min_size: Vector2) -> FightStage:
+	var st := FightStage.new()
+	st.custom_minimum_size = min_size
+	st.show_one(FightStage.iconic_build(warrior_id), "", "noon")
+	return st
+
+
 ## Tokens at least this wide show a portrait; smaller ones the initial.
 const PORTRAIT_MIN := 28
 
@@ -234,6 +242,16 @@ static func confirm(host: Node, text: String, on_yes: Callable) -> void:
 	d.dialog_text = text
 	d.title = "Fight or Die"
 	d.confirmed.connect(on_yes)
+	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
+	host.add_child(d)
+	d.popup_centered()
+
+
+## A message with an OK button.
+static func notice(host: Node, title: String, text: String) -> void:
+	var d := AcceptDialog.new()
+	d.title = title
+	d.dialog_text = text
 	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
 	host.add_child(d)
 	d.popup_centered()

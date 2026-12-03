@@ -10,7 +10,11 @@ the Godot port (see CLAUDE.md).
 - [x] **Arenas and conditions** (M): open field, rain, mud, forest, night
   and desert heat, drawn from the run seed from round 2 and shown in the
   shop. At round 6 they move warriors by up to about 9 points.
-  - [ ] Follow-up: rival bots shop for the battlefield (they don't yet).
+  - [x] ~~Follow-up: rival bots shop for the battlefield.~~ Tried and
+    dropped (December 2026): valuing items by how the coming arena spoils
+    them changed 0–4% of bot builds and moved win rates by ≤0.1 points.
+    Bots buy most of what they can afford, and one round of shopping can't
+    reshape a build.
 - [x] **Armory / codex screen** (S): every item by culture, with stats,
   historical note, kit and synergy membership, drawn on its warrior (Godot).
 - [x] **Music that rises with the fight** (S): the fight tracks' calmer
@@ -29,7 +33,13 @@ the Godot port (see CLAUDE.md).
 - [ ] **Conditional tactics** (M): "if below 40% health, defend"; "close
   in once their ammo is gone".
 - [ ] **Final champion fight** (M): a boss build to end a run.
-- [ ] **Fix the leg-targeting trap** (S): legs win 43–45%, arms 55%.
+- [x] **Fix the leg-targeting trap** (S): leg wounds now cost dodge
+  (−6%/level, even in heavy armor) and power (−10%/level). Every target
+  choice is now within 48–52% (legs had been 45%).
+- [x] **Turn timers, and runs that go on without you** (S–M): deadlines
+  for the draft pick, the run start, the shop and the fight result, shown
+  in the top bar and on the main button. A run left alone, or closed, keeps
+  being fought on schedule; coming back lists what you missed (Godot).
 - [ ] **Two-ply fight AI** (L): baits and feints.
 
 ## Progression
@@ -41,11 +51,15 @@ the Godot port (see CLAUDE.md).
 
 ## Presentation and feel
 
-- [ ] **Fight juice** (S): slow motion on the killing blow, screen shake on
-  heavy hits, phone vibration.
+- [x] **Fight juice** (S): slow motion and shake were already in; added
+  hit-stop on heavy blows and phone vibration (follows the sound setting).
 - [ ] **Battlefield ambience** (S): wind, distant battle, an arena crowd.
 - [ ] **First-run tutorial** (M).
 - [ ] **Fight speed and skip on phones** (S): review the controls.
+- [x] **Art pass on the fighters** (M): heads in profile with nose, jaw,
+  eye, brow, mouth and ear; hair and helmets the right way round; beards
+  and moustaches on the jaw; a neck; light and shade on the torso. The
+  title and draft cards show the warrior full-length in their kit.
 
 ## Content
 
@@ -57,7 +71,7 @@ the Godot port (see CLAUDE.md).
 ## Housekeeping and release
 
 - [ ] **README refresh** (S): sound is in, the Knight notes are stale.
-- [ ] **Web version parity** (M): music, the armory, the daily challenge and
-  portraits for the browser build.
+- [ ] **Web version parity** (M): music, the armory, the daily challenge,
+  portraits, turn timers and the art pass for the browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.

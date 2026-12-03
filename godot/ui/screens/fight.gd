@@ -31,6 +31,10 @@ var _side_live: Control
 var _side_done: Control
 var _stage_view: FightStage
 var _hud := {}
+## Back to the shop by itself at this time (RunClock), once the result shows.
+var _auto_at := 0.0
+var _conts: Array[Button] = []
+var _cont_after: Button = null
 
 
 func build() -> void:
@@ -334,6 +338,27 @@ func _finish(snap: bool) -> void:
 	var f: Dictionary = main.fight
 	f["revealed"] = true
 	main.update_bar()
+	# Like the shop, the result doesn't wait: back to the shop by itself.
+	if main.run["status"] == "shopping":
+		_auto_at = RunClock.now() + RunClock.RESULT_SEC
+		_conts = [_head_continue]
+		if _cont_after != null:
+			_conts.append(_cont_after)
+		for b in _conts:
+			b.set_meta("text", b.text)
+
+
+func _process(_delta: float) -> void:
+	if _auto_at <= 0.0:
+		return
+	var left := _auto_at - RunClock.now()
+	if left <= 0.0:
+		_auto_at = 0.0
+		main.after_fight()
+		return
+	for b in _conts:
+		if is_instance_valid(b):
+			b.text = "%s   %d" % [b.get_meta("text"), ceili(left)]
 
 
 func _build_after(box: VBoxContainer, f: Dictionary) -> void:
@@ -357,6 +382,7 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.label(rb, "Next round: +%dg income, +%dg interest." % [run["lastIncome"]["base"], run["lastIncome"]["interest"]], "SmallMuted")
 	var cont := Ui.button(rb, "Back to the shop  →" if run["status"] == "shopping" else "See how the run ended  →", main.after_fight, "PrimaryButton")
 	cont.tooltip_text = "Enter"
+	_cont_after = cont
 
 	Ui.label(box, "Breakdown", "H2")
 	Ui.label(box, "Ticks at each range: %s" % b["range"], "SmallMuted")

@@ -137,11 +137,11 @@ func _build_compact() -> void:
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var body := Ui.scroll(card, 8)
 	var head2 := Ui.hbox(body, 12)
-	head2.add_child(Ui.token(id, 48))
-	var names := Ui.expand(Ui.vbox(head2, 0))
+	head2.add_child(Ui.figure(id, Vector2(110, 170)))
+	var names := Ui.expand(Ui.vbox(head2, 2))
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
-	Ui.label(body, w["blurb"], "Small")
+	Ui.label(names, w["blurb"], "Small")
 	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
 	Ui.label(body, w["passive"]["desc"], "SmallMuted")
 	Ui.label(body, "Starting kit", "H3")
@@ -160,14 +160,19 @@ func _detail(parent: Node, id: String) -> void:
 	var w := GameData.warrior(id)
 	var card := Ui.card(parent, "Card", 10)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var head := Ui.hbox(card, 16)
-	head.add_child(Ui.token(id, 72))
-	var names := Ui.expand(Ui.vbox(head, 2))
+	# The warrior drawn in their historical kit, beside the details.
+	var top := Ui.hbox(card, 18)
+	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var fig := Ui.figure(id, Vector2(170, 0))
+	fig.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	top.add_child(fig)
+	var info := Ui.expand(Ui.vbox(top, 10))
+	var names := Ui.vbox(info, 2)
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
-	Ui.label(card, w["blurb"])
+	Ui.label(info, w["blurb"])
 
-	var cols := Ui.hbox(card, 24)
+	var cols := Ui.hbox(info, 24)
 	var passive := Ui.expand(Ui.vbox(cols, 4))
 	Ui.label(passive, "Passive", "Tag")
 	Ui.label(passive, w["passive"]["name"], "H3")
@@ -182,9 +187,6 @@ func _detail(parent: Node, id: String) -> void:
 		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 96
 		Ui.label(row, it["name"], "Small", false)
 
-	var grow := Control.new()
-	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.add_child(grow)
 	var foot := Ui.hbox(card, 12)
 	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false)
 	Ui.spacer(foot)

@@ -90,7 +90,8 @@ test/                   node --test
 - **Damage vs. armor:** every attack is a cut, thrust or blunt blow, and each armor material stops a different share of each. Thrusts can find gaps in armor coverage. Some weapons pierce part of the armor's reduction.
 - **Wounds:** damage accumulates per location (head/torso/arms/legs) into wound levels 0–3.
   - Level 3 on the head or torso kills.
-  - Level 3 on arms or legs disables the limb: weaker, less accurate attacks, and you can't move or escape a clinch.
+  - Arm wounds weaken and spoil attacks (−12% power and −8% accuracy per level). Leg wounds cost dodge (−6% per level, even in heavy armor), power (−10% per level) and footwork.
+  - Level 3 on arms or legs disables the limb: a disabled leg can't step reliably or escape a clinch.
   - Wounds bleed every tick. Heavy head hits can stagger.
 - **Stamina:** attacks cost 1.5× their listed stamina (`ATTACK_COST_MULT`). Attacks and movement both scale up with carried weight. Below 25 stamina you're exhausted, which hurts accuracy, power, defense and footwork. About a third of fights now push someone into exhaustion.
 - **Defense:**
@@ -132,6 +133,7 @@ From `RULES` in `src/engine/run.js`:
   The fight AI accounts for them, but rival bots don't yet shop for them.
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
+- **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 
@@ -233,7 +235,7 @@ Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Sa
   - Dane axe −6 to −7 at every round
   - Longsword −8.1 and estoc −7.9
   - Mail byrnie −6.9
-- **Targeting legs is a trap** (43–45%), and arms is best (55–56%). Tempo and range preference are balanced; target isn't yet.
+- **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
 - **Fights are shorter** (about 10 ticks, down from 14), because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.
 - **Historical liberties**, flagged in each item's `note`:

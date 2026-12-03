@@ -292,14 +292,19 @@ func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
 	queue_redraw()
 
 
-## A portrait: the warrior in their historical kit, head and shoulders,
-## drawn once over whatever is behind (Ui.token's circle).
-func show_portrait(warrior_id: String) -> void:
+## A warrior in their historical kit, as a build for show_one.
+static func iconic_build(warrior_id: String) -> Dictionary:
 	var w := GameData.warrior(warrior_id)
 	var loadout := {}
 	for slot in w["iconicKit"]:
 		loadout[slot] = {"id": w["iconicKit"][slot], "q": 1}
-	show_one({"warriorId": warrior_id, "loadout": loadout}, "", "noon")
+	return {"warriorId": warrior_id, "loadout": loadout}
+
+
+## A portrait: the warrior in their historical kit, head and shoulders,
+## drawn once over whatever is behind (Ui.token's circle).
+func show_portrait(warrior_id: String) -> void:
+	show_one(iconic_build(warrior_id), "", "noon")
 	var b: Body = _bodies["a"]
 	b.weapon = _default_weapon(b, 2)
 	_apply_pose(b, _pose_for(b), 0.0)
@@ -318,6 +323,23 @@ func _apply_time_scale() -> void:
 	for tw in _tweens:
 		if tw.is_valid():
 			tw.set_speed_scale(_speed * _slow)
+
+
+## A heavy blow: the whole stage stops for a beat (hit-stop), unless slow
+## motion is already running.
+func _hit_stop(sec: float) -> void:
+	if _slow_left > 0.0:
+		return
+	_slow = 0.04
+	_slow_left = sec
+	_apply_time_scale()
+
+
+## A buzz on phones, for heavy blows and deaths. Follows the sound setting:
+## muted means no buzz either. Not at 4x, where it would never stop.
+func _buzz(ms: int) -> void:
+	if Sfx.is_on() and _speed < 4.0 and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
 
 
 ## The killing blow: a moment of slow motion and a push in.
@@ -725,6 +747,9 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			_flash(def, Color("#ff3a2a"), 0.85)
 			_react(def, {"recoil": 8.0 + sev * 5.0, "dodge": -0.15 - sev * 0.05}, 0.05, 0.3)
 			_shake = maxf(_shake, 2.0 + sev * 2.5)
+			if sev >= 2 and death == null:
+				_hit_stop(0.06 if sev == 2 else 0.1)
+				_buzz(20 + 15 * sev)
 			if e.get("woundUp", false):
 				def.wounds[loc] = int(e.get("woundLevel", 1))
 			if e.get("stunned", false):
@@ -732,6 +757,7 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 				_say(def, "Stunned", Color("#f2d16b"), 14, 40.0)
 	if death != null:
 		_slow_motion()
+		_buzz(90)
 		_kill(def, "")
 
 
@@ -771,6 +797,7 @@ func _kill(b: Body, label: String) -> void:
 	tw.tween_callback(func():
 		Sfx.play("fall", 0.0, 0.03)
 		_shake = maxf(_shake, 9.0)
+		_buzz(50)
 		_dust(b)
 		_pools.append({"who": b.side, "r": 0.0, "grow": 30.0})
 		# The weapon falls from the hand.
@@ -1314,13 +1341,27 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 		_draw_torso_armor(torso_id, waist, chest, up, side)
 	elif jaguar:
 		pass
+	# Light from the front: the back of the torso in shade, a sheen in front.
+	draw_colored_polygon(PackedVector2Array([waist - side * 10.5, waist - side * 3.5, chest - side * 4.5, chest - side * 12.5]),
+		Color(0, 0, 0, 0.14))
+	draw_colored_polygon(PackedVector2Array([waist + side * 6.5, waist + side * 9.5, chest + side * 11.5, chest + side * 8.0]),
+		Color(1, 1, 1, 0.10))
 	# Belt.
 	draw_line(waist - side * 10, waist + side * 10, _col(Color("#3a2618")), 3.0)
+	draw_rect(Rect2(waist + side * 4.5 - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), _col(Color("#b89a5a")))
 
-	# Head and headgear.
+	# Neck, head in profile and face, then headgear.
 	var head: Vector2 = sk["head"]
-	draw_circle(head, 10.6, OUTLINE)
-	draw_circle(head, 9.4, _col(skin))
+	var fwd := up.rotated(PI / 2)
+	_poly(_quad(shoulder + up * 1, head - up * 5 - fwd * 1, 3.8, 3.4), skin.darkened(0.12))
+	var closed: bool = b.gear.get("head", "") in CLOSED_HELMS
+	var shape := _head_shape(head, up, fwd, not closed)
+	draw_colored_polygon(shape, _col(skin))
+	var ring := shape.duplicate()
+	ring.append(shape[0])
+	draw_polyline(ring, OUTLINE, 2.0)
+	if not closed:
+		_face(head, up, fwd, HAIR.get(b.warrior, Color("#2a1d14")), skin)
 	_draw_head(b, head, up)
 
 	# Weapon, then the near arm over it.
@@ -1581,96 +1622,156 @@ func _draw_torso_armor(id: String, waist: Vector2, chest: Vector2, up: Vector2, 
 			draw_circle(p, 1.6, _col(Color("#3a2410")))
 
 
+## Helmets that hide the whole face: no features under them.
+const CLOSED_HELMS := ["bascinet", "corinthian-helm", "murmillo-helm"]
+
+
+## The head in profile, in body-local units: the cranium (the 9.6-unit circle
+## the headgear is drawn around), then brow, nose, lips, chin and jaw.
+func _head_shape(head: Vector2, up: Vector2, fwd: Vector2, nose := true) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var r := 9.6
+	pts.append(head + fwd * 1.0 - up * 9.3)  # under the jaw, at the neck
+	for i in 15:
+		# From the nape, round the back and over the crown to the forehead.
+		var a := lerpf(4.25, 0.45, i / 14.0)
+		pts.append(head + fwd * cos(a) * r + up * sin(a) * r)
+	if nose:
+		pts.append_array(PackedVector2Array([head + fwd * 9.7 + up * 2.0, head + fwd * 9.5 + up * 0.6,
+			head + fwd * 12.0 - up * 2.4, head + fwd * 9.8 - up * 3.3, head + fwd * 10.0 - up * 4.6]))
+	else:
+		pts.append(head + fwd * 9.8 - up * 1.0)
+	pts.append_array(PackedVector2Array([head + fwd * 9.4 - up * 6.6, head + fwd * 7.0 - up * 8.8]))
+	return pts
+
+
+## Eye (white and pupil, looking ahead), brow, mouth and ear.
+func _face(head: Vector2, up: Vector2, fwd: Vector2, hair: Color, skin: Color) -> void:
+	var ear := head - fwd * 1.2 - up * 1.0
+	draw_circle(ear, 2.0, _col(skin.darkened(0.16)))
+	var back := atan2(-fwd.y, -fwd.x)
+	draw_arc(ear, 2.0, back - 1.5, back + 1.5, 6, OUTLINE, 0.9)
+	var eye := head + fwd * 5.6 + up * 1.2
+	draw_circle(eye, 1.8, _col(Color("#f6f1e8")))
+	draw_circle(eye + fwd * 0.6, 1.1, OUTLINE)
+	draw_line(eye + up * 2.4 - fwd * 1.9, eye + up * 2.7 + fwd * 2.3, _col(hair.darkened(0.15)), 1.4)
+	draw_line(head + fwd * 7.2 - up * 5.1, head + fwd * 9.7 - up * 4.9, _col(skin.darkened(0.45)), 1.0)
+
+
+## Hair or a helmet: the scalp from the nape (a0, at the back) over the crown
+## to the front edge (a1), with a lower edge that clears the eye and ear.
+## Angles as in _arc_cap. front_h: height of that edge above the eye line.
+func _scalp(head: Vector2, r: float, a0: float, a1: float, up: Vector2, front_h := 3.4) -> PackedVector2Array:
+	var fwd := up.rotated(PI / 2)
+	var pts := _arc_cap(head, r, a0, a1, up)
+	pts.append(head + fwd * 2.5 + up * front_h)
+	pts.append(head - fwd * 3.4 + up * (front_h - 0.8))
+	return pts
+
+
+## The headgear, hair and beard; the face is already drawn (_draw_body).
 func _draw_head(b: Body, head: Vector2, up: Vector2) -> void:
 	var id: String = b.gear.get("head", "")
 	var fwd := up.rotated(PI / 2)
 	var hair: Color = HAIR.get(b.warrior, Color("#2a1d14"))
-	# Eye (hidden under closed helmets).
-	if id not in ["bascinet", "corinthian-helm"]:
-		draw_circle(head + fwd * 4.5 - up * 1.5, 1.2, OUTLINE)
 	match id:
 		"kabuto":
-			_poly(_arc_cap(head, 10.5, -0.15, PI + 0.15, up), Color("#2b2c33"))
-			_poly(PackedVector2Array([head - fwd * 8 + up * 4, head - fwd * 17 - up * 5, head - fwd * 10 - up * 8, head - fwd * 3 - up * 2]), Color("#2b2c33"))
+			_poly(PackedVector2Array([head - fwd * 7 + up * 2, head - fwd * 17 - up * 6, head - fwd * 9 - up * 9, head - fwd * 2 - up * 3]), Color("#2b2c33"))
+			_poly(_scalp(head, 10.6, -0.4, PI - 0.3, up), Color("#2b2c33"))
+			_poly(PackedVector2Array([head + fwd * 6 + up * 4.5, head + fwd * 14 + up * 3, head + fwd * 8 + up * 2.6]), Color("#2b2c33"))
 			draw_line(head + up * 9 + fwd * 3, head + up * 18 + fwd * 9, _col(GOLD), 2.0)
 			draw_line(head + up * 9 + fwd * 3, head + up * 18 - fwd * 1, _col(GOLD), 2.0)
 		"bascinet":
 			_poly(PackedVector2Array([head - fwd * 10 - up * 2, head - fwd * 9 + up * 8, head + up * 16 - fwd * 2,
 				head + fwd * 8 + up * 6, head + fwd * 16 - up * 1, head + fwd * 7 - up * 7, head - fwd * 8 - up * 9]), STEEL)
 			draw_line(head + fwd * 2 + up * 1, head + fwd * 12 + up * 0, _col(OUTLINE), 1.4)
+			draw_line(head - fwd * 6 + up * 6, head + up * 13, _col(STEEL.lightened(0.45)), 1.6)
+			for i in 3:
+				draw_circle(head + fwd * (7 + i * 2.5) - up * 3, 0.6, _col(OUTLINE))
 		"mail-coif":
-			_poly(_arc_cap(head, 11.0, -0.9, PI + 0.3, up), Color("#8d939b"))
-			draw_circle(head + fwd * 4, 4.5, _col(SKIN.get(b.warrior, Color.WHITE)))
-			draw_circle(head + fwd * 5 - up * 0.5, 1.1, OUTLINE)
+			_poly(_scalp(head, 11.0, -1.3, PI - 0.3, up), Color("#8d939b"))
+			for i in 3:
+				draw_arc(head, 6.0 + i * 1.8, PI * 0.15, PI * 0.85, 8, _col(Color("#6f757c")), 0.8)
 		"gjermundbu":
-			_poly(_arc_cap(head, 10.6, -0.05, PI + 0.05, up), IRON)
-			draw_arc(head + fwd * 5 - up * 1, 3.2, 0, TAU, 10, _col(IRON), 1.6)
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), IRON)
+			draw_arc(head + fwd * 5.6 + up * 1.2, 3.2, 0, TAU, 12, _col(IRON.darkened(0.2)), 1.8)
+			draw_line(head + fwd * 9.2 + up * 3, head + fwd * 9.6 - up * 2.5, _col(IRON.darkened(0.2)), 1.8)
 			draw_line(head + up * 10, head + up * 14, _col(IRON), 2.0)
 			_beard(head, up, fwd, hair)
 		"galea":
-			_poly(_arc_cap(head, 10.6, -0.1, PI + 0.1, up), Color("#a9b2ba"))
-			_poly(PackedVector2Array([head - fwd * 10 - up * 1, head - fwd * 13 - up * 5, head - fwd * 8 - up * 4]), Color("#a9b2ba"))
-			_poly(PackedVector2Array([head + fwd * 1, head + fwd * 4 - up * 7, head - fwd * 1 - up * 7]), Color("#a9b2ba"))
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), Color("#a9b2ba"))
+			_poly(PackedVector2Array([head - fwd * 10 - up * 1, head - fwd * 14 - up * 6, head - fwd * 8 - up * 5]), Color("#a9b2ba"))
+			_poly(PackedVector2Array([head + fwd * 1 + up * 2, head + fwd * 4 - up * 8, head - fwd * 1.5 - up * 7]), Color("#a9b2ba"))
 			_crest(head, up, fwd, 12.0, 7.0, Color("#b3261e"))
 		"corinthian-helm":
 			_poly(PackedVector2Array([head - fwd * 11 - up * 6, head - fwd * 10 + up * 6, head + up * 11,
-				head + fwd * 9 + up * 6, head + fwd * 10 - up * 9, head + fwd * 4 - up * 10, head - fwd * 6 - up * 9]), BRONZE)
-			draw_line(head + fwd * 3 + up * 1.5, head + fwd * 10 + up * 1.5, _col(OUTLINE), 1.6)
-			draw_line(head + fwd * 8 + up * 1, head + fwd * 9 - up * 6, _col(OUTLINE), 1.2)
+				head + fwd * 9 + up * 6, head + fwd * 11 - up * 2, head + fwd * 10.5 - up * 9, head + fwd * 4 - up * 10, head - fwd * 6 - up * 9]), BRONZE)
+			draw_line(head + fwd * 3 + up * 1.5, head + fwd * 10.5 + up * 1.5, _col(OUTLINE), 1.6)
+			draw_line(head + fwd * 8.5 + up * 1, head + fwd * 9.5 - up * 6, _col(OUTLINE), 1.2)
+			draw_line(head - fwd * 7 + up * 4, head - fwd * 1 + up * 9, _col(BRONZE.lightened(0.35)), 1.6)
 			_crest(head, up, fwd, 18.0, 12.0, Color("#b3261e"))
 		"jaguar-helm":
-			_poly(_arc_cap(head, 12.0, -0.6, PI + 0.4, up), Color("#d9a531"))
+			# The warrior's face looks out from the jaguar's jaws.
+			_poly(_scalp(head, 12.0, -0.8, PI - 0.3, up, 4.0), Color("#d9a531"))
 			draw_circle(head + up * 9 + fwd * 4, 2.0, _col(Color("#3a2410")))
 			draw_circle(head + up * 8 - fwd * 5, 2.0, _col(Color("#3a2410")))
+			draw_circle(head + up * 4 - fwd * 8, 1.6, _col(Color("#3a2410")))
 			_poly(PackedVector2Array([head + up * 10 + fwd * 7, head + up * 15 + fwd * 5, head + up * 12 + fwd * 2]), Color("#d9a531"))
-			_poly(PackedVector2Array([head + fwd * 9 + up * 7, head + fwd * 17 + up * 4, head + fwd * 9 + up * 2]), Color("#d9a531"))
+			_poly(PackedVector2Array([head + fwd * 8 + up * 8, head + fwd * 18 + up * 5, head + fwd * 9 + up * 3.4]), Color("#d9a531"))
+			for i in 3:
+				draw_line(head + fwd * (11 + i * 2) + up * 4.6, head + fwd * (11 + i * 2) + up * 3.2, _col(Color("#f4f1ea")), 1.0)
 		"mongol-helm":
-			_poly(PackedVector2Array([head - fwd * 10.5 - up * 1, head - fwd * 8 + up * 7, head + up * 17, head + fwd * 8 + up * 7,
-				head + fwd * 10 - up * 1]), IRON)
-			draw_line(head + up * 17, head + up * 22, _col(Color("#b3261e")), 2.4)
-			_poly(PackedVector2Array([head - fwd * 10 - up * 1, head - fwd * 12 - up * 10, head - fwd * 5 - up * 9, head - fwd * 4 - up * 1]),
+			_poly(PackedVector2Array([head - fwd * 10 - up * 1, head - fwd * 12 - up * 10, head - fwd * 4 - up * 9, head - fwd * 3 + up * 1]),
 				Color("#5a4a3a"))
+			_poly(PackedVector2Array([head - fwd * 10.5 - up * 0, head - fwd * 8 + up * 7, head + up * 17, head + fwd * 8 + up * 7,
+				head + fwd * 10 + up * 3.4, head + fwd * 2.5 + up * 3.4, head - fwd * 3.4 + up * 2.6]), IRON)
+			draw_line(head + up * 17, head + up * 22, _col(Color("#b3261e")), 2.4)
+			draw_line(head - fwd * 4 + up * 7, head + up * 14, _col(IRON.lightened(0.3)), 1.4)
 		"celt-helm":
-			_poly(_arc_cap(head, 10.8, -0.2, PI + 0.05, up), BRONZE)
+			_poly(_scalp(head, 10.8, -0.3, PI - 0.3, up), BRONZE)
 			draw_circle(head + up * 12, 2.4, _col(BRONZE.darkened(0.2)))
 			_poly(PackedVector2Array([head - fwd * 9 - up * 1, head - fwd * 14 - up * 4, head - fwd * 8 - up * 4]), BRONZE)
-			_poly(PackedVector2Array([head + fwd * 2 - up * 1, head + fwd * 6 - up * 9, head + fwd * 1 - up * 8]), BRONZE)
+			_poly(PackedVector2Array([head + fwd * 1.5 + up * 2, head + fwd * 5 - up * 8, head - fwd * 1 - up * 7]), BRONZE)
+			_moustache(head, up, fwd, hair, 3.0)
 		"top":
-			_poly(_arc_cap(head, 10.6, -0.05, PI + 0.05, up), STEEL)
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), STEEL)
+			_poly(PackedVector2Array([head - fwd * 9 + up * 1, head - fwd * 12 - up * 10, head - fwd * 3 - up * 9, head - fwd * 3 + up * 1]), Color("#8d939b"))
 			draw_line(head + up * 10, head + up * 17, _col(STEEL), 2.0)
-			draw_line(head + fwd * 7 + up * 4, head + fwd * 7 - up * 6, _col(STEEL), 1.6)
-			_poly(PackedVector2Array([head - fwd * 10, head - fwd * 12 - up * 10, head - fwd * 3 - up * 9, head - fwd * 3]), Color("#8d939b"))
+			draw_line(head + fwd * 9.4 + up * 4, head + fwd * 9.8 - up * 2.5, _col(STEEL), 1.8)
 			_beard(head, up, fwd, hair)
 		"ming-helm":
-			_poly(_arc_cap(head, 10.6, -0.1, PI + 0.1, up), IRON)
+			_poly(PackedVector2Array([head - fwd * 9 + up * 1, head - fwd * 12 - up * 9, head - fwd * 4 - up * 9, head - fwd * 3 + up * 1]), Color("#6a1a1a"))
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), IRON)
 			draw_line(head + up * 10, head + up * 20, _col(IRON), 2.2)
 			draw_circle(head + up * 18, 2.6, _col(Color("#c0282a")))
-			_poly(PackedVector2Array([head - fwd * 10, head - fwd * 12 - up * 9, head - fwd * 4 - up * 9, head - fwd * 3]), Color("#6a1a1a"))
 		"egypt-helm":
-			_poly(_arc_cap(head, 10.8, -0.6, PI + 0.15, up), Color("#d8cfae"))
+			_poly(_scalp(head, 10.8, -1.2, PI - 0.3, up), Color("#d8cfae"))
 			for i in 3:
-				draw_arc(head, 7.0 + i * 1.6, PI + 0.35, TAU - 0.35, 8, _col(Color("#3a5aa0")), 0.9)
+				draw_arc(head, 7.0 + i * 1.6, PI + 0.6, TAU - 0.35, 8, _col(Color("#3a5aa0")), 0.9)
 		"tiara":
-			_poly(PackedVector2Array([head - fwd * 10 - up * 2, head - fwd * 8 + up * 9, head + up * 12, head + fwd * 9 + up * 6,
-				head + fwd * 8 - up * 6, head + fwd * 3 - up * 9, head - fwd * 9 - up * 11]), Color("#c9b48a"))
-			_beard(head, up, fwd, hair)
+			# Felt hood with flaps over the chin; the eyes and nose show.
+			_poly(PackedVector2Array([head - fwd * 10 - up * 2, head - fwd * 8 + up * 9, head + up * 12, head + fwd * 8 + up * 6,
+				head + fwd * 9.6 + up * 3, head + fwd * 3 + up * 3, head + fwd * 2.5 - up * 2.5, head + fwd * 10.4 - up * 4.4,
+				head + fwd * 9 - up * 10, head - fwd * 9 - up * 11]), Color("#c9b48a"))
+			draw_line(head + fwd * 3 + up * 3, head + fwd * 2.5 - up * 2.5, _col(Color("#a8935e")), 1.0)
 		"persian-helm":
-			_poly(_arc_cap(head, 10.6, -0.1, PI + 0.1, up), BRONZE)
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), BRONZE)
 			draw_line(head + up * 10, head + up * 14, _col(BRONZE), 2.2)
-			_beard(head, up, fwd, hair)
+			_beard(head, up, fwd, hair, true)
 		"mamluk-helm":
-			_poly(PackedVector2Array([head - fwd * 10.5 - up * 1, head - fwd * 8 + up * 9, head + up * 19, head + fwd * 8 + up * 9,
-				head + fwd * 10 - up * 1]), STEEL)
+			_poly(PackedVector2Array([head - fwd * 10, head - fwd * 12 - up * 10, head - fwd * 3 - up * 9, head - fwd * 3 + up * 1]), Color("#8d939b"))
+			_poly(PackedVector2Array([head - fwd * 10.5 - up * 0, head - fwd * 8 + up * 9, head + up * 19, head + fwd * 8 + up * 9,
+				head + fwd * 10 + up * 3.4, head + fwd * 2.5 + up * 3.4, head - fwd * 3.4 + up * 2.6]), STEEL)
 			for i in 3:
-				draw_line(head + up * 19, head + up * 2 + fwd * (-6 + i * 6), _col(STEEL.darkened(0.25)), 1.0)
-			draw_line(head - fwd * 10 + up * 1, head + fwd * 10 + up * 1, _col(Color("#f0ece0")), 3.0)
-			_poly(PackedVector2Array([head - fwd * 10, head - fwd * 12 - up * 10, head - fwd * 3 - up * 9, head - fwd * 3]), Color("#8d939b"))
+				draw_line(head + up * 19, head + up * 4 + fwd * (-6 + i * 6), _col(STEEL.darkened(0.25)), 1.0)
+			draw_line(head - fwd * 10 + up * 3.6, head + fwd * 10 + up * 3.6, _col(Color("#f0ece0")), 3.0)
+			draw_line(head + fwd * 9.4 + up * 4, head + fwd * 9.8 - up * 2.5, _col(STEEL), 1.8)
 			_beard(head, up, fwd, hair)
 		"burgonet":
-			_poly(_arc_cap(head, 10.6, -0.2, PI + 0.05, up), STEEL)
+			_poly(_scalp(head, 10.6, -0.4, PI - 0.3, up), STEEL)
 			_crest(head, up, fwd, 6.0, 7.0, STEEL.darkened(0.15))
-			_poly(PackedVector2Array([head + fwd * 8 + up * 2, head + fwd * 16 + up * 0, head + fwd * 9 + up * 0]), STEEL)
-			_poly(PackedVector2Array([head + fwd * 3 - up * 1, head + fwd * 6 - up * 9, head + fwd * 1 - up * 8]), STEEL)
+			_poly(PackedVector2Array([head + fwd * 8 + up * 4.5, head + fwd * 16 + up * 2.8, head + fwd * 9 + up * 2.8]), STEEL)
+			_poly(PackedVector2Array([head + fwd * 0.5 + up * 2.5, head + fwd * 4.5 - up * 8, head - fwd * 1.5 - up * 7]), STEEL)
 			_beard(head, up, fwd, hair)
 		"murmillo-helm":
 			_poly(PackedVector2Array([head - fwd * 15 - up * 2, head - fwd * 10 + up * 6, head + up * 11, head + fwd * 10 + up * 6,
@@ -1679,86 +1780,97 @@ func _draw_head(b: Body, head: Vector2, up: Vector2) -> void:
 				draw_line(head + fwd * (2 + i * 2.5) + up * 4, head + fwd * (2 + i * 2.5) - up * 6, _col(OUTLINE), 0.9)
 			_crest(head, up, fwd, 16.0, 10.0, Color("#3a6a9a"))
 		"kettle-hat":
-			_poly(_arc_cap(head, 10.0, -0.05, PI + 0.05, up), STEEL)
-			_poly(_quad(head - fwd * 17 + up * 1, head + fwd * 17 + up * 1, 1.6, 1.6), STEEL)
+			_poly(_scalp(head, 10.0, -0.3, PI - 0.3, up), STEEL)
+			_poly(_quad(head - fwd * 17 + up * 3.4, head + fwd * 17 + up * 3.4, 1.6, 1.6), STEEL)
+			_moustache(head, up, fwd, hair, 2.0)
 		"inca-helm":
-			_poly(_arc_cap(head, 10.6, -0.05, PI + 0.05, up), Color("#c8a868"))
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), Color("#c8a868"))
 			for i in 3:
-				draw_arc(head, 10.6 - i * 3, PI + 0.2, TAU - 0.2, 10, _col(Color("#9a7c4a")), 1.0)
-			draw_line(head - fwd * 10 + up * 1, head + fwd * 10 + up * 1, _col(Color("#c0282a")), 2.0)
+				draw_arc(head, 10.6 - i * 3, PI + 0.6, TAU - 0.4, 10, _col(Color("#9a7c4a")), 1.0)
+			draw_line(head - fwd * 10 + up * 3.4, head + fwd * 10 + up * 3.4, _col(Color("#c0282a")), 2.0)
 		"inca-bronze-helm":
-			_poly(_arc_cap(head, 10.8, -0.05, PI + 0.05, up), BRONZE)
+			_poly(_scalp(head, 10.8, -0.3, PI - 0.3, up), BRONZE)
 			_crest(head, up, fwd, 7.0, 6.0, Color("#e3b341"))
-			draw_line(head - fwd * 10 + up * 1, head + fwd * 10 + up * 1, _col(Color("#c0282a")), 2.0)
+			draw_line(head - fwd * 10 + up * 3.4, head + fwd * 10 + up * 3.4, _col(Color("#c0282a")), 2.0)
 		"chichak":
-			_poly(_arc_cap(head, 10.6, -0.1, PI + 0.1, up), STEEL)
+			_poly(PackedVector2Array([head - fwd * 9 + up * 1, head - fwd * 12 - up * 10, head - fwd * 3 - up * 9, head - fwd * 3 + up * 1]), Color("#8d939b"))
+			_poly(_scalp(head, 10.6, -0.3, PI - 0.3, up), STEEL)
 			draw_line(head + up * 10, head + up * 15, _col(STEEL), 2.0)
-			_poly(PackedVector2Array([head + fwd * 8 + up * 3, head + fwd * 16 + up * 2, head + fwd * 9 + up * 1]), STEEL)
-			draw_line(head + fwd * 7 + up * 4, head + fwd * 7 - up * 6, _col(STEEL), 1.6)
+			_poly(PackedVector2Array([head + fwd * 8 + up * 4.5, head + fwd * 16 + up * 3, head + fwd * 9 + up * 2.8]), STEEL)
+			draw_line(head + fwd * 9.4 + up * 4, head + fwd * 9.8 - up * 2.5, _col(STEEL), 1.8)
 			_beard(head, up, fwd, hair)
 		_:
 			_bare_head(b, head, up, fwd, hair)
+	if id in ["galea", "gjermundbu", "top", "ming-helm", "persian-helm", "celt-helm", "chichak", "burgonet", "kettle-hat",
+			"inca-helm", "inca-bronze-helm", "kabuto"]:
+		# A glint on metal helmets.
+		draw_arc(head, 8.0, PI * 1.15, PI * 1.45, 6, Color(1, 1, 1, 0.35), 1.6)
 
 
 func _bare_head(b: Body, head: Vector2, up: Vector2, fwd: Vector2, hair: Color) -> void:
 	match b.warrior:
 		"samurai":
-			_poly(_arc_cap(head, 9.8, 0.3, PI - 0.1, up), hair, false)
+			# Chonmage: hair tied in a topknot, under a hachimaki band.
+			_poly(_scalp(head, 9.9, -0.7, PI - 0.5, up, 4.2), hair, false)
 			draw_line(head + up * 9 - fwd * 1, head + up * 12 - fwd * 6, _col(hair), 3.0)
-			draw_line(head - fwd * 1 + up * 3, head + fwd * 9 + up * 2, _col(Color("#f0f0f0")), 2.0)  # hachimaki
+			draw_line(head - fwd * 9 + up * 4.5, head + fwd * 9 + up * 4.8, _col(Color("#f0f0f0")), 2.0)
 		"viking":
-			_poly(_arc_cap(head, 10.2, 0.1, PI + 0.6, up), hair, false)
-			_beard(head, up, fwd, hair)
+			_poly(_quad(head - fwd * 7 - up * 2, head - fwd * 8.5 - up * 13, 3.0, 2.6), hair, false)
+			_poly(_scalp(head, 10.2, -1.0, PI - 0.5, up, 4.4), hair, false)
+			_beard(head, up, fwd, hair, true)
 		"spartan":
-			_poly(_arc_cap(head, 10.2, 0.1, PI + 0.9, up), hair, false)
-			_beard(head, up, fwd, hair)
+			for i in 3:
+				_poly(_quad(head - fwd * (6 + i) - up * 1, head - fwd * (6.5 + i) - up * 15, 1.6, 1.2), hair, false)
+			_poly(_scalp(head, 10.2, -1.0, PI - 0.5, up, 4.4), hair, false)
+			_beard(head, up, fwd, hair, true)
 		"aztec":
-			_poly(_arc_cap(head, 9.9, 0.2, PI + 0.2, up), hair, false)
+			_poly(_scalp(head, 9.9, -0.6, PI - 0.5, up, 4.4), hair, false)
 			for i in 3:
 				var base := head + up * 8 - fwd * (2 + i * 3)
 				draw_line(base, base + up * 8 - fwd * (3 + i * 2), _col([Color("#2f8a4a"), Color("#c23a2a"), Color("#2a6e8a")][i]), 2.4)
 		"mongol":
 			# Shaved crown, hair left at the front and in loops behind the ears.
 			_poly(_arc_cap(head, 9.9, 0.15, 0.9, up), hair, false)
-			draw_circle(head - fwd * 7 - up * 4, 2.6, _col(hair))
-			draw_line(head + fwd * 4 - up * 4, head + fwd * 4 - up * 8, _col(hair), 1.4)
+			draw_circle(head - fwd * 5 - up * 3, 2.6, _col(hair))
+			draw_line(head + fwd * 6 + up * 7, head + fwd * 8 + up * 4.2, _col(hair), 2.0)
+			_moustache(head, up, fwd, hair, 3.5)
 		"zulu":
-			_poly(_arc_cap(head, 9.8, 0.2, PI, up), hair, false)
+			_poly(_scalp(head, 9.8, -0.5, PI - 0.5, up, 4.4), hair, false)
 			draw_arc(head + up * 7, 5.5, PI + 0.3, TAU - 0.3, 10, _col(Color("#0a0806")), 2.6)  # isicoco head ring
 			draw_line(head + up * 9 - fwd * 3, head + up * 20 - fwd * 9, _col(Color("#e8e2d0")), 2.2)
 		"celt":
-			_poly(_arc_cap(head, 10.4, 0.0, PI + 0.5, up), hair, false)
+			_poly(_scalp(head, 10.4, -1.0, PI - 0.5, up, 4.4), hair, false)
 			for i in 4:
 				var base := head + up * 9 - fwd * (5 - i * 3)
 				draw_line(base, base + up * 5 - fwd * 3, _col(hair), 2.2)
-			draw_line(head + fwd * 4 - up * 4, head + fwd * 10 - up * 7, _col(hair), 2.0)  # moustache
+			_moustache(head, up, fwd, hair, 4.0)
 		"rajput":
 			# Pagri turban, beard and moustache.
-			_poly(_arc_cap(head, 11.2, -0.1, PI + 0.1, up), Color("#e08a1e"))
-			draw_arc(head, 9.0, 0.3, PI - 0.3, 10, _col(Color("#c0282a")), 1.6)
+			_poly(_scalp(head, 11.2, -0.4, PI - 0.3, up), Color("#e08a1e"))
+			draw_arc(head, 9.0, 0.5, PI - 0.5, 10, _col(Color("#c0282a")), 1.6)
 			draw_circle(head + up * 10 - fwd * 4, 3.0, _col(Color("#e08a1e")))
 			_beard(head, up, fwd, hair)
 		"ming":
 			# Hair gathered under a black net cap.
-			_poly(_arc_cap(head, 10.0, 0.1, PI, up), Color("#1a1a1e"))
+			_poly(_scalp(head, 10.0, -0.4, PI - 0.4, up), Color("#1a1a1e"))
 			draw_circle(head + up * 10, 3.2, _col(Color("#1a1a1e")))
+			_moustache(head, up, fwd, hair, 1.5)
 		"egyptian":
-			# Short black wig.
-			_poly(_arc_cap(head, 10.6, -0.5, PI - 0.2, up), hair, false)
-			draw_line(head - fwd * 1 + up * 4, head + fwd * 8 + up * 3, _col(Color("#c9a84a")), 1.6)
+			# Short black wig, to the jaw.
+			_poly(_scalp(head, 10.6, -1.2, PI - 0.45, up, 4.0), hair, false)
+			draw_line(head - fwd * 9 + up * 4.6, head + fwd * 9 + up * 4.6, _col(Color("#c9a84a")), 1.6)
 		"persian":
 			for i in 5:
 				draw_circle(head + up * 8 - fwd * (6 - i * 3), 2.6, _col(hair))
-			draw_line(head - fwd * 9 + up * 3, head + fwd * 9 + up * 3, _col(Color("#e3b341")), 1.6)
-			_beard(head, up, fwd, hair)
-			_poly(PackedVector2Array([head + fwd * 2 - up * 8, head + fwd * 6 - up * 10, head + fwd * 2 - up * 17, head - fwd * 2 - up * 12]), hair, false)
+			draw_line(head - fwd * 9 + up * 4.4, head + fwd * 9 + up * 4.4, _col(Color("#e3b341")), 1.6)
+			_beard(head, up, fwd, hair, true)
 		"mamluk":
-			_poly(_arc_cap(head, 11.0, -0.1, PI + 0.1, up), Color("#f0ece0"))
-			draw_arc(head + up * 2, 9.0, PI + 0.2, TAU - 0.2, 10, _col(Color("#d8d0c0")), 1.4)
+			_poly(_scalp(head, 11.0, -0.4, PI - 0.3, up), Color("#f0ece0"))
+			draw_arc(head + up * 2, 9.0, PI + 0.4, TAU - 0.3, 10, _col(Color("#d8d0c0")), 1.4)
 			_beard(head, up, fwd, hair)
 		"landsknecht":
 			# Slashed beret with an ostrich plume.
-			_poly(_arc_cap(head, 10.2, 0.0, PI + 0.4, up), hair, false)
+			_poly(_scalp(head, 10.2, -0.8, PI - 0.5, up, 4.4), hair, false)
 			_poly(PackedVector2Array([head - fwd * 13 + up * 6, head + fwd * 11 + up * 9, head + fwd * 6 + up * 15, head - fwd * 9 + up * 14]),
 				Color("#c0282a"))
 			for i in 3:
@@ -1767,46 +1879,62 @@ func _bare_head(b: Body, head: Vector2, up: Vector2, fwd: Vector2, hair: Color) 
 				_col(Color("#f4f1ea")), 3.0)
 			_beard(head, up, fwd, hair)
 		"gladiator":
-			_poly(_arc_cap(head, 10.0, 0.2, PI - 0.1, up), hair, false)
+			_poly(_scalp(head, 10.0, -0.5, PI - 0.5, up, 4.4), hair, false)
 		"hussite":
-			_poly(_arc_cap(head, 10.4, -0.3, PI - 0.3, up), hair, false)
-			draw_line(head + fwd * 4 - up * 4, head + fwd * 10 - up * 7, _col(hair), 2.0)
+			_poly(_scalp(head, 10.4, -0.6, PI - 0.5, up, 4.4), hair, false)
+			_moustache(head, up, fwd, hair, 3.0)
 		"maori":
 			# Topknot, with moko lines on the face.
-			_poly(_arc_cap(head, 10.2, 0.1, PI - 0.1, up), hair, false)
+			_poly(_scalp(head, 10.2, -0.5, PI - 0.5, up, 4.4), hair, false)
 			draw_circle(head + up * 11 - fwd * 2, 4.0, _col(hair))
 			draw_line(head + up * 13 - fwd * 2, head + up * 18 - fwd * 6, _col(Color("#f4f1ea")), 1.6)
 			for i in 2:
-				draw_arc(head + fwd * 5 - up * 2, 2.5 + i * 2.2, -PI * 0.9, PI * 0.3, 8, _col(Color("#1a2a3a")), 0.9)
+				draw_arc(head + fwd * 6 - up * 2.5, 2.2 + i * 1.8, -PI * 0.2, PI * 0.9, 8, _col(Color("#1a2a3a")), 0.9)
+			draw_arc(head + fwd * 6.5 + up * 3.4, 2.2, PI * 1.05, PI * 1.9, 6, _col(Color("#1a2a3a")), 0.9)
 		"comanche":
 			# Long braids and an eagle feather.
-			_poly(_arc_cap(head, 10.4, -0.3, PI + 0.2, up), hair, false)
-			draw_line(head - fwd * 5 - up * 2, head - fwd * 6 - up * 20, _col(hair), 3.0)
+			_poly(_scalp(head, 10.4, -0.9, PI - 0.45, up, 4.4), hair, false)
+			draw_line(head - fwd * 3.2 - up * 2, head - fwd * 2.6 - up * 22, _col(hair), 3.0)
+			draw_line(head - fwd * 2.8 - up * 17, head - fwd * 2.6 - up * 19, _col(Color("#c0282a")), 3.2)
 			draw_line(head + up * 8 - fwd * 6, head + up * 22 - fwd * 12, _col(Color("#f4f1ea")), 2.6)
 			draw_line(head + up * 18 - fwd * 10, head + up * 22 - fwd * 12, _col(Color("#1a1410")), 2.6)
 		"inca":
 			# Short hair, the llawt'u headband and gold ear spools.
-			_poly(_arc_cap(head, 10.2, 0.0, PI, up), hair, false)
-			draw_line(head - fwd * 10 + up * 4, head + fwd * 10 + up * 4, _col(Color("#c0282a")), 2.4)
+			_poly(_scalp(head, 10.2, -0.5, PI - 0.5, up, 4.4), hair, false)
+			draw_line(head - fwd * 10 + up * 4.0, head + fwd * 10 + up * 4.0, _col(Color("#c0282a")), 2.4)
 			draw_line(head - fwd * 9 + up * 6, head + fwd * 9 + up * 6, _col(Color("#e3b341")), 1.2)
-			draw_circle(head - fwd * 2 - up * 1, 2.6, _col(Color("#e3b341")))
+			draw_circle(head - fwd * 1.2 - up * 1.0, 2.6, _col(Color("#e3b341")))
 		"apache":
 			# Long hair under a cloth headband.
-			_poly(_arc_cap(head, 10.6, -0.4, PI + 0.4, up), hair, false)
-			_poly(_quad(head - fwd * 6, head - fwd * 7 - up * 16, 3.0, 4.0), hair, false)
-			draw_line(head - fwd * 10 + up * 3, head + fwd * 10 + up * 3, _col(Color("#b8282a")), 3.0)
+			_poly(_quad(head - fwd * 6 - up * 1, head - fwd * 7 - up * 18, 3.4, 4.0), hair, false)
+			_poly(_scalp(head, 10.6, -1.1, PI - 0.45, up, 4.0), hair, false)
+			draw_line(head - fwd * 10 + up * 3.8, head + fwd * 10 + up * 3.8, _col(Color("#b8282a")), 3.0)
 		"janissary":
 			# The tall felt börk, folding down the back.
 			_poly(PackedVector2Array([head - fwd * 9 + up * 3, head + fwd * 8 + up * 4, head + fwd * 4 + up * 20, head - fwd * 4 + up * 22,
 				head - fwd * 14 + up * 2, head - fwd * 13 - up * 10, head - fwd * 9 - up * 6]), Color("#f0ece0"))
 			draw_line(head - fwd * 9 + up * 4, head + fwd * 8 + up * 5, _col(GOLD), 2.4)
-			draw_line(head + fwd * 4 - up * 4, head + fwd * 10 - up * 6, _col(hair), 2.0)
+			_moustache(head, up, fwd, hair, 1.0)
 		_:
-			_poly(_arc_cap(head, 9.9, 0.2, PI, up), hair, false)
+			_poly(_scalp(head, 9.9, -0.6, PI - 0.5, up, 4.4), hair, false)
 
 
-func _beard(head: Vector2, up: Vector2, fwd: Vector2, hair: Color) -> void:
-	_poly(PackedVector2Array([head + fwd * 2 - up * 3, head + fwd * 8 - up * 4, head + fwd * 5 - up * 12, head - fwd * 2 - up * 8]), hair, false)
+## A full beard along the jaw, with a moustache. long: past the chin.
+func _beard(head: Vector2, up: Vector2, fwd: Vector2, hair: Color, long := false) -> void:
+	var tip := 13.5 if long else 11.0
+	var pts := PackedVector2Array([head + fwd * 0.8, head + fwd * 2.6 - up * 3.6, head + fwd * 6.8 - up * 5.6,
+		head + fwd * 9.0 - up * 5.8, head + fwd * 10.6 - up * 7.4, head + fwd * 8.0 - up * tip, head + fwd * 1.5 - up * (tip - 1.5),
+		head - fwd * 2.2 - up * 4.0])
+	draw_colored_polygon(pts, _col(hair))
+	# Outline only the outer edge, so it reads as hair on the jaw, not a mask.
+	draw_polyline(PackedVector2Array([pts[4], pts[5], pts[6], pts[7]]), OUTLINE, 1.2)
+	_moustache(head, up, fwd, hair, 1.2)
+
+
+## A moustache under the nose; droop: how far its ends hang.
+func _moustache(head: Vector2, up: Vector2, fwd: Vector2, hair: Color, droop: float) -> void:
+	draw_polyline(PackedVector2Array([head + fwd * 6.4 - up * (4.4 + droop * 0.5), head + fwd * 7.8 - up * 4.0,
+		head + fwd * 9.6 - up * 4.0, head + fwd * 9.9 - up * (4.2 + droop)]), _col(hair), 1.8)
 
 
 func _crest(head: Vector2, up: Vector2, fwd: Vector2, rise: float, spread: float, color: Color) -> void:

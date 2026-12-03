@@ -127,6 +127,27 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 
+	# The clock: a draft and run left alone play on without you.
+	main.start_draft("ui-smoke:2")
+	RunClock.skew = 6 * 3600.0
+	var away := main.catch_up()
+	RunClock.skew = 0.0
+	err = _expect(main.draft == null and main.run != null and main.run["status"] != "shopping" and away.size() >= 5,
+		"a run left alone did not play to its end: %s" % "; ".join(away))
+	if err != "":
+		return _done(main, err)
+	var away_rounds := int(main.run["round"])
+	main.clear_run()
+	# The shop's time running out while you're there starts the fight.
+	main.new_run("viking", "ui-smoke:3")
+	main.run["deadline"] = RunClock.deadline_in(-1)
+	main.tick_clock()
+	err = _expect(main.screen_name == "fight" and int(main.run["round"]) == 2 and RunClock.left(main.run) > 60,
+		"the shop's time running out did not start the fight")
+	if err != "":
+		return _done(main, err)
+	main.clear_run()
+
 	# Lab, both modes, finished synchronously.
 	main.lab["n"] = 100
 	for mode in ["iconic", "drafted"]:
@@ -143,7 +164,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _expect(res != null and res["n"] == 100 and res["mode"] == mode, "lab (%s) produced no result" % mode)
 		if err != "":
 			return _done(main, err)
-	summary.append("run %s in %d rounds (%s, %d buys), lab iconic + drafted" % [status, rounds, record, buys])
+	summary.append("run %s in %d rounds (%s, %d buys), a run left alone played %d rounds, lab iconic + drafted" % [status, rounds,
+		record, buys, away_rounds])
 	return _done(main, "")
 
 

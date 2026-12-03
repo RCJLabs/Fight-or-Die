@@ -4,8 +4,6 @@ extends Screen
 ## revealed one by one, then you pick, then the rest reveal and the run can
 ## start. Keys: ← → browse, Enter picks or starts.
 
-const REVEAL_SEC := 0.5
-
 var _ids: Array[String] = []
 
 
@@ -77,9 +75,11 @@ func build() -> void:
 		btn.disabled = true
 	btn.custom_minimum_size.y = 48
 	btn.tooltip_text = "Enter"
+	if done or my_turn:
+		clock_on(btn)
 
 	if revealing:
-		get_tree().create_timer(REVEAL_SEC).timeout.connect(_reveal_next)
+		get_tree().create_timer(RunClock.DRAFT_REVEAL_SEC).timeout.connect(_reveal_next)
 
 
 func _reveal_next() -> void:
@@ -150,11 +150,11 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 func _detail(body: VBoxContainer, id: String) -> void:
 	var w := GameData.warrior(id)
 	var head := Ui.hbox(body, 12)
-	head.add_child(Ui.token(id, 48))
-	var names := Ui.expand(Ui.vbox(head, 0))
+	head.add_child(Ui.figure(id, Vector2(110, 170)))
+	var names := Ui.expand(Ui.vbox(head, 2))
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
-	Ui.label(body, w["blurb"], "Small")
+	Ui.label(names, w["blurb"], "Small")
 	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
 	Ui.label(body, w["passive"]["desc"], "SmallMuted")
 	Ui.label(body, "Starting kit", "H3")

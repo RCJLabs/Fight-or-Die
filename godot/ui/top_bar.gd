@@ -12,6 +12,7 @@ var _round: Label
 var _wins_holder: HBoxContainer
 var _lives_holder: HBoxContainer
 var _gold: Label
+var _clock: Button
 var _nav := {}
 var _last := {}
 var _home: Button
@@ -42,6 +43,14 @@ func _init(m: Main) -> void:
 	_wins_holder = Ui.hbox(_run_box, 6)
 	_lives_holder = Ui.hbox(_run_box, 6)
 	Ui.spacer(row)
+	# Time left in the draft or the shop (RunClock); takes you back to it.
+	_clock = Button.new()
+	_clock.theme_type_variation = "NavButton"
+	_clock.focus_mode = Control.FOCUS_NONE
+	_clock.tooltip_text = "Time left. The run goes on without you when it runs out."
+	_clock.visible = false
+	_clock.pressed.connect(func(): main.resume())
+	row.add_child(_clock)
 	_gold = Ui.label(row, "", "Gold", false)
 	_gold.add_theme_font_size_override("font_size", 18)
 	_gold.tooltip_text = "Gold"
@@ -98,6 +107,18 @@ func update(r, screen_name: String) -> void:
 	if _last.has("gold") and _last.get("warriorId") == r["warriorId"] and _last["gold"] != gold:
 		_float_delta(gold - int(_last["gold"]))
 	_last = {"warriorId": r["warriorId"], "gold": gold}
+
+
+## The clock's text ("" hides it); urgent turns it red.
+func set_clock(text: String, urgent: bool) -> void:
+	_clock.visible = text != ""
+	if text == "":
+		return
+	_clock.text = text
+	var col := Ui.c("loss") if urgent else Ui.c("fg")
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		_clock.add_theme_color_override(k, col)
+	_clock.add_theme_font_size_override("font_size", 17 if urgent else 15)
 
 
 func _sound_text(b: Button) -> void:

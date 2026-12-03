@@ -63,6 +63,10 @@ var _scaling := false
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
+var _clock_acc := 0.0
+var _clock_warned := false
+## A run that ended while you were on another screen; Home shows its end.
+var _end_unseen := false
 
 
 func _ready() -> void:
@@ -99,7 +103,24 @@ func _ready() -> void:
 	if draft != null:
 		draft_seen = int(draft["turn"])
 	daily = Daily.load_from(daily_path)
-	show_screen("title")
+	# Saves from before the clock: theirs starts now.
+	if run != null and run["status"] == "shopping" and run.get("deadline") == null:
+		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
+		save_run()
+	if draft != null and draft.get("deadline") == null:
+		_set_draft_deadline()
+		save_draft()
+	# The run went on without you: play what you missed, then go straight
+	# back to it.
+	var away := catch_up()
+	if draft != null:
+		show_screen("draft")
+	elif run != null and (run["status"] == "shopping" or not away.is_empty()):
+		show_screen("shop" if run["status"] == "shopping" else "end")
+	else:
+		show_screen("title")
+	if not away.is_empty():
+		Ui.notice(self, "While you were away", "\n".join(away))
 
 
 ## Copies a day's challenge result to the clipboard, to share.
@@ -205,6 +226,8 @@ func pad() -> int:
 
 
 func show_screen(name: String) -> void:
+	if name == "end":
+		_end_unseen = false
 	if screen != null:
 		_host.remove_child(screen)
 		screen.queue_free()
@@ -219,6 +242,7 @@ func show_screen(name: String) -> void:
 	screen.rebuild()
 	screen.modulate.a = 0.0
 	screen.create_tween().tween_property(screen, "modulate:a", 1.0, 0.15)
+	tick_clock()
 
 
 func _music_mood(name: String) -> String:
@@ -274,6 +298,134 @@ func toast(text: String, kind := "info") -> void:
 	_toast_tween.tween_property(_toast, "modulate:a", 1.0, 0.12)
 	_toast_tween.tween_interval(2.2 if kind == "error" else 1.6)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)
+
+
+# ── The clock ───────────────────────────────────────────────────────────────
+
+func _process(delta: float) -> void:
+	_clock_acc += delta
+	if _clock_acc >= 0.25:
+		_clock_acc = 0.0
+		tick_clock()
+
+
+## What the clock is running for: the draft, or the run while it shops.
+func _clock_holder() -> Variant:
+	if draft != null:
+		return draft
+	if run != null and run["status"] == "shopping":
+		return run
+	return null
+
+
+## Moves the draft or run on when its time is up (RunClock), and shows the
+## time left in the top bar and on the screen.
+func tick_clock() -> void:
+	if _bar == null:
+		return
+	var holder = _clock_holder()
+	# The fight screen counts down to the shop on its own.
+	if holder != null and RunClock.expired(holder) and screen_name != "fight":
+		_on_time_up()
+		holder = _clock_holder()
+	if holder == null or screen_name == "fight":
+		_bar.set_clock("", false)
+		return
+	var left := RunClock.left(holder)
+	var here := screen_name in ["shop", "draft"]
+	var what := ""
+	if draft != null:
+		what = "Run starts in" if Lobby.is_done(draft) else "Pick in"
+	else:
+		what = "Fight in" if here else "Round %d fight in" % int(run["round"])
+	_bar.set_clock(("%s %s" % ["" if compact and here else what, RunClock.fmt(left)]).strip_edges(), left <= RunClock.URGENT_SEC)
+	if here and left <= RunClock.URGENT_SEC and not _clock_warned:
+		_clock_warned = true
+		Sfx.play("ring", -6.0, 0.0)
+	elif left > RunClock.URGENT_SEC:
+		_clock_warned = false
+	if screen != null:
+		screen.clock_tick(left)
+
+
+func _on_time_up() -> void:
+	if draft != null and screen_name == "draft":
+		if Lobby.on_the_clock(draft) == Lobby.PLAYER:
+			var id := _auto_pick_id()
+			draft_pick(id)
+			toast("Time's up: you drafted the %s." % GameData.warrior(id)["name"])
+		elif Lobby.is_done(draft):
+			start_drafted_run()
+		return
+	if draft == null and screen_name == "shop":
+		toast("Time's up: to the fight!")
+		start_fight()
+		return
+	# On another screen: the run goes on in the background.
+	var lines := catch_up()
+	if lines.is_empty():
+		return
+	toast("Time ran out. " + lines[lines.size() - 1])
+	if run != null and run["status"] != "shopping":
+		if screen_name == "title":
+			show_screen("end")
+			return
+		_end_unseen = true
+	if screen_name == "title":
+		refresh()
+	else:
+		update_bar()
+
+
+## Your draft pick when time runs out: the warrior you were looking at, if
+## still free, else the first one free.
+func _auto_pick_id() -> String:
+	var free := Lobby.available(draft)
+	return title_pick if free.has(title_pick) else free[0]
+
+
+## A draft's deadline: the rivals ahead of you are shown first, then your
+## pick; once everyone has picked, the run starts a little later.
+func _set_draft_deadline() -> void:
+	var to_show := maxi(0, int(draft["turn"]) - draft_seen)
+	var then := RunClock.DRAFT_START_SEC if Lobby.is_done(draft) else RunClock.DRAFT_PICK_SEC
+	draft["deadline"] = RunClock.deadline_in(RunClock.DRAFT_REVEAL_SEC * to_show + then)
+
+
+## Plays the phases whose time ran out while nobody was there to play them:
+## the draft pick, the run's start, then each round's fight with the build
+## as it stood, one deadline after the next. Returns a line for each.
+func catch_up() -> Array:
+	var lines: Array = []
+	if draft != null and Lobby.on_the_clock(draft) == Lobby.PLAYER and RunClock.expired(draft):
+		var at := int(draft["deadline"])
+		var id := _auto_pick_id()
+		Lobby.pick(draft, id)
+		title_pick = id
+		draft_seen = int(draft["turn"])
+		draft["deadline"] = at + RunClock.DRAFT_START_SEC
+		save_draft()
+		lines.append("Your draft pick ran out of time: you got the %s." % GameData.warrior(id)["name"])
+	if draft != null and Lobby.is_done(draft) and RunClock.expired(draft):
+		var at := int(draft["deadline"])
+		_begin_drafted_run()
+		run["deadline"] = at + RunClock.shop_sec(1)
+		save_run()
+		lines.append("Your run as the %s began." % GameData.warrior(run["warriorId"])["name"])
+	var guard := 0
+	while run != null and run["status"] == "shopping" and RunClock.expired(run) and guard < 200:
+		guard += 1
+		var at := int(run["deadline"])
+		var f := _resolve_round()
+		var them: String = GameData.warrior(f["opponent"]["warriorId"])["name"]
+		lines.append("Round %d: %s the %s." % [f["round"], {"win": "beat", "loss": "lost to"}.get(f["outcome"], "drew with"), them])
+		if run["status"] == "shopping":
+			run["deadline"] = at + RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"]))
+			save_run()
+		else:
+			lines.append("The run is over: %s, %d–%d." % ["won" if run["status"] == "won" else "out of lives",
+				int(run["wins"]), int(run["losses"])])
+	return lines
 
 
 # ── Input ───────────────────────────────────────────────────────────────────
@@ -450,6 +602,7 @@ func start_draft(seed_value = null) -> void:
 	save_run()
 	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value)
 	draft_seen = 0
+	_set_draft_deadline()
 	save_draft()
 	show_screen("draft")
 
@@ -460,6 +613,7 @@ func draft_pick(warrior_id: String) -> void:
 		title_pick = warrior_id
 		# Your own pick shows at once; the rivals after you reveal in turn.
 		draft_seen = draft["order"].find(Lobby.PLAYER) + 1
+		_set_draft_deadline()
 		save_draft()
 		Sfx.play("coin", -4.0, 0.0)
 	else:
@@ -469,6 +623,17 @@ func draft_pick(warrior_id: String) -> void:
 
 
 func start_drafted_run() -> void:
+	_begin_drafted_run()
+	run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
+	save_run()
+	show_screen("shop")
+	var first: Dictionary = Lobby.rival_for(run["lobby"], 1)
+	toast("You drafted the %s. First up: Rival %s, the %s." % [GameData.warrior(run["warriorId"])["name"],
+		str(first["seat"]).substr(1), GameData.warrior(first["warriorId"])["name"]])
+
+
+## The run from the finished draft, without changing screens.
+func _begin_drafted_run() -> void:
 	var date = draft.get("daily")
 	run = Lobby.start_run(draft)
 	if date != null:
@@ -482,10 +647,6 @@ func start_drafted_run() -> void:
 	shop_tab = "item"
 	shop_pane = "market"
 	save_run()
-	show_screen("shop")
-	var first: Dictionary = Lobby.rival_for(run["lobby"], 1)
-	toast("You drafted the %s. First up: Rival %s, the %s." % [GameData.warrior(run["warriorId"])["name"],
-		str(first["seat"]).substr(1), GameData.warrior(first["warriorId"])["name"]])
 
 
 func request_new_run(warrior_id: String) -> void:
@@ -501,6 +662,7 @@ func new_run(warrior_id: String, seed_value = null) -> void:
 	draft = null
 	save_draft()
 	run = Run.create_run(warrior_id, new_seed() if seed_value == null else seed_value)
+	run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
 	title_pick = warrior_id
 	shop_sel = null
 	shop_tab = "item"
@@ -511,6 +673,14 @@ func new_run(warrior_id: String, seed_value = null) -> void:
 
 func continue_run() -> void:
 	show_screen("shop")
+
+
+## Back to whatever the clock is running for (the top bar's clock).
+func resume() -> void:
+	if draft != null:
+		show_screen("draft")
+	elif run != null:
+		show_screen("shop" if run["status"] == "shopping" else "end")
 
 
 ## Saves and re-renders after a shop action; toasts the error, or ok_text.
@@ -590,6 +760,18 @@ func set_shop_tab(tab: String) -> void:
 ## quitting mid-fight can't undo a loss; the top bar keeps the pre-fight
 ## numbers until the result is revealed.
 func start_fight() -> void:
+	fight = _resolve_round()
+	# If nobody watches the fight, the next shop opens a fight's length later.
+	if run["status"] == "shopping":
+		run["deadline"] = RunClock.deadline_in(RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"])))
+		save_run()
+	shop_sel = null
+	show_screen("fight")
+
+
+## Fights this round and records the result (and the daily's). Returns
+## what the fight screen shows.
+func _resolve_round() -> Dictionary:
 	var r: Dictionary = run
 	var opponent := Bot.opponent_for_run(r)
 	var you: String = GameData.warrior(r["warriorId"])["name"]
@@ -604,12 +786,14 @@ func start_fight() -> void:
 	if r.get("daily") != null:
 		daily["days"][r["daily"]] = Daily.record_of(r)
 		save_daily()
-	fight = {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false}
-	shop_sel = null
-	show_screen("fight")
+	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false}
 
 
 func after_fight() -> void:
+	if run["status"] == "shopping":
+		# The shop's full time, from when you get there.
+		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
+		save_run()
 	show_screen("shop" if run["status"] == "shopping" else "end")
 
 
@@ -625,6 +809,9 @@ func clear_run() -> void:
 
 
 func home() -> void:
+	if _end_unseen and run != null and run["status"] != "shopping":
+		show_screen("end")
+		return
 	show_screen("title")
 
 

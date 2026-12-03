@@ -265,6 +265,7 @@ func _build_compact() -> void:
 	_arena_line(right)
 	var row := Ui.hbox(right, 8)
 	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
+	clock_on(fight)
 	fight.tooltip_text = _fight_tip()
 	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fight.custom_minimum_size.y = 48
@@ -308,6 +309,7 @@ func _inspector(col: VBoxContainer) -> void:
 		_item_details(body)
 
 	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
+	clock_on(fight)
 	fight.custom_minimum_size.y = 50
 	fight.add_theme_font_size_override("font_size", 17)
 	fight.tooltip_text = _fight_tip() + " (F)"
