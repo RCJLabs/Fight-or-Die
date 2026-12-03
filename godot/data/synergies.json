@@ -11,6 +11,7 @@
     "coverage": 0.04
    },
    "need": 4,
+   "partial": null,
    "parts": null,
    "progressSource": "(ctx) => ({ have: ARMOR_SLOTS.filter((s) => ctx.loadout[s]).length, need: 4 })",
    "possibleSource": "(pool) => ARMOR_SLOTS.every((s) => poolHas(pool, (it) => it.kind === 'armor' && it.slot === s))"
@@ -25,6 +26,7 @@
     "defense": 0.02
    },
    "need": 2,
+   "partial": null,
    "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'main')?.hands === 1, item(ctx, 'shield')), need: 2 })",
    "possibleSource": "(pool) =>\n      poolHas(pool, (it) => it.slot === 'main' && it.hands === 1) && poolHas(pool, (it) => it.kind === 'shield')"
@@ -40,6 +42,7 @@
     "ammo": 2
    },
    "need": 2,
+   "partial": null,
    "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'ranged'), ctx.weight <= SKIRMISHER_MAX_WEIGHT), need: 2 })",
    "possibleSource": "(pool) => poolHas(pool, (it) => it.slot === 'ranged')"
@@ -54,6 +57,7 @@
     "grapple": 0.06
    },
    "need": 2,
+   "partial": null,
    "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'dagger'), ctx.perks.some((p) => grapplePerk(ITEMS[p]))), need: 2 })",
    "possibleSource": "(pool) => poolHas(pool, (it) => it.slot === 'dagger') && poolHas(pool, grapplePerk)"
@@ -71,6 +75,15 @@
     "defense": 0.03
    },
    "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "accuracy": 0.02
+     },
+     "effect": "+2% accuracy."
+    }
+   ],
    "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'ranged'), item(ctx, 'long'), item(ctx, 'main')), need: 3 })",
    "possibleSource": null
@@ -88,6 +101,15 @@
     "coverage": 0.02
    },
    "need": 4,
+   "partial": [
+    {
+     "need": 3,
+     "mods": {
+      "weightPenalty": -0.1
+     },
+     "effect": "Carried weight costs 10% less stamina."
+    }
+   ],
    "parts": null,
    "progressSource": "(ctx) => ({ have: ARMOR_SLOTS.filter((s) => item(ctx, s)?.material === 'plate').length, need: 4 })",
    "possibleSource": null
@@ -105,6 +127,7 @@
     "defense": 0.03
    },
    "need": 2,
+   "partial": null,
    "parts": null,
    "progressSource": "(ctx) => ({ have: n(isOneOf(ctx, 'long', ['viking-spear']), isOneOf(ctx, 'shield', ['round-shield'])), need: 2 })",
    "possibleSource": null
@@ -121,6 +144,7 @@
     "accuracy": 0.03
    },
    "need": 3,
+   "partial": null,
    "parts": null,
    "progressSource": "(ctx) => ({\n      have: n(isOneOf(ctx, 'ranged', ['pilum']), isOneOf(ctx, 'main', ['gladius', 'spatha']), isOneOf(ctx, 'shield', ['scutum'])),\n      need: 3,\n    })",
    "possibleSource": null
@@ -137,6 +161,15 @@
     "defense": 0.03
    },
    "need": 4,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "defense": 0.01
+     },
+     "effect": "+1% defense."
+    }
+   ],
    "parts": null,
    "progressSource": "(ctx) => ({\n      have: n(\n        isOneOf(ctx, 'long', ['dory']),\n        isOneOf(ctx, 'shield', ['aspis']),\n        isOneOf(ctx, 'torso', ['linothorax', 'bronze-cuirass']),\n        isOneOf(ctx, 'head', ['corinthian-helm']),\n      ),\n      need: 4,\n    })",
    "possibleSource": null
@@ -154,6 +187,15 @@
     "defense": 0.03
    },
    "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "power": 0.03
+     },
+     "effect": "+3% damage."
+    }
+   ],
    "parts": null,
    "progressSource": "(ctx) => ({\n      have: n(\n        isOneOf(ctx, 'main', ['macuahuitl', 'great-macuahuitl']),\n        isOneOf(ctx, 'shield', ['chimalli']),\n        isOneOf(ctx, 'head', ['jaguar-helm']),\n      ),\n      need: 3,\n    })",
    "possibleSource": null
@@ -171,6 +213,7 @@
     "ammo": 2
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "mongol-bow",
@@ -197,6 +240,7 @@
     "defense": 0.03
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "main": [
      "iklwa",
@@ -223,6 +267,15 @@
     "defense": 0.02
    },
    "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "power": 0.02
+     },
+     "effect": "+2% damage."
+    }
+   ],
    "parts": {
     "main": [
      "la-tene-sword",
@@ -251,6 +304,7 @@
     "accuracy": 0.02
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "tufek"
@@ -276,6 +330,15 @@
     "defense": 0.02
    },
    "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "power": 0.02
+     },
+     "effect": "+2% damage."
+    }
+   ],
    "parts": {
     "main": [
      "khanda",
@@ -304,6 +367,7 @@
     "defense": 0.02
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "shield": [
      "tengpai"
@@ -328,6 +392,7 @@
     "accuracy": 0.03
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "egypt-self-bow",
@@ -354,6 +419,15 @@
     "defense": 0.02
    },
    "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "rangedAccuracy": 0.02
+     },
+     "effect": "+2% ranged accuracy."
+    }
+   ],
    "parts": {
     "ranged": [
      "persian-bow"
@@ -381,6 +455,7 @@
     "rangedAccuracy": 0.03
    },
    "need": 3,
+   "partial": null,
    "parts": {
     "ranged": [
      "mamluk-bow"
@@ -410,6 +485,7 @@
     "rangedAccuracy": 0.04
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "arquebus"
@@ -435,6 +511,7 @@
     "mobility": 0.06
    },
    "need": 3,
+   "partial": null,
    "parts": {
     "ranged": [
      "rete"
@@ -461,6 +538,7 @@
     "block": 0.03
    },
    "need": 3,
+   "partial": null,
    "parts": {
     "main": [
      "glad-gladius"
@@ -488,6 +566,7 @@
     "defense": 0.02
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "hussite-crossbow",
@@ -514,6 +593,7 @@
     "mobility": 0.05
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "long": [
      "taiaha",
@@ -541,6 +621,7 @@
     "power": 0.03
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "maori-musket"
@@ -567,6 +648,7 @@
     "defense": 0.02
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "comanche-bow"
@@ -591,6 +673,7 @@
     "accuracy": 0.03
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "waraka"
@@ -615,6 +698,7 @@
     "mobility": 0.05
    },
    "need": 2,
+   "partial": null,
    "parts": {
     "ranged": [
      "apache-bow",

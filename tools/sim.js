@@ -18,6 +18,7 @@ import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { championOpponent, draftBot } from '../src/engine/bot.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
+import { buildSynergies } from '../src/engine/fighter.js';
 import { runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { createRng } from '../src/engine/rng.js';
@@ -129,8 +130,15 @@ function cmdDrafts(o) {
         for (const id of build.relics ?? []) note(`${id}@${build.warriorId}`, relicStats, score);
         for (const [k, v] of Object.entries(build.tactics)) note(`${k}:${v}`, tacticStats, score);
       }
-      for (const s of r.synergies.a) note(s, synergyStats, scoreA);
-      for (const s of r.synergies.b) note(s, synergyStats, 1 - scoreA);
+      // Tiered synergies count each breakpoint apart: "id@need".
+      for (const [build, score] of [
+        [A, scoreA],
+        [B, 1 - scoreA],
+      ]) {
+        for (const s of buildSynergies(build).filter((x) => x.active)) {
+          note(s.tiers.length > 1 ? `${s.id}@${s.tiers[s.tier - 1].need}` : s.id, synergyStats, score);
+        }
+      }
 
       matrix[wa][wb].score += scoreA;
       matrix[wa][wb].n++;
@@ -184,10 +192,11 @@ function cmdDrafts(o) {
     }
 
     console.log('\nSynergies (score while active)');
-    for (const [id, st] of Object.entries(synergyStats).sort((x, y) => y[1].seen - x[1].seen)) {
+    for (const [key, st] of Object.entries(synergyStats).sort((x, y) => y[1].seen - x[1].seen)) {
+      const [id, at] = key.split('@');
       const syn = SYNERGIES.find((s) => s.id === id);
       const owners = syn.warriors ?? ['any'];
-      console.log(`  ${pad(syn.name, 24)}${pad(owners.join(','), 9)}${lpad(st.seen, 6)}${lpad(pct(st.score, st.seen), 8)}`);
+      console.log(`  ${pad(syn.name + (at ? ` (${at})` : ''), 24)}${pad(owners.join(','), 9)}${lpad(st.seen, 6)}${lpad(pct(st.score, st.seen), 8)}`);
     }
 
     console.log('\nTactics');

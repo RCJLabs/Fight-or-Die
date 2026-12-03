@@ -6,6 +6,11 @@
  *   progress   (ctx) → { have, need }   ctx = { warriorId, loadout, perks, weight }
  *   possible   (pool) → bool           whether a warrior's item pool can ever satisfy it
  *   mods       added to the fighter while active (same keys as perk mods)
+ *   partial    TFT-style breakpoints below the full set: [{ need, mods,
+ *              effect }], lowest first. The highest breakpoint reached
+ *              applies; the full set (progress' need) gives mods/effect.
+ *              The strongest warriors' sets have none, like TFT's
+ *              unique traits.
  */
 import { ARMOR_SLOTS } from './constants.js';
 import { ITEMS } from './items/index.js';
@@ -70,6 +75,7 @@ export const SYNERGIES = [
     req: 'Ranged weapon, polearm and main weapon all equipped.',
     effect: '+4% accuracy, +3% defense.',
     mods: { accuracy: 0.04, defense: 0.03 },
+    partial: [{ need: 2, mods: { accuracy: 0.02 }, effect: '+2% accuracy.' }],
     progress: (ctx) => ({ have: n(item(ctx, 'ranged'), item(ctx, 'long'), item(ctx, 'main')), need: 3 }),
   },
   {
@@ -79,6 +85,7 @@ export const SYNERGIES = [
     req: 'Plate on all four locations.',
     effect: 'Fitted plate: carried weight costs 20% less stamina, +2% coverage.',
     mods: { weightPenalty: -0.2, coverage: 0.02 },
+    partial: [{ need: 3, mods: { weightPenalty: -0.1 }, effect: 'Carried weight costs 10% less stamina.' }],
     progress: (ctx) => ({ have: ARMOR_SLOTS.filter((s) => item(ctx, s)?.material === 'plate').length, need: 4 }),
   },
   {
@@ -109,6 +116,7 @@ export const SYNERGIES = [
     req: 'Dory, aspis, a cuirass and a Corinthian helmet.',
     effect: '+3% defense.',
     mods: { defense: 0.03 },
+    partial: [{ need: 2, mods: { defense: 0.01 }, effect: '+1% defense.' }],
     progress: (ctx) => ({
       have: n(
         isOneOf(ctx, 'long', ['dory']),
@@ -126,6 +134,7 @@ export const SYNERGIES = [
     req: 'A macuahuitl, chimalli and jaguar helmet.',
     effect: '+6% damage, +3% defense.',
     mods: { power: 0.06, defense: 0.03 },
+    partial: [{ need: 2, mods: { power: 0.03 }, effect: '+3% damage.' }],
     progress: (ctx) => ({
       have: n(
         isOneOf(ctx, 'main', ['macuahuitl', 'great-macuahuitl']),
@@ -162,6 +171,7 @@ export const SYNERGIES = [
     req: 'A La Tène or champion’s sword, oval shield and mail.',
     effect: '+5% damage, +2% defense.',
     mods: { power: 0.05, defense: 0.02 },
+    partial: [{ need: 2, mods: { power: 0.02 }, effect: '+2% damage.' }],
     parts: { main: ['la-tene-sword', 'champion-sword'], shield: ['celt-shield'], torso: ['celt-mail'] },
   },
   {
@@ -180,6 +190,7 @@ export const SYNERGIES = [
     req: 'A khanda or talwar, a dhal and a katar.',
     effect: '+5% damage, +2% defense.',
     mods: { power: 0.05, defense: 0.02 },
+    partial: [{ need: 2, mods: { power: 0.02 }, effect: '+2% damage.' }],
     parts: { main: ['khanda', 'talwar'], shield: ['dhal'], dagger: ['katar'] },
   },
   {
@@ -207,6 +218,7 @@ export const SYNERGIES = [
     req: 'A bow, a spara and a short spear.',
     effect: '+4% ranged accuracy, +2% defense.',
     mods: { rangedAccuracy: 0.04, defense: 0.02 },
+    partial: [{ need: 2, mods: { rangedAccuracy: 0.02 }, effect: '+2% ranged accuracy.' }],
     parts: { ranged: ['persian-bow'], shield: ['spara'], long: ['persian-spear'] },
   },
   {
@@ -321,10 +333,33 @@ export function synergiesFor(warriorId, culture) {
   return possibleCache.get(warriorId);
 }
 
-/** Every relevant synergy with progress and whether it's active. */
+/** A synergy's breakpoints, lowest first: its partial sets, then the full set. */
+export function synergyTiers(s, need) {
+  return [...(s.partial ?? []), { need, mods: s.mods, effect: s.effect }];
+}
+
+/**
+ * Every relevant synergy with progress and whether it's active. tier: how
+ * many breakpoints are reached (0 = none); effect and mods are that
+ * breakpoint's (the full set's while none is). need: the full set's.
+ */
 export function synergyStatus(ctx, culture) {
   return synergiesFor(ctx.warriorId, culture).map((s) => {
     const { have, need } = s.progress(ctx);
-    return { id: s.id, name: s.name, req: s.req, effect: s.effect, mods: s.mods, have, need, active: have >= need };
+    const tiers = synergyTiers(s, need);
+    const tier = tiers.filter((t) => have >= t.need).length;
+    const at = tiers[Math.max(0, tier - 1)];
+    return {
+      id: s.id,
+      name: s.name,
+      req: s.req,
+      effect: tier ? at.effect : s.effect,
+      mods: tier ? at.mods : s.mods,
+      have,
+      need,
+      active: tier > 0,
+      tier,
+      tiers: tiers.map((t) => ({ need: t.need, effect: t.effect })),
+    };
   });
 }

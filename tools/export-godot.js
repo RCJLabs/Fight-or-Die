@@ -93,6 +93,7 @@ function exportData() {
         effect: s.effect,
         mods: s.mods,
         need: s.progress(emptyCtx).need,
+        partial: s.partial ?? null,
         parts: s.parts ?? null,
         progressSource: s.progress.toString(),
         possibleSource: s.possible?.toString() ?? null,
@@ -169,13 +170,25 @@ function summarizeFighter(f) {
 }
 
 function fighterCases(pool) {
-  return pool.map((build) => ({
+  const cases = pool.map((build) => ({
     build,
     totalWeight: totalWeight(build),
     buildValue: buildValue(build),
-    synergyStatus: buildSynergies(build).map(({ id, have, need, active }) => ({ id, have, need, active })),
+    synergyStatus: buildSynergies(build).map(({ id, have, need, active, tier, tiers, effect, mods }) => ({
+      id,
+      have,
+      need,
+      active,
+      tier,
+      tiers,
+      effect,
+      mods,
+    })),
     fighter: summarizeFighter(deriveFighter(build)),
   }));
+  const partial = (c) => c.synergyStatus.some((s) => s.tier > 0 && s.tier < s.tiers.length);
+  if (!cases.some(partial)) throw new Error('No fighter case reaches a partial synergy breakpoint');
+  return cases;
 }
 
 // ── Mid-fight states for formulas.json and decisions.json ─

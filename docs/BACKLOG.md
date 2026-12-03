@@ -60,6 +60,14 @@ the Godot port (see CLAUDE.md).
   unchanged (2.7 → 2.8).
   - [ ] Follow-up: the final ranges from 19% to 48% by champion. Narrow it
     if players find it unfair (e.g. fewer relics for the strongest).
+- [x] **Synergy breakpoints** (S), after TFT's trait tiers: seven
+  signature sets pay part of their bonus before they're complete (two of
+  three jaguar regalia: +3% damage). No warrior moves more than 0.7
+  points; the spread is unchanged. The shop shows each breakpoint.
+- [x] **Top bar fits the window** (S): on a 1280-wide desktop, long names
+  (Persian Immortal) pushed every screen off its right edge, and on phones
+  the bar was 14 px too wide for every warrior. It now gives up the name,
+  then spacing, then the title, then dividers, down to 16:9 phones.
 - [x] **Fix the leg-targeting trap** (S): leg wounds now cost dodge
   (−6%/level, even in heavy armor) and power (−10%/level). Every target
   choice is now within 48–52% (legs had been 45%).

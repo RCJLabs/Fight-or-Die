@@ -83,6 +83,8 @@ button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .discovery { border: 1px solid var(--gold); border-radius: 10px; padding: 12px; margin: 0 0 12px; }
 .discovery h3 { margin: 0 0 8px; }
 .arena.champion { border-left: 4px solid var(--gold); }
+.tier { color: var(--muted); }
+.tier.on { color: inherit; font-weight: 600; }
 .cost { font-weight: 700; color: var(--gold); white-space: nowrap; }
 .tag { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .stats { font-family: var(--mono); font-size: 12px; color: var(--muted); }

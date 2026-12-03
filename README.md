@@ -61,7 +61,7 @@ src/data/               everything you tune
   items/<culture>.js    item pools, one file per warrior
   items/relics.js       relics: rare items open to every warrior
   champions.js          the champions met at the loot rounds and at the end
-  synergies.js          set bonuses (data-driven: progress + effect)
+  synergies.js          set bonuses (data-driven: progress, effect, breakpoints)
   warriors.js           passives, starting/iconic kits
   materials.js, tactics.js, constants.js
 src/engine/             pure logic, no DOM. Runs identically in Node and the browser
@@ -135,7 +135,10 @@ From `RULES` in `src/engine/run.js`:
   - **Masterworks:** topping a tier-2 or tier-3 item up to ★★★, by buying it or through the smith, discovers a relic, free: pick one of three, as Battlegrounds' triples do. The choice takes the market's place in the shop until you pick or skip it. Tier-1 gear earns none, because cheap triples favoured small item pools, which triple fastest. In the sims, free gear as the reward raised round 3's spread from 3.0 to 4.9 (from the tier above) or 3.4 (same tier), and relics from tier-1 triples raised it to 3.5.
 
     Over two seeds of 20,000 drafted fights, the round-9 spread of warrior scores stays at 2.7 (2.8 before relics), and rounds 3 and 6 don't change. The thin pools gain: the Zulu goes from 46.0% to 47.7%, the Māori from 48.3% to 51.0% and the Comanche from 47.5% to 50.0%. The Legionary edges up from 56.7% to 57.4%, and the Hussite drops from 49.6% to 46.0%. The fight relics lift their holders 1–4 points. The run relics score below their holders' average for bots, which shop one round at a time and value them low.
-- **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on (+) or off (−).
+- **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on or take up a breakpoint (+), or drop or take down one (−).
+  - **Breakpoints**, after TFT's trait tiers: seven signature sets pay part of their bonus before they're complete. Two of the jaguar regalia give +3% damage, and all three +6% damage and +3% defense. The same goes for the Samurai's bow, spear and sword, the Spartan's hoplite panoply (2 of 4), the Celt's noble war gear, the Rajput's khanda and dhal, the Persian's spara and bow, and the Knight's white harness (3 plates of 4, −10% weight stamina). The strongest warriors' sets have none, like TFT's unique traits. The shop shows each breakpoint (`Jaguar regalia (2)`).
+
+    Partial sets are common early: at round 3 they're active in about 1,400 of 8,000 drafted builds. They barely move balance. Over two seeds of 20,000 drafted fights, no warrior moves more than 0.7 points, and the spread of warrior scores stays at 3.0, 2.8 and 2.8 at rounds 3, 6 and 9.
 - **Battlefields:** from round 2, each fight is on a battlefield drawn from the run seed, shown in the shop before you buy (`src/data/arenas.js`). Its effects apply to both fighters:
   - Open field: none (the most common).
   - Rain: firearms misfire 20% more, −5% ranged accuracy.

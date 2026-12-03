@@ -144,15 +144,26 @@ function statusBar(r) {
 const flash = () => (state.flash ? `<p class="flash" role="alert">${esc(state.flash)}</p>` : '');
 
 /** Which synergies buying shop slot i would switch on or off. */
+/** "Jaguar regalia (2)": a synergy at its breakpoint; the count only for tiered ones. */
+function synergyLabel(s) {
+  return s.tiers.length > 1 && s.tier ? `${s.name} (${s.tiers[s.tier - 1].need})` : s.name;
+}
+
+/**
+ * What buying shop slot i would do to your synergies: labels of those it
+ * switches on or takes up a breakpoint (on), and of those it drops or
+ * takes down one (off, as they'd be after).
+ */
 function synergyDelta(run, i) {
-  const before = new Set(buildSynergies(Run.toBuild(run)).filter((s) => s.active).map((s) => s.id));
+  const tiers = (r) => new Map(buildSynergies(Run.toBuild(r)).map((s) => [s.id, s]));
+  const before = tiers(run);
   const trial = structuredClone(run);
   trial.gold = Infinity;
   if (!Run.buy(trial, i).ok) return { on: [], off: [] };
-  const after = new Set(buildSynergies(Run.toBuild(trial)).filter((s) => s.active).map((s) => s.id));
+  const after = [...tiers(trial).values()];
   return {
-    on: [...after].filter((id) => !before.has(id)),
-    off: [...before].filter((id) => !after.has(id)),
+    on: after.filter((s) => s.tier > (before.get(s.id)?.tier ?? 0)).map(synergyLabel),
+    off: after.filter((s) => s.tier < (before.get(s.id)?.tier ?? 0)).map((s) => (s.tier ? synergyLabel(s) : s.name)),
   };
 }
 
@@ -263,8 +274,8 @@ function shopView() {
       const disabled = r.gold < p.cost || p.action === 'perks-full' || p.action === 'relics-full';
       const d = synergyDelta(r, i);
       const syn = [
-        ...d.on.map((s) => `<span class="pill on">+ ${esc(synergyName(s))}</span>`),
-        ...d.off.map((s) => `<span class="pill off">− ${esc(synergyName(s))}</span>`),
+        ...d.on.map((s) => `<span class="pill on">+ ${esc(s)}</span>`),
+        ...d.off.map((s) => `<span class="pill off">− ${esc(s)}</span>`),
       ].join(' ');
       return `<article class="card${it.kind === 'relic' ? ' relic' : ''}">
         <div class="row"><h3>${esc(it.name)}</h3><span class="cost">${p.cost}g</span></div>
@@ -309,7 +320,11 @@ function shopView() {
       (s) => `<div class="syn ${s.active ? 'on' : ''}">
         <div class="row"><strong>${esc(s.name)}</strong><span class="count">${Math.min(s.have, s.need)}/${s.need}</span></div>
         <div class="small muted">${esc(s.req)}</div>
-        <div class="small">${esc(s.effect)}</div>
+        <div class="small">${
+          s.tiers.length > 1
+            ? s.tiers.map((t, k) => `<span class="${k === s.tier - 1 ? 'tier on' : 'tier'}">${t.need}: ${esc(t.effect)}</span>`).join(' · ')
+            : esc(s.effect)
+        }</div>
       </div>`,
     )
     .join('');
