@@ -13,8 +13,8 @@ export const WARRIORS = {
     blurb: 'An archer first and a swordsman second. Light, layered armor and a strong game at every range.',
     passive: {
       name: 'Way of horse and bow',
-      desc: '+5% ranged accuracy, +3% defense, +10 max stamina.',
-      mods: { rangedAccuracy: 0.05, defense: 0.03, staminaMax: 10 },
+      desc: '+5% ranged accuracy, +5% defense, +10 max stamina.',
+      mods: { rangedAccuracy: 0.05, defense: 0.05, staminaMax: 10 },
     },
     startingKit: { main: 'katana', dagger: 'tanto', torso: 'do-maru' },
     iconicKit: {
@@ -31,7 +31,7 @@ export const WARRIORS = {
     era: 'Western Europe, c. 1350–1500',
     blurb: 'Heavily armored foot combatant. Weak at range. Wins by closing in and finding the gaps.',
     passive: { name: 'Trained in harness', desc: 'Carried weight costs 15% less stamina.', mods: { weightPenalty: -0.15 } },
-    startingKit: { main: 'arming-sword', dagger: 'bollock-dagger', torso: 'mail-hauberk' },
+    startingKit: { main: 'arming-sword', dagger: 'bollock-dagger', shield: 'heater-shield', head: 'mail-coif', torso: 'mail-hauberk' },
     iconicKit: {
       long: 'poleaxe', main: 'longsword', dagger: 'rondel-dagger',
       head: 'bascinet', torso: 'plate-cuirass', arms: 'vambraces', legs: 'greaves',
