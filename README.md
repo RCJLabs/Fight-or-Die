@@ -69,6 +69,7 @@ src/engine/             pure logic, no DOM. Runs identically in Node and the bro
   combat.js             simulateFight, plus createFight / stepFight / cloneFight for tick-level tools
   run.js                auto-battler run: shop, gold, interest, upgrades, rounds, lives
   bot.js                bot drafters (opponents now, seed pool for async PvP later)
+  lobby.js              the warrior draft and the rivals it gives a run
   matchup.js            N-fight aggregate: iconic kits or equal-budget drafts
   report.js             fight log text + breakdown
   describe.js           item stat strings
@@ -121,7 +122,8 @@ From `RULES` in `src/engine/run.js`:
   - 3 training slots.
 - **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on (+) or off (−).
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
-- **Opponents:** bots drafted with the same rules for the same round.
+- **Warrior draft:** a run starts with a draft. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
+- **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 
 The result is recorded when the fight starts, so closing the tab mid-playback doesn't undo a loss. The header keeps the pre-fight numbers until the result is revealed.
 

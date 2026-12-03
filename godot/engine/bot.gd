@@ -1,0 +1,114 @@
+class_name Bot
+extends RefCounted
+## Port of src/engine/bot.js: bot drafters that shop through the same run
+## rules as the player. Gate: tests/golden/runs.json (draft, opponent).
+##
+## RNG (GODOT_PORT.md 6.2): rng "<seed>:brain" picks range, target, tempo,
+## then valueOf draws once per shop slot holding an affordable item that
+## isn't perks-full. The bot's run uses seed "<seed>:bot".
+
+
+static func random_tactics(rng: Rng) -> Dictionary:
+	var opts := GameData.tactic_options()
+	return {
+		"range": rng.pick(opts["range"])["id"],
+		"target": rng.pick(opts["target"])["id"],
+		"tempo": rng.pick(opts["tempo"])["id"],
+	}
+
+
+## How much a bot wants shop slot `i`. Above 1 = worth buying.
+static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String) -> float:
+	var p = Run.preview_buy(run, i)
+	if p == null or p["cost"] > run["gold"] or p["action"] == "perks-full":
+		return 0.0
+	if personality == "random":
+		return rng.next() * 3
+	var item: Dictionary = p["item"]
+	match p["action"]:
+		"learn":
+			return 2 + rng.next()
+		"equip":
+			# Shields are dead weight if every weapon is two-handed.
+			if item["kind"] == "shield" and not _has_one_handed_non_dagger(run):
+				return 0.5 * rng.next()
+			return 3 + item["tier"] * 0.3 + rng.next()
+		"upgrade":
+			return 1.4 + rng.next() * 0.6
+		"replace":
+			var cur := GameData.item(p["replaces"]["id"])
+			var delta: float = item["cost"] - cur["cost"] * p["replaces"]["q"] * 0.8
+			return 1 + delta * 0.4 + rng.next() * 0.5 if delta > 0 else 0.3 * rng.next()
+	return 0.0
+
+
+static func _has_one_handed_non_dagger(run: Dictionary) -> bool:
+	var loadout: Dictionary = run["loadout"]
+	for slot in loadout:
+		var e = loadout[slot]
+		if e != null:
+			var it := GameData.item(e["id"])
+			if it.get("hands") == 1 and it["slot"] != "dagger":
+				return true
+	return false
+
+
+static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
+	var rerolls_left := 2
+	for _guard in 30:
+		var best := -1
+		var best_v := 1.0
+		for i in run["shop"].size():
+			var v := _value_of(run, i, rng, personality)
+			if v > best_v:
+				best = i
+				best_v = v
+		if best >= 0:
+			Run.buy(run, best)
+			continue
+		if rerolls_left > 0 and run["gold"] >= Run.RULES["rerollCost"] + 3:
+			Run.reroll(run)
+			rerolls_left -= 1
+			continue
+		break
+
+
+## Draft a build by shopping for `rounds` rounds. personality: "greedy" | "random".
+## Returns {warriorId, personality, build}.
+static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy") -> Dictionary:
+	var seed_s := Rng.seed_string(seed_value)
+	var rng := Rng.new("%s:brain" % seed_s)
+	var run := Run.create_run(warrior_id, "%s:bot" % seed_s)
+	run["tactics"] = random_tactics(rng)
+	for r in range(1, rounds + 1):
+		if r > 1:
+			Run.next_round(run)
+		_shop_round(run, rng, personality)
+	return {"warriorId": warrior_id, "personality": personality, "build": Run.to_build(run)}
+
+
+## The opponent a run faces in a given round. Deterministic per (seed, round).
+static func opponent_for(seed_value, round: int) -> Dictionary:
+	var key := "%s:opp:%d" % [Rng.seed_string(seed_value), round]
+	var rng := Rng.new(key)
+	var warrior_id: String = rng.pick(GameData.warrior_ids())
+	var personality := "greedy" if rng.chance(0.75) else "random"
+	return draft_bot(warrior_id, round, key, personality)
+
+
+## A lobby rival's build in a given round. The same bot shops round after
+## round (one seed per rival), so a rival met again has grown.
+static func rival_opponent(seed_value, rival: Dictionary, round: int) -> Dictionary:
+	var key := "%s:rival:%s" % [Rng.seed_string(seed_value), rival["seat"]]
+	var personality := "greedy" if Rng.new(key).chance(0.75) else "random"
+	var out := {"seat": rival["seat"]}
+	out.merge(draft_bot(rival["warriorId"], round, key, personality))
+	return out
+
+
+## The opponent for a run's current round: its lobby rival, or a random bot
+## for runs without a lobby.
+static func opponent_for_run(run: Dictionary) -> Dictionary:
+	if not run.has("lobby"):
+		return opponent_for(run["seed"], int(run["round"]))
+	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]))

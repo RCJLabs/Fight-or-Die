@@ -1,0 +1,416 @@
+extends Screen
+## Shop, in three panels that fit the window without scrolling:
+##   Market: the shop's items as tiles; click to inspect, button to buy.
+##   Loadout: every gear and training slot, plus synergy progress.
+##   Inspector: the selected item's details and actions, or the tactics.
+## Keys: 1-5 buy, R reroll, T tactics/item, F fight.
+
+var _r: Dictionary
+
+
+func build() -> void:
+	_r = main.run
+	if main.compact:
+		_build_compact()
+		return
+	var cols := Ui.hbox(Ui.margin(self, 16), 16)
+	_market(Ui.expand(Ui.vbox(cols, 10), 5.4))
+	_loadout(Ui.expand(Ui.vbox(cols, 10), 4.0))
+	_inspector(Ui.expand(Ui.vbox(cols, 10), 3.6))
+
+
+func _selected(kind: String, key) -> bool:
+	var s = main.shop_sel
+	if not (s is Dictionary) or s["kind"] != kind:
+		return false
+	return s.get({"shop": "i", "slot": "slot", "perk": "id"}[kind]) == key
+
+
+# ── Market ──────────────────────────────────────────────────────────────────
+
+func _market(col: VBoxContainer) -> void:
+	var head := Ui.hbox(col, 10)
+	Ui.label(head, "Market", "H2", false)
+	Ui.chip(head, "TIER %d" % Run.max_tier(int(_r["round"])), Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(head)
+	var reroll := Ui.button(head, "Reroll  %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
+	reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
+	reroll.tooltip_text = "New market items (R)"
+
+	var next_unlock := ""
+	for u in Run.RULES["tierUnlocks"]:
+		if int(u[0]) > int(_r["round"]):
+			next_unlock = " Tier %d unlocks at round %d." % [u[1], u[0]]
+			break
+	Ui.rich(col, Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"]))
+		+ Ui.muted(" on what you bank (1 per %dg, max %d).%s" % [Run.RULES["interestPer"], Run.RULES["interestMax"], next_unlock]), 13)
+
+	_market_grid(col, 2)
+
+
+func _market_grid(col: Control, columns: int) -> void:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8 if main.compact else 10)
+	grid.add_theme_constant_override("v_separation", 8 if main.compact else 10)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(grid)
+	for i in _r["shop"].size():
+		_market_tile(grid, i)
+
+
+func _market_tile(grid: GridContainer, i: int) -> void:
+	var tile := ClickCard.new()
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_child(tile)
+	var id = _r["shop"][i]
+	if id == null:
+		tile.dimmed = true
+		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		var l := Ui.label(tile, "Sold", "Muted")
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		return
+	var p: Dictionary = Run.preview_buy(_r, i)
+	var it: Dictionary = p["item"]
+	tile.selected = _selected("shop", i)
+	tile.tooltip_text = Ui.item_tooltip(it)
+	tile.pressed.connect(func(): main.select_in_shop({"kind": "shop", "i": i}))
+	var v := Ui.vbox(tile, 4)
+	var top := Ui.hbox(v, 6)
+	Ui.label(top, "%d · %s" % [i + 1, Ui.slot_label(it["slot"]).to_upper()], "Tag", false)
+	Ui.spacer(top)
+	Ui.label(top, "%dg" % int(p["cost"]), "Gold", false)
+	var name := Ui.label(v, it["name"], "H3", false)
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.clip_text = true
+	var d := _synergy_delta(i)
+	var line := _summary(it)
+	var info := Ui.label(v, line, "SmallMuted")
+	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not main.compact else 1
+	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if not d["on"].is_empty() or not d["off"].is_empty():
+		var pills := HFlowContainer.new()
+		pills.add_theme_constant_override("h_separation", 4)
+		v.add_child(pills)
+		for s in d["on"]:
+			Ui.chip(pills, "+ " + Ui.synergy_name(s), Ui.c("win"))
+		for s in d["off"]:
+			Ui.chip(pills, "− " + Ui.synergy_name(s), Ui.c("loss"))
+	var grow := Control.new()
+	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(grow)
+	var b := Ui.button(v, _action_text(p), func(): main.buy(i), "SmallButton")
+	b.disabled = _r["gold"] < p["cost"] or p["action"] == "perks-full"
+	b.tooltip_text = "Key %d" % (i + 1)
+
+
+## One line about an item: its first describeItem group.
+static func _summary(it: Dictionary) -> String:
+	if it["slot"] == "perk":
+		return it["effect"]
+	var g := Describe.describe_item(it).split(" | ")
+	if it["slot"] in ["head", "torso", "arms", "legs", "shield"]:
+		return g[0]
+	return "%s · %s" % [g[1], g[0]]
+
+
+static func _action_text(p: Dictionary) -> String:
+	match p["action"]:
+		"learn":
+			return "Learn"
+		"upgrade":
+			return "Upgrade to %s" % Describe.stars(p["toQ"])
+		"replace":
+			return "Swap (+%dg back)" % p["refund"]
+		"perks-full":
+			return "Training full"
+	return "Buy"
+
+
+## Which synergies buying shop slot i would switch on or off.
+func _synergy_delta(i: int) -> Dictionary:
+	var before := _active_ids(Run.to_build(_r))
+	var trial: Dictionary = _r.duplicate(true)
+	trial["gold"] = 1 << 40
+	if not Run.buy(trial, i)["ok"]:
+		return {"on": [], "off": []}
+	var after := _active_ids(Run.to_build(trial))
+	return {
+		"on": after.filter(func(id): return not before.has(id)),
+		"off": before.filter(func(id): return not after.has(id)),
+	}
+
+
+func _active_ids(build: Dictionary) -> Array:
+	return Fighter.build_synergies(build).filter(func(s): return s["active"]).map(func(s): return s["id"])
+
+
+# ── Loadout ─────────────────────────────────────────────────────────────────
+
+func _loadout(col: VBoxContainer) -> void:
+	var w := GameData.warrior(_r["warriorId"])
+	var build := Run.to_build(_r)
+	var fighter := Fighter.derive(build)
+	var head := Ui.hbox(col, 10)
+	Ui.label(head, "Your %s" % w["name"], "H2", false)
+	Ui.spacer(head)
+	var weight := Ui.chip(head, "%s kg · stamina ×%s" % [Ui.to_fixed(fighter.weight, 1), Ui.to_fixed(fighter.weight_mult, 2)], Ui.c("muted"))
+	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	weight.tooltip_text = "What you carry. Heavier kit makes every action cost more stamina.\n%s: %s" % [w["passive"]["name"], w["passive"]["desc"]]
+
+	_loadout_body(col, 3)
+
+
+func _loadout_body(col: Control, columns: int) -> void:
+	var build := Run.to_build(_r)
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	col.add_child(grid)
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = _r["loadout"].get(slot)
+		_slot_tile(grid, Ui.slot_label(slot), null if e == null else GameData.item(e["id"]), 0 if e == null else int(e["q"]),
+			_selected("slot", slot), {"kind": "slot", "slot": slot}, "slot:" + slot)
+	for k in Run.RULES["maxPerks"]:
+		var id = _r["perks"][k] if k < _r["perks"].size() else null
+		_slot_tile(grid, "Training", null if id == null else GameData.item(id), 1,
+			id != null and _selected("perk", id), null if id == null else {"kind": "perk", "id": id}, "perk:%s" % id)
+
+	Ui.label(col, "Synergies", "H3")
+	var list := Ui.vbox(col, 6)
+	for s in Fighter.build_synergies(build):
+		var row := Ui.hbox(list, 8)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.tooltip_text = "%s\nNeeds: %s\nGives: %s" % [s["name"], s["req"], s["effect"]]
+		var n := Ui.label(row, ("✓ " if s["active"] else "") + s["name"], "Small", false)
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if s["active"]:
+			n.add_theme_color_override("font_color", Ui.c("win"))
+		row.add_child(Pips.new(mini(s["have"], s["need"]), s["need"], Ui.c("win"), 9))
+		var eff := Ui.label(list, s["effect"], "SmallMuted")
+		eff.visible = s["active"]
+
+
+func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, sel, key: String) -> void:
+	var tile := ClickCard.new()
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.custom_minimum_size.y = 58 if main.compact else 66
+	grid.add_child(tile)
+	var v := Ui.vbox(tile, 2)
+	Ui.label(v, label.to_upper(), "Tag", false)
+	if it == null:
+		tile.dimmed = true
+		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		Ui.label(v, "empty", "SmallMuted", false)
+		return
+	tile.selected = selected
+	tile.tooltip_text = Ui.item_tooltip(it, q)
+	tile.pressed.connect(func(): main.select_in_shop(sel))
+	var n := Ui.label(v, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "Small")
+	n.max_lines_visible = 2
+	pulse_targets[key] = tile
+
+
+# ── Inspector ───────────────────────────────────────────────────────────────
+
+# ── Compact (phone) layout ──────────────────────────────────────────────────
+
+## Left: Market / Loadout / Tactics, one at a time. Right: the selected
+## item's details and the Fight button, always in view.
+func _build_compact() -> void:
+	if main.shop_tab == "tactics":
+		main.shop_pane = "tactics"
+		main.shop_tab = "item"
+	var cols := Ui.hbox(Ui.margin(self, main.pad()), 10)
+	var avail: float = main.size.x - main.pad() * 2 - 10
+	var left := Ui.expand(Ui.vbox(cols, 8), 1.7)
+	var head := Ui.hbox(left, 8)
+	Ui.segmented(head, [["Market", "market"], ["Loadout", "loadout"], ["Tactics", "tactics"]], main.shop_pane, main.set_shop_pane)
+	Ui.spacer(head)
+	match main.shop_pane:
+		"market":
+			var chip := Ui.chip(head, "+%dg interest" % Run.interest_for(int(_r["gold"])), Ui.c("gold"))
+			chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			chip.tooltip_text = "Next round: +%dg income, plus 1g per %dg banked (max %d)." % [Run.RULES["goldPerRound"],
+				Run.RULES["interestPer"], Run.RULES["interestMax"]]
+			var reroll := Ui.button(head, "Reroll %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
+			reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
+		"loadout":
+			var fighter := Fighter.derive(Run.to_build(_r))
+			Ui.chip(head, "%s kg · ×%s" % [Ui.to_fixed(fighter.weight, 1), Ui.to_fixed(fighter.weight_mult, 2)],
+				Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var body := Ui.scroll(left, 8)
+	match main.shop_pane:
+		"market":
+			_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
+		"loadout":
+			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 520 else 3)
+		_:
+			_tactics(body)
+
+	var right := Ui.expand(Ui.vbox(cols, 8), 1.0)
+	var card := Ui.card(right, "Card", 8)
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_item_details(Ui.scroll(card, 8))
+	var row := Ui.hbox(right, 8)
+	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
+	fight.tooltip_text = _fight_tip()
+	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fight.custom_minimum_size.y = 48
+	fight.add_theme_font_size_override("font_size", 17)
+	var quit := Ui.button(row, "Abandon", main.request_abandon, "SmallButton")
+	quit.custom_minimum_size.y = 48
+
+
+## "Fight the Viking": the lobby rival this round (or the round, for old saves).
+func _fight_label() -> String:
+	if not _r.has("lobby"):
+		return "Fight round %d  →" % int(_r["round"])
+	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
+	return "Fight the %s  →" % GameData.warrior(rival["warriorId"])["name"]
+
+
+func _fight_tip() -> String:
+	if not _r.has("lobby"):
+		return "Round %d" % int(_r["round"])
+	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
+	var met: bool = int(_r["round"]) > _r["lobby"]["rivals"].size()
+	return "Round %d: Rival %s, the %s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),
+		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else ""]
+
+
+func _inspector(col: VBoxContainer) -> void:
+	var tabs := Ui.segmented(col, [["Item", "item", "Details of what you selected (T)"], ["Tactics", "tactics", "How your warrior fights (T)"]],
+		main.shop_tab, main.set_shop_tab)
+	for b in tabs.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var card := Ui.card(col, "Card", 8)
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var body := Ui.scroll(card, 8)
+	if main.shop_tab == "tactics":
+		_tactics(body)
+	else:
+		_item_details(body)
+
+	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
+	fight.custom_minimum_size.y = 50
+	fight.add_theme_font_size_override("font_size", 17)
+	fight.tooltip_text = _fight_tip() + " (F)"
+	var foot := Ui.hbox(col, 8)
+	Ui.spacer(foot)
+	Ui.button(foot, "Abandon run", main.request_abandon, "SmallButton")
+
+
+func _item_details(box: VBoxContainer) -> void:
+	var s = main.shop_sel
+	if not (s is Dictionary):
+		Ui.label(box, "Nothing selected", "H3")
+		if main.compact:
+			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
+		else:
+			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
+			Ui.label(box, "Keys: 1–5 buy · R reroll · T tactics · F fight", "SmallMuted")
+		return
+	match s["kind"]:
+		"shop":
+			var id = _r["shop"][s["i"]]
+			if id == null:
+				main.shop_sel = null
+				_item_details(box)
+				return
+			var p: Dictionary = Run.preview_buy(_r, s["i"])
+			var it: Dictionary = p["item"]
+			var q: int = p.get("toQ", 1) if p["action"] == "upgrade" else 1
+			_item_head(box, it, q, "%dg" % int(p["cost"]))
+			match p["action"]:
+				"upgrade":
+					_note(box, "You own this. Buying it again upgrades yours to %s." % Describe.stars(q), "win")
+				"replace":
+					var old: Dictionary = p["replaces"]
+					_note(box, "Replaces your %s %s, which sells back for %dg." % [GameData.item(old["id"])["name"], Describe.stars(int(old["q"])), p["refund"]], "draw")
+				"perks-full":
+					_note(box, "Your %d training slots are full. Unlearn one first." % Run.RULES["maxPerks"], "loss")
+			var d := _synergy_delta(s["i"])
+			for syn in d["on"]:
+				_note(box, "Completes %s." % Ui.synergy_name(syn), "win")
+			for syn in d["off"]:
+				_note(box, "Breaks %s." % Ui.synergy_name(syn), "loss")
+			_item_body(box, it, q)
+			var b := Ui.button(box, _action_text(p) + "  (%dg)" % int(p["cost"]), func(): main.buy(s["i"]), "PrimaryButton")
+			b.disabled = _r["gold"] < p["cost"] or p["action"] == "perks-full"
+			if _r["gold"] < p["cost"]:
+				Ui.label(box, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
+		"slot":
+			var e = _r["loadout"].get(s["slot"])
+			if e == null:
+				main.shop_sel = null
+				_item_details(box)
+				return
+			var it := GameData.item(e["id"])
+			_item_head(box, it, int(e["q"]), "Equipped")
+			_item_body(box, it, int(e["q"]))
+			Ui.button(box, "Sell for %dg" % Run.refund_for(e), func(): main.sell_slot(s["slot"]), "GhostButton")
+		"perk":
+			var it := GameData.item(s["id"])
+			_item_head(box, it, 1, "Learned")
+			_item_body(box, it, 1)
+			Ui.button(box, "Unlearn for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_perk(s["id"]), "GhostButton")
+
+
+func _item_head(box: VBoxContainer, it: Dictionary, q: int, right: String) -> void:
+	var row := Ui.hbox(box, 8)
+	Ui.label(row, "%s · TIER %d" % [Ui.slot_label(it["slot"]).to_upper(), int(it["tier"])], "Tag", false)
+	Ui.spacer(row)
+	Ui.label(row, right, "Gold" if right.ends_with("g") else "SmallMuted", false)
+	Ui.label(box, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "H2")
+
+
+func _item_body(box: VBoxContainer, it: Dictionary, q: int) -> void:
+	var stats := PanelContainer.new()
+	stats.theme_type_variation = "Inset"
+	box.add_child(stats)
+	var v := Ui.vbox(stats, 3)
+	for line in Describe.describe_item(it, q).split(" | "):
+		Ui.label(v, line, "Small")
+	Ui.label(box, it.get("note", ""), "Note")
+
+
+func _note(box: VBoxContainer, text: String, color: String) -> void:
+	var l := Ui.label(box, text, "Small")
+	l.add_theme_color_override("font_color", Ui.c(color))
+
+
+func _tactics(box: VBoxContainer) -> void:
+	var options := GameData.tactic_options()
+	for key in options:
+		Ui.label(box, key.capitalize(), "H3")
+		var items: Array = options[key].map(func(o): return [o["name"], o["id"], o["desc"]])
+		Ui.segmented(box, items, _r["tactics"][key], func(v): main.set_tactic(key, v), true)
+		for o in options[key]:
+			if o["id"] == _r["tactics"][key]:
+				Ui.label(box, o["desc"], "SmallMuted")
+
+
+func on_key(k: Key) -> bool:
+	if k >= KEY_1 and k <= KEY_9:
+		var i := int(k - KEY_1)
+		if i < _r["shop"].size() and _r["shop"][i] != null:
+			main.buy(i)
+			return true
+		return false
+	match k:
+		KEY_R:
+			main.reroll()
+		KEY_F:
+			main.start_fight()
+		KEY_T:
+			if main.compact:
+				main.set_shop_pane("market" if main.shop_pane == "tactics" else "tactics")
+			else:
+				main.set_shop_tab("item" if main.shop_tab == "tactics" else "tactics")
+		_:
+			return false
+	return true

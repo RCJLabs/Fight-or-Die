@@ -1,0 +1,168 @@
+class_name Fighter
+extends RefCounted
+## Port of src/engine/fighter.js: a Build (plain JSON) turned into the derived
+## stats combat works with. Pure: no fight state lives here, so fights and
+## their clones share one Fighter. Gate: tests/golden/fighters.json.
+##
+## Fields mirror JS's deriveFighter result:
+##   warrior, name, weapons, armor, shield, weight, mods, synergies, tactics,
+##   staminaMax -> stamina_max, weightMult -> weight_mult,
+##   baseMobility -> base_mobility
+## Weapons are item Dictionaries copied with quality applied (q, accuracy,
+## attacks, and ammo for ranged); armor[slot] = {item, q, material, coverage};
+## shield = {item, q, block} or null. Never mutate them.
+
+## Same keys and order as JS ZERO_MODS.
+const ZERO_MODS := {
+	"accuracy": 0.0, # all attacks
+	"rangedAccuracy": 0.0,
+	"power": 0.0, # damage multiplier, additive (+0.1 = +10%)
+	"firstStrike": 0.0,
+	"grapple": 0.0,
+	"gapFinding": 0.0,
+	"staminaMax": 0.0,
+	"weightPenalty": 0.0,
+	"defense": 0.0,
+	"mobility": 0.0,
+	"coverage": 0.0, # added to every armor piece
+	"block": 0.0, # added to the shield
+	"ammo": 0.0, # added to every ranged weapon
+}
+
+var warrior: Dictionary
+var name: String
+var weapons: Array[Dictionary] = []
+var armor: Dictionary = {}
+var shield = null ## Dictionary or null
+var weight: float = 0.0
+var mods: Dictionary
+var synergies: Array[String] = []
+var tactics: Dictionary
+var stamina_max: float
+var weight_mult: float
+var base_mobility: float
+
+## Formulas.best_attack results against each opponent fighter. Valid for the
+## Fighter's lifetime because nothing it depends on changes during a fight:
+## opponent instance id -> weapon id -> location -> {attack, exp}.
+var best_attack_cache: Dictionary = {}
+## Formulas.best_attack_exps: opponent instance id -> weapon id -> exps.
+var best_attack_exps_cache: Dictionary = {}
+
+
+static func _add_mods(target: Dictionary, add) -> void:
+	if add == null:
+		return
+	for k in add:
+		target[k] = float(target.get(k, 0.0)) + float(add[k])
+
+
+## JS scaleWeapon(item, q).
+static func _scale_weapon(item: Dictionary, q: int) -> Dictionary:
+	var k := q - 1
+	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
+	var w := item.duplicate()
+	w["q"] = q
+	w["accuracy"] = float(item["accuracy"]) + float(qb["accuracy"]) * k
+	var attacks: Array = []
+	for a in item["attacks"]:
+		var scaled: Dictionary = a.duplicate()
+		scaled["power"] = float(a["power"]) * (1 + float(qb["power"]) * k)
+		attacks.append(scaled)
+	w["attacks"] = attacks
+	return w
+
+
+## entry.q ?? 1, as an int.
+static func _quality(entry: Dictionary) -> int:
+	var q = entry.get("q")
+	return 1 if q == null else int(q)
+
+
+## JS totalWeight(build): carried weight, summed in GEAR_SLOTS order.
+static func total_weight(build: Dictionary) -> float:
+	var w := 0.0
+	var loadout: Dictionary = build["loadout"]
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = loadout.get(slot)
+		if e != null:
+			w += float(GameData.item(e["id"])["weight"])
+	return w
+
+
+## JS buildSynergies(build): synergy progress for a build.
+static func build_synergies(build: Dictionary) -> Array:
+	var warrior_data := GameData.warrior(build["warriorId"])
+	var perks = build.get("perks")
+	return Synergies.synergy_status(
+		{
+			"warriorId": build["warriorId"],
+			"loadout": build["loadout"],
+			"perks": [] if perks == null else perks,
+			"weight": total_weight(build),
+		},
+		warrior_data["culture"],
+	)
+
+
+## JS deriveFighter(build).
+static func derive(build: Dictionary) -> Fighter:
+	var warrior_id: String = build["warriorId"]
+	if not GameData.warriors().has(warrior_id):
+		push_error("Unknown warrior: %s" % warrior_id)
+		return null
+	var f := Fighter.new()
+	f.warrior = GameData.warrior(warrior_id)
+	f.name = f.warrior["name"]
+
+	var active: Array = build_synergies(build).filter(func(s): return s["active"])
+	f.mods = ZERO_MODS.duplicate()
+	_add_mods(f.mods, f.warrior["passive"].get("mods"))
+	var perks = build.get("perks")
+	if perks != null:
+		for perk_id in perks:
+			if GameData.items().has(perk_id):
+				_add_mods(f.mods, GameData.item(perk_id).get("mods"))
+	for s in active:
+		_add_mods(f.mods, s["mods"])
+
+	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
+	var loadout: Dictionary = build["loadout"]
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var entry = loadout.get(slot)
+		if entry == null:
+			continue
+		if not GameData.items().has(entry["id"]):
+			push_error("Unknown item: %s" % entry["id"])
+			return null
+		var item := GameData.item(entry["id"])
+		var q := _quality(entry)
+		f.weight += float(item["weight"])
+		match item["kind"]:
+			"weapon":
+				var w := _scale_weapon(item, q)
+				if w["slot"] == "ranged":
+					w["ammo"] = float(w.get("ammo", 0.0)) + float(f.mods["ammo"])
+				f.weapons.append(w)
+			"armor":
+				f.armor[item["slot"]] = {
+					"item": item,
+					"q": q,
+					"material": GameData.materials()[item["material"]],
+					"coverage": minf(0.98, float(item["coverage"]) + float(qb["coverage"]) * (q - 1) + float(f.mods["coverage"])),
+				}
+			"shield":
+				f.shield = {"item": item, "q": q, "block": float(item["block"]) + float(qb["block"]) * (q - 1) + float(f.mods["block"])}
+
+	for s in active:
+		f.synergies.append(s["id"])
+	f.tactics = GameData.default_tactics().duplicate()
+	var build_tactics = build.get("tactics")
+	if build_tactics != null:
+		f.tactics.merge(build_tactics, true)
+	f.stamina_max = 100 + float(f.mods["staminaMax"])
+	# Stamina cost multiplier from carried weight. 25 kg ~ 1.5x before perks.
+	f.weight_mult = 1 + (f.weight / 50) * maxf(0.2, 1 + float(f.mods["weightPenalty"]))
+	# Footwork: used for range contests and escaping a clinch.
+	f.base_mobility = 1 - f.weight / 50 + float(f.mods["mobility"])
+	return f

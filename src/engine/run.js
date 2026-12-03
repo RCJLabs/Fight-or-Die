@@ -42,7 +42,12 @@ export function maxTier(round) {
   return tier;
 }
 
-export function createRun(warriorId, seed = Date.now()) {
+/**
+ * @param {object} [lobby] from lobby.js lobbyOf(draft): the run's rivals.
+ *   Runs without one (bots, tests, saves from before the draft) meet a
+ *   random bot each round.
+ */
+export function createRun(warriorId, seed = Date.now(), lobby = null) {
   const w = WARRIORS[warriorId];
   if (!w) throw new Error(`Unknown warrior: ${warriorId}`);
   const run = {
@@ -63,6 +68,7 @@ export function createRun(warriorId, seed = Date.now()) {
     history: [],
     status: 'shopping', // 'shopping' | 'won' | 'lost'
   };
+  if (lobby) run.lobby = structuredClone(lobby);
   rollShop(run);
   return run;
 }

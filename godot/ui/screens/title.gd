@@ -1,0 +1,212 @@
+extends Screen
+## Title: continue the saved run, pick a warrior and start a new run, or
+## open the Lab. Arrow keys pick, Enter starts, C continues, L opens the Lab.
+
+var _ids: Array[String] = []
+
+
+func build() -> void:
+	_ids = GameData.warrior_ids()
+	if not _ids.has(main.title_pick):
+		main.title_pick = _ids[0]
+	if main.compact:
+		_build_compact()
+		return
+	var r = main.run
+	var page := Ui.hbox(Ui.margin(self, 24), 24)
+
+	# Left: name, continue, lab, how to play.
+	var left := Ui.vbox(page, 14)
+	left.custom_minimum_size.x = 340
+	Ui.label(left, "Fight or Die", "Display")
+	Ui.label(left, "A loadout auto-battler with historical warriors. Gear up between fights; the duel plays itself.", "Muted")
+	if r != null and r["status"] == "shopping":
+		var cont := Ui.card(left, "Card", 8)
+		var head := Ui.hbox(cont, 10)
+		head.add_child(Ui.token(r["warriorId"], 40))
+		var info := Ui.expand(Ui.vbox(head, 2))
+		Ui.label(info, "Run in progress", "Tag")
+		Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "H3")
+		var pips := Ui.hbox(cont, 10)
+		Ui.label(pips, "Wins", "SmallMuted", false)
+		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8))
+		Ui.label(pips, "Lives", "SmallMuted", false)
+		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10))
+		var b := Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
+		b.tooltip_text = "C"
+	var lab := Ui.card(left, "Card", 6)
+	Ui.label(lab, "Matchup lab", "H3")
+	Ui.label(lab, "Pit any two warriors against each other up to 5,000 times.", "SmallMuted")
+	Ui.button(lab, "Open lab", main.open_lab).tooltip_text = "L"
+	var how := Ui.vbox(left, 4)
+	Ui.label(how, "How a run works", "Tag")
+	for line in [
+		"Draft a warrior against five rivals. Each warrior goes to one of you.",
+		"Buy weapons, armor and training in the market, and set your tactics.",
+		"Your warrior then duels the next rival on their own. Rivals gear up too.",
+		"%d wins finishes a run. %d losses ends it." % [Run.RULES["winsToFinish"], Run.RULES["lives"]],
+		"Buying what you own upgrades it. Banked gold earns interest.",
+	]:
+		Ui.label(how, "•  " + line, "SmallMuted")
+
+	# Right: warrior picker and details.
+	var right := Ui.expand(Ui.vbox(page, 12))
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	Ui.label(right, "The warriors", "H2")
+	var grid := GridContainer.new()
+	grid.columns = _ids.size()
+	grid.add_theme_constant_override("h_separation", 10)
+	right.add_child(grid)
+	for id in _ids:
+		var w := GameData.warrior(id)
+		var tile := ClickCard.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.selected = id == main.title_pick
+		tile.tooltip_text = w["blurb"]
+		grid.add_child(tile)
+		var v := Ui.vbox(tile, 6)
+		var c := CenterContainer.new()
+		v.add_child(c)
+		c.add_child(Ui.token(id, 52))
+		var n := Ui.label(v, w["name"], "H3", false)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.clip_text = true
+		tile.pressed.connect(func(): _pick(id))
+	_detail(right, main.title_pick)
+
+
+## Phone layout: warriors and the saved run on the left, the chosen
+## warrior's details (scrolling) and Start on the right.
+func _build_compact() -> void:
+	var r = main.run
+	var page := Ui.hbox(Ui.margin(self, main.pad()), 12)
+	var col := Ui.expand(Ui.vbox(page, 8), 1.0)
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# The picker scrolls if the screen is short; the run card stays in view.
+	var left := Ui.scroll(col, 8)
+	Ui.label(left, "The warriors", "H2")
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	left.add_child(grid)
+	for id in _ids:
+		var tile := ClickCard.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.selected = id == main.title_pick
+		grid.add_child(tile)
+		var v := Ui.vbox(tile, 4)
+		var c := CenterContainer.new()
+		v.add_child(c)
+		c.add_child(Ui.token(id, 40))
+		var n := Ui.label(v, GameData.warrior(id)["name"], "Small", false)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.clip_text = true
+		tile.pressed.connect(func(): _pick(id))
+	if r != null and r["status"] == "shopping":
+		var cont := Ui.card(col, "Card", 6)
+		var head := Ui.hbox(cont, 10)
+		head.add_child(Ui.token(r["warriorId"], 32))
+		var info := Ui.expand(Ui.vbox(head, 0))
+		Ui.label(info, "Run in progress", "Tag")
+		Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "H3", false)
+		var pips := Ui.hbox(cont, 8)
+		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8))
+		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10))
+		Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
+
+	var right := Ui.expand(Ui.vbox(page, 8), 1.3)
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var id := main.title_pick
+	var w := GameData.warrior(id)
+	var card := Ui.card(right, "Card", 8)
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var body := Ui.scroll(card, 8)
+	var head2 := Ui.hbox(body, 12)
+	head2.add_child(Ui.token(id, 48))
+	var names := Ui.expand(Ui.vbox(head2, 0))
+	Ui.label(names, w["name"], "H1")
+	Ui.label(names, str(w["era"]).to_upper(), "Tag")
+	Ui.label(body, w["blurb"], "Small")
+	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
+	Ui.label(body, w["passive"]["desc"], "SmallMuted")
+	Ui.label(body, "Starting kit", "H3")
+	for slot in w["startingKit"]:
+		var it := GameData.item(w["startingKit"][slot])
+		var row := Ui.hbox(body, 8)
+		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 90
+		Ui.label(row, it["name"], "Small", false)
+	Ui.label(body, "%d wins finishes a run, %d losses ends it. Buying what you own upgrades it; banked gold earns interest." % [
+		Run.RULES["winsToFinish"], Run.RULES["lives"]], "SmallMuted")
+	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
+	start.custom_minimum_size.y = 48
+
+
+func _detail(parent: Node, id: String) -> void:
+	var w := GameData.warrior(id)
+	var card := Ui.card(parent, "Card", 10)
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var head := Ui.hbox(card, 16)
+	head.add_child(Ui.token(id, 72))
+	var names := Ui.expand(Ui.vbox(head, 2))
+	Ui.label(names, w["name"], "H1")
+	Ui.label(names, str(w["era"]).to_upper(), "Tag")
+	Ui.label(card, w["blurb"])
+
+	var cols := Ui.hbox(card, 24)
+	var passive := Ui.expand(Ui.vbox(cols, 4))
+	Ui.label(passive, "Passive", "Tag")
+	Ui.label(passive, w["passive"]["name"], "H3")
+	Ui.label(passive, w["passive"]["desc"], "SmallMuted")
+	var kit := Ui.expand(Ui.vbox(cols, 6))
+	Ui.label(kit, "Starting kit", "Tag")
+	for slot in w["startingKit"]:
+		var it := GameData.item(w["startingKit"][slot])
+		var row := Ui.hbox(kit, 8)
+		row.tooltip_text = Ui.item_tooltip(it)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 96
+		Ui.label(row, it["name"], "Small", false)
+
+	var grow := Control.new()
+	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.add_child(grow)
+	var foot := Ui.hbox(card, 12)
+	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false)
+	Ui.spacer(foot)
+	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
+	start.custom_minimum_size = Vector2(260, 46)
+
+
+## Runs start with a draft: you and five rivals take turns picking warriors.
+func _draft_label() -> String:
+	return "Back to the draft  →" if main.draft != null else "Draft your warrior  →"
+
+
+func _pick(id: String) -> void:
+	if main.title_pick != id:
+		main.title_pick = id
+		rebuild()
+
+
+func on_key(k: Key) -> bool:
+	var i := _ids.find(main.title_pick)
+	match k:
+		KEY_LEFT, KEY_UP:
+			_pick(_ids[(i - 1 + _ids.size()) % _ids.size()])
+		KEY_RIGHT, KEY_DOWN:
+			_pick(_ids[(i + 1) % _ids.size()])
+		KEY_ENTER, KEY_KP_ENTER:
+			main.request_draft()
+		KEY_C:
+			if main.run != null and main.run["status"] == "shopping":
+				main.continue_run()
+			else:
+				return false
+		KEY_L:
+			main.open_lab()
+		_:
+			return false
+	return true

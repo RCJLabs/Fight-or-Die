@@ -5,7 +5,8 @@ import { GEAR_SLOTS } from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
-import { draftBot } from '../src/engine/bot.js';
+import { draftBot, opponentForRun, rivalOpponent } from '../src/engine/bot.js';
+import * as Lobby from '../src/engine/lobby.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { cloneFight, createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { decide } from '../src/engine/ai.js';
@@ -333,4 +334,56 @@ test('a fighter with a shield guards with a one-handed weapon in hand', () => {
     }
   }
   assert.ok(guards > 0, 'some guards happened');
+});
+
+test('draft: each seat gets a different warrior, deterministic per seed', () => {
+  for (let k = 0; k < 40; k++) {
+    const d = Lobby.createDraft(`draft-${k}`);
+    assert.equal(Lobby.onTheClock(d), Lobby.PLAYER, 'bots pick up to the player');
+    assert.equal(Object.keys(d.picks).length, d.order.indexOf(Lobby.PLAYER));
+    const free = Lobby.available(d);
+    const taken = Object.values(d.picks);
+    if (taken.length) assert.deepEqual(Lobby.pick(d, taken[0]), { ok: false, error: 'Already taken.' });
+    assert.deepEqual(Lobby.pick(d, free[free.length - 1]), { ok: true });
+    assert.ok(Lobby.isDone(d));
+    assert.deepEqual(Lobby.pick(d, free[0]), { ok: false, error: 'Not your pick.' });
+    assert.deepEqual(new Set(Object.values(d.picks)), new Set(WARRIOR_IDS));
+    const again = Lobby.createDraft(`draft-${k}`);
+    Lobby.pick(again, free[free.length - 1]);
+    assert.deepEqual(again, d);
+  }
+});
+
+test('draft: the player picks at every position over many seeds', () => {
+  const seen = new Set();
+  for (let k = 0; k < 200; k++) seen.add(Lobby.createDraft(`pos-${k}`).order.indexOf(Lobby.PLAYER));
+  assert.equal(seen.size, 6);
+});
+
+test("lobby run: rivals cycle in pick order, never the player's warrior, and grow", () => {
+  const d = Lobby.createDraft('lobby-run');
+  Lobby.pick(d, Lobby.available(d)[0]);
+  const run = Lobby.startRun(d);
+  assert.equal(run.lobby.rivals.length, 5);
+  const met = [];
+  for (let round = 1; round <= 10; round++) {
+    run.round = round;
+    const o = opponentForRun(run);
+    assert.notEqual(o.warriorId, run.warriorId);
+    met.push(o.seat);
+  }
+  assert.deepEqual(met.slice(0, 5), run.lobby.rivals.map((r) => r.seat));
+  assert.deepEqual(met.slice(5), met.slice(0, 5));
+  // The same rival later is the same bot with more rounds of shopping.
+  const rival = run.lobby.rivals[0];
+  const early = rivalOpponent(run.seed, rival, 1);
+  const late = rivalOpponent(run.seed, rival, 6);
+  assert.equal(early.personality, late.personality);
+  assert.deepEqual(early.build.tactics, late.build.tactics);
+});
+
+test('runs without a lobby keep random opponents', () => {
+  const run = Run.createRun('knight', 'no-lobby');
+  assert.equal(run.lobby, undefined);
+  assert.ok(WARRIOR_IDS.includes(opponentForRun(run).warriorId));
 });

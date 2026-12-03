@@ -1,0 +1,430 @@
+class_name Combat
+extends RefCounted
+## Port of src/engine/combat.js: the deterministic fight resolver.
+## (builds, seed) fully determines a fight. Each tick:
+##   1. Both fighters choose an action on the same state (AI.decide).
+##   2. Attacks resolve at the current range, faster weapon first.
+##   3. Movement resolves. Opposite moves become a footwork contest.
+##   4. Bleeding, stamina regeneration, exhaustion.
+## RNG draw order: GODOT_PORT.md 6.2. Gates: tests/golden/fights.json, then
+## tests/golden/fight-summaries.json.
+##
+## Events are Dictionaries with the same keys as in JS.
+
+const DEFAULT_MAX_TICKS := 60
+## At time-out, closer than this on condition = draw.
+const DECISION_MARGIN := 6
+
+
+static func _default_names(fa: Fighter, fb: Fighter) -> Dictionary:
+	if fa.name != fb.name:
+		return {"a": fa.name, "b": fb.name}
+	return {"a": "%s A" % fa.name, "b": "%s B" % fb.name}
+
+
+static func _condition(c: Combatant) -> float:
+	return c.blood - 8 * (c.wounds["head"] + c.wounds["torso"] + c.wounds["arms"] + c.wounds["legs"])
+
+
+static func _first_strike_ready(c: Combatant, w: Dictionary, band: int) -> bool:
+	return float(c.f.mods["firstStrike"]) > 0 and not c.first_strike_used and band == Formulas.CLOSE and w["slot"] == "main"
+
+
+## JS simulateFight(buildA, buildB, seed, opts) -> fightResult.
+static func simulate_fight(build_a: Dictionary, build_b: Dictionary, seed_value, opts := {}) -> Dictionary:
+	var fight := create_fight(build_a, build_b, seed_value, opts)
+	while not fight.over:
+		step_fight(fight)
+	return fight_result(fight)
+
+
+## JS createFight(buildA, buildB, seed, opts). opts: {maxTicks?, startBand?, names?}.
+static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, opts := {}) -> Fight:
+	var fa := Fighter.derive(build_a)
+	var fb := Fighter.derive(build_b)
+	var fight := Fight.new()
+	fight.seed = Rng.seed_string(seed_value)
+	fight.rng = Rng.new(seed_value)
+	var max_ticks = opts.get("maxTicks")
+	fight.max_ticks = DEFAULT_MAX_TICKS if max_ticks == null else int(max_ticks)
+	fight.builds = {"a": build_a, "b": build_b}
+	var names = opts.get("names")
+	fight.names = _default_names(fa, fb) if names == null else names
+	fight.a = Combatant.create(fa, "a")
+	fight.b = Combatant.create(fb, "b")
+	var start_band = opts.get("startBand")
+	fight.band = 0 if start_band == null else int(start_band)
+	return fight
+
+
+## JS cloneFight(fight, seed): a copy that continues with its own rng, for
+## rollouts. Fighters and items are shared; everything that changes is copied.
+## Events start empty.
+static func clone_fight(fight: Fight, seed_value) -> Fight:
+	var copy := Fight.new()
+	copy.seed = fight.seed
+	copy.rng = Rng.new(seed_value)
+	copy.max_ticks = fight.max_ticks
+	copy.builds = fight.builds
+	copy.names = fight.names
+	copy.a = fight.a.clone()
+	copy.b = fight.b.clone()
+	copy.band = fight.band
+	copy.t = fight.t
+	copy.ticks_at = fight.ticks_at.duplicate()
+	copy.events = []
+	copy.over = fight.over
+	return copy
+
+
+## JS stepFight(fight, force). `force` replaces the AI's choice for a side,
+## e.g. {"a": {"type": "guard"}} (used by the decision oracle in tools/).
+static func step_fight(fight: Fight, force := {}) -> Fight:
+	if fight.over:
+		return fight
+	var rng := fight.rng
+	var a := fight.a
+	var b := fight.b
+	var events := fight.events
+	fight.t += 1
+	var t := fight.t
+
+	# 1. Choose actions simultaneously: both decide on the same state, then commit.
+	var choices: Array = []
+	# Both decisions read the same state, so they can share work (AI.decide).
+	var tick_cache := {}
+	for pair in [[a, b], [b, a]]:
+		var me: Combatant = pair[0]
+		var opp: Combatant = pair[1]
+		if me.stun_next:
+			choices.append({"type": "stagger", "ready": me.ready})
+			continue
+		var forced = force.get(me.side)
+		if forced != null:
+			var act: Dictionary = forced.duplicate()
+			var r = forced.get("weapon")
+			if r == null:
+				r = forced.get("ready")
+			if r == null:
+				r = me.ready
+			act["ready"] = r
+			choices.append(act)
+			continue
+		if me.decide_fn != null:
+			choices.append(me.decide_fn.call(me, opp, fight.band, rng))
+		else:
+			choices.append(AI.decide(me, opp, fight.band, rng, tick_cache))
+	var sides: Array[Combatant] = [a, b]
+	for i in 2:
+		var me := sides[i]
+		me.action = choices[i]
+		me.ready = choices[i]["ready"]
+		var type: String = me.action["type"]
+		if me.action.get("couldAttack", false) and type != "advance" and type != "retreat":
+			me.habits["chances"] += 1
+			if type == "attack":
+				me.habits["attacks"] += 1
+		if type == "stagger":
+			me.stun_next = false
+			events.append({"t": t, "type": "stagger", "who": me.side})
+		_pay_cost(me)
+
+	# 2. Attacks at the current range. Initiative: weapon speed, fit for this
+	# range, luck. One draw per attacker, a before b, before ordering.
+	var band := fight.band
+	var attackers: Array = []
+	var inits: Array = []
+	for c in sides:
+		if c.action["type"] == "attack":
+			var w: Dictionary = c.action["weapon"]
+			var init: float = float(w["speed"]) + 3 * Formulas.weapon_eff(w, band) + rng.range_f(0, 4) \
+				+ (4.0 if _first_strike_ready(c, w, band) else 0.0)
+			attackers.append(c)
+			inits.append(init)
+	# Stable descending sort: on a tie, a goes first.
+	if attackers.size() == 2 and inits[1] > inits[0]:
+		attackers.reverse()
+	for c in attackers:
+		if c.dead:
+			continue
+		var opp := b if c == a else a
+		_resolve_attack(c, opp, c.action["weapon"], band, rng, t, events)
+	for c in sides:
+		if not c.dead and c.action["type"] == "reload":
+			_do_reload(c, t, events)
+	if a.dead or b.dead:
+		events.append(_snapshot_tick(t, band, a, b))
+		fight.over = true
+		return fight
+
+	# 3. Movement.
+	fight.band = _resolve_movement(a, b, band, rng, t, events)
+	fight.ticks_at[fight.band] += 1
+
+	# 4. Bleeding, regen.
+	_end_of_tick(a, t, events)
+	_end_of_tick(b, t, events)
+	events.append(_snapshot_tick(t, fight.band, a, b))
+	a.prev_action = a.action["type"]
+	b.prev_action = b.action["type"]
+	if a.dead or b.dead or t >= fight.max_ticks:
+		fight.over = true
+	return fight
+
+
+## JS fightOutcome(fight): {winner, method}.
+static func fight_outcome(fight: Fight) -> Dictionary:
+	var a := fight.a
+	var b := fight.b
+	if a.dead and b.dead:
+		return {"winner": null, "method": "mutual"}
+	if a.dead or b.dead:
+		return {"winner": "b" if a.dead else "a", "method": (a if a.dead else b).death_cause}
+	var diff := _condition(a) - _condition(b)
+	if absf(diff) < DECISION_MARGIN:
+		return {"winner": null, "method": "draw"}
+	return {"winner": "a" if diff > 0 else "b", "method": "decision"}
+
+
+static func _final_snapshot(c: Combatant) -> Dictionary:
+	return {
+		"blood": maxi(0, roundi(c.blood)),
+		"stamina": roundi(c.stamina),
+		"wounds": c.wounds.duplicate(),
+		"stats": c.stats,
+	}
+
+
+## JS fightResult(fight). Appends the "end" event, as JS does.
+static func fight_result(fight: Fight) -> Dictionary:
+	var outcome := fight_outcome(fight)
+	fight.events.append({"t": fight.t, "type": "end", "winner": outcome["winner"], "method": outcome["method"]})
+	return {
+		"seed": fight.seed,
+		"winner": outcome["winner"],
+		"method": outcome["method"],
+		"ticks": fight.t,
+		"names": fight.names,
+		"builds": fight.builds,
+		"staminaMax": {"a": fight.a.f.stamina_max, "b": fight.b.f.stamina_max},
+		"synergies": {"a": fight.a.f.synergies, "b": fight.b.f.synergies},
+		"final": {"a": _final_snapshot(fight.a), "b": _final_snapshot(fight.b)},
+		"ticksAt": fight.ticks_at,
+		"events": fight.events,
+	}
+
+
+static func _snapshot_tick(t: int, band: int, a: Combatant, b: Combatant) -> Dictionary:
+	return {"t": t, "type": "tick", "band": band, "a": _tick_side(a), "b": _tick_side(b)}
+
+
+static func _tick_side(c: Combatant) -> Dictionary:
+	return {
+		"blood": maxi(0, roundi(c.blood)),
+		"stamina": roundi(c.stamina),
+		"dead": c.dead,
+		"act": c.action["type"],
+	}
+
+
+static func _pay_cost(c: Combatant) -> void:
+	var type: String = c.action["type"]
+	var cost := 0.0
+	if type == "attack":
+		cost = Formulas.attack_cost(c, c.action["weapon"])
+	elif type == "advance" or type == "retreat":
+		cost = Formulas.move_cost(c)
+	elif type == "reload":
+		cost = Formulas.RELOAD_COST * c.f.weight_mult
+	c.stamina = maxf(0, c.stamina - cost)
+
+
+static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, band: int, rng: Rng, t: int, events: Array) -> void:
+	var s := att.stats
+	var wid: String = w["id"]
+	if not s["byWeapon"].has(wid):
+		s["byWeapon"][wid] = {"attacks": 0, "hits": 0, "damage": 0, "kills": 0}
+	var ws: Dictionary = s["byWeapon"][wid]
+	s["attacks"] += 1
+	ws["attacks"] += 1
+	att.ready = w
+
+	var ev := {"t": t, "type": "attack", "who": att.side, "weapon": wid, "band": band}
+	events.append(ev)
+
+	if Formulas.is_ranged(w):
+		att.ammo[wid] -= 1
+		var reload = w.get("reload", 0)
+		if reload:
+			att.loaded[wid] = false
+			att.reload_left[wid] = int(reload)
+		if att.ammo[wid] <= 0:
+			ev["lastShot"] = true
+		var misfire = w.get("misfire", 0)
+		if misfire and rng.chance(misfire):
+			ev["outcome"] = "misfire"
+			s["misfires"] += 1
+			return
+
+	var first_strike := _first_strike_ready(att, w, band)
+	if band == Formulas.CLOSE and w["slot"] == "main":
+		att.first_strike_used = true
+	var riposte: bool = att.prev_action == "guard"
+
+	var loc: String = rng.weighted(Formulas.location_entries(att.f.tactics["target"]))
+	ev["loc"] = loc
+	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0)
+	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band)
+	var p_hit := Formulas.clamp_js(acc - defense, 0.05, 0.95)
+
+	if not rng.chance(p_hit):
+		# Attribute some misses to the shield (always in play against missiles).
+		var blocked: bool = Formulas.shield_in_play(def_c, band) \
+			and (def_c.action["type"] == "guard" or Formulas.is_ranged(w)) and rng.chance(0.6)
+		ev["outcome"] = "blocked" if blocked else "miss"
+		if blocked:
+			def_c.stats["blocks"] += 1
+			if w.get("foulsShield", false):
+				def_c.shield_fouled = true
+				ev["fouled"] = true
+		return
+
+	var attack: Dictionary = Formulas.best_attack(att, def_c, w, loc)["attack"]
+	var attack_type: String = attack["type"]
+	var armor = def_c.f.armor.get(loc)
+	var covered: bool = armor != null and rng.chance(armor["coverage"])
+	var gap := false
+	if covered and attack_type == "thrust" and rng.chance(Formulas.gap_chance(att, w)):
+		covered = false
+		gap = true
+	var red := Formulas.reduction(w, attack_type, armor) if covered else 0.0
+	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_strike else 1.0) \
+		* (Formulas.RIPOSTE["power"] if riposte else 1.0)
+	var dmg := roundi(float(attack["power"]) * Formulas.weapon_eff(w, band) * mult * rng.range_f(0.8, 1.2) * (1 - red))
+
+	s["hits"] += 1
+	ws["hits"] += 1
+	s["damage"] += dmg
+	ws["damage"] += dmg
+	if gap:
+		s["gaps"] += 1
+	if covered and dmg < 6:
+		s["turned"] += 1
+
+	# Brittle edges (obsidian) chip when they hit metal.
+	var brittle = w.get("brittle", 0)
+	if covered and brittle and armor["material"]["metal"]:
+		att.edge[wid] = maxf(Formulas.MIN_EDGE, att.edge[wid] - brittle)
+		ev["chipped"] = true
+
+	ev["attackType"] = attack_type
+	ev["armor"] = null if armor == null else armor["item"]["id"]
+	ev["firstStrike"] = first_strike
+	ev["riposte"] = riposte
+	ev["dmg"] = dmg
+	ev["outcome"] = ("deflected" if dmg < 6 else "through") if covered else ("gap" if gap else "hit")
+
+	var res := _apply_damage(def_c, loc, dmg, rng)
+	ev.merge(res, true)
+	if def_c.dead:
+		def_c.death_cause = "killed"
+		ws["kills"] += 1
+		events.append({"t": t, "type": "death", "who": def_c.side, "cause": "killed", "by": wid})
+
+
+static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng) -> Dictionary:
+	var sev := Formulas.severity(dmg)
+	def_c.blood -= dmg
+	def_c.hurt[loc] += dmg
+	var before: int = def_c.wounds[loc]
+	def_c.wounds[loc] = Formulas.wound_level(loc, def_c.hurt[loc])
+	var stunned := false
+	if loc == "head" and dmg >= 12 and rng.chance(0.6):
+		def_c.stun_next = true
+		stunned = true
+	var lethal: bool = (loc == "head" or loc == "torso") and def_c.wounds[loc] >= 3
+	if lethal or def_c.blood <= 0:
+		def_c.dead = true
+	return {"sev": sev, "woundLevel": def_c.wounds[loc], "woundUp": def_c.wounds[loc] > before, "stunned": stunned, "lethal": lethal}
+
+
+static func _do_reload(c: Combatant, t: int, events: Array) -> void:
+	var wid: String = c.action["weapon"]["id"]
+	c.reload_left[wid] = maxi(0, c.reload_left[wid] - 1)
+	if c.reload_left[wid] == 0:
+		c.loaded[wid] = true
+	events.append({"t": t, "type": "reload", "who": c.side, "weapon": wid, "done": c.loaded[wid]})
+
+
+static func _dir_of(act: Dictionary) -> int:
+	var type: String = act["type"]
+	return 1 if type == "advance" else (-1 if type == "retreat" else 0)
+
+
+static func _clamp_band(x: int) -> int:
+	return maxi(0, mini(Formulas.GRAPPLE, x))
+
+
+static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t: int, events: Array) -> int:
+	var da := _dir_of(a.action)
+	var db := _dir_of(b.action)
+	if da == 0 and db == 0:
+		return band
+
+	# Same direction: both close in, or both back off.
+	if da == db:
+		var to := _clamp_band(band + da)
+		if to != band:
+			events.append({"t": t, "type": "move", "kind": "both-close" if da > 0 else "both-back", "from": band, "to": to})
+		return to
+
+	# Opposite directions: footwork contest. The pursuer has a slight edge.
+	if da != 0 and db != 0:
+		var adv := a if da > 0 else b
+		var ret := b if da > 0 else a
+		var adv_wins := rng.chance(Formulas.pursuit_chance(adv, ret))
+		var to := _clamp_band(band + (1 if adv_wins else -1))
+		events.append({"t": t, "type": "move", "kind": "contest", "who": adv.side,
+			"winner": adv.side if adv_wins else ret.side, "from": band, "to": to})
+		return to
+
+	# One moves, the other stands.
+	var mover := a if da != 0 else b
+	var other := b if mover == a else a
+	var dir := da if da != 0 else db
+	var to := _clamp_band(band + dir)
+	if to == band:
+		return band
+
+	var kind := "advance" if dir > 0 else "retreat"
+	var p := Formulas.step_chance(mover)
+	var other_type: String = other.action["type"]
+	if band == Formulas.GRAPPLE and dir < 0 and other_type != "recover" and other_type != "stagger":
+		# Breaking a clinch against someone who's holding on.
+		kind = "escape"
+		p *= Formulas.escape_chance(mover, other)
+	var ok := rng.chance(p)
+	events.append({"t": t, "type": "move", "kind": kind, "who": mover.side, "ok": ok, "from": band, "to": to if ok else band})
+	return to if ok else band
+
+
+static func _end_of_tick(c: Combatant, t: int, events: Array) -> void:
+	if c.dead:
+		return
+	var sev: int = c.wounds["head"] + c.wounds["torso"] + c.wounds["arms"] + c.wounds["legs"]
+	if sev > 0:
+		c.blood -= sev * Formulas.BLEED_PER_SEVERITY
+		if c.blood <= 0:
+			c.blood = 0
+			c.dead = true
+			c.death_cause = "bled out"
+			events.append({"t": t, "type": "death", "who": c.side, "cause": "bled out"})
+			return
+	var type: String = c.action["type"]
+	var regen: float = Formulas.REGEN["base"] + (Formulas.REGEN["guard"] if type == "guard" else (Formulas.REGEN["recover"] if type == "recover" else 0))
+	c.stamina = minf(c.f.stamina_max, c.stamina + regen)
+
+	var ex := Formulas.is_exhausted(c)
+	if ex and not c.was_exhausted:
+		events.append({"t": t, "type": "exhausted", "who": c.side})
+	c.was_exhausted = ex

@@ -7,6 +7,7 @@
 import { ITEMS } from '../data/items/index.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
+import { rivalFor } from './lobby.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
 
@@ -91,4 +92,21 @@ export function opponentFor(seed, round) {
   const warriorId = rng.pick(WARRIOR_IDS);
   const personality = rng.chance(0.75) ? 'greedy' : 'random';
   return draftBot(warriorId, round, key, personality);
+}
+
+/**
+ * A lobby rival's build in a given round. The same bot shops round after
+ * round (one seed per rival), so a rival met again later has grown from
+ * the build you saw before.
+ */
+export function rivalOpponent(seed, rival, round) {
+  const key = `${seed}:rival:${rival.seat}`;
+  const personality = createRng(key).chance(0.75) ? 'greedy' : 'random';
+  return { seat: rival.seat, ...draftBot(rival.warriorId, round, key, personality) };
+}
+
+/** The opponent for a run's current round: its lobby rival, or a random bot for runs without a lobby. */
+export function opponentForRun(run) {
+  if (!run.lobby) return opponentFor(run.seed, run.round);
+  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round);
 }

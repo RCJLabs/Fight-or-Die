@@ -1,0 +1,384 @@
+extends Screen
+## Fight playback. The fight was already played and recorded by
+## Main.start_fight; this shows it: the animated stage (FightStage) with
+## blood and stamina bars over it, the log revealed one tick at a time with
+## pause / speed / skip, then the result and the breakdown.
+## Keys: Space pause, 1/2/4 speed, Enter skip or continue.
+
+const TICK_SEC := 0.55
+const STANCE_LABELS := {
+	"attack": "Attacking", "guard": "Guarding", "recover": "Catching breath", "advance": "Closing in",
+	"retreat": "Backing off", "reload": "Reloading", "stagger": "Staggered",
+}
+
+var _result: Dictionary
+var _ticks: Array = []
+var _events_at := {}
+var _lines: Array = []
+var _k := 0
+var _shown := 0
+var _done := false
+var _timer: Timer
+var _log: RichTextLabel
+var _tick_label: Label
+var _pause: Button
+var _controls: HBoxContainer
+var _head_continue: Button
+var _side: Control
+var _side_live: Control
+var _side_done: Control
+var _stage_view: FightStage
+var _hud := {}
+
+
+func build() -> void:
+	var f: Dictionary = main.fight
+	_result = f["result"]
+	_ticks = _result["events"].filter(func(e): return e["type"] == "tick")
+	_events_at = {}
+	for e in _result["events"]:
+		if e["type"] != "tick" and e["type"] != "end":
+			if not _events_at.has(e["t"]):
+				_events_at[e["t"]] = []
+			_events_at[e["t"]].append(e)
+	_lines = Report.log_lines(_result)
+	_k = 0
+	_shown = 0
+	_done = false
+	main.update_bar(main.run if f["revealed"] else f["before"])
+
+	var compact: bool = main.compact
+	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
+	var head := Ui.hbox(page, 12)
+	Ui.label(head, ("R%d" if compact else "Round %d") % f["round"], "H2", false)
+	var vs := Ui.rich(head, "[color=%s]%s[/color]  %s  [color=%s]%s[/color]" % [Ui.hex("side_a"), Ui.esc(_result["names"]["a"]),
+		Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 14 if compact else 16)
+	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# On a phone the result card's button is below the fold: this one shows
+	# in the header once the fight is over.
+	_head_continue = Ui.button(head, "Continue  →", main.after_fight, "PrimaryButton")
+	_head_continue.visible = false
+	_controls = Ui.hbox(head, 8)
+	_tick_label = Ui.label(_controls, "", "SmallMuted", false)
+	_tick_label.custom_minimum_size.x = 80
+	_tick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pause = Ui.button(_controls, "Pause", toggle_pause, "SmallButton")
+	_pause.custom_minimum_size.x = 70
+	_pause.tooltip_text = "Space"
+	Ui.segmented(_controls, [["1×", 1, "Normal speed (1)"], ["2×", 2, "Double speed (2)"], ["4×", 4, "Fast (4)"]], main.fight_speed, _set_speed)
+	Ui.button(_controls, "Skip  →|", finish, "SmallButton").tooltip_text = "Enter"
+
+	_stage(page, f)
+
+	var cols := Ui.hbox(page, 10 if compact else 16)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.size_flags_stretch_ratio = 1.0
+	var log_card := Ui.card(Ui.expand(Ui.vbox(cols, 0), 3.0), "Card", 0)
+	log_card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_card.get_parent().get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log = RichTextLabel.new()
+	_log.bbcode_enabled = true
+	_log.scroll_following = true
+	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log.add_theme_font_size_override("normal_font_size", 13 if compact else 14)
+	_log.add_theme_font_size_override("bold_font_size", 13 if compact else 14)
+	_log.add_theme_constant_override("line_separation", 3)
+	_log.tab_stops = PackedFloat32Array([30.0])
+	log_card.add_child(_log)
+
+	var side := Ui.expand(Ui.vbox(cols, 0), 2.0)
+	_side = side
+	# On a phone the log gets the full width while the fight plays.
+	side.visible = not compact
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side_live = Ui.scroll(side, 10)
+	_side_live.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_rival_card(_side_live, f)
+	_side_done = Ui.scroll(side, 10)
+	_side_done.get_parent().visible = false
+	_build_after(_side_done, f)
+
+	_apply_tick({"band": 0, "a": {"blood": 100, "stamina": _result["staminaMax"]["a"]},
+		"b": {"blood": 100, "stamina": _result["staminaMax"]["b"]}}, false)
+	_update_tick_label()
+	if f["revealed"]:
+		finish.call_deferred()
+		return
+	_timer = Timer.new()
+	_timer.wait_time = TICK_SEC / main.fight_speed
+	_timer.timeout.connect(_on_tick)
+	add_child(_timer)
+	_timer.start()
+
+
+func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
+	var card := Ui.card(box, "Card", 6)
+	var row := Ui.hbox(card, 10)
+	row.add_child(Ui.token(f["opponent"]["warriorId"], 36))
+	var n := Ui.expand(Ui.vbox(row, 0))
+	Ui.label(n, "Your rival", "Tag")
+	Ui.label(n, GameData.warrior(f["opponent"]["warriorId"])["name"], "H3")
+	Ui.rich(card, Ui.gear_list(f["opponent"]["build"]), 13)
+	var you := Ui.card(box, "Card", 6)
+	Ui.label(you, "You", "Tag")
+	Ui.rich(you, Ui.gear_list(Run.to_build(main.run)), 13)
+
+
+func _stage(parent: Node, f: Dictionary) -> void:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiTheme.box(Color("#1b1512"), Ui.c("line"), 10, 1, 0, 0))
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.size_flags_stretch_ratio = 1.8 if main.compact else 1.25
+	card.custom_minimum_size.y = 170 if main.compact else 250
+	card.clip_contents = true
+	parent.add_child(card)
+	var holder := Control.new()
+	holder.clip_contents = true
+	card.add_child(holder)
+	_stage_view = FightStage.new()
+	holder.add_child(_stage_view)
+	Ui.fill(_stage_view)
+	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), int(f["round"]) - 1)
+	_stage_view.set_speed(main.fight_speed)
+	# Blood and stamina over the top corners, fighting-game style.
+	var hud := HBoxContainer.new()
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(hud)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hud.offset_left = 12
+	hud.offset_right = -12
+	hud.offset_top = 10
+	for side in ["a", "b"]:
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", UiTheme.box(Color(0.06, 0.04, 0.04, 0.62), Color.TRANSPARENT, 8, 0, 10, 6))
+		panel.custom_minimum_size.x = 210 if main.compact else 300
+		panel.mouse_filter = Control.MOUSE_FILTER_PASS
+		hud.add_child(panel)
+		_hud_box(Ui.vbox(panel, 3), side)
+		if side == "a":
+			var gap := Control.new()
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hud.add_child(gap)
+
+
+func _hud_box(box: VBoxContainer, side: String) -> void:
+	var right := side == "b"
+	var align := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	var name := Ui.label(box, _result["names"][side], "H3", false)
+	name.horizontal_alignment = align
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.add_theme_color_override("font_color", Ui.c("side_a" if side == "a" else "side_b").lightened(0.35))
+	var stance := Ui.label(box, " ", "Tag", false)
+	stance.horizontal_alignment = align
+	stance.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	var blood := _meter(box, UiTheme.BLOOD, 18, right)
+	blood.tooltip_text = "Blood"
+	var num := Label.new()
+	num.add_theme_font_size_override("font_size", 12)
+	num.add_theme_color_override("font_color", Color.WHITE)
+	num.horizontal_alignment = align
+	num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	blood.add_child(num)
+	Ui.fill(num)
+	num.offset_left = 6
+	num.offset_right = -6
+	var stamina := _meter(box, UiTheme.STAMINA, 8, right)
+	stamina.tooltip_text = "Stamina"
+	_hud[side] = {"blood": blood, "num": num, "stamina": stamina, "stance": stance}
+
+
+func _meter(parent: Node, color: Color, height: int, right_to_left: bool) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = height
+	bar.max_value = 100
+	bar.value = 100
+	bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN if right_to_left else ProgressBar.FILL_BEGIN_TO_END
+	bar.add_theme_stylebox_override("fill", UiTheme.box(color, Color.TRANSPARENT, height / 2, 0, 0, 0))
+	bar.add_theme_stylebox_override("background", UiTheme.box(Ui.c("line"), Color.TRANSPARENT, height / 2, 0, 0, 0))
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(bar)
+	return bar
+
+
+func _apply_tick(snap: Dictionary, animate := true) -> void:
+	for side in ["a", "b"]:
+		var s: Dictionary = snap[side]
+		var h: Dictionary = _hud[side]
+		var blood: int = int(s["blood"])
+		if animate:
+			# Let the blow land on the stage before the bar drops.
+			create_tween().tween_property(h["blood"], "value", float(blood), 0.25 / main.fight_speed).set_delay(0.2 / main.fight_speed)
+			create_tween().tween_property(h["stamina"], "value", float(Ui.pct(s["stamina"], _result["staminaMax"][side])), 0.25 / main.fight_speed)
+		else:
+			h["blood"].value = blood
+			h["stamina"].value = Ui.pct(s["stamina"], _result["staminaMax"][side])
+		h["num"].text = str(blood)
+		var dead: bool = s.get("dead", false)
+		h["stance"].text = "Down" if dead else STANCE_LABELS.get(s.get("act"), " ")
+
+
+func _on_tick() -> void:
+	if _k >= _ticks.size():
+		_finish(false)
+		return
+	var tick: Dictionary = _ticks[_k]
+	_reveal_lines(int(tick["t"]))
+	_apply_tick(tick)
+	_stage_view.play_tick(tick, _events_at.get(tick["t"], []))
+	_k += 1
+	_update_tick_label()
+
+
+func _update_tick_label() -> void:
+	_tick_label.text = "Tick %d / %d" % [_k, _ticks.size()]
+
+
+func _reveal_lines(up_to_t: int) -> void:
+	var a_name: String = _result["names"]["a"]
+	var b_name: String = _result["names"]["b"]
+	while _shown < _lines.size() and int(_lines[_shown]["t"]) <= up_to_t:
+		var l: Dictionary = _lines[_shown]
+		var raw: String = l["text"]
+		var text := Ui.esc(raw)
+		if l["type"] == "move":
+			text = "[color=%s]%s[/color]" % [Ui.hex("muted"), text]
+		elif l["type"] == "death" or l["type"] == "end":
+			text = "[b]%s[/b]" % text
+		elif raw.begins_with(a_name):
+			text = "[color=%s]%s[/color]" % [Ui.hex("side_a"), text]
+		elif raw.begins_with(b_name):
+			text = "[color=%s]%s[/color]" % [Ui.hex("side_b"), text]
+		var new_tick: bool = _shown == 0 or int(_lines[_shown - 1]["t"]) != int(l["t"])
+		var t_col := ("[color=%s]%d[/color]" % [Ui.hex("muted"), int(l["t"])]) if new_tick else ""
+		_log.append_text("%s\t%s\n" % [t_col, text])
+		_shown += 1
+
+
+func toggle_pause() -> void:
+	if _done or _timer == null:
+		return
+	_timer.paused = not _timer.paused
+	_stage_view.set_paused(_timer.paused)
+	_pause.text = "Play" if _timer.paused else "Pause"
+
+
+func _set_speed(v) -> void:
+	main.fight_speed = int(v)
+	if _timer != null:
+		_timer.wait_time = TICK_SEC / main.fight_speed
+	if _stage_view != null:
+		_stage_view.set_speed(main.fight_speed)
+
+
+## Shows everything at once: the whole log, the final state, the result.
+func finish() -> void:
+	_finish(true)
+
+
+## snap: jump the stage to the end (Skip); false when playback ran out on
+## its own and the last animations should play out.
+func _finish(snap: bool) -> void:
+	if _done:
+		return
+	_done = true
+	if not main.fight["revealed"]:
+		Sfx.play({"win": "victory", "loss": "defeat"}.get(main.fight["outcome"], "draw"), -4.0, 0.0)
+	if _timer != null:
+		_timer.stop()
+	_reveal_lines(1 << 30)
+	if not _ticks.is_empty():
+		_apply_tick(_ticks[_ticks.size() - 1], false)
+		if snap:
+			_stage_view.snap_to(_ticks[_ticks.size() - 1], _result)
+	_stage_view.set_paused(false)
+	var outcome: String = main.fight["outcome"]
+	_stage_view.show_banner({"win": "VICTORY", "loss": "DEFEAT"}.get(outcome, "DRAW"), Report.breakdown(_result)["headline"],
+		Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw")).lightened(0.25))
+	_k = _ticks.size()
+	_update_tick_label()
+	_controls.visible = false
+	_head_continue.visible = main.compact
+	_side.visible = true
+	_side_live.get_parent().visible = false
+	_side_done.get_parent().visible = true
+	var f: Dictionary = main.fight
+	f["revealed"] = true
+	main.update_bar()
+
+
+func _build_after(box: VBoxContainer, f: Dictionary) -> void:
+	var b := Report.breakdown(_result)
+	var outcome: String = f["outcome"]
+	var color := Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw"))
+	var res := PanelContainer.new()
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 14, 12)
+	sb.border_color = color
+	sb.border_width_left = 5
+	res.add_theme_stylebox_override("panel", sb)
+	box.add_child(res)
+	var rb := Ui.vbox(res, 4)
+	var title := Ui.label(rb, {"win": "Victory", "loss": "Defeat"}.get(outcome, "Draw"), "H1")
+	title.add_theme_color_override("font_color", color)
+	Ui.label(rb, b["headline"], "H3")
+	if b["decisive"] != null:
+		Ui.label(rb, "Decisive blow: %s" % b["decisive"], "Small")
+	var run: Dictionary = main.run
+	if run["status"] == "shopping" and run.has("lastIncome"):
+		Ui.label(rb, "Next round: +%dg income, +%dg interest." % [run["lastIncome"]["base"], run["lastIncome"]["interest"]], "SmallMuted")
+	var cont := Ui.button(rb, "Back to the shop  →" if run["status"] == "shopping" else "See how the run ended  →", main.after_fight, "PrimaryButton")
+	cont.tooltip_text = "Enter"
+
+	Ui.label(box, "Breakdown", "H2")
+	Ui.label(box, "Ticks at each range: %s" % b["range"], "SmallMuted")
+	for fi in b["fighters"]:
+		_fighter_card(box, fi)
+
+
+func _fighter_card(parent: Node, f: Dictionary) -> void:
+	var card := Ui.card(parent)
+	var n := Ui.label(card, f["name"], "H3")
+	n.add_theme_color_override("font_color", Ui.c("side_a" if f["side"] == "a" else "side_b"))
+	Ui.label(card, "%d blood left · wounds: %s" % [f["blood"], f["wounds"]], "Small")
+	Ui.label(card, "%d attacks, %d hits (%d%%), %d damage dealt" % [f["attacks"], f["hits"], f["hitPct"], f["damage"]], "Small")
+	Ui.label(card, "Blows turned by armor %d · gaps found %d · shield blocks %d%s" % [f["turned"], f["gaps"], f["blocks"],
+		(" · misfires %d" % f["misfires"]) if f["misfires"] else ""], "SmallMuted")
+	var syn: Array = _result["synergies"][f["side"]].map(func(id): return Ui.synergy_name(id))
+	if not syn.is_empty():
+		Ui.label(card, "Synergies: " + ", ".join(syn), "SmallMuted")
+	for w in f["weapons"]:
+		Ui.label(card, "• " + w, "Small")
+
+
+func on_key(k: Key) -> bool:
+	match k:
+		KEY_SPACE:
+			toggle_pause()
+		KEY_1:
+			_set_speed(1)
+			rebuild_controls()
+		KEY_2:
+			_set_speed(2)
+			rebuild_controls()
+		KEY_4:
+			_set_speed(4)
+			rebuild_controls()
+		KEY_ENTER, KEY_KP_ENTER:
+			if _done:
+				main.after_fight()
+			else:
+				finish()
+		_:
+			return false
+	return true
+
+
+## Re-syncs the speed buttons after a keyboard change.
+func rebuild_controls() -> void:
+	for c in _controls.get_children():
+		if c is HBoxContainer:
+			for b in c.get_children():
+				b.set_pressed_no_signal(b.text == "%d×" % main.fight_speed)
