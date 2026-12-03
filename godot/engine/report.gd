@@ -97,6 +97,8 @@ static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 		line += " The obsidian edge chips."
 	if e.get("stunned", false):
 		line += " Staggered!"
+	if e.get("entangled", false):
+		line += " Caught in the net!"
 	return "%s %s" % [draw, line] if draw != "" else line
 
 

@@ -510,5 +510,147 @@
    "target": "any",
    "tempo": "patient"
   }
+ },
+ {
+  "id": "mamluk",
+  "name": "Mamluk",
+  "culture": "mamluk",
+  "era": "Mamluk Sultanate, c. 1250–1517",
+  "blurb": "Trained from boyhood with bow, lance, sword and mace. Shoots well, and carries a mace for armored opponents.",
+  "passive": {
+   "name": "Furūsiyya",
+   "desc": "+3% ranged accuracy.",
+   "mods": {
+    "rangedAccuracy": 0.03
+   }
+  },
+  "startingKit": {
+   "ranged": "mamluk-bow",
+   "main": "mamluk-sword",
+   "torso": "jubba"
+  },
+  "iconicKit": {
+   "ranged": "mamluk-bow",
+   "long": "mamluk-lance",
+   "main": "dabbus",
+   "dagger": "khanjar",
+   "shield": "turs",
+   "head": "mamluk-helm",
+   "torso": "kazaghand",
+   "arms": "mamluk-bazuband"
+  },
+  "iconicPerks": [
+   "furusiyya"
+  ],
+  "iconicTactics": {
+   "range": "balanced",
+   "target": "any",
+   "tempo": "balanced"
+  }
+ },
+ {
+  "id": "landsknecht",
+  "name": "Landsknecht",
+  "culture": "landsknecht",
+  "era": "Holy Roman Empire, c. 1486–1600",
+  "blurb": "Mercenary with pike or halberd, a two-handed sword for double pay, and an arquebus late on. Long reach, no shield.",
+  "passive": {
+   "name": "Mercenary",
+   "desc": "+10 max stamina.",
+   "mods": {
+    "staminaMax": 10
+   }
+  },
+  "startingKit": {
+   "long": "pike",
+   "main": "katzbalger",
+   "torso": "slashed-doublet"
+  },
+  "iconicKit": {
+   "long": "ls-halberd",
+   "main": "zweihander",
+   "dagger": "ls-dagger",
+   "head": "burgonet",
+   "torso": "half-armor",
+   "legs": "ls-tassets"
+  },
+  "iconicPerks": [
+   "doppelsoldner"
+  ],
+  "iconicTactics": {
+   "range": "balanced",
+   "target": "any",
+   "tempo": "relentless"
+  }
+ },
+ {
+  "id": "gladiator",
+  "name": "Gladiator",
+  "culture": "gladiator",
+  "era": "Roman arena, c. 100 BC–AD 300",
+  "blurb": "Net and trident, or sword and big shield. The net tangles an opponent so they lose a turn. Bare-chested, so no torso armor.",
+  "passive": {
+   "name": "Showman",
+   "desc": "+3% accuracy.",
+   "mods": {
+    "accuracy": 0.03
+   }
+  },
+  "startingKit": {
+   "ranged": "rete",
+   "long": "fuscina",
+   "dagger": "glad-pugio"
+  },
+  "iconicKit": {
+   "ranged": "rete",
+   "long": "fuscina",
+   "dagger": "glad-pugio",
+   "arms": "galerus"
+  },
+  "iconicPerks": [
+   "ludus"
+  ],
+  "iconicTactics": {
+   "range": "balanced",
+   "target": "any",
+   "tempo": "balanced"
+  }
+ },
+ {
+  "id": "hussite",
+  "name": "Hussite",
+  "culture": "hussite",
+  "era": "Bohemia, c. 1419–1434",
+  "blurb": "Crossbow or early handgun behind a tall pavise, then a war flail. Strong at range and against armor.",
+  "passive": {
+   "name": "Wagon fort",
+   "desc": "+4% ranged accuracy, +5 max stamina.",
+   "mods": {
+    "rangedAccuracy": 0.04,
+    "staminaMax": 5
+   }
+  },
+  "startingKit": {
+   "ranged": "hussite-crossbow",
+   "long": "war-flail",
+   "torso": "hussite-gambeson"
+  },
+  "iconicKit": {
+   "ranged": "pistala",
+   "long": "war-flail",
+   "main": "tesak",
+   "dagger": "hussite-dagger",
+   "shield": "pavise",
+   "head": "kettle-hat",
+   "torso": "hussite-gambeson"
+  },
+  "iconicPerks": [
+   "wagenburg"
+  ],
+  "iconicTactics": {
+   "range": "hold",
+   "target": "any",
+   "tempo": "balanced"
+  }
  }
 ]

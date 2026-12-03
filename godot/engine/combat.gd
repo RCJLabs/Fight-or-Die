@@ -326,6 +326,10 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 
 	var res := _apply_damage(def_c, loc, dmg, rng)
 	ev.merge(res, true)
+	# A net (`entangles`) can tangle the target: they lose their next action.
+	if float(w.get("entangles", 0.0)) > 0.0 and not def_c.dead and rng.chance(float(w["entangles"])):
+		def_c.stun_next = true
+		ev["entangled"] = true
 	if def_c.dead:
 		def_c.death_cause = "killed"
 		ws["kills"] += 1

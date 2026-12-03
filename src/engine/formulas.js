@@ -113,6 +113,8 @@ export const MIN_EDGE = 0.5;
 
 /** Bonus for attacking right after guarding. Gives the patient tempo a payoff. */
 export const RIPOSTE = { accuracy: 0.12, power: 1.15 };
+/** What the AI counts a tangled (staggered) opponent as worth, in damage. */
+export const ENTANGLE_VALUE = 12;
 
 /** Chance a thrust that would hit armor finds a gap instead. */
 export const gapChance = (att, w) => Math.min(0.8, 0.15 + (w.gapFinding ?? 0) + att.f.mods.gapFinding);
@@ -197,11 +199,14 @@ export function expectedDamage(att, def, w, band, { defAction, defReady = def.re
   const defense =
     passiveDefense(def) + actionDefenseFor(def, w, band, defAction, defReady) - (riposte ? RIPOSTE.accuracy : 0);
   let exp = 0;
+  let hitAvg = 0;
   for (const [loc, wt] of entries) {
     const hit = clamp(accuracy(att, w, band, loc) - defense, 0.05, 0.95);
     exp += (wt / total) * hit * bestAttack(att, def, w, loc).exp;
+    hitAvg += (wt / total) * hit;
   }
   exp *= eff * powerMult(att) * edgeOf(att, w) * (riposte ? RIPOSTE.power : 1);
+  if (w.entangles) exp += hitAvg * eff * w.entangles * ENTANGLE_VALUE;
   if (isRanged(w)) {
     exp /= 1 + (w.reload ?? 0);
     exp *= 1 - (w.misfire ?? 0);

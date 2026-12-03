@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: phase 2 prototype, AI reworked.** 14 warriors (8 more planned, for a pool of 22; each draft offers 10), synergies, interest, a placeholder fight HUD, and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Still no art, sound, PWA shell or real opponents.
+**Status: phase 2 prototype, AI reworked.** 18 warriors (4 more planned, for a pool of 22; each draft offers 10), synergies, interest, a placeholder fight HUD, and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Still no art, sound, PWA shell or real opponents.
 
 ## Run it
 
