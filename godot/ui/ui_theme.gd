@@ -27,6 +27,7 @@ const WARRIOR_COLORS := {
 	"mongol": Color("#6b5a2a"), "zulu": Color("#3d3a36"), "celt": Color("#3f7a3a"), "janissary": Color("#5a3a8a"),
 	"rajput": Color("#d0661f"), "ming": Color("#2b4b8f"), "egyptian": Color("#b8963a"), "persian": Color("#1a8a8a"),
 	"mamluk": Color("#d8a828"), "landsknecht": Color("#c8406e"), "gladiator": Color("#7a7a30"), "hussite": Color("#6a4a3a"),
+	"maori": Color("#1f9a6a"), "comanche": Color("#9a5a2a"), "inca": Color("#e05a3a"), "apache": Color("#6a7a8a"),
 }
 const BAR_A := Color("#8a3a2c")
 const BAR_B := Color("#2f4f6b")

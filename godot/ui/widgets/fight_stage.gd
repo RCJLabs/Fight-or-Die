@@ -35,15 +35,17 @@ const SKIN := {
 	"mongol": Color("#d9a878"), "zulu": Color("#5a3a24"), "celt": Color("#f0c8a8"), "janissary": Color("#d6a47a"),
 	"rajput": Color("#b07a4a"), "ming": Color("#e0b48a"), "egyptian": Color("#a8703f"), "persian": Color("#c8936a"),
 	"mamluk": Color("#c8935f"), "landsknecht": Color("#f0c8a8"), "gladiator": Color("#d6a47a"), "hussite": Color("#eac39f"),
+	"maori": Color("#a8714a"), "comanche": Color("#a86a42"), "inca": Color("#a8703f"), "apache": Color("#a06a44"),
 }
 ## Fought bare-chested: no torso armor shows skin, with a kilt in their color.
-const BARE_CHEST := ["zulu", "gladiator", "egyptian"]
+const BARE_CHEST := ["zulu", "gladiator", "egyptian", "maori", "comanche"]
 const HAIR := {
 	"samurai": Color("#16120f"), "knight": Color("#5b3a22"), "viking": Color("#d9b46a"),
 	"roman": Color("#2c1d14"), "spartan": Color("#20150f"), "aztec": Color("#0f0c0a"),
 	"mongol": Color("#16120f"), "zulu": Color("#141010"), "celt": Color("#b0602a"), "janissary": Color("#2a1d14"),
 	"rajput": Color("#141010"), "ming": Color("#141010"), "egyptian": Color("#0f0c0a"), "persian": Color("#1a1410"),
 	"mamluk": Color("#1a1410"), "landsknecht": Color("#8a5a2a"), "gladiator": Color("#2c1d14"), "hussite": Color("#6a4a2a"),
+	"maori": Color("#141010"), "comanche": Color("#0f0c0a"), "inca": Color("#141010"), "apache": Color("#0f0c0a"),
 }
 ## Leg covering when no leg armor: [color, bare legs?]
 const LEGWEAR := {
@@ -52,6 +54,7 @@ const LEGWEAR := {
 	"mongol": ["#4a3a2a", false], "zulu": ["", true], "celt": ["#6a5a3a", false], "janissary": ["#3a3a6a", false],
 	"rajput": ["#e8e0cc", false], "ming": ["#3a3a3a", false], "egyptian": ["", true], "persian": ["#8a5a2a", false],
 	"mamluk": ["#3a5a8a", false], "landsknecht": ["#e3b341", false], "gladiator": ["", true], "hussite": ["#5a4a3a", false],
+	"maori": ["", true], "comanche": ["#b08a5a", false], "inca": ["", true], "apache": ["#c8a878", false],
 }
 ## Drawing family for every weapon.
 const KIND := {
@@ -83,6 +86,13 @@ const KIND := {
 	"rete": "net", "fuscina": "spear", "glad-gladius": "sword", "sica": "sword", "glad-pugio": "dagger",
 	"hussite-crossbow": "crossbow", "pistala": "gun", "hakovnice": "gun", "war-flail": "flail", "sudlice": "glaive",
 	"tesak": "sword", "war-hammer": "mace", "hussite-dagger": "dagger",
+	"kotaha": "javelin", "maori-musket": "gun", "taiaha": "staff", "tewhatewha": "staff",
+	"patu": "patu", "wahaika": "patu", "mere-pounamu": "patu",
+	"comanche-bow": "bow", "comanche-rifle": "gun", "comanche-lance": "spear", "comanche-club": "club",
+	"comanche-tomahawk": "axe", "comanche-knife": "dagger",
+	"waraka": "sling", "liwi": "bolas", "chuki": "spear", "champi": "mace", "macana": "club", "inca-axe": "axe",
+	"apache-bow": "bow", "apache-rifle": "gun", "apache-lance": "spear", "apache-club": "club",
+	"captured-saber": "sword", "apache-knife": "dagger",
 }
 ## Blade or head length past the hand, design units.
 const LENGTH := {
@@ -93,11 +103,11 @@ const LENGTH := {
 	"mongol-mace": 34, "bozdogan": 34, "iwisa": 34,
 	"khanda": 46, "talwar": 42, "pata": 50, "dao": 40, "jian": 44, "changdao": 58, "akinakes": 28, "kopis-persian": 38,
 	"mamluk-sword": 44, "dabbus": 34, "katzbalger": 32, "zweihander": 70, "glad-gladius": 30, "sica": 30, "tesak": 38,
-	"war-hammer": 36,
+	"war-hammer": 36, "comanche-club": 32, "apache-club": 30, "champi": 34, "macana": 48, "captured-saber": 40,
 }
 ## Curve of a sword blade at mid-length (negative: forward-curving).
 const CURVE := {"katana": 3.0, "nodachi": 3.0, "mongol-saber": 3.5, "kilij": 4.0, "yatagan": -2.5, "talwar": 4.0,
-	"dao": 3.0, "changdao": 3.0, "kopis-persian": -3.0, "mamluk-sword": 1.5, "sica": 4.0, "tesak": 1.5}
+	"dao": 3.0, "changdao": 3.0, "kopis-persian": -3.0, "mamluk-sword": 1.5, "sica": 4.0, "tesak": 1.5, "captured-saber": 2.5}
 ## One setting per round, cycling: sky, sun or moon, hills, ground, extras.
 const SCENES := [
 	{"name": "dawn", "sky_top": "#3b4a78", "sky_low": "#f0a77a", "sun": "#ffe3a8", "sun_at": [0.18, 0.5], "sun_r": 0.08,
@@ -114,16 +124,16 @@ const SCENES := [
 ## Camera: how far it may zoom in, and how quickly it follows.
 const MAX_ZOOM := 1.5
 const CAM_RATE := 3.0
-const RANGED := ["bow", "crossbow", "gun", "javelin", "sling", "net"]
+const RANGED := ["bow", "crossbow", "gun", "javelin", "sling", "net", "bolas"]
 ## Thrown overhand.
-const THROWN := ["javelin", "sling", "net"]
+const THROWN := ["javelin", "sling", "net", "bolas"]
 ## Weapons that swing with a heavier whoosh.
 const HEAVY := ["longaxe", "poleaxe", "glaive", "club", "mace", "axe", "flail"]
 ## Shields that thud (wood, hide) rather than ring (bronze-faced).
-const WOOD_SHIELDS := ["round-shield", "scutum", "chimalli", "heater-shield", "mongol-shield", "isihlangu",
+const WOOD_SHIELDS := ["buffalo-shield", "inca-shield", "apache-shield", "round-shield", "scutum", "chimalli", "heater-shield", "mongol-shield", "isihlangu",
 	"white-shield", "celt-shield", "kalkan", "dhal", "tengpai", "egypt-shield", "spara", "turs", "glad-scutum",
 	"parmula", "pavise"]
-const LONG := ["spear", "glaive", "poleaxe", "longaxe", "flail"]
+const LONG := ["spear", "glaive", "poleaxe", "longaxe", "flail", "staff"]
 ## Weapon slots to look in for each band, best first.
 const BAND_SLOTS := [["ranged", "long", "main", "dagger"], ["long", "main", "dagger", "ranged"],
 	["main", "long", "dagger", "ranged"], ["dagger", "main", "long", "ranged"]]
@@ -495,7 +505,7 @@ func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
 		elif k == "gun":
 			follow = {"lean": -0.12, "lunge": -5.0}
 		_parallel(tw, att, follow, 0.07)
-		if e.get("lastShot", false) and (k == "javelin" or k == "net"):
+		if e.get("lastShot", false) and (k in ["javelin", "net", "bolas"]):
 			tw.tween_callback(func():
 				att.ranged_spent = true
 				att.weapon = _default_weapon(att, _band))
@@ -575,7 +585,7 @@ func _release(att: Body, def: Body, e: Dictionary, k: String, death) -> void:
 		Sfx.play("error", -8.0)
 		_say(att, "Misfire", Color("#c0b8a8"), 14)
 		return
-	Sfx.play({"bow": "bow", "crossbow": "crossbow", "gun": "gun", "javelin": "throw", "sling": "throw", "net": "throw"}.get(k, "bow"), -2.0 if k == "gun" else -5.0)
+	Sfx.play({"bow": "bow", "crossbow": "crossbow", "gun": "gun", "javelin": "throw", "sling": "throw", "net": "throw", "bolas": "throw"}.get(k, "bow"), -2.0 if k == "gun" else -5.0)
 	var loc: String = e.get("loc", "torso")
 	var target := _to_screen(def, _loc_point(def, loc))
 	var hit: bool = e.get("dmg", 0) > 0 or e.get("outcome") == "blocked"
@@ -1231,7 +1241,7 @@ func _star(c: Vector2, r: float, color: Color) -> void:
 func _sleeve(b: Body, tunic: Color) -> Color:
 	if b.gear.get("torso", "") == "jaguar-tlahuiztli":
 		return Color("#d9a531")
-	if b.warrior in ["roman", "spartan", "aztec", "zulu", "egyptian", "gladiator"]:
+	if b.warrior in ["roman", "spartan", "aztec", "zulu", "egyptian", "gladiator", "maori", "comanche", "inca"]:
 		return SKIN[b.warrior]
 	if b.gear.get("torso", "") in ["mail-hauberk", "lorica-hamata", "byrnie", "celt-mail", "zirh-gomlek", "zirah-bagtar", "hussite-mail"]:
 		return Color("#8d939b")
@@ -1374,6 +1384,28 @@ func _draw_torso_armor(id: String, waist: Vector2, chest: Vector2, up: Vector2, 
 			base = Color("#8d939b")
 			dots = true
 			skirt = true
+		"pake":
+			base = Color("#b8a46a")
+			lines = 6
+			skirt = true
+		"kahu-kuri":
+			base = Color("#d8cfc0")
+			dots = true
+			dot_col = Color("#7a5a3a")
+			skirt = true
+		"comanche-shirt":
+			base = Color("#c8a070")
+			dots = true
+			dot_col = Color("#3a6a9a")
+		"inca-quilt":
+			base = Color("#e8dcc0")
+			lines = 2
+			dots = true
+			dot_col = Color("#c0282a")
+			skirt = true
+		"apache-shirt":
+			base = Color("#ece6d6")
+			lines = 2
 		"plate-cuirass":
 			base = Color("#c9d1d8")
 		"lorica-segmentata":
@@ -1521,6 +1553,15 @@ func _draw_head(b: Body, head: Vector2, up: Vector2) -> void:
 		"kettle-hat":
 			_poly(_arc_cap(head, 10.0, -0.05, PI + 0.05, up), STEEL)
 			_poly(_quad(head - fwd * 17 + up * 1, head + fwd * 17 + up * 1, 1.6, 1.6), STEEL)
+		"inca-helm":
+			_poly(_arc_cap(head, 10.6, -0.05, PI + 0.05, up), Color("#c8a868"))
+			for i in 3:
+				draw_arc(head, 10.6 - i * 3, PI + 0.2, TAU - 0.2, 10, _col(Color("#9a7c4a")), 1.0)
+			draw_line(head - fwd * 10 + up * 1, head + fwd * 10 + up * 1, _col(Color("#c0282a")), 2.0)
+		"inca-bronze-helm":
+			_poly(_arc_cap(head, 10.8, -0.05, PI + 0.05, up), BRONZE)
+			_crest(head, up, fwd, 7.0, 6.0, Color("#e3b341"))
+			draw_line(head - fwd * 10 + up * 1, head + fwd * 10 + up * 1, _col(Color("#c0282a")), 2.0)
 		"chichak":
 			_poly(_arc_cap(head, 10.6, -0.1, PI + 0.1, up), STEEL)
 			draw_line(head + up * 10, head + up * 15, _col(STEEL), 2.0)
@@ -1602,6 +1643,30 @@ func _bare_head(b: Body, head: Vector2, up: Vector2, fwd: Vector2, hair: Color) 
 		"hussite":
 			_poly(_arc_cap(head, 10.4, -0.3, PI - 0.3, up), hair, false)
 			draw_line(head + fwd * 4 - up * 4, head + fwd * 10 - up * 7, _col(hair), 2.0)
+		"maori":
+			# Topknot, with moko lines on the face.
+			_poly(_arc_cap(head, 10.2, 0.1, PI - 0.1, up), hair, false)
+			draw_circle(head + up * 11 - fwd * 2, 4.0, _col(hair))
+			draw_line(head + up * 13 - fwd * 2, head + up * 18 - fwd * 6, _col(Color("#f4f1ea")), 1.6)
+			for i in 2:
+				draw_arc(head + fwd * 5 - up * 2, 2.5 + i * 2.2, -PI * 0.9, PI * 0.3, 8, _col(Color("#1a2a3a")), 0.9)
+		"comanche":
+			# Long braids and an eagle feather.
+			_poly(_arc_cap(head, 10.4, -0.3, PI + 0.2, up), hair, false)
+			draw_line(head - fwd * 5 - up * 2, head - fwd * 6 - up * 20, _col(hair), 3.0)
+			draw_line(head + up * 8 - fwd * 6, head + up * 22 - fwd * 12, _col(Color("#f4f1ea")), 2.6)
+			draw_line(head + up * 18 - fwd * 10, head + up * 22 - fwd * 12, _col(Color("#1a1410")), 2.6)
+		"inca":
+			# Short hair, the llawt'u headband and gold ear spools.
+			_poly(_arc_cap(head, 10.2, 0.0, PI, up), hair, false)
+			draw_line(head - fwd * 10 + up * 4, head + fwd * 10 + up * 4, _col(Color("#c0282a")), 2.4)
+			draw_line(head - fwd * 9 + up * 6, head + fwd * 9 + up * 6, _col(Color("#e3b341")), 1.2)
+			draw_circle(head - fwd * 2 - up * 1, 2.6, _col(Color("#e3b341")))
+		"apache":
+			# Long hair under a cloth headband.
+			_poly(_arc_cap(head, 10.6, -0.4, PI + 0.4, up), hair, false)
+			_poly(_quad(head - fwd * 6, head - fwd * 7 - up * 16, 3.0, 4.0), hair, false)
+			draw_line(head - fwd * 10 + up * 3, head + fwd * 10 + up * 3, _col(Color("#b8282a")), 3.0)
 		"janissary":
 			# The tall felt börk, folding down the back.
 			_poly(PackedVector2Array([head - fwd * 9 + up * 3, head + fwd * 8 + up * 4, head + fwd * 4 + up * 20, head - fwd * 4 + up * 22,
@@ -1688,7 +1753,7 @@ func _draw_weapon(b: Body, hand: Vector2, dir: Vector2) -> void:
 			_poly(PackedVector2Array([hand + dir * 28 - n * 1, hand + dir * 24 + n * 12, hand + dir * 38 + n * 13, hand + dir * 36 - n * 1]), steel)
 		"mace", "club":
 			var l := float(LENGTH.get(id, 36))
-			var col := WOOD if id in ["quauhololli", "iwisa"] else (IRON if id == "kanabo" else Color("#5a4a3a"))
+			var col := WOOD if id in ["quauhololli", "iwisa", "macana", "comanche-club", "apache-club", "champi"] else (IRON if id == "kanabo" else Color("#5a4a3a"))
 			draw_line(hand - dir * 8, hand + dir * l, _col(col), 4.0 if id == "kanabo" else 3.0)
 			if id == "kanabo":
 				_poly(_quad(hand + dir * 12, hand + dir * l, 3.0, 4.5), IRON)
@@ -1696,10 +1761,19 @@ func _draw_weapon(b: Body, hand: Vector2, dir: Vector2) -> void:
 					draw_circle(hand + dir * (18 + i * 7) + n * 4.5, 1.2, _col(steel))
 			else:
 				draw_circle(hand + dir * l, 6.5, OUTLINE)
-				draw_circle(hand + dir * l, 5.3, _col(steel if id in ["mace", "mongol-mace", "bozdogan", "dabbus", "war-hammer"] else WOOD.darkened(0.2)))
+				var head_col: Color = steel if id in ["mace", "mongol-mace", "bozdogan", "dabbus", "war-hammer"] else WOOD.darkened(0.2)
+				if id in ["comanche-club", "apache-club"]:
+					head_col = Color("#8a8580")
+				elif id == "champi":
+					head_col = BRONZE
+				draw_circle(hand + dir * l, 5.3, _col(head_col))
 				if id == "war-hammer":
 					_poly(_quad(hand + dir * l + n * 7, hand + dir * l - n * 3, 3.0, 3.0), STEEL)
 					_poly(PackedVector2Array([hand + dir * l - n * 3, hand + dir * l - n * 12, hand + dir * (l + 2) - n * 3]), STEEL)
+				if id == "champi":
+					for a in 6:
+						var fl := Vector2.from_angle(a * PI / 3) * 8.5
+						_poly(PackedVector2Array([hand + dir * l + fl.rotated(0.35) * 0.5, hand + dir * l + fl, hand + dir * l + fl.rotated(-0.35) * 0.5]), BRONZE)
 				if id in ["mongol-mace", "bozdogan", "dabbus"]:
 					for a in 4:
 						var fl := Vector2.from_angle(a * PI / 2 + 0.4) * 6.5
@@ -1723,6 +1797,31 @@ func _draw_weapon(b: Body, hand: Vector2, dir: Vector2) -> void:
 			draw_arc(bundle, 7.0, 0, TAU, 12, _col(Color("#9a9080")), 1.0)
 			draw_line(bundle - n * 7, bundle + n * 7, _col(Color("#9a9080")), 1.0)
 			draw_line(bundle - dir * 7, bundle + dir * 7, _col(Color("#9a9080")), 1.0)
+		"bolas":
+			for i in 3:
+				var stone := hand + n * (7 + i * 3) + dir * (i - 1) * 6
+				draw_line(hand, stone, _col(Color("#8a7350")), 1.0)
+				draw_circle(stone, 2.6, _col(Color("#7a7570")))
+		"patu":
+			var col := Color("#3f7a4a") if id == "mere-pounamu" else (Color("#8a8580") if id == "patu" else WOOD.darkened(0.15))
+			draw_line(hand - dir * 6, hand + dir * 4, _col(col.darkened(0.2)), 3.0)
+			_poly(PackedVector2Array([hand + dir * 4 + n * 2, hand + dir * 14 + n * 5, hand + dir * 26 + n * 4, hand + dir * 31,
+				hand + dir * 26 - n * 4, hand + dir * 14 - n * 5, hand + dir * 4 - n * 2]), col)
+			if id == "wahaika":
+				draw_arc(hand + dir * 18 - n * 5, 3.0, -PI / 2, PI / 2, 6, _col(WOOD.darkened(0.5)), 1.4)
+			draw_circle(hand - dir * 7, 1.8, _col(Color("#e8e2d0")))  # wrist cord hole
+		"staff":
+			var front := hand + dir * 44
+			var back := hand - dir * 30
+			draw_line(back, front, _col(WOOD.darkened(0.25)), 3.0)
+			if id == "tewhatewha":
+				_poly(PackedVector2Array([front - dir * 2 + n * 1, front + dir * 2 + n * 12, front + dir * 10 + n * 10, front + dir * 6 - n * 1]),
+					WOOD.darkened(0.25))
+				draw_circle(front + dir * 4 + n * 12, 2.0, _col(Color("#f4f1ea")))  # feather bunch
+			else:
+				_poly(_quad(front - dir * 14, front + dir * 2, 2.2, 4.2), WOOD.darkened(0.25))  # flat striking blade
+				draw_circle(back, 3.5, _col(Color("#c0282a")))  # red feather collar
+				draw_circle(back - dir * 3, 2.4, _col(Color("#f4f1ea")))  # dog-hair tuft
 		"flail":
 			var top := hand + dir * 44
 			draw_line(hand - dir * 20, top, _col(WOOD), 3.0)
@@ -1898,6 +1997,30 @@ func _draw_shield(id: String, c: Vector2, body_xf: Transform2D, tunic: Color) ->
 			draw_line(Vector2(0, -34), Vector2(0, 30), _col(Color("#2a2a30")), 3.0)
 			_poly(PackedVector2Array([Vector2(-8, -16), Vector2(8, -16), Vector2(3, -2), Vector2(3, 6), Vector2(8, 10), Vector2(-8, 10),
 				Vector2(-3, 6), Vector2(-3, -2)]), Color("#c0282a"))  # the chalice
+		"buffalo-shield":
+			draw_circle(Vector2.ZERO, 18.5, OUTLINE)
+			draw_circle(Vector2.ZERO, 17, _col(Color("#e0cfa4")))
+			draw_arc(Vector2.ZERO, 11, PI, TAU, 14, _col(Color("#2a5a8a")), 3.0)
+			draw_arc(Vector2.ZERO, 11, 0, PI, 14, _col(Color("#b8282a")), 3.0)
+			draw_circle(Vector2.ZERO, 3.5, _col(Color("#1a1410")))
+			for i in 4:
+				var x := -9.0 + i * 6.0
+				draw_line(Vector2(x, 16), Vector2(x - 1, 27), _col(Color("#f4f1ea")), 2.2)
+				draw_line(Vector2(x - 1, 24), Vector2(x - 1, 27), _col(Color("#1a1410")), 2.2)
+		"inca-shield":
+			_poly(PackedVector2Array([Vector2(-13, -16), Vector2(13, -16), Vector2(13, 10), Vector2(-13, 10)]), Color("#c8a050"))
+			for i in 4:
+				for j in 3:
+					if (i + j) % 2 == 0:
+						_poly(PackedVector2Array([Vector2(-12 + i * 6, -15 + j * 8), Vector2(-7 + i * 6, -15 + j * 8),
+							Vector2(-7 + i * 6, -9 + j * 8), Vector2(-12 + i * 6, -9 + j * 8)]), Color("#1a1410"), false)
+			_poly(PackedVector2Array([Vector2(-13, 10), Vector2(13, 10), Vector2(11, 24), Vector2(-11, 24)]), Color("#c0282a"))
+		"apache-shield":
+			draw_circle(Vector2.ZERO, 16.5, OUTLINE)
+			draw_circle(Vector2.ZERO, 15, _col(Color("#c8b080")))
+			draw_line(Vector2(0, -13), Vector2(0, 13), _col(Color("#2a5a8a")), 2.4)
+			draw_line(Vector2(-13, 0), Vector2(13, 0), _col(Color("#2a5a8a")), 2.4)
+			draw_circle(Vector2.ZERO, 4.0, _col(Color("#e3b341")))
 		"kalkan":
 			draw_circle(Vector2.ZERO, 19.5, OUTLINE)
 			draw_circle(Vector2.ZERO, 18, _col(Color("#b0452f")))
@@ -1923,6 +2046,12 @@ func _draw_shot(sh: Dictionary) -> void:
 		"gun":
 			draw_line(pos - dir * 30 * s, pos, Color(1, 0.9, 0.6, 0.6), 2.0)
 			draw_circle(pos, 2.0 * s, Color("#2a2a2a"))
+		"bolas":
+			for i in 3:
+				var a := TAU * i / 3.0 + f * 14.0
+				var stone := pos + Vector2.from_angle(a) * 9.0 * s
+				draw_line(pos, stone, Color("#8a7350"), 1.0 * s)
+				draw_circle(stone, 2.6 * s, Color("#7a7570"))
 		"net":
 			var r := (6.0 + 14.0 * f) * s
 			draw_arc(pos, r, 0, TAU, 16, Color("#cfc8b8"), 1.2 * s)

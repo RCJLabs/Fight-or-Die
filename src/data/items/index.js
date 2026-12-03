@@ -1,12 +1,16 @@
+import { APACHE_ITEMS } from './apache.js';
 import { AZTEC_ITEMS } from './aztec.js';
 import { CELT_ITEMS } from './celt.js';
+import { COMANCHE_ITEMS } from './comanche.js';
 import { EGYPTIAN_ITEMS } from './egyptian.js';
 import { GLADIATOR_ITEMS } from './gladiator.js';
 import { HUSSITE_ITEMS } from './hussite.js';
+import { INCA_ITEMS } from './inca.js';
 import { JANISSARY_ITEMS } from './janissary.js';
 import { KNIGHT_ITEMS } from './knight.js';
 import { LANDSKNECHT_ITEMS } from './landsknecht.js';
 import { MAMLUK_ITEMS } from './mamluk.js';
+import { MAORI_ITEMS } from './maori.js';
 import { MING_ITEMS } from './ming.js';
 import { MONGOL_ITEMS } from './mongol.js';
 import { PERSIAN_ITEMS } from './persian.js';
@@ -36,6 +40,10 @@ export const ALL_ITEMS = [
   ...LANDSKNECHT_ITEMS,
   ...GLADIATOR_ITEMS,
   ...HUSSITE_ITEMS,
+  ...MAORI_ITEMS,
+  ...COMANCHE_ITEMS,
+  ...INCA_ITEMS,
+  ...APACHE_ITEMS,
 ];
 export const ITEMS = Object.fromEntries(ALL_ITEMS.map((i) => [i.id, i]));
 

@@ -28,7 +28,7 @@ export const MAMLUK_ITEMS = [
   {
     id: 'mamluk-sword', name: 'Sword', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
     hands: 1, weight: 1.2, bands: { reach: 0.25, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 14 }], accuracy: 0.76, speed: 8, stamina: 6,
+    attacks: [{ type: 'cut', power: 24 }, { type: 'thrust', power: 14 }], accuracy: 0.76, speed: 8, stamina: 6,
     note: 'Mostly straight or slightly curved blades; the deeply curved saber spread later.',
   },
   {
@@ -74,7 +74,7 @@ export const MAMLUK_ITEMS = [
   },
   {
     id: 'jawshan', name: 'Jawshan', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
-    material: 'lamellar', coverage: 0.9, weight: 9.5,
+    material: 'lamellar', coverage: 0.87, weight: 9.5,
     note: 'Lamellar cuirass of steel plates, the heavy option for elite horsemen.',
   },
   {
@@ -101,7 +101,7 @@ export const MAMLUK_ITEMS = [
   },
   {
     id: 'ayn-jalut', name: 'Ayn Jalut veteran', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { power: 0.1, staminaMax: 10 }, effect: '+10% damage, +10 max stamina.',
+    mods: { power: 0.08, staminaMax: 10 }, effect: '+8% damage, +10 max stamina.',
     note: 'In 1260 the Mamluks beat a Mongol army at Ayn Jalut in Palestine, one of the Mongols’ first major defeats.',
   },
 ];

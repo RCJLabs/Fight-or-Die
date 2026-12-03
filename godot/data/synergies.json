@@ -499,6 +499,132 @@
    },
    "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
+  },
+  {
+   "id": "staff-and-club",
+   "name": "Taiaha and patu",
+   "warriors": [
+    "maori"
+   ],
+   "req": "A taiaha or tewhatewha, and a patu, wahaika or mere.",
+   "effect": "+4% accuracy, better footwork.",
+   "mods": {
+    "accuracy": 0.04,
+    "mobility": 0.05
+   },
+   "need": 2,
+   "parts": {
+    "long": [
+     "taiaha",
+     "tewhatewha"
+    ],
+    "main": [
+     "patu",
+     "wahaika",
+     "mere-pounamu"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "musket-wars",
+   "name": "Musket Wars",
+   "warriors": [
+    "maori"
+   ],
+   "req": "A musket and a patu, wahaika or mere.",
+   "effect": "+4% ranged accuracy, +3% damage.",
+   "mods": {
+    "rangedAccuracy": 0.04,
+    "power": 0.03
+   },
+   "need": 2,
+   "parts": {
+    "ranged": [
+     "maori-musket"
+    ],
+    "main": [
+     "patu",
+     "wahaika",
+     "mere-pounamu"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "bow-and-hide",
+   "name": "Bow and hide shield",
+   "warriors": [
+    "comanche"
+   ],
+   "req": "Short bow and buffalo-hide shield.",
+   "effect": "+3% ranged accuracy, +2% defense.",
+   "mods": {
+    "rangedAccuracy": 0.03,
+    "defense": 0.02
+   },
+   "need": 2,
+   "parts": {
+    "ranged": [
+     "comanche-bow"
+    ],
+    "shield": [
+     "buffalo-shield"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "sling-and-mace",
+   "name": "Sling and champi",
+   "warriors": [
+    "inca"
+   ],
+   "req": "Warak’a sling and champi.",
+   "effect": "+5% ranged accuracy, +3% accuracy.",
+   "mods": {
+    "rangedAccuracy": 0.05,
+    "accuracy": 0.03
+   },
+   "need": 2,
+   "parts": {
+    "ranged": [
+     "waraka"
+    ],
+    "main": [
+     "champi"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "desert-raider",
+   "name": "Desert raider",
+   "warriors": [
+    "apache"
+   ],
+   "req": "A bow or rifle and a knife.",
+   "effect": "+3% accuracy, better footwork.",
+   "mods": {
+    "accuracy": 0.03,
+    "mobility": 0.05
+   },
+   "need": 2,
+   "parts": {
+    "ranged": [
+     "apache-bow",
+     "apache-rifle"
+    ],
+    "dagger": [
+     "apache-knife"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
   }
  ]
 }
