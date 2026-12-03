@@ -40,6 +40,7 @@ static var _orders: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
 static var _unlock_rules: Dictionary = {}
+static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -129,6 +130,8 @@ static func ensure_loaded() -> void:
 	_bot_rules = bd["rules"] if bd is Dictionary else {}
 	var ud = load_json("unlocks.json")
 	_unlock_rules = ud["rules"] if ud is Dictionary else {}
+	var ad = load_json("achievements.json")
+	_achievement_data = ad if ad is Dictionary else {"rules": {}, "groups": [], "achievements": []}
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -268,6 +271,24 @@ static func order(id: String) -> Variant:
 static func unlock_rules() -> Dictionary:
 	ensure_loaded()
 	return _unlock_rules
+
+
+## ACHIEVEMENTS (src/data/achievements.js), in list order: {id, group, name, desc}.
+static func achievements() -> Array:
+	ensure_loaded()
+	return _achievement_data["achievements"]
+
+
+## ACHIEVEMENT_RULES: the thresholds.
+static func achievement_rules() -> Dictionary:
+	ensure_loaded()
+	return _achievement_data["rules"]
+
+
+## ACHIEVEMENT_GROUPS: the headings, in order: {id, name}.
+static func achievement_groups() -> Array:
+	ensure_loaded()
+	return _achievement_data["groups"]
 
 
 ## BOT_RULES (src/data/bots.js): how rival bots shop.

@@ -534,6 +534,8 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = _replay_profile(c)
 			"profileMigration":
 				actual = {"kind": "profileMigration", "saved": c["saved"], "migrated": Unlocks.migrate_profile(c["saved"])}
+			"achievements":
+				actual = _replay_achievements(c)
 			_:
 				return "%s[%d]: unknown kind %s" % [stem, i, c["kind"]]
 		err = GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
@@ -565,6 +567,18 @@ func _replay_profile(c: Dictionary) -> Dictionary:
 		out.append({"opponent": f["opponent"], "outcome": f["outcome"], "result": res, "profile": profile.duplicate(true),
 			"progress": Unlocks.recruit_progress(profile, "inca" if f["opponent"] == "bogus" else f["opponent"])})
 	return {"kind": "profile", "created": created, "fights": out, "locked": Unlocks.locked_ids(profile)}
+
+
+## One achievement check (export-godot.js achievementCases).
+func _replay_achievements(c: Dictionary) -> Dictionary:
+	var profile: Dictionary = c["profile"].duplicate(true)
+	var run: Dictionary = c["run"].duplicate(true)
+	var earned := Achievements.check(profile, run, c["fight"])
+	var progress := {}
+	for id in c["progress"]:
+		progress[id] = Achievements.progress(profile, id)
+	return {"kind": "achievements", "profile": c["profile"], "run": c["run"], "fight": c["fight"], "earned": earned,
+		"after": profile, "progress": progress}
 
 
 ## The warrior draft, replayed the way export-godot.js lobbyCases records it.

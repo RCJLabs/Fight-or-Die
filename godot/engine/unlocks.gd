@@ -10,11 +10,24 @@ extends RefCounted
 ##   wins         wins over each warrior not yet recruited
 ##   recruitedIn  for each warrior you recruited, the seed of the run where
 ##                you did
+##   achievements, finishedWith  see Achievements
 
 
 static func create_profile() -> Dictionary:
 	var starting: Array = GameData.unlock_rules()["starting"]
-	return {"version": 1, "unlocked": GameData.warrior_ids().filter(func(w): return starting.has(w)), "wins": {}, "recruitedIn": {}}
+	return {
+		"version": 1,
+		"unlocked": GameData.warrior_ids().filter(func(w): return starting.has(w)),
+		"wins": {},
+		"recruitedIn": {},
+		"achievements": {},
+		"finishedWith": [],
+	}
+
+
+## JS String(v) for a value read from a save.
+static func _js_str(v) -> String:
+	return JsText.js_num(v) if (v is int or v is float) else str(v)
 
 
 ## JS Number(v), for counts read from a save: NaN (here 0) when it isn't one.
@@ -43,12 +56,23 @@ static func migrate_profile(p) -> Dictionary:
 		if not had.has(w) and wins_in is Dictionary and _num(wins_in.get(w)) > 0:
 			wins[w] = floori(_num(wins_in[w]))
 		if had.has(w) and rec_in is Dictionary and rec_in.get(w) != null:
-			recruited_in[w] = str(rec_in[w])
+			recruited_in[w] = _js_str(rec_in[w])
+	# Older profiles have neither: nothing earned yet.
+	var ach_in = p.get("achievements")
+	var achievements := {}
+	if ach_in is Dictionary:
+		for a in GameData.achievements():
+			if ach_in.has(a["id"]):
+				achievements[a["id"]] = null if ach_in[a["id"]] == null else _js_str(ach_in[a["id"]])
+	var fin_in = p.get("finishedWith")
+	var finished: Array = fin_in if fin_in is Array else []
 	return {
 		"version": 1,
 		"unlocked": GameData.warrior_ids().filter(func(w): return had.has(w) or starting.has(w)),
 		"wins": wins,
 		"recruitedIn": recruited_in,
+		"achievements": achievements,
+		"finishedWith": GameData.warrior_ids().filter(func(w): return finished.has(w)),
 	}
 
 
