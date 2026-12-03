@@ -1,0 +1,104 @@
+class_name TopBar
+extends PanelContainer
+## The bar across the top of every screen: the game's name (home), the
+## run's status when one is in progress, and Home / Lab navigation.
+## Gold changes float up from the gold counter.
+
+var main: Main
+var _run_box: HBoxContainer
+var _token_holder: Control
+var _warrior: Label
+var _round: Label
+var _wins_holder: HBoxContainer
+var _lives_holder: HBoxContainer
+var _gold: Label
+var _nav := {}
+var _last := {}
+
+
+func _init(m: Main) -> void:
+	main = m
+	theme_type_variation = "TopBar"
+	custom_minimum_size.y = 52
+	var row := Ui.hbox(self, 18)
+	var home := Button.new()
+	home.text = "Fight or Die"
+	home.theme_type_variation = "NavButton"
+	home.add_theme_font_size_override("font_size", 18)
+	home.focus_mode = Control.FOCUS_NONE
+	home.tooltip_text = "Home (Esc)"
+	home.pressed.connect(func(): main.home())
+	row.add_child(home)
+
+	_run_box = Ui.hbox(row, 16)
+	_token_holder = CenterContainer.new()
+	_run_box.add_child(_token_holder)
+	_warrior = Ui.label(_run_box, "", "H3", false)
+	_run_box.add_child(VSeparator.new())
+	_round = Ui.label(_run_box, "", "", false)
+	_wins_holder = Ui.hbox(_run_box, 6)
+	_lives_holder = Ui.hbox(_run_box, 6)
+	Ui.spacer(row)
+	_gold = Ui.label(row, "", "Gold", false)
+	_gold.add_theme_font_size_override("font_size", 18)
+	_gold.tooltip_text = "Gold"
+	_gold.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(VSeparator.new())
+	for key in ["title", "lab"]:
+		var b := Button.new()
+		b.text = {"title": "Home", "lab": "Lab"}[key]
+		b.theme_type_variation = "NavButton"
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): main.home() if key == "title" else main.open_lab())
+		row.add_child(b)
+		_nav[key] = b
+
+
+## r: the run, a pre-fight snapshot of it, or null.
+func update(r, screen_name: String) -> void:
+	for key in _nav:
+		_nav[key].disabled = key == screen_name
+	var show_run: bool = r != null and screen_name in ["shop", "fight", "end"]
+	_run_box.visible = show_run
+	_gold.visible = show_run
+	if not show_run:
+		return
+	if _last.get("warriorId") != r["warriorId"]:
+		for ch in _token_holder.get_children():
+			ch.queue_free()
+		_token_holder.add_child(Ui.token(r["warriorId"], 30))
+		_last = {}
+	_warrior.text = GameData.warrior(r["warriorId"])["name"]
+	_round.text = "Round %d" % int(r["round"])
+	_pips(_wins_holder, "Wins", int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8.0)
+	_pips(_lives_holder, "Lives", int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10.0)
+	var gold := int(r["gold"])
+	_gold.text = "%dg" % gold
+	if _last.has("gold") and _last.get("warriorId") == r["warriorId"] and _last["gold"] != gold:
+		_float_delta(gold - int(_last["gold"]))
+	_last = {"warriorId": r["warriorId"], "gold": gold}
+
+
+func _pips(holder: HBoxContainer, label: String, n: int, total: int, color: Color, d: float) -> void:
+	for ch in holder.get_children():
+		ch.queue_free()
+	Ui.label(holder, label, "SmallMuted", false)
+	holder.add_child(Pips.new(n, total, color, d))
+	holder.tooltip_text = "%s: %d of %d" % [label, n, total]
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _float_delta(delta: int) -> void:
+	var l := Label.new()
+	l.text = ("+%dg" if delta > 0 else "−%dg") % absi(delta)
+	l.add_theme_color_override("font_color", Ui.c("win") if delta > 0 else Ui.c("loss"))
+	l.add_theme_font_size_override("font_size", 16)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A child of the counter, so it hides with it when leaving the run's screens.
+	_gold.add_child(l)
+	l.position = Vector2(-6, 18)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", 44.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tw.tween_callback(l.queue_free)
+	Ui.pulse(_gold)

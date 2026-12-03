@@ -1,0 +1,80 @@
+extends Screen
+## End of run: the record, round by round, the final build, and what next.
+## Keys: Enter runs again as the same warrior.
+
+
+func build() -> void:
+	var r: Dictionary = main.run
+	var won: bool = r["status"] == "won"
+	var w := GameData.warrior(r["warriorId"])
+	var page := Ui.vbox(Ui.margin(self, 24), 16)
+
+	var banner := PanelContainer.new()
+	var color := Ui.c("win") if won else Ui.c("loss")
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 12, 1, 20, 16)
+	sb.border_color = color
+	sb.border_width_left = 6
+	banner.add_theme_stylebox_override("panel", sb)
+	page.add_child(banner)
+	var row := Ui.hbox(banner, 20)
+	row.add_child(Ui.token(r["warriorId"], 72))
+	var text := Ui.expand(Ui.vbox(row, 4))
+	var title := Ui.label(text, "Run complete" if won else "Run over", "Display")
+	title.add_theme_color_override("font_color", color)
+	Ui.label(text, "%s · %d rounds" % [w["name"], r["history"].size()], "Muted")
+	var record := Ui.hbox(row, 28)
+	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
+		var v := Ui.vbox(record, 0)
+		var n := Ui.label(v, str(part[1]), "Display", false)
+		n.add_theme_color_override("font_color", Ui.c(part[2]))
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var l := Ui.label(v, part[0].to_upper(), "Tag", false)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	Ui.label(page, "Round by round", "H2")
+	var rounds := HFlowContainer.new()
+	rounds.add_theme_constant_override("h_separation", 8)
+	rounds.add_theme_constant_override("v_separation", 8)
+	page.add_child(rounds)
+	for h in r["history"]:
+		var oc: String = h["outcome"]
+		var tile := PanelContainer.new()
+		var tsb := UiTheme.box(Ui.c("card"), Ui.c({"win": "win", "loss": "loss"}.get(oc, "draw")), 10, 2, 10, 8)
+		tile.add_theme_stylebox_override("panel", tsb)
+		tile.custom_minimum_size.x = 104
+		var opp = GameData.warriors().get(h.get("opponent"))
+		tile.tooltip_text = "Round %d: %s vs %s, %s in %s ticks" % [h["round"], oc, "?" if opp == null else opp["name"],
+			h.get("method", "?"), JsText.js_num(h.get("ticks", 0))]
+		rounds.add_child(tile)
+		var v := Ui.vbox(tile, 4)
+		var top := Ui.hbox(v, 6)
+		Ui.label(top, "R%d" % h["round"], "Tag", false)
+		Ui.spacer(top)
+		var res := Ui.label(top, oc.to_upper(), "Tag", false)
+		res.add_theme_color_override("font_color", Ui.c({"win": "win", "loss": "loss"}.get(oc, "draw")))
+		var opp_row := Ui.hbox(v, 6)
+		if opp != null:
+			opp_row.add_child(Ui.token(h["opponent"], 22))
+		Ui.label(opp_row, "?" if opp == null else opp["name"], "Small", false)
+		Ui.label(v, "%s, %s t" % [h.get("method", "?"), JsText.js_num(h.get("ticks", 0))], "SmallMuted", false)
+
+	Ui.label(page, "Final build", "H2")
+	var build := Ui.card(page, "Card", 4)
+	Ui.rich(build, Ui.gear_list(Run.to_build(r)), 14)
+
+	var grow := Control.new()
+	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(grow)
+	var actions := Ui.hbox(page, 12)
+	var again := Ui.button(actions, "Run again as %s  →" % w["name"], func(): main.new_run(r["warriorId"]), "PrimaryButton")
+	again.custom_minimum_size.x = 260
+	again.tooltip_text = "Enter"
+	Ui.button(actions, "Choose another warrior", main.clear_run, "GhostButton")
+	Ui.button(actions, "Matchup lab", main.open_lab, "GhostButton")
+
+
+func on_key(k: Key) -> bool:
+	if k == KEY_ENTER or k == KEY_KP_ENTER:
+		main.new_run(main.run["warriorId"])
+		return true
+	return false

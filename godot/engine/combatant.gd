@@ -1,0 +1,96 @@
+class_name Combatant
+extends RefCounted
+## Port of createCombatant in src/engine/combat.js: a derived Fighter plus the
+## live state of one side of a fight. The Fighter (and the item Dictionaries
+## behind weapons, armor and `ready`) are shared and never mutated; everything
+## else changes during a fight and is deep-copied by clone().
+##
+## JS camelCase -> snake_case: reloadLeft -> reload_left, prevAction ->
+## prev_action, shieldFouled -> shield_fouled, firstStrikeUsed ->
+## first_strike_used, stunNext -> stun_next, deathCause -> death_cause,
+## wasExhausted -> was_exhausted. Nested Dictionaries keep JS's keys.
+
+var side: String
+var f: Fighter
+var blood: float = 100.0
+var stamina: float
+var wounds := {"head": 0, "torso": 0, "arms": 0, "legs": 0} ## level 0-3, derived from `hurt`
+var hurt := {"head": 0, "torso": 0, "arms": 0, "legs": 0} ## cumulative damage per location
+var ammo := {} ## ranged weapon id -> rounds left
+var loaded := {} ## ranged weapon id -> bool
+var reload_left := {} ## ranged weapon id -> ticks
+var edge := {} ## brittle weapon id -> sharpness, 1 = pristine
+var ready = null ## weapon Dictionary from f.weapons, or null
+var action = null ## Dictionary {type, ...} or null
+var prev_action = null ## String or null
+var shield_fouled := false
+var first_strike_used := false
+var stun_next := false
+## What the opponent's AI has seen: how often this fighter attacked when it could.
+var habits := {"chances": 0, "attacks": 0}
+var dead := false
+var death_cause = null ## String or null
+var was_exhausted := false
+## AI tuning override (tools/ai-lab.js); null = AI.AI_TUNING.
+var tuning = null
+## Decision policy override, a Callable(me, opp, band, rng) -> act; null = AI.decide.
+var decide_fn = null
+var stats := {"attacks": 0, "hits": 0, "damage": 0, "turned": 0, "gaps": 0, "blocks": 0, "misfires": 0, "byWeapon": {}}
+
+
+## JS createCombatant(fighter, side).
+static func create(fighter: Fighter, side_id: String) -> Combatant:
+	var c := Combatant.new()
+	c.side = side_id
+	c.f = fighter
+	c.stamina = fighter.stamina_max
+	for w in fighter.weapons:
+		if Formulas.is_ranged(w):
+			c.ammo[w["id"]] = int(w.get("ammo", 0))
+			c.loaded[w["id"]] = true
+			c.reload_left[w["id"]] = 0
+	for w in fighter.weapons:
+		if w.get("brittle", false):
+			c.edge[w["id"]] = 1.0
+	return c
+
+
+## The weapon in f.weapons with this id, or null.
+func weapon_by_id(id) -> Variant:
+	if id == null:
+		return null
+	for w in f.weapons:
+		if w["id"] == id:
+			return w
+	return null
+
+
+## For cloneFight: copies everything that changes during a fight. The fighter,
+## the current action, the weapon in hand, the policy and the tuning are
+## shared, as in JS.
+func clone() -> Combatant:
+	var c := Combatant.new()
+	c.side = side
+	c.f = f
+	c.blood = blood
+	c.stamina = stamina
+	c.wounds = wounds.duplicate(true)
+	c.hurt = hurt.duplicate(true)
+	c.ammo = ammo.duplicate(true)
+	c.loaded = loaded.duplicate(true)
+	c.reload_left = reload_left.duplicate(true)
+	c.edge = edge.duplicate(true)
+	c.ready = ready
+	c.action = action
+	c.prev_action = prev_action
+	c.shield_fouled = shield_fouled
+	c.first_strike_used = first_strike_used
+	c.stun_next = stun_next
+	c.habits = habits.duplicate(true)
+	c.dead = dead
+	c.death_cause = death_cause
+	c.was_exhausted = was_exhausted
+	c.stats = stats.duplicate(true)
+	c.tuning = tuning
+	c.decide_fn = decide_fn
+	return c

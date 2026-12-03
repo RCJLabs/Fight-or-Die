@@ -1,0 +1,158 @@
+class_name UiTheme
+extends RefCounted
+## The look of src/ui/style.css as a Godot Theme: the same palette, light and
+## dark, picked from the OS setting like the web version's color-scheme.
+##
+## Type variations (set Control.theme_type_variation):
+##   Button: PrimaryButton, GhostButton, SmallButton, SegButton (toggle), NavButton
+##   PanelContainer: Card, SoldCard, TopBar, Inset, Toast
+##   Label: Display, H1, H2, H3, Muted, Small, SmallMuted, Tag, Stats, Note, Gold
+
+const LIGHT := {
+	"bg": Color("#f4f1ea"), "fg": Color("#1d1b18"), "muted": Color("#6b655c"), "card": Color("#fffdf8"),
+	"line": Color("#d9d2c4"), "accent": Color("#9b2c1f"), "accent_fg": Color("#ffffff"),
+	"win": Color("#2f6b3a"), "loss": Color("#9b2c1f"), "draw": Color("#7a6a2f"), "gold": Color("#8a6a12"),
+	"card_hover": Color("#fbf6ec"), "side_a": Color("#8a3a2c"), "side_b": Color("#2f4f6b"),
+}
+const DARK := {
+	"bg": Color("#151412"), "fg": Color("#ece7df"), "muted": Color("#a39b8f"), "card": Color("#1f1d1a"),
+	"line": Color("#37332d"), "accent": Color("#d0533f"), "accent_fg": Color("#ffffff"),
+	"win": Color("#6fbf7e"), "loss": Color("#e0705e"), "draw": Color("#d3bd6a"), "gold": Color("#e2bd52"),
+	"card_hover": Color("#27241f"), "side_a": Color("#e3907a"), "side_b": Color("#86abd4"),
+}
+## Placeholder art: one color per warrior token.
+const WARRIOR_COLORS := {
+	"samurai": Color("#a33a2a"), "knight": Color("#4a5a6e"), "viking": Color("#2f6b5a"),
+	"roman": Color("#8a2f5a"), "spartan": Color("#a8741a"), "aztec": Color("#2a6e8a"),
+}
+const BAR_A := Color("#8a3a2c")
+const BAR_B := Color("#2f4f6b")
+const BAR_DRAW := Color("#777777")
+const BLOOD := Color("#b8352a")
+const STAMINA := Color("#c9a227")
+
+## The palette in use. Set by build().
+static var P: Dictionary = LIGHT
+
+
+static func box(bg: Color, border: Color = Color.TRANSPARENT, radius := 8, border_w := 1, mx := 12, my := 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(border_w if border.a > 0 else 0)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = mx
+	sb.content_margin_right = mx
+	sb.content_margin_top = my
+	sb.content_margin_bottom = my
+	return sb
+
+
+static func build(dark: bool) -> Theme:
+	P = DARK if dark else LIGHT
+	var t := Theme.new()
+	t.default_font_size = 15
+
+	# Text
+	for type in ["Label", "RichTextLabel"]:
+		t.set_color("font_color" if type == "Label" else "default_color", type, P["fg"])
+	t.set_color("font_color", "LineEdit", P["fg"])
+	var labels := {
+		"Display": [40, "fg"], "H1": [28, "fg"], "H2": [19, "fg"], "H3": [16, "fg"], "Muted": [15, "muted"], "Small": [13, "fg"],
+		"SmallMuted": [13, "muted"], "Tag": [12, "muted"], "Stats": [12, "muted"], "Note": [13, "muted"], "Gold": [15, "gold"],
+	}
+	for v in labels:
+		t.set_type_variation(v, "Label")
+		t.set_font_size("font_size", v, labels[v][0])
+		t.set_color("font_color", v, P[labels[v][1]])
+
+	# Buttons (OptionButton and MenuButton inherit these)
+	var normal := box(P["card"], P["line"])
+	var hover := box(P["card"], P["fg"])
+	var pressed := box(P["line"], P["fg"])
+	var disabled := box(P["card"], P["line"])
+	var focus := box(Color.TRANSPARENT, P["accent"])
+	for state in [["normal", normal], ["hover", hover], ["pressed", pressed], ["disabled", disabled], ["focus", focus], ["hover_pressed", pressed]]:
+		t.set_stylebox(state[0], "Button", state[1])
+	t.set_color("font_color", "Button", P["fg"])
+	t.set_color("font_hover_color", "Button", P["fg"])
+	t.set_color("font_pressed_color", "Button", P["fg"])
+	t.set_color("font_focus_color", "Button", P["fg"])
+	t.set_color("font_hover_pressed_color", "Button", P["fg"])
+	var dim: Color = P["muted"]
+	dim.a = 0.6
+	t.set_color("font_disabled_color", "Button", dim)
+	t.set_constant("h_separation", "Button", 6)
+
+	t.set_type_variation("PrimaryButton", "Button")
+	t.set_stylebox("normal", "PrimaryButton", box(P["accent"], P["accent"]))
+	t.set_stylebox("hover", "PrimaryButton", box(P["accent"].lightened(0.12), P["accent"]))
+	t.set_stylebox("pressed", "PrimaryButton", box(P["accent"].darkened(0.15), P["accent"]))
+	t.set_stylebox("disabled", "PrimaryButton", box(P["accent"].darkened(0.3), P["accent"].darkened(0.3)))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		t.set_color(c, "PrimaryButton", P["accent_fg"])
+
+	t.set_type_variation("GhostButton", "Button")
+	t.set_stylebox("normal", "GhostButton", box(Color.TRANSPARENT, P["line"]))
+
+	t.set_type_variation("SegButton", "Button")
+	t.set_font_size("font_size", "SegButton", 14)
+	var seg_on := box(P["accent"], P["accent"], 8, 1, 12, 6)
+	for state in [["normal", box(P["card"], P["line"], 8, 1, 12, 6)], ["hover", box(P["card_hover"], P["muted"], 8, 1, 12, 6)],
+			["pressed", seg_on], ["hover_pressed", seg_on], ["disabled", box(P["card"], P["line"], 8, 1, 12, 6)]]:
+		t.set_stylebox(state[0], "SegButton", state[1])
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		t.set_color(c, "SegButton", P["accent_fg"])
+
+	t.set_type_variation("NavButton", "Button")
+	t.set_stylebox("normal", "NavButton", box(Color.TRANSPARENT, Color.TRANSPARENT, 8, 0, 12, 6))
+	t.set_stylebox("hover", "NavButton", box(P["card_hover"], Color.TRANSPARENT, 8, 0, 12, 6))
+	t.set_stylebox("pressed", "NavButton", box(P["line"], Color.TRANSPARENT, 8, 0, 12, 6))
+	t.set_stylebox("disabled", "NavButton", box(P["line"], Color.TRANSPARENT, 8, 0, 12, 6))
+	t.set_color("font_disabled_color", "NavButton", P["fg"])
+
+	t.set_type_variation("SmallButton", "Button")
+	t.set_font_size("font_size", "SmallButton", 13)
+	for state in [["normal", box(P["card"], P["line"], 8, 1, 10, 4)], ["hover", box(P["card"], P["fg"], 8, 1, 10, 4)],
+			["pressed", box(P["line"], P["fg"], 8, 1, 10, 4)], ["disabled", box(P["card"], P["line"], 8, 1, 10, 4)]]:
+		t.set_stylebox(state[0], "SmallButton", state[1])
+
+	# Popups (OptionButton lists, dialogs)
+	t.set_stylebox("panel", "PopupMenu", box(P["card"], P["line"], 6, 1, 6, 6))
+	t.set_color("font_color", "PopupMenu", P["fg"])
+	t.set_color("font_hover_color", "PopupMenu", P["fg"])
+	t.set_stylebox("hover", "PopupMenu", box(P["line"], Color.TRANSPARENT, 4, 0, 6, 2))
+	t.set_stylebox("panel", "AcceptDialog", box(P["bg"], P["line"], 10, 1, 16, 12))
+	t.set_stylebox("embedded_border", "Window", box(P["bg"], P["line"], 10, 1, 16, 32))
+	t.set_color("title_color", "Window", P["fg"])
+
+	# Panels
+	t.set_stylebox("panel", "PanelContainer", StyleBoxEmpty.new())
+	t.set_type_variation("Card", "PanelContainer")
+	t.set_stylebox("panel", "Card", box(P["card"], P["line"], 10, 1, 12, 12))
+	t.set_type_variation("SoldCard", "PanelContainer")
+	var sold := box(Color.TRANSPARENT, P["line"], 10, 1, 12, 12)
+	t.set_stylebox("panel", "SoldCard", sold)
+	t.set_type_variation("TopBar", "PanelContainer")
+	var bar := box(P["card"], Color.TRANSPARENT, 0, 0, 16, 8)
+	bar.border_color = P["line"]
+	bar.border_width_bottom = 1
+	t.set_stylebox("panel", "TopBar", bar)
+	t.set_type_variation("Inset", "PanelContainer")
+	t.set_stylebox("panel", "Inset", box(P["bg"], P["line"], 8, 1, 10, 8))
+	t.set_type_variation("Toast", "PanelContainer")
+	t.set_stylebox("panel", "Toast", box(P["fg"], Color.TRANSPARENT, 10, 0, 18, 10))
+
+	# Tooltips
+	t.set_stylebox("panel", "TooltipPanel", box(P["card"], P["line"], 6, 1, 10, 6))
+	t.set_color("font_color", "TooltipLabel", P["fg"])
+	t.set_font_size("font_size", "TooltipLabel", 13)
+
+	# Bars
+	t.set_stylebox("background", "ProgressBar", box(P["line"], Color.TRANSPARENT, 6, 0, 0, 0))
+	t.set_stylebox("fill", "ProgressBar", box(P["accent"], Color.TRANSPARENT, 6, 0, 0, 0))
+	t.set_color("font_color", "ProgressBar", Color.WHITE)
+
+	# Scrolling
+	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
+	return t

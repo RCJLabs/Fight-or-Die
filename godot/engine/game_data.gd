@@ -1,0 +1,163 @@
+class_name GameData
+extends RefCounted
+## Game data exported from src/data/ by `npm run export:godot`.
+##
+## Loaded lazily from res://data/*.json into static vars, so engine code and
+## headless tests need no autoload or scene tree. The data is read-only: never
+## mutate what these return.
+##
+## JSON numbers arrive as floats. Cast with int() where a value is used as an
+## index, a Dictionary key or in printed text (GODOT_PORT.md 6.3).
+##
+## JS name -> here:
+##   constants.js         constants() / const_value(name)
+##   ALL_ITEMS            all_items()       (items.json order)
+##   ITEMS                items()           (id -> item, same order)
+##   itemsForCulture      items_for_culture(culture)
+##   WARRIORS             warriors()        (id -> warrior, warriors.json order)
+##   WARRIOR_IDS          warrior_ids()
+##   MATERIALS            materials()
+##   TACTIC_OPTIONS       tactic_options()
+##   DEFAULT_TACTICS      default_tactics()
+##   SYNERGIES (data)     synergy_defs()    (logic is ported in step 2)
+##   SKIRMISHER_MAX_WEIGHT  skirmisher_max_weight()
+
+const DATA_DIR := "res://data/"
+
+static var _constants: Dictionary = {}
+static var _all_items: Array = []
+static var _items: Dictionary = {}
+static var _warriors: Dictionary = {}
+static var _warrior_ids: Array[String] = []
+static var _materials: Dictionary = {}
+static var _tactics: Dictionary = {}
+static var _synergies: Dictionary = {}
+static var _loaded := false
+
+
+## Parses res://data/<file_name>. Fails loudly: the engine can't run without it.
+static func load_json(file_name: String) -> Variant:
+	return load_json_at(DATA_DIR + file_name)
+
+
+## Parses the JSON file at path, or returns null after push_error.
+static func load_json_at(path: String) -> Variant:
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		push_error("GameData: cannot read %s (%s)" % [path, error_string(FileAccess.get_open_error())])
+		return null
+	var json := JSON.new()
+	var err := json.parse(text)
+	if err != OK:
+		push_error("GameData: %s line %d: %s" % [path, json.get_error_line(), json.get_error_message()])
+		return null
+	return json.data
+
+
+## Loads every data file once. Every getter calls this, so callers never need to.
+static func ensure_loaded() -> void:
+	if _loaded:
+		return
+	_loaded = true
+
+	var c = load_json("constants.json")
+	_constants = c if c is Dictionary else {}
+
+	var it = load_json("items.json")
+	_all_items = it if it is Array else []
+	_items = {}
+	for item in _all_items:
+		_items[item["id"]] = item
+
+	var w = load_json("warriors.json")
+	_warriors = {}
+	_warrior_ids.clear()
+	if w is Array:
+		for warrior in w:
+			_warriors[warrior["id"]] = warrior
+			_warrior_ids.append(warrior["id"])
+
+	var m = load_json("materials.json")
+	_materials = m if m is Dictionary else {}
+
+	var t = load_json("tactics.json")
+	_tactics = t if t is Dictionary else {}
+
+	var s = load_json("synergies.json")
+	_synergies = s if s is Dictionary else {}
+
+
+## Forgets the loaded data, so the next getter reloads it. For tests and tools.
+static func reload() -> void:
+	_loaded = false
+	ensure_loaded()
+
+
+static func constants() -> Dictionary:
+	ensure_loaded()
+	return _constants
+
+
+static func const_value(name: String) -> Variant:
+	ensure_loaded()
+	return _constants[name]
+
+
+static func all_items() -> Array:
+	ensure_loaded()
+	return _all_items
+
+
+static func items() -> Dictionary:
+	ensure_loaded()
+	return _items
+
+
+static func item(id: String) -> Dictionary:
+	ensure_loaded()
+	return _items[id]
+
+
+static func items_for_culture(culture: String) -> Array:
+	ensure_loaded()
+	return _all_items.filter(func(i): return i["culture"] == culture)
+
+
+static func warriors() -> Dictionary:
+	ensure_loaded()
+	return _warriors
+
+
+static func warrior(id: String) -> Dictionary:
+	ensure_loaded()
+	return _warriors[id]
+
+
+static func warrior_ids() -> Array[String]:
+	ensure_loaded()
+	return _warrior_ids
+
+
+static func materials() -> Dictionary:
+	ensure_loaded()
+	return _materials
+
+
+static func tactic_options() -> Dictionary:
+	ensure_loaded()
+	return _tactics["options"]
+
+
+static func default_tactics() -> Dictionary:
+	ensure_loaded()
+	return _tactics["defaults"]
+
+
+static func synergy_defs() -> Array:
+	ensure_loaded()
+	return _synergies["synergies"]
+
+
+static func skirmisher_max_weight() -> float:
+	ensure_loaded()
+	return _synergies["skirmisherMaxWeight"]

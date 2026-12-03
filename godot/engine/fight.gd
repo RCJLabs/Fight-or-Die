@@ -1,0 +1,17 @@
+class_name Fight
+extends RefCounted
+## The fight state createFight returns in src/engine/combat.js. Advanced by
+## Combat.step_fight; copied for rollouts by Combat.clone_fight.
+
+var seed: String
+var rng: Rng
+var max_ticks: int
+var builds: Dictionary ## {a, b}: the Build Dictionaries, shared
+var names: Dictionary ## {a, b}
+var a: Combatant
+var b: Combatant
+var band: int = 0
+var t: int = 0
+var ticks_at: Array[int] = [0, 0, 0, 0]
+var events: Array = []
+var over := false

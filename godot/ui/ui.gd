@@ -1,0 +1,350 @@
+class_name Ui
+extends RefCounted
+## Small helpers for building screens in code: layout boxes, themed labels,
+## buttons, cards, and the text pieces several screens share (status bar,
+## gear list). Builders take the parent and add the new node to it.
+
+const SLOT_LABELS_KEY := "SLOT_LABELS"
+
+
+static func c(name: String) -> Color:
+	return UiTheme.P[name]
+
+
+static func hex(name: String) -> String:
+	return "#" + c(name).to_html(false)
+
+
+## Text for BBCode: "[" would start a tag.
+static func esc(s) -> String:
+	return str(s).replace("[", "[lb]")
+
+
+static func muted(s) -> String:
+	return "[color=%s]%s[/color]" % [hex("muted"), esc(s)]
+
+
+static func vbox(parent: Node, sep := 8) -> VBoxContainer:
+	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", sep)
+	parent.add_child(b)
+	return b
+
+
+static func hbox(parent: Node, sep := 12) -> HBoxContainer:
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", sep)
+	parent.add_child(b)
+	return b
+
+
+static func spacer(parent: Node) -> Control:
+	var s := Control.new()
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(s)
+	return s
+
+
+static func expand(node: Control, ratio := 1.0) -> Control:
+	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	node.size_flags_stretch_ratio = ratio
+	return node
+
+
+static func label(parent: Node, text: String, variation := "", wrap := true) -> Label:
+	var l := Label.new()
+	l.text = text
+	if variation != "":
+		l.theme_type_variation = variation
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+
+static func rich(parent: Node, bbcode: String, font_size := 15) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_theme_font_size_override("normal_font_size", font_size)
+	r.add_theme_font_size_override("bold_font_size", font_size)
+	r.add_theme_font_size_override("italics_font_size", font_size)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.text = bbcode
+	parent.add_child(r)
+	return r
+
+
+static func button(parent: Node, text: String, on_press: Callable, variation := "") -> Button:
+	var b := Button.new()
+	b.text = text
+	if variation != "":
+		b.theme_type_variation = variation
+	b.custom_minimum_size.y = 32 if variation == "SmallButton" else 40
+	# Keyboard shortcuts drive the game; a focused button would also eat Space/Enter.
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(on_press)
+	parent.add_child(b)
+	return b
+
+
+## A bordered card; returns its content column.
+static func card(parent: Node, variation := "Card", sep := 4) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.theme_type_variation = variation
+	parent.add_child(p)
+	return vbox(p, sep)
+
+
+## A dropdown. items: [[text, value], ...]; on_select(value).
+static func option(parent: Node, items: Array, selected, on_select: Callable) -> OptionButton:
+	var o := OptionButton.new()
+	o.custom_minimum_size.y = 40
+	o.focus_mode = Control.FOCUS_NONE
+	for i in items.size():
+		o.add_item(items[i][0], i)
+		o.set_item_metadata(i, items[i][1])
+		if items[i][1] == selected:
+			o.select(i)
+	o.item_selected.connect(func(idx): on_select.call(o.get_item_metadata(idx)))
+	parent.add_child(o)
+	return o
+
+
+## Makes a node fill its (non-container) parent. Anchors alone are not
+## enough: a node added to a plain Control first grows to its minimum size,
+## and those offsets would stay.
+static func fill(node: Control) -> Control:
+	node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return node
+
+
+## A vertical page that scrolls; returns its content column.
+static func scroll_page(parent: Node, sep := 16) -> VBoxContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(s)
+	if not (parent is Container):
+		fill(s)
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 16)
+	s.add_child(m)
+	return vbox(m, sep)
+
+
+## A placeholder warrior token: a colored circle with the warrior's initial.
+static func token(warrior_id: String, diameter := 38) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UiTheme.WARRIOR_COLORS.get(warrior_id, Color("#777777"))
+	sb.set_corner_radius_all(diameter / 2)
+	sb.border_color = c("bg")
+	sb.set_border_width_all(2)
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(diameter, diameter)
+	p.size = Vector2(diameter, diameter)
+	# Keep it round inside boxes, which would otherwise stretch it.
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.pivot_offset = Vector2(diameter, diameter) / 2
+	var l := Label.new()
+	l.text = GameData.warrior(warrior_id)["name"].substr(0, 1)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_font_size_override("font_size", maxi(11, int(diameter * 0.42)))
+	p.add_child(l)
+	return p
+
+
+## Asks before doing something that can't be undone.
+static func confirm(host: Node, text: String, on_yes: Callable) -> void:
+	var d := ConfirmationDialog.new()
+	d.dialog_text = text
+	d.title = "Fight or Die"
+	d.confirmed.connect(on_yes)
+	d.visibility_changed.connect(func(): if not d.visible: d.queue_free())
+	host.add_child(d)
+	d.popup_centered()
+
+
+# ── Shared text ─────────────────────────────────────────────────────────────
+
+static func slot_label(slot: String) -> String:
+	return GameData.const_value(SLOT_LABELS_KEY).get(slot, slot)
+
+
+static func synergy_name(id: String) -> String:
+	for s in GameData.synergy_defs():
+		if s["id"] == id:
+			return s["name"]
+	return id
+
+
+static func tactic_name(key: String, id) -> String:
+	for o in GameData.tactic_options()[key]:
+		if o["id"] == id:
+			return o["name"]
+	return str(id)
+
+
+## JS pct(x, n): share of n as a whole percent, 0 when n is 0.
+static func pct(x: float, n: float) -> int:
+	return JsText.js_round((100 * x) / n) if n else 0
+
+
+## JS Number.prototype.toFixed for the values the UI shows.
+static func to_fixed(x: float, digits: int) -> String:
+	var scale := pow(10.0, digits)
+	var scaled := x * scale
+	var r := floorf(scaled)
+	if scaled - r >= 0.5:
+		r += 1
+	var s := str(int(r))
+	if digits == 0:
+		return s
+	var neg := s.begins_with("-")
+	if neg:
+		s = s.substr(1)
+	while s.length() <= digits:
+		s = "0" + s
+	return ("-" if neg else "") + s.substr(0, s.length() - digits) + "." + s.substr(s.length() - digits)
+
+
+## 1000 -> "1,000"
+static func thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
+## JS gearList(build) as BBCode lines.
+static func gear_list(build: Dictionary) -> String:
+	var gear: Array = []
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = build["loadout"].get(slot)
+		if e != null:
+			var q := int(e["q"])
+			gear.append(esc(GameData.item(e["id"])["name"]) + (" " + Describe.stars(q) if q > 1 else ""))
+	var lines: Array = [", ".join(gear)]
+	var perks: Array = build.get("perks", []).map(func(p): return esc(GameData.item(p)["name"]))
+	if not perks.is_empty():
+		lines.append(muted("Training:") + " " + ", ".join(perks))
+	var syn: Array = Fighter.build_synergies(build).filter(func(s): return s["active"]).map(func(s): return esc(s["name"]))
+	if not syn.is_empty():
+		lines.append(muted("Synergies:") + " " + ", ".join(syn))
+	var tac: Array = []
+	for key in GameData.tactic_options():
+		tac.append(tactic_name(key, build["tactics"].get(key)))
+	lines.append(muted("Tactics:") + " " + esc(" · ".join(tac)))
+	return "\n".join(lines)
+
+
+
+# ── Interactive pieces ──────────────────────────────────────────────────────
+
+## A row of toggle buttons, one pressed. items: [[text, value], ...] or
+## [[text, value, tooltip], ...]; on_select(value) fires on a change.
+## wrap: flow onto several lines when narrow.
+static func segmented(parent: Node, items: Array, selected, on_select: Callable, wrap := false) -> Container:
+	var box: Container
+	if wrap:
+		box = HFlowContainer.new()
+		box.add_theme_constant_override("h_separation", 6)
+		box.add_theme_constant_override("v_separation", 6)
+	else:
+		box = HBoxContainer.new()
+		box.add_theme_constant_override("separation", 6)
+	parent.add_child(box)
+	var group := ButtonGroup.new()
+	for it in items:
+		var b := Button.new()
+		b.text = it[0]
+		b.theme_type_variation = "SegButton"
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size.y = 34
+		b.button_pressed = it[1] == selected
+		if it.size() > 2:
+			b.tooltip_text = it[2]
+		var value = it[1]
+		b.pressed.connect(func(): if value != selected: on_select.call(value))
+		box.add_child(b)
+	return box
+
+
+## A small rounded tag.
+static func chip(parent: Node, text: String, fg: Color, bg := Color.TRANSPARENT, border := true) -> PanelContainer:
+	var p := PanelContainer.new()
+	var b := fg
+	b.a = 0.45
+	p.add_theme_stylebox_override("panel", UiTheme.box(bg, b if border else Color.TRANSPARENT, 9, 1, 8, 2))
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(p)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", fg)
+	p.add_child(l)
+	return p
+
+
+## An item's stats as short lines: one per " | " group of describeItem.
+static func stat_lines(item: Dictionary, q := 1) -> String:
+	return Describe.describe_item(item, q).replace(" | ", "
+")
+
+
+## Everything about an item, for tooltips.
+static func item_tooltip(item: Dictionary, q := 1) -> String:
+	var head: String = item["name"] + ((" " + Describe.stars(q)) if q > 1 else "")
+	return "%s
+%s
+
+%s" % [head, stat_lines(item, q), item.get("note", "")]
+
+
+## Runs a quick "this just changed" flash on a control.
+static func pulse(node: CanvasItem) -> void:
+	if node == null or not node.is_inside_tree():
+		return
+	node.modulate = Color(1.35, 1.35, 1.35)
+	var tw := node.create_tween()
+	tw.tween_property(node, "modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_SINE)
+
+
+## A margin box that fills its parent (or its container slot); returns it.
+static func margin(parent: Node, m := 16) -> MarginContainer:
+	var mc := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		mc.add_theme_constant_override("margin_" + side, m)
+	mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(mc)
+	if not (parent is Container):
+		fill(mc)
+	return mc
+
+
+## A vertical scroll area inside a container slot; returns its content column.
+static func scroll(parent: Node, sep := 10) -> VBoxContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(s)
+	var v := vbox(s, sep)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return v

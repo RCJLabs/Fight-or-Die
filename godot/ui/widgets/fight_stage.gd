@@ -1,0 +1,1397 @@
+class_name FightStage
+extends Control
+## The animated fight stage. Two fighters drawn in code (no image assets) on
+## an open field, dressed from their builds and played from the recorded
+## fight: tick snapshots for stance, range and death, the events in between
+## for swings, shots, blocks, blood and wounds.
+##
+## Presentation only. It reads the recorded result and never calls the
+## engine, so nothing here can change a fight. Its own random numbers (blood
+## spray, sparks) come from a generator seeded from the fight seed, so a
+## replay looks the same.
+##
+## Layout units: everything is drawn in "design units" for a stage BASE_H
+## tall and scaled by size.y / BASE_H. Local body coordinates face right
+## (+x toward the rival), y down, feet at the origin.
+
+const BASE_H := 300.0
+const GROUND := 0.86
+## Half the distance between the fighters (design units) per band. Band 0
+## (long range) is worked out from the width so they start near the edges.
+const BAND_HALF := [0.0, 100.0, 62.0, 26.0]
+const MAX_LUNGE := 110.0
+const OUTLINE := Color("#1b1512")
+const BLOOD := Color("#9e1c14")
+const BLOOD_DARK := Color("#5e0f0a")
+const STEEL := Color("#b9c2cb")
+const IRON := Color("#4a4d55")
+const BRONZE := Color("#b5853a")
+const WOOD := Color("#7a5232")
+const GOLD := Color("#e3b341")
+
+const SKIN := {
+	"samurai": Color("#e2b68c"), "knight": Color("#eac39f"), "viking": Color("#f0cbab"),
+	"roman": Color("#d6a47a"), "spartan": Color("#c8915f"), "aztec": Color("#a96b40"),
+}
+const HAIR := {
+	"samurai": Color("#16120f"), "knight": Color("#5b3a22"), "viking": Color("#d9b46a"),
+	"roman": Color("#2c1d14"), "spartan": Color("#20150f"), "aztec": Color("#0f0c0a"),
+}
+## Leg covering when no leg armor: [color, bare legs?]
+const LEGWEAR := {
+	"samurai": ["#2b2f45", false], "knight": ["#3a3030", false], "viking": ["#5a4a36", false],
+	"roman": ["", true], "spartan": ["", true], "aztec": ["", true],
+}
+## Drawing family for every weapon.
+const KIND := {
+	"yumi": "bow", "viking-bow": "bow", "tlahuitolli": "bow", "crossbow": "crossbow", "tanegashima": "gun",
+	"viking-javelins": "javelin", "pilum": "javelin", "akontia": "javelin", "atlatl": "javelin",
+	"yari": "spear", "spear": "spear", "viking-spear": "spear", "hasta": "spear", "dory": "spear", "tepoztopilli": "spear",
+	"naginata": "glaive", "poleaxe": "poleaxe", "dane-axe": "longaxe",
+	"katana": "sword", "nodachi": "sword", "arming-sword": "sword", "longsword": "sword", "estoc": "sword",
+	"viking-sword": "sword", "ulfberht": "sword", "gladius": "sword", "spatha": "sword", "xiphos": "sword", "kopis": "sword",
+	"bearded-axe": "axe", "kanabo": "club", "mace": "mace", "quauhololli": "club",
+	"macuahuitl": "macuahuitl", "great-macuahuitl": "macuahuitl",
+	"tanto": "dagger", "yoroi-doshi": "dagger", "bollock-dagger": "dagger", "rondel-dagger": "dagger",
+	"seax": "dagger", "pugio": "dagger", "encheiridion": "dagger", "tecpatl": "dagger",
+}
+## Blade or head length past the hand, design units.
+const LENGTH := {
+	"katana": 48, "nodachi": 60, "arming-sword": 44, "longsword": 54, "estoc": 56, "viking-sword": 44,
+	"ulfberht": 46, "gladius": 32, "spatha": 46, "xiphos": 32, "kopis": 36, "bearded-axe": 36, "kanabo": 46,
+	"mace": 34, "quauhololli": 36, "macuahuitl": 42, "great-macuahuitl": 56,
+}
+const RANGED := ["bow", "crossbow", "gun", "javelin"]
+const LONG := ["spear", "glaive", "poleaxe", "longaxe"]
+## Weapon slots to look in for each band, best first.
+const BAND_SLOTS := [["ranged", "long", "main", "dagger"], ["long", "main", "dagger", "ranged"],
+	["main", "long", "dagger", "ranged"], ["dagger", "main", "long", "ranged"]]
+
+
+class Body extends RefCounted:
+	var side := "a"
+	var facing := 1.0
+	var warrior := ""
+	var gear := {}
+	var band := 0.0
+	var lunge := 0.0
+	var recoil := 0.0
+	var lean := 0.0
+	var dodge := 0.0
+	var crouch := 0.0
+	var arm := 0.55
+	var tilt := -1.25
+	var extend := 0.0
+	var off_arm := 0.9
+	var shield_up := 0.0
+	var fall := 0.0
+	var flash := 0.0
+	var flash_color := Color.WHITE
+	var walk := 0.0
+	var stride := 0.0
+	var weapon := ""
+	var ranged_spent := false
+	var wounds := {"head": 0, "torso": 0, "arms": 0, "legs": 0}
+	var act := ""
+	var dead := false
+	var stunned := 0.0
+	var tired := false
+	var low := false
+	var tw: Tween
+	var rtw: Tween
+
+
+var _bodies := {}
+var _stamina_max := {"a": 100.0, "b": 100.0}
+var _band := 0
+var _speed := 1.0
+var _rng := RandomNumberGenerator.new()
+var _parts: Array = []
+var _texts: Array = []
+var _shots: Array = []
+var _pools: Array = []
+var _shake := 0.0
+var _banner := {}
+var _tweens: Array = []
+var _time := 0.0
+var _font: Font
+var _flash_now := 0.0
+var _flash_col := Color.WHITE
+var _band_labels: Array = []
+
+
+func _ready() -> void:
+	_font = get_theme_default_font()
+	if _font == null:
+		_font = ThemeDB.fallback_font
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## builds: {"a": build, "b": build}, as Run.to_build and Bot builds give them.
+func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String) -> void:
+	_rng.seed = hash(seed_text)
+	_band_labels = GameData.const_value("BAND_LABELS")
+	for side in ["a", "b"]:
+		var b := Body.new()
+		b.side = side
+		b.facing = 1.0 if side == "a" else -1.0
+		var build: Dictionary = builds[side]
+		b.warrior = build["warriorId"]
+		for slot in build["loadout"]:
+			var e = build["loadout"][slot]
+			if e != null:
+				b.gear[slot] = e["id"]
+		_bodies[side] = b
+		_stamina_max[side] = float(stamina_max[side])
+		b.weapon = _default_weapon(b, 0)
+		_apply_pose(b, _pose_for(b), 0.0)
+
+
+func set_speed(v: float) -> void:
+	_speed = v
+	for tw in _tweens:
+		if tw.is_valid():
+			tw.set_speed_scale(_speed)
+
+
+func set_paused(p: bool) -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED if p else Node.PROCESS_MODE_INHERIT
+
+
+# --- Playback -----------------------------------------------------------
+
+## Plays one tick: snap is the tick snapshot, events the other events with
+## the same t, in the order the engine logged them.
+func play_tick(snap: Dictionary, events: Array) -> void:
+	_tweens = _tweens.filter(func(t): return t.is_valid())
+	for side in ["a", "b"]:
+		var b: Body = _bodies[side]
+		var s: Dictionary = snap[side]
+		b.act = String(s.get("act", ""))
+		b.tired = float(s["stamina"]) < _stamina_max[side] * 0.22
+		b.low = int(s["blood"]) < 35
+	var deaths := {}
+	for e in events:
+		if e["type"] == "death":
+			deaths[e["who"]] = e
+	var delay := 0.0
+	var attacked := {}
+	for e in events:
+		match e["type"]:
+			"attack":
+				attacked[e["who"]] = true
+				_anim_attack(e, delay, deaths)
+				delay += 0.2
+			"stagger":
+				_say(_bodies[e["who"]], "Staggered", Color("#f2d16b"), 13)
+			"exhausted":
+				_say(_bodies[e["who"]], "Exhausted", Color("#9fc6e8"), 13)
+			"reload":
+				if e.get("done", false):
+					_say(_bodies[e["who"]], "Loaded", Color("#d8d0c0"), 12)
+			"move":
+				_anim_move_event(e, delay)
+			"death":
+				if e["cause"] != "killed":
+					_after(0.3, func(): _kill(_bodies[e["who"]], "Bled out"))
+	# Stances for whoever didn't swing this tick.
+	for side in ["a", "b"]:
+		var b: Body = _bodies[side]
+		if not attacked.has(side) and not b.dead and not deaths.has(side):
+			_set_body_tween(b, _apply_pose(b, _pose_for(b), 0.14))
+	# Range changes after the blows land.
+	var band := int(snap["band"])
+	if band != _band:
+		var start := 0.3 if not attacked.is_empty() else 0.04
+		_band = band
+		for side in ["a", "b"]:
+			var b: Body = _bodies[side]
+			if b.dead or deaths.has(side):
+				continue
+			var tw := _tween()
+			tw.tween_interval(start)
+			tw.tween_callback(func(): b.stride = 1.0)
+			tw.tween_property(b, "band", float(band), 0.24).set_trans(Tween.TRANS_SINE)
+			tw.tween_callback(func():
+				b.stride = 0.0
+				var w := _default_weapon(b, band)
+				if w != b.weapon:
+					b.weapon = w
+					_set_body_tween(b, _apply_pose(b, _pose_for(b), 0.1))
+				_dust(b))
+
+
+## Jumps to a finished state: used by Skip and when the fight was already
+## seen. final: the last tick snapshot. result: the whole fight result.
+func snap_to(final: Dictionary, result: Dictionary) -> void:
+	for tw in _tweens:
+		if tw.is_valid():
+			tw.kill()
+	_tweens.clear()
+	_shots.clear()
+	_texts.clear()
+	_parts = _parts.filter(func(p): return p["kind"] == "smoke")
+	_band = int(final["band"])
+	for side in ["a", "b"]:
+		var b: Body = _bodies[side]
+		var s: Dictionary = final[side]
+		b.band = float(_band)
+		b.lunge = 0.0
+		b.recoil = 0.0
+		b.dodge = 0.0
+		b.stride = 0.0
+		b.flash = 0.0
+		b.stunned = 0.0
+		b.act = String(s.get("act", ""))
+		b.wounds = result["final"][side]["wounds"].duplicate()
+		b.low = int(s["blood"]) < 35
+		if not b.ranged_spent:
+			b.weapon = _default_weapon(b, _band)
+		if s.get("dead", false):
+			b.dead = true
+			b.fall = 1.0
+			b.weapon = ""
+			_apply_pose(b, _dead_pose(), 0.0)
+			if not _pools.any(func(p): return p.get("who") == side):
+				_pools.append({"who": side, "r": 30.0, "grow": 30.0})
+		else:
+			_apply_pose(b, _pose_for(b), 0.0)
+	queue_redraw()
+
+
+## A big line across the top of the stage (fight over).
+func show_banner(text: String, sub: String, color: Color) -> void:
+	_banner = {"text": text, "sub": sub, "color": color, "t": 0.0}
+
+
+# --- Animation pieces ---------------------------------------------------
+
+func _tween() -> Tween:
+	var tw := create_tween().set_speed_scale(_speed)
+	_tweens.append(tw)
+	return tw
+
+
+func _after(delay: float, fn: Callable) -> void:
+	var tw := _tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(fn)
+
+
+func _set_body_tween(b: Body, tw: Tween) -> void:
+	if tw == null:
+		return
+	if b.tw != null and b.tw.is_valid() and b.tw != tw:
+		b.tw.kill()
+	b.tw = tw
+
+
+## Tweens (or sets, when dur is 0) every pose property at once.
+func _apply_pose(b: Body, pose: Dictionary, dur: float, tw: Tween = null) -> Tween:
+	if dur <= 0.0 and tw == null:
+		for k in pose:
+			b.set(k, pose[k])
+		return null
+	if tw == null:
+		tw = _tween()
+	_parallel(tw, b, pose, dur)
+	return tw
+
+
+func _kind(weapon_id: String) -> String:
+	return KIND.get(weapon_id, "sword") if weapon_id != "" else ""
+
+
+func _default_weapon(b: Body, band: int) -> String:
+	for slot in BAND_SLOTS[band]:
+		if b.gear.has(slot) and not (slot == "ranged" and b.ranged_spent):
+			return b.gear[slot]
+	return ""
+
+
+func _pose_for(b: Body) -> Dictionary:
+	var k := _kind(b.weapon)
+	var p := {"arm": 0.55, "tilt": -1.25, "extend": 0.0, "off_arm": 0.9, "lean": 0.06, "crouch": 0.15,
+		"shield_up": 0.0, "lunge": 0.0}
+	if k in LONG:
+		p["arm"] = 0.3
+		p["tilt"] = -0.3
+	elif k == "bow":
+		p["arm"] = -0.05
+		p["tilt"] = 0.0
+		p["extend"] = 0.4
+	elif k == "crossbow" or k == "gun":
+		p["arm"] = 0.1
+		p["tilt"] = -0.12
+		p["extend"] = 0.2
+	elif k == "javelin":
+		p["arm"] = -1.95
+		p["tilt"] = 1.75
+	elif k == "dagger":
+		p["arm"] = 0.7
+		p["tilt"] = -0.9
+	match b.act:
+		"guard":
+			p["shield_up"] = 1.0
+			p["crouch"] = 0.3
+			p["lean"] = -0.04
+			if k not in RANGED:
+				p["arm"] = 0.05 if k not in LONG else 0.15
+				p["tilt"] = -1.15 if k not in LONG else -0.45
+		"recover":
+			p["crouch"] = 0.55
+			p["lean"] = 0.32
+			p["arm"] = 1.15
+			p["tilt"] = 0.35
+		"stagger":
+			p["lean"] = -0.28
+			p["arm"] = 1.0
+			p["tilt"] = 0.2
+		"reload":
+			p["arm"] = 0.95
+			p["tilt"] = -0.7
+			p["crouch"] = 0.3
+		"advance":
+			p["lean"] = 0.16
+		"retreat":
+			p["lean"] = -0.12
+	return p
+
+
+func _dead_pose() -> Dictionary:
+	return {"arm": 1.3, "tilt": 0.2, "extend": 0.0, "off_arm": 1.6, "lean": -0.1, "crouch": 0.0,
+		"shield_up": 0.0, "lunge": 0.0}
+
+
+func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
+	var att: Body = _bodies[e["who"]]
+	var def: Body = _bodies["b" if e["who"] == "a" else "a"]
+	var wid: String = e["weapon"]
+	var k := _kind(wid)
+	var item: Dictionary = GameData.item(wid)
+	var atype: String = e.get("attackType", item["attacks"][0]["type"])
+	var death = deaths.get(def.side)
+	var tw := _tween()
+	if delay > 0:
+		tw.tween_interval(delay)
+	tw.tween_callback(func():
+		att.weapon = wid
+		if e.get("riposte", false):
+			_say(att, "Riposte", Color("#f2d16b"), 13)
+		elif e.get("firstStrike", false):
+			_say(att, "First strike", Color("#f2d16b"), 13))
+	if k in RANGED:
+		var aim := {"arm": -0.05, "tilt": 0.0, "extend": -0.6, "lean": 0.0, "lunge": 0.0}
+		if k == "javelin":
+			aim = {"arm": -2.3, "tilt": 2.1, "extend": -0.3, "lean": -0.18, "lunge": -4.0}
+		elif k != "bow":
+			aim = {"arm": 0.05, "tilt": -0.05, "extend": 0.2, "lean": 0.0, "lunge": 0.0}
+		_parallel(tw, att, aim, 0.11)
+		tw.tween_callback(func(): _release(att, def, e, k, death))
+		var follow := {"extend": 0.4, "lean": 0.05}
+		if k == "javelin":
+			follow = {"arm": 0.45, "tilt": -0.3, "extend": 0.6, "lean": 0.22, "lunge": 10.0}
+		elif k == "gun":
+			follow = {"lean": -0.12, "lunge": -5.0}
+		_parallel(tw, att, follow, 0.07)
+		if e.get("lastShot", false) and (k == "javelin"):
+			tw.tween_callback(func():
+				att.ranged_spent = true
+				att.weapon = _default_weapon(att, _band))
+		_parallel(tw, att, _pose_for_weapon(att), 0.2)
+	else:
+		var lunge := _lunge_for(att, k)
+		var wind: Dictionary
+		var strike: Dictionary
+		if atype == "thrust":
+			wind = {"arm": 0.25, "tilt": -0.1 if k in LONG else -0.05, "extend": -1.0, "lunge": -8.0, "lean": -0.05}
+			strike = {"arm": 0.05, "tilt": 0.0, "extend": 1.0, "lunge": lunge, "lean": 0.22}
+		else:
+			wind = {"arm": -2.35, "tilt": -0.55, "extend": 0.0, "lunge": -4.0, "lean": -0.12}
+			strike = {"arm": 0.45, "tilt": 0.55, "extend": 0.4, "lunge": lunge, "lean": 0.28}
+		_parallel(tw, att, wind, 0.1)
+		_parallel(tw, att, strike, 0.07, Tween.TRANS_QUAD, Tween.EASE_IN)
+		tw.tween_callback(func(): _impact(att, def, e, death))
+		tw.tween_interval(0.04)
+		_parallel(tw, att, _pose_for_weapon(att), 0.18)
+	_set_body_tween(att, tw)
+
+
+func _pose_for_weapon(b: Body) -> Dictionary:
+	var p := _pose_for(b)
+	return p
+
+
+func _parallel(tw: Tween, b: Body, props: Dictionary, dur: float, trans := Tween.TRANS_SINE, ease_type := Tween.EASE_OUT) -> void:
+	var first := true
+	for k in props:
+		var t: PropertyTweener
+		if first:
+			t = tw.tween_property(b, k, props[k], dur)
+		else:
+			t = tw.parallel().tween_property(b, k, props[k], dur)
+		t.set_trans(trans).set_ease(ease_type)
+		first = false
+
+
+## How far to step in so the weapon reaches the rival.
+func _lunge_for(att: Body, k: String) -> float:
+	var reach := 30.0 + 8.0 + _reach_of(att.weapon, k)
+	var dist := _half(_band) * 2.0
+	return clampf(dist - reach - 10.0, 0.0, MAX_LUNGE)
+
+
+func _reach_of(wid: String, k: String) -> float:
+	if k in LONG:
+		return 84.0
+	if k == "dagger":
+		return 18.0
+	if k == "":
+		return 0.0
+	return float(LENGTH.get(wid, 44))
+
+
+func _release(att: Body, def: Body, e: Dictionary, k: String, death) -> void:
+	var sk := _skeleton(att)
+	var hand := _to_screen(att, sk["hand"])
+	if k == "gun":
+		var dir := Vector2(att.facing, 0)
+		var muzzle := hand + dir * 40.0 * _s()
+		for i in 10:
+			_parts.append({"kind": "smoke", "pos": muzzle, "vel": Vector2(att.facing * _rng.randf_range(10, 60), _rng.randf_range(-40, -5)) * _s(),
+				"life": _rng.randf_range(0.8, 1.4), "t": 0.0, "size": _rng.randf_range(5, 10) * _s()})
+		for i in 8:
+			_parts.append({"kind": "spark", "pos": muzzle, "vel": (dir.rotated(_rng.randf_range(-0.4, 0.4)) * _rng.randf_range(150, 320)) * _s(),
+				"life": 0.15, "t": 0.0, "color": Color("#ffd27a")})
+		_shake = maxf(_shake, 3.0)
+	if e.get("outcome") == "misfire":
+		_say(att, "Misfire", Color("#c0b8a8"), 14)
+		return
+	var loc: String = e.get("loc", "torso")
+	var target := _to_screen(def, _loc_point(def, loc))
+	var hit: bool = e.get("dmg", 0) > 0 or e.get("outcome") == "blocked"
+	if not hit:
+		target += Vector2(att.facing * 90.0, 40.0) * _s()
+	var dist := hand.distance_to(target)
+	var shot := {"kind": k, "from": hand, "to": target, "t": 0.0,
+		"dur": clampf(dist / (1400.0 * _s()), 0.08, 0.3) if k != "gun" else 0.06,
+		"arc": 0.0 if k == "gun" else dist * (0.14 if k == "javelin" else 0.09), "facing": att.facing,
+		"on_hit": func(): _impact(att, def, e, death)}
+	_shots.append(shot)
+
+
+func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
+	var loc: String = e.get("loc", "torso")
+	var at := _to_screen(def, _loc_point(def, loc))
+	var outcome: String = e.get("outcome", "miss")
+	var dmg := int(e.get("dmg", 0))
+	var away := Vector2(att.facing, 0)
+	match outcome:
+		"miss":
+			_say(def, "miss", Color("#d8d2c8", 0.85), 13)
+			_react(def, {"dodge": -0.3, "recoil": 8.0}, 0.08, 0.22)
+		"blocked":
+			var shield := def.gear.has("shield")
+			var where := _to_screen(def, _skeleton(def)["shield"]) if shield else at
+			_sparks(where, -away, 10)
+			_say(def, "Blocked" if shield else "Parried", Color("#e8e2d0"), 15)
+			_react(def, {"shield_up": 1.0, "recoil": 6.0}, 0.05, 0.25)
+			if e.get("fouled", false):
+				_say(def, "Shield fouled!", Color("#f2a65a"), 14, 22.0)
+			_shake = maxf(_shake, 2.0)
+		"deflected":
+			_sparks(at, away, 12)
+			_float_num(at, str(dmg), Color("#c8c8c8"), 15)
+			_say(def, "Turned by armor", Color("#c8ccd2"), 12, 18.0)
+			_flash(def, Color.WHITE, 0.6)
+			_react(def, {"recoil": 5.0}, 0.05, 0.2)
+			_shake = maxf(_shake, 2.0)
+		_:
+			var sev := 0 if dmg < 6 else (1 if dmg < 14 else (2 if dmg < 24 else 3))
+			_blood(at, away, 6 + dmg)
+			if outcome == "through":
+				_sparks(at, away, 6)
+			_float_num(at, str(dmg), [Color("#f0e6d8"), Color("#ffd0a8"), Color("#ff8a6a"), Color("#ff4a3a")][sev], 16 + sev * 5)
+			if outcome == "gap":
+				_say(def, "Found a gap!", GOLD, 14, 22.0)
+			_flash(def, Color("#ff3a2a"), 0.85)
+			_react(def, {"recoil": 8.0 + sev * 5.0, "dodge": -0.15 - sev * 0.05}, 0.05, 0.3)
+			_shake = maxf(_shake, 2.0 + sev * 2.5)
+			if e.get("woundUp", false):
+				def.wounds[loc] = int(e.get("woundLevel", 1))
+			if e.get("stunned", false):
+				def.stunned = 1.8
+				_say(def, "Stunned", Color("#f2d16b"), 14, 40.0)
+	if death != null:
+		_kill(def, "")
+
+
+func _react(b: Body, props: Dictionary, t_in: float, t_out: float) -> void:
+	if b.rtw != null and b.rtw.is_valid():
+		b.rtw.kill()
+	var tw := _tween()
+	_parallel(tw, b, props, t_in, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	var back := {}
+	for k in props:
+		back[k] = 0.0 if k != "shield_up" else (1.0 if b.act == "guard" else 0.0)
+	_parallel(tw, b, back, t_out)
+	b.rtw = tw
+
+
+func _flash(b: Body, c: Color, amount: float) -> void:
+	b.flash_color = c
+	b.flash = amount
+	var tw := _tween()
+	tw.tween_property(b, "flash", 0.0, 0.28)
+
+
+func _kill(b: Body, label: String) -> void:
+	if b.dead:
+		return
+	b.dead = true
+	b.stunned = 0.0
+	if b.tw != null and b.tw.is_valid():
+		b.tw.kill()
+	if b.rtw != null and b.rtw.is_valid():
+		b.rtw.kill()
+	if label != "":
+		_say(b, label, Color("#ff8a6a"), 16)
+	var tw := _tween()
+	_parallel(tw, b, {"fall": 1.0, "recoil": 22.0, "lunge": 0.0}, 0.55, Tween.TRANS_QUAD, Tween.EASE_IN)
+	_parallel(tw.parallel(), b, _dead_pose(), 0.4)
+	tw.tween_callback(func():
+		_shake = maxf(_shake, 9.0)
+		_dust(b)
+		_pools.append({"who": b.side, "r": 0.0, "grow": 30.0})
+		# The weapon falls from the hand.
+		b.weapon = "")
+	b.tw = tw
+
+
+func _anim_move_event(e: Dictionary, delay: float) -> void:
+	var kind: String = e["kind"]
+	if kind == "contest":
+		var w: Body = _bodies[e["winner"]]
+		_after(delay + 0.3, func(): _say(w, "Wins the footwork", Color("#d8d0c0"), 12))
+	elif not e.get("ok", true):
+		var b: Body = _bodies[e["who"]]
+		if kind == "escape":
+			_after(delay + 0.3, func(): _say(b, "Held in the clinch", Color("#d8d0c0"), 12))
+		else:
+			_after(delay + 0.3, func(): _say(b, "Stumbles", Color("#d8d0c0"), 12))
+		var dir := 1.0 if kind == "advance" else -1.0
+		var tw := _tween()
+		tw.tween_interval(delay + 0.28)
+		tw.tween_property(b, "recoil", -10.0 * dir, 0.1)
+		tw.tween_property(b, "recoil", 0.0, 0.16)
+
+
+# --- Effects --------------------------------------------------------------
+
+func _blood(at: Vector2, dir: Vector2, n: int) -> void:
+	var s := _s()
+	for i in mini(n, 40):
+		var v := dir.rotated(_rng.randf_range(-0.9, 0.5)) * _rng.randf_range(60, 260)
+		v.y -= _rng.randf_range(40, 180)
+		_parts.append({"kind": "blood", "pos": at, "vel": v * s, "life": 1.6, "t": 0.0,
+			"size": _rng.randf_range(1.6, 3.6) * s, "color": BLOOD.lerp(BLOOD_DARK, _rng.randf())})
+
+
+func _sparks(at: Vector2, dir: Vector2, n: int) -> void:
+	var s := _s()
+	for i in n:
+		var v := dir.rotated(_rng.randf_range(-1.3, 1.3)) * _rng.randf_range(120, 340)
+		v.y -= _rng.randf_range(0, 120)
+		_parts.append({"kind": "spark", "pos": at, "vel": v * s, "life": _rng.randf_range(0.15, 0.35), "t": 0.0,
+			"color": Color("#fff2b0").lerp(Color("#ffb347"), _rng.randf())})
+
+
+func _dust(b: Body) -> void:
+	var s := _s()
+	var feet := _to_screen(b, Vector2.ZERO)
+	for i in 6:
+		_parts.append({"kind": "dust", "pos": feet + Vector2(_rng.randf_range(-14, 14), -2) * s,
+			"vel": Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-30, -8)) * s, "life": 0.6, "t": 0.0,
+			"size": _rng.randf_range(4, 8) * s})
+
+
+func _say(b: Body, text: String, color: Color, size: int, lift := 0.0) -> void:
+	var head := _to_screen(b, _skeleton(b)["head"])
+	# Keep stacked texts apart.
+	for t in _texts:
+		if t.get("who") == b.side and t["t"] < 0.9:
+			lift += 20.0
+	_texts.append({"who": b.side, "text": text, "pos": head + Vector2(0, -30.0 - lift) * _s(), "t": 0.0, "life": 1.3,
+		"color": color, "size": size, "rise": 26.0})
+
+
+func _float_num(at: Vector2, text: String, color: Color, size: int) -> void:
+	_texts.append({"text": text, "pos": at + Vector2(_rng.randf_range(-8, 8), -8) * _s(), "t": 0.0, "life": 1.0,
+		"color": color, "size": size, "rise": 60.0, "pop": true})
+
+
+func _process(delta: float) -> void:
+	var dt := delta * _speed
+	_time += dt
+	var s := _s()
+	var ground := size.y * GROUND
+	for b in _bodies.values():
+		if b.stride > 0.0:
+			b.walk += dt * 16.0
+		if b.stunned > 0.0:
+			b.stunned = maxf(0.0, b.stunned - dt)
+		if b.low and not b.dead and _rng.randf() < dt * 1.5:
+			var p := _to_screen(b, _loc_point(b, "torso"))
+			_parts.append({"kind": "blood", "pos": p, "vel": Vector2(_rng.randf_range(-10, 10), 10) * s, "life": 1.0, "t": 0.0,
+				"size": 1.8 * s, "color": BLOOD})
+		if b.tired and not b.dead and _rng.randf() < dt * 2.0:
+			var hp := _to_screen(b, _skeleton(b)["head"])
+			_parts.append({"kind": "sweat", "pos": hp + Vector2(_rng.randf_range(-6, 6), -4) * s,
+				"vel": Vector2(_rng.randf_range(-30, 30), -50) * s, "life": 0.7, "t": 0.0})
+	var keep: Array = []
+	for p in _parts:
+		p["t"] += dt
+		if p["t"] >= p["life"]:
+			continue
+		match p["kind"]:
+			"blood", "sweat":
+				p["vel"].y += 900.0 * s * dt
+			"spark":
+				p["vel"].y += 500.0 * s * dt
+			"smoke", "dust":
+				p["vel"] *= 1.0 - 1.5 * dt
+		p["pos"] += p["vel"] * dt
+		if p["kind"] == "blood" and p["pos"].y >= ground:
+			if _pools.size() < 160:
+				_pools.append({"x": p["pos"].x, "r": p["size"] * 1.6, "grow": 0.0})
+			continue
+		keep.append(p)
+	_parts = keep
+	var live: Array = []
+	for sh in _shots:
+		sh["t"] += dt
+		if sh["t"] >= sh["dur"]:
+			sh["on_hit"].call()
+			if sh["kind"] != "gun" and sh.get("stick", true):
+				pass
+			continue
+		live.append(sh)
+	_shots = live
+	_texts = _texts.filter(func(t):
+		t["t"] += dt
+		return t["t"] < t["life"])
+	for p in _pools:
+		if p.has("who") and p["r"] < p["grow"]:
+			p["r"] = minf(p["grow"], p["r"] + dt * 20.0)
+	_shake = maxf(0.0, _shake - dt * 30.0)
+	if not _banner.is_empty():
+		_banner["t"] += dt
+	queue_redraw()
+
+
+# --- Geometry ---------------------------------------------------------------
+
+func _s() -> float:
+	return maxf(0.2, size.y / BASE_H)
+
+
+## Half the gap between the fighters at a (fractional) band, design units.
+func _half(band: float) -> float:
+	var far := maxf(140.0, (size.x / _s()) * 0.5 - 70.0)
+	var vals := [far, BAND_HALF[1], BAND_HALF[2], BAND_HALF[3]]
+	var i := clampi(floori(band), 0, 3)
+	var f := band - i
+	if i >= 3:
+		return vals[3]
+	return lerpf(vals[i], vals[i + 1], f)
+
+
+func _xform(b: Body) -> Transform2D:
+	var s := _s()
+	var x := size.x * 0.5 - b.facing * (_half(b.band) - b.lunge + b.recoil) * s
+	var base := Vector2(x, size.y * GROUND)
+	return Transform2D(-b.facing * b.fall * 1.45, Vector2(b.facing * s, s), 0.0, base)
+
+
+func _to_screen(b: Body, local: Vector2) -> Vector2:
+	return _xform(b) * local
+
+
+## The body's key points in local units.
+func _skeleton(b: Body) -> Dictionary:
+	var cr := b.crouch
+	var sw := sin(b.walk) * b.stride
+	var hip := Vector2(-2, -50 + cr * 12)
+	var up := Vector2(0, -1).rotated(b.lean + b.dodge + (sin(_time * 18.0) * 0.08 if b.stunned > 0 else 0.0))
+	var side := up.rotated(PI / 2)
+	var shoulder := hip + up * 33
+	var head := hip + up * 47
+	var hand := shoulder + Vector2.from_angle(b.arm) * (26.0 + b.extend * 8.0)
+	var elbow := (shoulder + hand) * 0.5 + Vector2(0, 5).rotated(b.lean)
+	var wdir := Vector2.from_angle(b.arm + b.tilt)
+	var shield := shoulder + side * 3 + up * -16 + Vector2(15 + b.shield_up * 4, 0) + up * (b.shield_up * 12)
+	var off_hand: Vector2
+	var k := _kind(b.weapon)
+	if b.gear.has("shield") and not b.dead:
+		off_hand = shield + Vector2(-4, 4)
+	elif k in LONG or k in ["bow", "crossbow", "gun"]:
+		off_hand = hand + wdir * (22.0 if k in LONG else 14.0)
+		if k == "bow":
+			off_hand = hand
+	else:
+		off_hand = shoulder + Vector2.from_angle(b.off_arm) * 24
+	var ff := Vector2(13 + sw * 9, -maxf(0, sin(b.walk)) * 4 * b.stride)
+	var bf := Vector2(-13 - sw * 9, -maxf(0, -sin(b.walk)) * 4 * b.stride)
+	return {"hip": hip, "up": up, "side": side, "shoulder": shoulder, "head": head, "hand": hand, "elbow": elbow,
+		"wdir": wdir, "shield": shield, "off_hand": off_hand, "ff": ff, "bf": bf}
+
+
+func _loc_point(b: Body, loc: String) -> Vector2:
+	var sk := _skeleton(b)
+	match loc:
+		"head":
+			return sk["head"]
+		"arms":
+			return sk["elbow"]
+		"legs":
+			return (sk["hip"] + sk["ff"]) * 0.5
+	return sk["hip"] + sk["up"] * 18
+
+
+# --- Drawing ------------------------------------------------------------------
+
+func _col(c: Color) -> Color:
+	return c.lerp(_flash_col, _flash_now) if _flash_now > 0.0 else c
+
+
+func _draw() -> void:
+	var w := size.x
+	var h := size.y
+	if w < 10 or h < 10:
+		return
+	var shake := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
+	draw_set_transform(shake)
+	_draw_backdrop(w, h)
+	draw_set_transform(shake)
+	for p in _pools:
+		_draw_pool(p)
+	if _bodies.is_empty():
+		return
+	_draw_range(w, h)
+	var order: Array = ["a", "b"]
+	if _bodies["b"].dead and not _bodies["a"].dead:
+		order = ["b", "a"]
+	for side in order:
+		_draw_body(_bodies[side], shake)
+	draw_set_transform(shake)
+	for sh in _shots:
+		_draw_shot(sh)
+	for p in _parts:
+		_draw_part(p)
+	draw_set_transform(Vector2.ZERO)
+	for t in _texts:
+		_draw_text(t)
+	if not _banner.is_empty():
+		_draw_banner(w, h)
+
+
+func _draw_backdrop(w: float, h: float) -> void:
+	var gy := h * GROUND
+	var sky_top := Color("#2b3550")
+	var sky_low := Color("#d98a5a")
+	draw_polygon(PackedVector2Array([Vector2(-20, -20), Vector2(w + 20, -20), Vector2(w + 20, gy), Vector2(-20, gy)]),
+		PackedColorArray([sky_top, sky_top, sky_low, sky_low]))
+	draw_circle(Vector2(w * 0.72, gy - h * 0.34), h * 0.09, Color("#f6d28a", 0.9))
+	draw_circle(Vector2(w * 0.72, gy - h * 0.34), h * 0.14, Color("#f6d28a", 0.12))
+	_hills(w, h, gy, 0.42, 1.3, Color("#5a4a5c"), 0.0)
+	_hills(w, h, gy, 0.26, 2.1, Color("#3e3a44"), 2.0)
+	draw_rect(Rect2(-20, gy, w + 40, h - gy + 20), Color("#5d4a35"))
+	draw_rect(Rect2(-20, gy, w + 40, 4.0 * _s()), Color("#7a6346"))
+	# Trampled earth: a few darker streaks.
+	for i in 9:
+		var x := fmod(i * 173.0, w)
+		draw_line(Vector2(x, gy + h * 0.05 + (i % 3) * h * 0.025), Vector2(x + 60 * _s(), gy + h * 0.05 + (i % 3) * h * 0.025),
+			Color("#4a3a2a"), 2.0)
+
+
+func _hills(w: float, h: float, gy: float, height: float, freq: float, color: Color, phase: float) -> void:
+	var pts := PackedVector2Array()
+	pts.append(Vector2(-20, gy + 1))
+	var n := 28
+	for i in n + 1:
+		var x := -20 + (w + 40) * i / float(n)
+		var y := gy - h * height * (0.55 + 0.25 * sin(i * freq * 0.35 + phase) + 0.12 * sin(i * freq * 0.9 + phase * 2.0))
+		pts.append(Vector2(x, y))
+	pts.append(Vector2(w + 20, gy + 1))
+	draw_colored_polygon(pts, color)
+
+
+func _draw_pool(p: Dictionary) -> void:
+	var s := _s()
+	var gy := size.y * GROUND
+	var x: float
+	if p.has("who"):
+		var b: Body = _bodies[p["who"]]
+		x = _to_screen(b, Vector2(-30, 0)).x
+		x = clampf(x, 0, size.x)
+		_ellipse(Vector2(x, gy + 3 * s), p["r"] * s * 1.6, p["r"] * s * 0.22, Color(BLOOD_DARK, 0.85))
+	else:
+		_ellipse(Vector2(p["x"], gy + 2 * s), p["r"], p["r"] * 0.3, Color(BLOOD_DARK, 0.7))
+
+
+func _ellipse(c: Vector2, rx: float, ry: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var a := TAU * i / 16.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, color)
+
+
+func _draw_range(w: float, h: float) -> void:
+	var s := _s()
+	var gy := h * GROUND + 16 * s
+	var xa := _to_screen(_bodies["a"], Vector2.ZERO).x
+	var xb := _to_screen(_bodies["b"], Vector2.ZERO).x
+	if _bodies["a"].fall > 0.0 or _bodies["b"].fall > 0.0:
+		return
+	var col := Color(1, 1, 1, 0.35)
+	draw_line(Vector2(xa, gy), Vector2(xb, gy), col, 1.5)
+	draw_line(Vector2(xa, gy - 5 * s), Vector2(xa, gy + 5 * s), col, 1.5)
+	draw_line(Vector2(xb, gy - 5 * s), Vector2(xb, gy + 5 * s), col, 1.5)
+	var label: String = String(_band_labels[clampi(_band, 0, 3)]).to_upper() if not _band_labels.is_empty() else ""
+	var fs := int(11 * s + 2)
+	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var mid := Vector2((xa + xb) * 0.5 - tw * 0.5, gy + fs + 4 * s)
+	draw_string_outline(_font, mid, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.5))
+	draw_string(_font, mid, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.8))
+
+
+func _limb(a: Vector2, b: Vector2, c: Vector2, width: float, color: Color) -> void:
+	draw_polyline(PackedVector2Array([a, b, c]), OUTLINE, width + 3.0)
+	draw_circle(a, (width + 3.0) * 0.5, OUTLINE)
+	draw_circle(c, (width + 3.0) * 0.5, OUTLINE)
+	draw_polyline(PackedVector2Array([a, b, c]), _col(color), width)
+	draw_circle(a, width * 0.5, _col(color))
+	draw_circle(b, width * 0.5, _col(color))
+	draw_circle(c, width * 0.5, _col(color))
+
+
+func _poly(pts: PackedVector2Array, color: Color, outline := true) -> void:
+	draw_colored_polygon(pts, _col(color))
+	if outline:
+		var closed := pts.duplicate()
+		closed.append(pts[0])
+		draw_polyline(closed, OUTLINE, 1.6)
+
+
+func _quad(a: Vector2, b: Vector2, half_a: float, half_b: float) -> PackedVector2Array:
+	var n := (b - a).normalized().rotated(PI / 2)
+	return PackedVector2Array([a + n * half_a, b + n * half_b, b - n * half_b, a - n * half_a])
+
+
+func _draw_body(b: Body, shake: Vector2) -> void:
+	var xf := Transform2D(0, shake) * _xform(b)
+	draw_set_transform_matrix(xf)
+	_flash_now = b.flash
+	_flash_col = b.flash_color
+	var sk := _skeleton(b)
+	var skin: Color = SKIN.get(b.warrior, Color("#d8a87c"))
+	var tunic: Color = UiTheme.WARRIOR_COLORS.get(b.warrior, Color("#777777"))
+	var dark := tunic.darkened(0.35)
+	var hip: Vector2 = sk["hip"]
+	var up: Vector2 = sk["up"]
+	var side: Vector2 = sk["side"]
+	var shoulder: Vector2 = sk["shoulder"]
+	var torso_id: String = b.gear.get("torso", "")
+	var jaguar := torso_id == "jaguar-tlahuiztli"
+
+	# Shadow and a ring in the side's color, so mirror matches read.
+	_ellipse(Vector2(0, 1), 22, 4, Color(0, 0, 0, 0.3))
+	if b.fall < 0.5:
+		var ring := Ui.c("side_a" if b.side == "a" else "side_b").lightened(0.25)
+		var pts := PackedVector2Array()
+		for i in 25:
+			var a := TAU * i / 24.0
+			pts.append(Vector2(cos(a) * 24, 2 + sin(a) * 5))
+		draw_polyline(pts, Color(ring, 0.9), 2.5)
+
+	# Far arm (behind the body).
+	var off_hand: Vector2 = sk["off_hand"]
+	var off_elbow := (shoulder + off_hand) * 0.5 + Vector2(-3, 6)
+	_limb(shoulder - side * 2, off_elbow, off_hand, 6.0, _sleeve(b, tunic).darkened(0.25))
+
+	# Legs.
+	var leg_col := _leg_color(b, skin)
+	var bare: bool = LEGWEAR.get(b.warrior, ["", false])[1] and not jaguar
+	for foot in [sk["bf"], sk["ff"]]:
+		var front: bool = foot == sk["ff"]
+		var knee: Vector2 = (hip + foot) * 0.5 + Vector2(4 + b.crouch * 8, 0)
+		var c := leg_col if front else leg_col.darkened(0.2)
+		if jaguar:
+			c = Color("#d9a531") if front else Color("#b8881f")
+		_limb(hip, knee, foot + Vector2(0, -3), 7.5, c)
+		var greave := _shin_color(b)
+		if greave != Color.TRANSPARENT:
+			_limb(knee, (knee + foot) * 0.5, foot + Vector2(0, -4), 8.0, greave if front else greave.darkened(0.2))
+		# Foot.
+		_poly(PackedVector2Array([foot + Vector2(-4, -4), foot + Vector2(7, -3), foot + Vector2(8, 0), foot + Vector2(-4, 0)]),
+			Color("#2a1f18") if not bare else skin.darkened(0.15))
+
+	# Torso and skirt.
+	var waist := hip + up * 2
+	var chest := shoulder
+	_poly(_quad(waist - up * 10, waist, 13, 10), dark)  # skirt / tunic hem
+	_poly(_quad(waist, chest, 10, 12), tunic if not jaguar else Color("#d9a531"))
+	if torso_id != "":
+		_draw_torso_armor(torso_id, waist, chest, up, side)
+	elif jaguar:
+		pass
+	# Belt.
+	draw_line(waist - side * 10, waist + side * 10, _col(Color("#3a2618")), 3.0)
+
+	# Head and headgear.
+	var head: Vector2 = sk["head"]
+	draw_circle(head, 10.6, OUTLINE)
+	draw_circle(head, 9.4, _col(skin))
+	_draw_head(b, head, up)
+
+	# Weapon, then the near arm over it.
+	var hand: Vector2 = sk["hand"]
+	if b.weapon != "":
+		_draw_weapon(b, hand, sk["wdir"])
+	_limb(shoulder + side * 1, sk["elbow"], hand, 6.5, _sleeve(b, tunic))
+	var bracer := _arm_color(b)
+	if bracer != Color.TRANSPARENT:
+		_limb(sk["elbow"], (sk["elbow"] + hand) * 0.5, hand - (hand - sk["elbow"]).normalized() * 2, 7.0, bracer)
+	draw_circle(hand, 3.6, OUTLINE)
+	draw_circle(hand, 2.6, _col(skin))
+
+	# Shield in front.
+	if b.gear.has("shield") and not b.dead:
+		_draw_shield(b.gear["shield"], sk["shield"], xf, tunic)
+		draw_set_transform_matrix(xf)
+
+	# Wounds.
+	for loc in b.wounds:
+		var lvl: int = b.wounds[loc]
+		if lvl <= 0:
+			continue
+		var p := _loc_point(b, loc)
+		for i in lvl:
+			var o := Vector2(-4 + i * 4, -3 + i * 3)
+			draw_line(p + o + Vector2(-3, -3), p + o + Vector2(3, 3), Color(BLOOD, 0.95), 2.0)
+
+	# Stunned: stars round the head.
+	if b.stunned > 0.0:
+		for i in 3:
+			var a := _time * 6.0 + TAU * i / 3.0
+			var sp := head + Vector2(cos(a) * 14, -16 + sin(a) * 4)
+			_star(sp, 3.5, GOLD)
+	_flash_now = 0.0
+
+
+func _star(c: Vector2, r: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := -PI / 2 + TAU * i / 10.0
+		pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+	draw_colored_polygon(pts, color)
+
+
+func _sleeve(b: Body, tunic: Color) -> Color:
+	if b.gear.get("torso", "") == "jaguar-tlahuiztli":
+		return Color("#d9a531")
+	if b.warrior in ["roman", "spartan", "aztec"]:
+		return SKIN[b.warrior]
+	if b.gear.get("torso", "") in ["mail-hauberk", "lorica-hamata", "byrnie"]:
+		return Color("#8d939b")
+	return tunic.darkened(0.1)
+
+
+func _arm_color(b: Body) -> Color:
+	match b.gear.get("arms", ""):
+		"kote":
+			return Color("#3a3c44")
+		"vambraces":
+			return STEEL
+		"manica":
+			return Color("#a9b2ba")
+	return Color.TRANSPARENT
+
+
+func _leg_color(b: Body, skin: Color) -> Color:
+	var lw: Array = LEGWEAR.get(b.warrior, ["#3a3030", false])
+	if lw[1]:
+		return skin
+	return Color(lw[0])
+
+
+func _shin_color(b: Body) -> Color:
+	match b.gear.get("legs", ""):
+		"greaves":
+			return STEEL
+		"suneate-haidate":
+			return Color("#3a3c44")
+		"ocrea", "knemides":
+			return BRONZE
+	return Color.TRANSPARENT
+
+
+func _draw_torso_armor(id: String, waist: Vector2, chest: Vector2, up: Vector2, side: Vector2) -> void:
+	var base := Color("#8d939b")
+	var lines := 0
+	var dots := false
+	var skirt := false
+	match id:
+		"do-maru":
+			base = Color("#3b2526")
+			lines = 5
+		"tosei-gusoku":
+			base = Color("#33353d")
+			lines = 3
+		"mail-hauberk", "lorica-hamata", "byrnie":
+			base = Color("#8d939b")
+			dots = true
+			skirt = id == "mail-hauberk" or id == "byrnie"
+		"plate-cuirass":
+			base = Color("#c9d1d8")
+		"lorica-segmentata":
+			base = Color("#b9c2cb")
+			lines = 5
+		"birka-lamellar":
+			base = Color("#7f858c")
+			lines = 4
+		"bronze-cuirass":
+			base = BRONZE
+		"linothorax":
+			base = Color("#e6dcc2")
+			skirt = true
+		"padded-tunic":
+			base = Color("#a88f6a")
+			lines = 3
+		"ichcahuipilli":
+			base = Color("#ebe3ca")
+			lines = 3
+		"jaguar-tlahuiztli":
+			base = Color("#d9a531")
+	if skirt:
+		var pt := Color("#e6dcc2") if id == "linothorax" else base.darkened(0.1)
+		_poly(_quad(waist - up * 12, waist, 12, 11), pt)
+		if id == "linothorax":
+			for i in 5:
+				var x := -10.0 + i * 5.0
+				draw_line(waist + side * x, waist + side * x - up * 12, _col(Color("#a89a7a")), 1.0)
+	_poly(_quad(waist + up * 1, chest - up * 1, 10.5, 12.5), base)
+	for i in lines:
+		var f := (i + 1) / float(lines + 1)
+		var p := waist.lerp(chest, f)
+		var hw := lerpf(10.5, 12.5, f)
+		draw_line(p - side * hw, p + side * hw, _col(base.darkened(0.35)), 1.2)
+	if dots:
+		for i in 4:
+			for j in 4:
+				var p := waist.lerp(chest, (i + 0.5) / 4.0) + side * (-7.5 + j * 5.0)
+				draw_circle(p, 0.9, _col(base.darkened(0.3)))
+	if id == "plate-cuirass" or id == "bronze-cuirass":
+		draw_line(waist.lerp(chest, 0.25) + side * 3, waist.lerp(chest, 0.85) + side * 5, _col(base.lightened(0.4)), 2.0)
+	if id == "jaguar-tlahuiztli":
+		for i in 6:
+			var p := waist.lerp(chest, 0.15 + 0.13 * i) + side * (((i * 7) % 11) - 5.0)
+			draw_circle(p, 1.6, _col(Color("#3a2410")))
+
+
+func _draw_head(b: Body, head: Vector2, up: Vector2) -> void:
+	var id: String = b.gear.get("head", "")
+	var fwd := up.rotated(PI / 2)
+	var hair: Color = HAIR.get(b.warrior, Color("#2a1d14"))
+	# Eye (hidden under closed helmets).
+	if id not in ["bascinet", "corinthian-helm"]:
+		draw_circle(head + fwd * 4.5 - up * 1.5, 1.2, OUTLINE)
+	match id:
+		"kabuto":
+			_poly(_arc_cap(head, 10.5, -0.15, PI + 0.15, up), Color("#2b2c33"))
+			_poly(PackedVector2Array([head - fwd * 8 + up * 4, head - fwd * 17 - up * 5, head - fwd * 10 - up * 8, head - fwd * 3 - up * 2]), Color("#2b2c33"))
+			draw_line(head + up * 9 + fwd * 3, head + up * 18 + fwd * 9, _col(GOLD), 2.0)
+			draw_line(head + up * 9 + fwd * 3, head + up * 18 - fwd * 1, _col(GOLD), 2.0)
+		"bascinet":
+			_poly(PackedVector2Array([head - fwd * 10 - up * 2, head - fwd * 9 + up * 8, head + up * 16 - fwd * 2,
+				head + fwd * 8 + up * 6, head + fwd * 16 - up * 1, head + fwd * 7 - up * 7, head - fwd * 8 - up * 9]), STEEL)
+			draw_line(head + fwd * 2 + up * 1, head + fwd * 12 + up * 0, _col(OUTLINE), 1.4)
+		"mail-coif":
+			_poly(_arc_cap(head, 11.0, -0.9, PI + 0.3, up), Color("#8d939b"))
+			draw_circle(head + fwd * 4, 4.5, _col(SKIN.get(b.warrior, Color.WHITE)))
+			draw_circle(head + fwd * 5 - up * 0.5, 1.1, OUTLINE)
+		"gjermundbu":
+			_poly(_arc_cap(head, 10.6, -0.05, PI + 0.05, up), IRON)
+			draw_arc(head + fwd * 5 - up * 1, 3.2, 0, TAU, 10, _col(IRON), 1.6)
+			draw_line(head + up * 10, head + up * 14, _col(IRON), 2.0)
+			_beard(head, up, fwd, hair)
+		"galea":
+			_poly(_arc_cap(head, 10.6, -0.1, PI + 0.1, up), Color("#a9b2ba"))
+			_poly(PackedVector2Array([head - fwd * 10 - up * 1, head - fwd * 13 - up * 5, head - fwd * 8 - up * 4]), Color("#a9b2ba"))
+			_poly(PackedVector2Array([head + fwd * 1, head + fwd * 4 - up * 7, head - fwd * 1 - up * 7]), Color("#a9b2ba"))
+			_crest(head, up, fwd, 12.0, 7.0, Color("#b3261e"))
+		"corinthian-helm":
+			_poly(PackedVector2Array([head - fwd * 11 - up * 6, head - fwd * 10 + up * 6, head + up * 11,
+				head + fwd * 9 + up * 6, head + fwd * 10 - up * 9, head + fwd * 4 - up * 10, head - fwd * 6 - up * 9]), BRONZE)
+			draw_line(head + fwd * 3 + up * 1.5, head + fwd * 10 + up * 1.5, _col(OUTLINE), 1.6)
+			draw_line(head + fwd * 8 + up * 1, head + fwd * 9 - up * 6, _col(OUTLINE), 1.2)
+			_crest(head, up, fwd, 18.0, 12.0, Color("#b3261e"))
+		"jaguar-helm":
+			_poly(_arc_cap(head, 12.0, -0.6, PI + 0.4, up), Color("#d9a531"))
+			draw_circle(head + up * 9 + fwd * 4, 2.0, _col(Color("#3a2410")))
+			draw_circle(head + up * 8 - fwd * 5, 2.0, _col(Color("#3a2410")))
+			_poly(PackedVector2Array([head + up * 10 + fwd * 7, head + up * 15 + fwd * 5, head + up * 12 + fwd * 2]), Color("#d9a531"))
+			_poly(PackedVector2Array([head + fwd * 9 + up * 7, head + fwd * 17 + up * 4, head + fwd * 9 + up * 2]), Color("#d9a531"))
+		_:
+			_bare_head(b, head, up, fwd, hair)
+
+
+func _bare_head(b: Body, head: Vector2, up: Vector2, fwd: Vector2, hair: Color) -> void:
+	match b.warrior:
+		"samurai":
+			_poly(_arc_cap(head, 9.8, 0.3, PI - 0.1, up), hair, false)
+			draw_line(head + up * 9 - fwd * 1, head + up * 12 - fwd * 6, _col(hair), 3.0)
+			draw_line(head - fwd * 1 + up * 3, head + fwd * 9 + up * 2, _col(Color("#f0f0f0")), 2.0)  # hachimaki
+		"viking":
+			_poly(_arc_cap(head, 10.2, 0.1, PI + 0.6, up), hair, false)
+			_beard(head, up, fwd, hair)
+		"spartan":
+			_poly(_arc_cap(head, 10.2, 0.1, PI + 0.9, up), hair, false)
+			_beard(head, up, fwd, hair)
+		"aztec":
+			_poly(_arc_cap(head, 9.9, 0.2, PI + 0.2, up), hair, false)
+			for i in 3:
+				var base := head + up * 8 - fwd * (2 + i * 3)
+				draw_line(base, base + up * 8 - fwd * (3 + i * 2), _col([Color("#2f8a4a"), Color("#c23a2a"), Color("#2a6e8a")][i]), 2.4)
+		_:
+			_poly(_arc_cap(head, 9.9, 0.2, PI, up), hair, false)
+
+
+func _beard(head: Vector2, up: Vector2, fwd: Vector2, hair: Color) -> void:
+	_poly(PackedVector2Array([head + fwd * 2 - up * 3, head + fwd * 8 - up * 4, head + fwd * 5 - up * 12, head - fwd * 2 - up * 8]), hair, false)
+
+
+func _crest(head: Vector2, up: Vector2, fwd: Vector2, rise: float, spread: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 9:
+		var a := PI * i / 8.0
+		pts.append(head + up * (9 + sin(a) * rise * 0.6) + fwd * (cos(a) * spread) - fwd * 2)
+	for i in 9:
+		var a := PI * (8 - i) / 8.0
+		pts.append(head + up * (8 + sin(a) * rise) + fwd * (cos(a) * (spread + 4)) - fwd * 4)
+	_poly(pts, color)
+
+
+## A cap over the top of the head, from angle a0 to a1 measured from the
+## back of the head over the top to the front.
+func _arc_cap(head: Vector2, r: float, a0: float, a1: float, up: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var fwd := up.rotated(PI / 2)
+	for i in 13:
+		var a := lerpf(a0, a1, i / 12.0)
+		pts.append(head - fwd * cos(a) * r + up * sin(a) * r)
+	return pts
+
+
+func _draw_weapon(b: Body, hand: Vector2, dir: Vector2) -> void:
+	var id := b.weapon
+	var k := _kind(id)
+	var n := dir.rotated(PI / 2)
+	var steel := STEEL
+	match k:
+		"sword":
+			var l := float(LENGTH.get(id, 44))
+			draw_line(hand - dir * 8, hand + dir * 3, _col(Color("#2a1f18")), 3.5)
+			var curve := 3.0 if id in ["katana", "nodachi"] else 0.0
+			var tip := hand + dir * (3 + l) + n * curve
+			var w := 2.4 if id != "kopis" else 3.2
+			_poly(PackedVector2Array([hand + dir * 3 + n * w, hand + dir * (3 + l * 0.5) + n * (w + curve * 0.6), tip,
+				hand + dir * (3 + l * 0.5) - n * (w - curve * 0.6), hand + dir * 3 - n * w]), steel)
+			if id in ["katana", "nodachi"]:
+				draw_circle(hand + dir * 3, 3.0, _col(GOLD))
+			else:
+				draw_line(hand + dir * 3 + n * 7, hand + dir * 3 - n * 7, _col(Color("#3a3a40")), 3.0)
+		"dagger":
+			draw_line(hand - dir * 5, hand + dir * 2, _col(Color("#2a1f18")), 3.0)
+			_poly(PackedVector2Array([hand + dir * 2 + n * 2, hand + dir * 18, hand + dir * 2 - n * 2]),
+				Color("#2a2a2e") if id == "tecpatl" else steel)
+			draw_line(hand + dir * 2 + n * 4, hand + dir * 2 - n * 4, _col(Color("#3a3a40")), 2.0)
+		"axe":
+			draw_line(hand - dir * 8, hand + dir * 36, _col(WOOD), 3.0)
+			_poly(PackedVector2Array([hand + dir * 28 - n * 1, hand + dir * 24 + n * 12, hand + dir * 38 + n * 13, hand + dir * 36 - n * 1]), steel)
+		"mace", "club":
+			var l := float(LENGTH.get(id, 36))
+			var col := WOOD if id == "quauhololli" else (IRON if id == "kanabo" else Color("#5a4a3a"))
+			draw_line(hand - dir * 8, hand + dir * l, _col(col), 4.0 if id == "kanabo" else 3.0)
+			if id == "kanabo":
+				_poly(_quad(hand + dir * 12, hand + dir * l, 3.0, 4.5), IRON)
+				for i in 4:
+					draw_circle(hand + dir * (18 + i * 7) + n * 4.5, 1.2, _col(steel))
+			else:
+				draw_circle(hand + dir * l, 6.5, OUTLINE)
+				draw_circle(hand + dir * l, 5.3, _col(steel if id == "mace" else WOOD.darkened(0.2)))
+		"macuahuitl":
+			var l := float(LENGTH.get(id, 42))
+			draw_line(hand - dir * 8, hand + dir * 4, _col(WOOD), 3.0)
+			_poly(_quad(hand + dir * 4, hand + dir * l, 3.0, 4.5), Color("#8a6038"))
+			for i in int(l / 6):
+				var p := hand + dir * (8 + i * 6)
+				for sgn in [1.0, -1.0]:
+					_poly(PackedVector2Array([p + n * 3.5 * sgn, p + n * 7 * sgn + dir * 1.5, p + n * 3.5 * sgn + dir * 3]), Color("#1d1d22"), false)
+		"spear", "glaive", "poleaxe", "longaxe":
+			var back := hand - dir * 34
+			var tip := hand + dir * 74
+			draw_line(back, tip, _col(WOOD), 3.0)
+			if k == "spear":
+				_poly(PackedVector2Array([tip - n * 3, tip + dir * 12, tip + n * 3, tip - dir * 4]), steel if id != "tepoztopilli" else Color("#1d1d22"))
+			elif k == "glaive":
+				_poly(PackedVector2Array([tip - n * 2, tip + dir * 20 - n * 4, tip + dir * 2 + n * 3]), steel)
+			elif k == "poleaxe":
+				_poly(PackedVector2Array([tip - dir * 8, tip - dir * 10 + n * 10, tip + dir * 2 + n * 11, tip]), steel)
+				_poly(PackedVector2Array([tip - dir * 6, tip - dir * 6 - n * 6, tip - n * 6, tip]), steel)
+				_poly(PackedVector2Array([tip - n * 2, tip + dir * 10, tip + n * 2]), steel)
+			else:
+				_poly(PackedVector2Array([tip - dir * 12, tip - dir * 16 + n * 16, tip + dir * 4 + n * 18, tip + dir * 2]), steel)
+		"bow":
+			var top := hand + n * -30
+			var bot := hand + n * 30
+			var bend := dir * 9
+			draw_polyline(PackedVector2Array([top - dir * 2, hand - n * 18 + bend, hand + bend, hand + n * 18 + bend, bot - dir * 2]),
+				_col(Color("#5a3a22")), 3.0)
+			var pull := hand - dir * (8 + maxf(0.0, -b.extend) * 18)
+			draw_polyline(PackedVector2Array([top - dir * 2, pull, bot - dir * 2]), Color(0.9, 0.9, 0.85, 0.8), 1.0)
+			if b.extend < 0.0:
+				draw_line(pull, pull + dir * 40, _col(Color("#c8b28a")), 1.6)
+		"crossbow":
+			_poly(_quad(hand - dir * 12, hand + dir * 24, 2.5, 2.0), WOOD)
+			draw_polyline(PackedVector2Array([hand + dir * 18 + n * 13, hand + dir * 22, hand + dir * 18 - n * 13]), _col(IRON), 2.5)
+			draw_line(hand + dir * 18 + n * 13, hand + dir * 6, Color(0.9, 0.9, 0.85, 0.7), 1.0)
+			draw_line(hand + dir * 18 - n * 13, hand + dir * 6, Color(0.9, 0.9, 0.85, 0.7), 1.0)
+		"gun":
+			_poly(PackedVector2Array([hand - dir * 18 + n * 4, hand - dir * 2 + n * 2, hand - dir * 2 - n * 2, hand - dir * 18 - n * 1]), WOOD)
+			draw_line(hand - dir * 2, hand + dir * 42, _col(IRON), 3.5)
+		"javelin":
+			var back := hand - dir * 24
+			var tip := hand + dir * 34
+			draw_line(back, tip, _col(WOOD if id != "pilum" else WOOD), 2.2)
+			if id == "pilum":
+				draw_line(hand + dir * 10, tip, _col(IRON), 1.6)
+			_poly(PackedVector2Array([tip - n * 2, tip + dir * 8, tip + n * 2]), steel if id != "atlatl" else Color("#1d1d22"))
+
+
+func _draw_shield(id: String, c: Vector2, body_xf: Transform2D, tunic: Color) -> void:
+	# Seen at an angle: squashed across.
+	draw_set_transform_matrix(body_xf * Transform2D(0, Vector2(0.55, 1.0), 0, c))
+	match id:
+		"heater-shield":
+			var pts := PackedVector2Array([Vector2(-15, -18), Vector2(15, -18), Vector2(15, 0), Vector2(0, 20), Vector2(-15, 0)])
+			_poly(pts, tunic.lightened(0.15))
+			_poly(PackedVector2Array([Vector2(-15, -18), Vector2(15, -18), Vector2(15, -10), Vector2(-15, -10)]), Color("#e8e2d0"))
+		"round-shield":
+			draw_circle(Vector2.ZERO, 19.5, OUTLINE)
+			draw_circle(Vector2.ZERO, 18, _col(Color("#c4a46a")))
+			for i in 4:
+				draw_line(Vector2(-18, -12 + i * 8), Vector2(18, -12 + i * 8), _col(Color("#9a7c4a")), 1.0)
+			draw_arc(Vector2.ZERO, 18, 0, TAU, 24, _col(tunic), 3.0)
+			draw_circle(Vector2.ZERO, 5, _col(IRON))
+		"scutum":
+			_poly(PackedVector2Array([Vector2(-14, -26), Vector2(14, -26), Vector2(14, 26), Vector2(-14, 26)]), Color("#9c2a22"))
+			draw_circle(Vector2.ZERO, 5, _col(BRONZE))
+			draw_line(Vector2(-10, -20), Vector2(10, -20), _col(GOLD), 1.6)
+			draw_line(Vector2(-10, 20), Vector2(10, 20), _col(GOLD), 1.6)
+		"aspis":
+			draw_circle(Vector2.ZERO, 23.5, OUTLINE)
+			draw_circle(Vector2.ZERO, 22, _col(BRONZE))
+			draw_arc(Vector2.ZERO, 22, 0, TAU, 28, _col(BRONZE.darkened(0.3)), 2.5)
+			draw_line(Vector2(0, -10), Vector2(-8, 10), _col(Color("#8c1e18")), 3.0)
+			draw_line(Vector2(0, -10), Vector2(8, 10), _col(Color("#8c1e18")), 3.0)
+		"chimalli":
+			for i in 7:
+				var x := -12.0 + i * 4.0
+				_poly(PackedVector2Array([Vector2(x - 2, 14), Vector2(x + 2, 14), Vector2(x, 24)]),
+					[Color("#2f8a4a"), Color("#c23a2a"), Color("#e3b341")][i % 3], false)
+			draw_circle(Vector2.ZERO, 18.5, OUTLINE)
+			draw_circle(Vector2.ZERO, 17, _col(Color("#e9e0c6")))
+			draw_arc(Vector2.ZERO, 11, 0, TAU, 20, _col(Color("#2a6e8a")), 4.0)
+			draw_circle(Vector2.ZERO, 4, _col(Color("#c23a2a")))
+		_:
+			draw_circle(Vector2.ZERO, 17, _col(WOOD))
+
+
+func _draw_shot(sh: Dictionary) -> void:
+	var s := _s()
+	var f: float = sh["t"] / sh["dur"]
+	var p0: Vector2 = sh["from"]
+	var p1: Vector2 = sh["to"]
+	var arc: float = sh["arc"]
+	var pos := p0.lerp(p1, f) + Vector2(0, -4.0 * arc * f * (1.0 - f))
+	var nxt := p0.lerp(p1, minf(1.0, f + 0.05)) + Vector2(0, -4.0 * arc * (f + 0.05) * (0.95 - f))
+	var dir := (nxt - pos).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2(sh["facing"], 0)
+	match sh["kind"]:
+		"gun":
+			draw_line(pos - dir * 30 * s, pos, Color(1, 0.9, 0.6, 0.6), 2.0)
+			draw_circle(pos, 2.0 * s, Color("#2a2a2a"))
+		"javelin":
+			draw_line(pos - dir * 34 * s, pos + dir * 10 * s, WOOD, 2.4 * s)
+			draw_line(pos + dir * 4 * s, pos + dir * 12 * s, STEEL, 2.4 * s)
+		_:
+			draw_line(pos - dir * 22 * s, pos, Color("#c8b28a"), 1.8 * s)
+			draw_line(pos - dir * 22 * s, pos - dir * 16 * s, Color("#e8e2d0"), 3.0 * s)
+			draw_line(pos - dir * 2 * s, pos + dir * 3 * s, STEEL, 2.4 * s)
+
+
+func _draw_part(p: Dictionary) -> void:
+	var f: float = p["t"] / p["life"]
+	match p["kind"]:
+		"blood":
+			draw_circle(p["pos"], p["size"], p["color"])
+		"spark":
+			var c: Color = p["color"]
+			c.a = 1.0 - f
+			draw_line(p["pos"], p["pos"] - p["vel"] * 0.03, c, 2.0)
+		"smoke":
+			draw_circle(p["pos"], p["size"] * (1.0 + f * 2.0), Color(0.85, 0.85, 0.82, 0.45 * (1.0 - f)))
+		"dust":
+			draw_circle(p["pos"], p["size"] * (1.0 + f), Color(0.55, 0.45, 0.32, 0.5 * (1.0 - f)))
+		"sweat":
+			draw_circle(p["pos"], 1.8 * _s(), Color(0.7, 0.85, 1.0, 0.9 * (1.0 - f)))
+
+
+func _draw_text(t: Dictionary) -> void:
+	var f: float = t["t"] / t["life"]
+	var size_px := int(t["size"] * maxf(0.8, _s()))
+	if t.get("pop", false) and f < 0.12:
+		size_px = int(size_px * (1.0 + (0.12 - f) * 4.0))
+	var pos: Vector2 = t["pos"] + Vector2(0, -t["rise"] * f * _s())
+	var tw := _font.get_string_size(t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	pos.x = clampf(pos.x - tw * 0.5, 4, size.x - tw - 4)
+	var a := 1.0 if f < 0.7 else (1.0 - f) / 0.3
+	var c: Color = t["color"]
+	c.a *= a
+	draw_string_outline(_font, pos, t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 5, Color(0.08, 0.05, 0.04, 0.85 * a))
+	draw_string(_font, pos, t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, c)
+
+
+func _draw_banner(w: float, h: float) -> void:
+	var t: float = _banner["t"]
+	var a := clampf(t / 0.25, 0.0, 1.0)
+	var band_h := h * 0.22
+	var y := h * 0.18
+	draw_rect(Rect2(0, y, w, band_h), Color(0, 0, 0, 0.45 * a))
+	var fs := int(h * 0.1 * (1.0 + maxf(0.0, 0.25 - t) * 1.6))
+	var text: String = _banner["text"]
+	var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var c: Color = _banner["color"]
+	c.a = a
+	var pos := Vector2((w - tw) * 0.5, y + band_h * 0.52)
+	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0, 0, 0, 0.8 * a))
+	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+	var sub: String = _banner["sub"]
+	if sub != "":
+		var sfs := int(h * 0.045)
+		var sw := _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+		draw_string(_font, Vector2((w - sw) * 0.5, y + band_h * 0.85), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color(1, 1, 1, 0.9 * a))

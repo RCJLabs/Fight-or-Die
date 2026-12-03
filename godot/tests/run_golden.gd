@@ -1,0 +1,607 @@
+extends SceneTree
+## Golden fixture runner: the regression test for the port (GODOT_PORT.md 5, 7).
+##
+##   godot --headless --path godot -s res://tests/run_golden.gd
+##   godot --headless --path godot -s res://tests/run_golden.gd -- --only=rng,fighters
+##   godot --headless --path godot -s res://tests/run_golden.gd -- --only=ui
+##
+## Prints one line per fixture file (the first mismatch for a failing one) and
+## exits 1 if anything fails, 0 otherwise. Fixtures for steps not ported yet
+## are reported as PENDING and don't fail the run.
+
+const GOLDEN_DIR := "res://tests/golden/"
+
+## fights.json quirk: tools/export-godot.js (sideState) puts each side's
+## nested objects into the trace by reference, so in the committed fixture
+## every tick's hurt, wounds, ammo, loaded, reloadLeft, edge and habits hold
+## the end-of-fight values (true for all 111 fights). Only the last tick's
+## nested values are real; the scalars and draw counts are per tick. While
+## this is true, nested fields are checked on the last tick only. Set it to
+## false once the exporter clones that state and the fixtures are regenerated.
+const TRACE_NESTED_IS_FINAL := true
+const TRACE_NESTED_KEYS := ["hurt", "wounds", "ammo", "loaded", "reloadLeft", "edge", "habits"]
+
+## [fixture file, suite method or "" while the step isn't ported], in port order.
+const SUITES := [
+	["rng.json", "_suite_rng"],
+	["fighters.json", "_suite_fighters"],
+	["formulas.json", "_suite_formulas"],
+	["decisions.json", "_suite_decisions"],
+	["fights.json", "_suite_fights"],
+	["fight-summaries.json", "_suite_fight_summaries"],
+	["runs.json", "_suite_runs"],
+	["matchups.json", "_suite_matchups"],
+	["text.json", "_suite_text"],
+]
+
+
+func _initialize() -> void:
+	var only := _only_filter()
+	var failed := 0
+	var passed := 0
+	var pending := 0
+
+	print("Fight or Die golden fixtures (Godot %s)" % Engine.get_version_info()["string"])
+
+	var data_err := _check_data()
+	if data_err != "":
+		print("FAIL     data/*.json: " + data_err)
+		failed += 1
+	else:
+		print("PASS     data/*.json: " + _data_summary())
+		passed += 1
+
+	for suite in SUITES:
+		var file: String = suite[0]
+		var method: String = suite[1]
+		var stem := file.get_basename()
+		if not only.is_empty() and not only.has(stem):
+			continue
+		if method == "":
+			print("PENDING  %s" % file)
+			pending += 1
+			continue
+		var fixture = GameData.load_json_at(GOLDEN_DIR + file)
+		if not (fixture is Dictionary and fixture.get("cases") is Array):
+			print("FAIL     %s: cannot load fixture" % file)
+			failed += 1
+			continue
+		var cases: Array = fixture["cases"]
+		var t0 := Time.get_ticks_usec()
+		var err: String = call(method, cases, fixture.get("meta", {}), stem)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		if err == "":
+			print("PASS     %s: %d cases in %.0f ms" % [file, cases.size(), ms])
+			passed += 1
+		else:
+			print("FAIL     %s: %s" % [file, err])
+			failed += 1
+
+	if only.is_empty() or only.has("ui"):
+		# During _initialize the root isn't in the tree yet, so nodes added
+		# to it wouldn't get _ready. Wait for the first frame.
+		await process_frame
+		var t0 := Time.get_ticks_usec()
+		var notes: Array = []
+		var ui_err := UiSmoke.run(self, notes)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		if ui_err == "":
+			print("PASS     ui smoke: %s in %.0f ms" % ["; ".join(notes), ms])
+			passed += 1
+		else:
+			print("FAIL     ui smoke: " + ui_err)
+			failed += 1
+
+	print("%d passed, %d failed, %d pending" % [passed, failed, pending])
+	quit(1 if failed > 0 else 0)
+
+
+func _only_filter() -> PackedStringArray:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			return arg.trim_prefix("--only=").split(",", false)
+	return PackedStringArray()
+
+
+# ── Step 1: data loading ───────────────────────────────────────────────────
+
+func _check_data() -> String:
+	GameData.reload()
+	if GameData.constants().is_empty():
+		return "constants.json did not load"
+	for key in ["BANDS", "LOCATIONS", "LOCATION_WEIGHTS", "GEAR_SLOTS", "ARMOR_SLOTS", "QUALITY_BONUS"]:
+		if not GameData.constants().has(key):
+			return "constants.json has no %s" % key
+	if GameData.all_items().is_empty():
+		return "items.json did not load"
+	if GameData.items().size() != GameData.all_items().size():
+		return "items.json has duplicate ids"
+	if GameData.warrior_ids().is_empty():
+		return "warriors.json did not load"
+	if GameData.materials().is_empty():
+		return "materials.json did not load"
+	if GameData.tactic_options().is_empty() or GameData.default_tactics().is_empty():
+		return "tactics.json did not load"
+	if GameData.synergy_defs().is_empty():
+		return "synergies.json did not load"
+	var cultures := {}
+	for id in GameData.warrior_ids():
+		cultures[GameData.warrior(id)["culture"]] = true
+	for it in GameData.all_items():
+		if not cultures.has(it["culture"]):
+			return "item %s has unknown culture %s" % [it["id"], it["culture"]]
+		if it["kind"] == "armor" and not GameData.materials().has(it.get("material", "")):
+			return "armor %s has unknown material %s" % [it["id"], it.get("material")]
+	return ""
+
+
+func _data_summary() -> String:
+	return "%d items, %d warriors (%s), %d materials, %d synergies" % [
+		GameData.all_items().size(),
+		GameData.warrior_ids().size(),
+		", ".join(GameData.warrior_ids()),
+		GameData.materials().size(),
+		GameData.synergy_defs().size(),
+	]
+
+
+# ── Step 1: Rng ─────────────────────────────────────────────────────────────
+
+## {seed, hash, u32[24], helpers}. helpers come from a fresh rng on the seed.
+func _suite_rng(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var seed_value = c["seed"]
+
+		var rng := Rng.new(seed_value)
+		var u32: Array = []
+		for _n in c["u32"].size():
+			u32.append(int(rng.next() * 4294967296.0))
+
+		var h := Rng.new(seed_value)
+		var helpers := {"range": [], "int": [], "chance": [], "pick": [], "weighted": []}
+		for _n in 6:
+			helpers["range"].append(h.range_f(0.8, 1.2))
+		for _n in 6:
+			helpers["int"].append(h.int_range(0, 10))
+		for _n in 6:
+			helpers["chance"].append(h.chance(0.3))
+		for _n in 6:
+			helpers["pick"].append(h.pick(["p", "q", "r", "s"]))
+		for _n in 6:
+			helpers["weighted"].append(h.weighted([["w1", 1], ["w2", 1.4], ["w3", 0.5]]))
+
+		var actual := {
+			"seed": seed_value,
+			"hash": Rng.hash_seed(Rng.seed_string(seed_value)),
+			"u32": u32,
+			"helpers": helpers,
+		}
+		var err := GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+		if rng.draws != u32.size() or h.draws != 30:
+			return "%s[%d]: draw count %d/%d, expected %d/30" % [stem, i, rng.draws, h.draws, u32.size()]
+	return ""
+
+
+# ── Step 2: fighters ────────────────────────────────────────────────────────
+
+## {build, totalWeight, buildValue, synergyStatus[{id, have, need, active}], fighter}
+func _suite_fighters(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var build: Dictionary = c["build"]
+		var status: Array = []
+		for s in Fighter.build_synergies(build):
+			status.append({"id": s["id"], "have": s["have"], "need": s["need"], "active": s["active"]})
+		var f := Fighter.derive(build)
+		if f == null:
+			return "%s[%d]: derive returned null" % [stem, i]
+		var actual := {
+			"build": build,
+			"totalWeight": Fighter.total_weight(build),
+			"buildValue": Matchup.build_value(build),
+			"synergyStatus": status,
+			"fighter": _summarize_fighter(f),
+		}
+		var err := GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+	return ""
+
+
+## Same shape as summarizeFighter in tools/export-godot.js.
+func _summarize_fighter(f: Fighter) -> Dictionary:
+	var weapons: Array = []
+	for w in f.weapons:
+		weapons.append({"id": w["id"], "q": w["q"], "accuracy": w["accuracy"], "attacks": w["attacks"], "ammo": w.get("ammo")})
+	var armor := {}
+	for slot in f.armor:
+		var a: Dictionary = f.armor[slot]
+		armor[slot] = {"id": a["item"]["id"], "q": a["q"], "material": a["item"]["material"], "coverage": a["coverage"]}
+	var shield = null
+	if f.shield != null:
+		shield = {"id": f.shield["item"]["id"], "q": f.shield["q"], "block": f.shield["block"]}
+	return {
+		"name": f.name,
+		"weapons": weapons,
+		"armor": armor,
+		"shield": shield,
+		"weight": f.weight,
+		"mods": f.mods,
+		"synergies": Array(f.synergies),
+		"tactics": f.tactics,
+		"staminaMax": f.stamina_max,
+		"weightMult": f.weight_mult,
+		"baseMobility": f.base_mobility,
+	}
+
+
+# ── Mid-fight states (formulas.json, decisions.json) ────────────────────────
+
+## GODOT_PORT.md 7, "Combatant state": createCombatant(deriveFighter(build),
+## side), then the case's live state applied verbatim. Returns {a, b}.
+func _materialize(state: Dictionary) -> Dictionary:
+	var out := {}
+	for side in ["a", "b"]:
+		var c := Combatant.create(Fighter.derive(state["builds"][side]), side)
+		var o: Dictionary = state[side]
+		c.stamina = o["stamina"]
+		c.wounds = o["wounds"].duplicate(true)
+		c.ammo = o["ammo"].duplicate(true)
+		c.loaded = o["loaded"].duplicate(true)
+		c.edge = o["edge"].duplicate(true)
+		c.shield_fouled = o["shieldFouled"]
+		c.prev_action = o["prevAction"]
+		c.habits = o["habits"].duplicate(true)
+		c.stun_next = o["stunNext"]
+		c.ready = c.weapon_by_id(o["ready"])
+		if o["ready"] != null and c.ready == null:
+			push_error("state ready weapon %s not found" % o["ready"])
+		out[side] = c
+	return out
+
+
+# ── Step 3: formulas ────────────────────────────────────────────────────────
+
+## {state, a, b, pair}; a = side a's formulas against b, b the reverse.
+func _suite_formulas(cases: Array, meta: Dictionary, stem: String) -> String:
+	var def_actions: Array = meta["defActions"]
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var s := _materialize(c["state"])
+		var a: Combatant = s["a"]
+		var b: Combatant = s["b"]
+		var actual := {
+			"state": c["state"],
+			"a": _side_formulas(a, b, def_actions),
+			"b": _side_formulas(b, a, def_actions),
+			"pair": {
+				"pursuitAB": Formulas.pursuit_chance(a, b),
+				"pursuitBA": Formulas.pursuit_chance(b, a),
+				"escapeAB": Formulas.escape_chance(a, b),
+				"escapeBA": Formulas.escape_chance(b, a),
+			},
+		}
+		var err := GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+	return ""
+
+
+## Same shape as sideFormulas in tools/export-godot.js.
+func _side_formulas(me: Combatant, opp: Combatant, def_actions: Array) -> Dictionary:
+	var best_weapon: Array = []
+	for band in 4:
+		var r = Formulas.best_weapon(me, opp, band)
+		best_weapon.append(null if r == null else [r["w"]["id"], r["exp"]])
+	var weapons: Array = []
+	for w in me.f.weapons:
+		var bands: Array = []
+		for band in 4:
+			if Formulas.weapon_eff(w, band) <= 0:
+				bands.append(null)
+				continue
+			var acc: Array = [Formulas.accuracy(me, w, band, null)]
+			var best_attack: Array = []
+			for loc in Formulas.LOCATIONS:
+				acc.append(Formulas.accuracy(me, w, band, loc))
+				var ba := Formulas.best_attack(me, opp, w, loc)
+				best_attack.append([ba["attack"]["type"], ba["exp"]])
+			var opp_def: Array = []
+			var expected: Array = []
+			for act in def_actions:
+				opp_def.append(Formulas.action_defense_for(opp, w, band, act))
+				expected.append([
+					Formulas.expected_damage(me, opp, w, band, act, Formulas.UNSET, false),
+					Formulas.expected_damage(me, opp, w, band, act, Formulas.UNSET, true),
+				])
+			var vs_guard: Array = [Formulas.expected_damage(me, opp, w, band, "guard", null)]
+			for r in opp.f.weapons:
+				vs_guard.append(Formulas.expected_damage(me, opp, w, band, "guard", r))
+			bands.append({
+				"eff": Formulas.weapon_eff(w, band),
+				"canUse": Formulas.can_use(me, w, band),
+				"accuracy": acc,
+				"bestAttack": best_attack,
+				"oppActionDefense": opp_def,
+				"expected": expected,
+				"expectedVsGuardHolding": vs_guard,
+			})
+		weapons.append({
+			"id": w["id"],
+			"attackCost": Formulas.attack_cost(me, w),
+			"gapChance": Formulas.gap_chance(me, w),
+			"bands": bands,
+		})
+	return {
+		"passiveDefense": Formulas.passive_defense(me),
+		"mobility": Formulas.mobility(me),
+		"stepChance": Formulas.step_chance(me),
+		"moveCost": Formulas.move_cost(me),
+		"powerMult": Formulas.power_mult(me),
+		"exhausted": Formulas.is_exhausted(me),
+		"shieldUsableEmptyHand": Formulas.shield_usable(me, null),
+		"shieldUsableReady": Formulas.shield_usable(me),
+		"bestWeapon": best_weapon,
+		"weapons": weapons,
+	}
+
+
+# ── Step 4: AI ──────────────────────────────────────────────────────────────
+
+## {state, decisions[{band, side, seed, type, weapon, ready, couldAttack}]}
+## Each decision is decide(me, opp, band, Rng.new(seed)) on the same state.
+func _suite_decisions(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var s := _materialize(c["state"])
+		var decisions: Array = []
+		for d in c["decisions"]:
+			var side: String = d["side"]
+			var me: Combatant = s[side]
+			var opp: Combatant = s["b" if side == "a" else "a"]
+			var band := int(d["band"])
+			var act := AI.decide(me, opp, band, Rng.new(d["seed"]))
+			var weapon = act.get("weapon")
+			var ready = act.get("ready")
+			decisions.append({
+				"band": band, "side": side, "seed": d["seed"], "type": act["type"],
+				"weapon": null if weapon == null else weapon["id"],
+				"ready": null if ready == null else ready["id"],
+				"couldAttack": act["couldAttack"],
+			})
+		var err := GoldenCompare.compare(c, {"state": c["state"], "decisions": decisions}, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+	return ""
+
+
+# ── Step 5: combat ──────────────────────────────────────────────────────────
+
+## {seed, opts, builds, result, trace[{t, band, draws, a, b}], events}
+func _suite_fights(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var builds: Dictionary = c["builds"]
+		var fight := Combat.create_fight(builds["a"], builds["b"], c["seed"], c["opts"])
+		var trace: Array = []
+		while not fight.over:
+			Combat.step_fight(fight)
+			trace.append({"t": fight.t, "band": fight.band, "draws": fight.rng.draws,
+				"a": _side_state(fight.a), "b": _side_state(fight.b)})
+		var path := "%s[%d]" % [stem, i]
+		# Trace first, so a divergence is reported at the first tick it shows
+		# (draws and per-tick state), not at the outcome it causes.
+		if TRACE_NESTED_IS_FINAL:
+			var e := GoldenCompare.compare(_strip_nested(c["trace"]), _strip_nested(trace), path + ".trace")
+			if e != "":
+				return e
+			if not trace.is_empty():
+				var last: Dictionary = trace[trace.size() - 1]
+				for entry in trace:
+					for side in ["a", "b"]:
+						for k in TRACE_NESTED_KEYS:
+							entry[side][k] = last[side][k]
+		var result := Combat.fight_result(fight)
+		var events: Array = result["events"]
+		result.erase("events")
+		result.erase("builds")
+		var actual := {"seed": c["seed"], "opts": c["opts"], "builds": builds, "result": result, "trace": trace, "events": events}
+		for key in ["trace", "events"]:
+			var e := GoldenCompare.compare(c[key], actual[key], "%s.%s" % [path, key])
+			if e != "":
+				return e
+		var err := GoldenCompare.compare(c, actual, path)
+		if err != "":
+			return err
+	return ""
+
+
+## Trace entries without the nested fields (see TRACE_NESTED_IS_FINAL).
+func _strip_nested(trace: Array) -> Array:
+	var out: Array = []
+	for entry in trace:
+		var e: Dictionary = entry.duplicate()
+		for side in ["a", "b"]:
+			var sd: Dictionary = entry[side].duplicate()
+			for k in TRACE_NESTED_KEYS:
+				sd.erase(k)
+			e[side] = sd
+		out.append(e)
+	return out
+
+
+## Same shape as sideState in tools/export-godot.js, copied per tick.
+func _side_state(c: Combatant) -> Dictionary:
+	var weapon = c.action.get("weapon")
+	return {
+		"act": c.action["type"],
+		"weapon": null if weapon == null else weapon["id"],
+		"ready": null if c.ready == null else c.ready["id"],
+		"couldAttack": bool(c.action.get("couldAttack", false)),
+		"blood": c.blood,
+		"stamina": c.stamina,
+		"hurt": c.hurt.duplicate(true),
+		"wounds": c.wounds.duplicate(true),
+		"ammo": c.ammo.duplicate(true),
+		"loaded": c.loaded.duplicate(true),
+		"reloadLeft": c.reload_left.duplicate(true),
+		"edge": c.edge.duplicate(true),
+		"shieldFouled": c.shield_fouled,
+		"firstStrikeUsed": c.first_strike_used,
+		"stunNext": c.stun_next,
+		"habits": c.habits.duplicate(true),
+		"dead": c.dead,
+		"deathCause": c.death_cause,
+	}
+
+
+## {seed, builds, winner, method, ticks, ticksAt, final}
+func _suite_fight_summaries(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var builds: Dictionary = c["builds"]
+		var r := Combat.simulate_fight(builds["a"], builds["b"], c["seed"])
+		var actual := {"seed": c["seed"], "builds": builds, "winner": r["winner"], "method": r["method"],
+			"ticks": r["ticks"], "ticksAt": r["ticksAt"], "final": r["final"]}
+		var err := GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+	return ""
+
+
+# ── Step 6: run economy and bots ────────────────────────────────────────────
+
+## meta {rules, maxTier, interest, possibleSynergies}; cases by kind:
+## draft, opponent, script {warriorId, seed, initial, steps[{op, result, run}]}.
+func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
+	var max_tier: Array = []
+	for r in 10:
+		max_tier.append(Run.max_tier(r + 1))
+	var interest: Array = []
+	for g in 25:
+		interest.append(Run.interest_for(g))
+	var possible := {}
+	for w in GameData.warrior_ids():
+		possible[w] = Synergies.synergies_for(w, GameData.warrior(w)["culture"]).map(func(s): return s["id"])
+	var meta_actual := {"about": meta["about"], "rules": Run.RULES, "maxTier": max_tier, "interest": interest, "possibleSynergies": possible}
+	var err := GoldenCompare.compare(meta, meta_actual, stem + ".meta")
+	if err != "":
+		return err
+
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var actual: Dictionary
+		match c["kind"]:
+			"draft":
+				var d := Bot.draft_bot(c["warriorId"], int(c["rounds"]), c["seed"], c["personality"])
+				actual = {"kind": "draft", "warriorId": c["warriorId"], "rounds": c["rounds"], "seed": c["seed"],
+					"personality": c["personality"], "build": d["build"]}
+			"opponent":
+				actual = {"kind": "opponent", "seed": c["seed"], "round": c["round"]}
+				actual.merge(Bot.opponent_for(c["seed"], int(c["round"])))
+			"script":
+				actual = _replay_script(c)
+			_:
+				return "%s[%d]: unknown kind %s" % [stem, i, c["kind"]]
+		err = GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+	return ""
+
+
+func _replay_script(c: Dictionary) -> Dictionary:
+	var run := Run.create_run(c["warriorId"], c["seed"])
+	var initial := run.duplicate(true)
+	var steps: Array = []
+	for s in c["steps"]:
+		var op: Array = s["op"]
+		var result = null
+		match op[0]:
+			"buy":
+				result = Run.buy(run, int(op[1]))
+			"reroll":
+				result = Run.reroll(run)
+			"sellSlot":
+				result = Run.sell_slot(run, op[1])
+			"sellPerk":
+				result = Run.sell_perk(run, op[1])
+			"setTactic":
+				result = Run.set_tactic(run, op[1], op[2])
+			"recordResult":
+				Run.record_result(run, op[1])
+			_:
+				push_error("unknown op %s" % op[0])
+		steps.append({"op": op, "result": result, "run": run.duplicate(true)})
+	return {"kind": "script", "warriorId": c["warriorId"], "seed": c["seed"], "initial": initial, "steps": steps}
+
+
+# ── Step 7: matchups ────────────────────────────────────────────────────────
+
+## {kind: drafted | iconic, a, b, opts, result {n, wins, draws, methods, avgTicks, killers}}
+func _suite_matchups(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var r: Dictionary
+		if c["kind"] == "drafted":
+			r = Matchup.run_drafted_matchup(c["a"], c["b"], c["opts"])
+		else:
+			r = Matchup.run_matchup(Builds.iconic_build(c["a"]), Builds.iconic_build(c["b"]), c["opts"])
+		var result := {}
+		for k in ["n", "wins", "draws", "methods", "avgTicks", "killers"]:
+			result[k] = r[k]
+		var actual := {"kind": c["kind"], "a": c["a"], "b": c["b"], "opts": c["opts"], "result": result}
+		var err := GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+		# The Lab runs the same job in per-frame slices: slicing must not matter.
+		var job: MatchupJob
+		if c["kind"] == "drafted":
+			job = Matchup.drafted_job(c["a"], c["b"], c["opts"])
+		else:
+			job = Matchup.matchup_job(Builds.iconic_build(c["a"]), Builds.iconic_build(c["b"]), c["opts"])
+		while not job.step(7):
+			pass
+		var sliced := job.result()
+		for k in ["n", "wins", "draws", "methods", "avgTicks", "killers"]:
+			err = GoldenCompare.compare(c["result"][k], sliced[k], "%s[%d](sliced).result.%s" % [stem, i, k])
+			if err != "":
+				return err
+	return ""
+
+
+# ── Step 8: player-facing text ──────────────────────────────────────────────
+
+## kind "fight": {seed, log, breakdown} from fights.json's result + events for
+## that seed (as tools/export-godot.js builds them). kind "item": {id, q, text}.
+func _suite_text(cases: Array, _meta: Dictionary, stem: String) -> String:
+	var fights := {}
+	var fx = GameData.load_json_at(GOLDEN_DIR + "fights.json")
+	for f in fx["cases"]:
+		fights[f["seed"]] = f
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var actual: Dictionary
+		if c["kind"] == "fight":
+			var f = fights.get(c["seed"])
+			if f == null:
+				return "%s[%d]: no fights.json case with seed %s" % [stem, i, c["seed"]]
+			var result: Dictionary = f["result"].duplicate()
+			result["events"] = f["events"]
+			actual = {"kind": "fight", "seed": c["seed"], "log": Report.format_log(result), "breakdown": Report.breakdown_lines(result)}
+			# The game feeds Report the engine's own result (ints, typed
+			# arrays), not parsed JSON: check that path end to end too.
+			var live := Combat.simulate_fight(f["builds"]["a"], f["builds"]["b"], f["seed"], f["opts"])
+			var live_text := {"kind": "fight", "seed": c["seed"], "log": Report.format_log(live), "breakdown": Report.breakdown_lines(live)}
+			var live_err := GoldenCompare.compare(c, live_text, "%s[%d](live fight)" % [stem, i])
+			if live_err != "":
+				return live_err
+		else:
+			actual = {"kind": "item", "id": c["id"], "q": c["q"],
+				"text": Describe.describe_item(GameData.item(c["id"]), int(c["q"]))}
+		var err := GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
+		if err != "":
+			return err
+	return ""
