@@ -230,7 +230,7 @@ func _results(box: VBoxContainer, R: Dictionary) -> void:
 	for part in [[pa, UiTheme.BAR_A, true], [pd, UiTheme.BAR_DRAW, false], [pb, UiTheme.BAR_B, true]]:
 		if part[0] <= 0:
 			continue
-		var seg := PanelContainer.new()
+		var seg := Ui.panel()
 		seg.add_theme_stylebox_override("panel", UiTheme.box(part[1], Color.TRANSPARENT, 0, 0, 0, 0))
 		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		seg.size_flags_stretch_ratio = part[0]
@@ -244,7 +244,7 @@ func _results(box: VBoxContainer, R: Dictionary) -> void:
 	if pd > 0:
 		Ui.label(box, "Draws %d%%" % pd, "SmallMuted")
 
-	var stats := PanelContainer.new()
+	var stats := Ui.panel()
 	stats.theme_type_variation = "Inset"
 	box.add_child(stats)
 	var sv := Ui.vbox(stats, 6)

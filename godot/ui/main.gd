@@ -85,6 +85,7 @@ func _ready() -> void:
 	_build_toast()
 	_apply_safe_area()
 	add_child(Sfx.new())
+	add_child(Music.new())
 	run = load_run()
 	if run != null:
 		title_pick = run["warriorId"]
@@ -193,6 +194,7 @@ func show_screen(name: String) -> void:
 		_host.remove_child(screen)
 		screen.queue_free()
 	screen_name = name
+	Music.set_mood(_music_mood(name))
 	screen = SCREENS[name].instantiate()
 	screen.main = self
 	_host.add_child(screen)
@@ -202,6 +204,15 @@ func show_screen(name: String) -> void:
 	screen.rebuild()
 	screen.modulate.a = 0.0
 	screen.create_tween().tween_property(screen, "modulate:a", 1.0, 0.15)
+
+
+func _music_mood(name: String) -> String:
+	match name:
+		"end":
+			return "win" if run != null and run.get("status") == "won" else "lose"
+		"title", "lab":
+			return "menu"
+	return name
 
 
 ## Re-renders the current screen from the state.
@@ -251,6 +262,10 @@ func toast(text: String, kind := "info") -> void:
 
 
 # ── Input ───────────────────────────────────────────────────────────────────
+
+func _input(event: InputEvent) -> void:
+	Ui.track_pointer(event)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:

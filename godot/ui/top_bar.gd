@@ -50,9 +50,16 @@ func _init(m: Main) -> void:
 	var sound := Button.new()
 	sound.theme_type_variation = "NavButton"
 	sound.focus_mode = Control.FOCUS_NONE
-	sound.tooltip_text = "Sound effects"
+	sound.tooltip_text = "Sound: all on, effects only, or muted"
+	# Cycles: music and effects -> effects only -> muted -> both again.
 	sound.pressed.connect(func():
-		Sfx.set_on(not Sfx.is_on())
+		if Sfx.is_on() and Sfx.music_on():
+			Sfx.set_music_on(false)
+		elif Sfx.is_on():
+			Sfx.set_on(false)
+		else:
+			Sfx.set_on(true)
+			Sfx.set_music_on(true)
 		_sound_text(sound)
 		Sfx.play("click", -6.0))
 	_sound_text.call_deferred(sound)
@@ -94,7 +101,7 @@ func update(r, screen_name: String) -> void:
 
 
 func _sound_text(b: Button) -> void:
-	b.text = "Sound on" if Sfx.is_on() else "Muted"
+	b.text = "Muted" if not Sfx.is_on() else ("Sound on" if Sfx.music_on() else "No music")
 
 
 ## Tightens the bar for the compact layout: no warrior name, no pip labels.

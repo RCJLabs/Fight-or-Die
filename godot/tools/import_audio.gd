@@ -1,0 +1,241 @@
+extends SceneTree
+## Copies the game's music and sound effects out of the Ovani Sound packs
+## (bought separately; see audio/README.md) into res://audio/, which git
+## ignores: the license allows shipping the sounds inside the game, not
+## sharing the raw files.
+##
+##   godot --headless --path godot -s res://tools/import_audio.gd -- --from "C:/Users/me/Downloads"
+##   godot --headless --path godot --import
+##
+## --from is the folder holding the pack zips. Then export as usual: the
+## sounds are packed into the build. Without them the game falls back to
+## its synthesized effects and plays no music.
+##
+## Sound effects get a per-file gain so they play at an even loudness
+## (audio/sfx/manifest.json); Sfx reads it.
+
+const OUT := "res://audio"
+
+const UI := "Fantasy UI Sound FX Pack Vol. 1.zip"
+const MELEE := "Weaponry Melee Sound FX Pack Vol. 1.zip"
+const RANGED := "Weaponry Ranged Sound FX Pack Vol. 1.zip"
+const MEDIEVAL := "Medieval Fantasy Sound FX Pack.zip"
+const STEPS := "Foley Footsteps Vol. 1.zip"
+const FANTASY := "Fantasy Music Pack.zip"
+const DARK := "Dark Fantasy Music Pack Vol. 1.zip"
+
+## Sfx name -> [pack, file-name prefix]. Every file in the pack whose name
+## starts with the prefix becomes a variant, picked at random each play.
+const SFX := {
+	"click": [UI, "Clicks A 00"],
+	"coin": [UI, "Inventory A 00"],
+	"reroll": [UI, "Transition A 00"],
+	"error": [UI, "Signal Negative C 00"],
+	"ring": [UI, "Notification A 00"],
+	"victory": [UI, "Signal Positive A 00"],
+	"defeat": [UI, "Signal Negative A 00"],
+	"draw": [UI, "Signal Update A 00"],
+	"swing": [MEDIEVAL, "Blade Swoosh "],
+	"swing_heavy": [MEDIEVAL, "Axe Swoosh "],
+	"hit": [MELEE, "Strike Blade Small 00"],
+	"hit_heavy": [MELEE, "Strike Blunt Large 00"],
+	"clash": [MELEE, "Block Blade Large 00"],
+	"block_wood": [MELEE, "Block Wooden Pierce 00"],
+	"bow": [RANGED, "Long Bow Shot 00"],
+	"crossbow": [RANGED, "Crossbow Shot 00"],
+	"gun": [RANGED, "Musket Shot 00"],
+	"throw": [RANGED, "Spears Throw 00"],
+	"arrow_hit": [RANGED, "Arrows Impact 00"],
+	"step": [STEPS, "Shoe Step Gravel Hard "],
+	"fall": [STEPS, "Land Step Grass "],
+}
+
+## Music mood -> [pack, exact file name without .wav]. Several entries
+## rotate (the fight music changes from fight to fight).
+const MUSIC := {
+	"menu": [[DARK, "DarkFantasy The Oath Main"]],
+	"draft": [[FANTASY, "Fantasy Suspense Main"]],
+	"shop": [[FANTASY, "Fantasy Exploration Main"]],
+	"fight": [[FANTASY, "Fantasy Fight 1 Main"], [FANTASY, "Fantasy Fight 2 Main"], [DARK, "DarkFantasy The Beast Main"]],
+	"win": [[FANTASY, "Fantasy Victory cut 30"]],
+	"lose": [[FANTASY, "Fantasy Defeat cut 30"]],
+}
+
+## Loudness the effects are evened out to: the loudest 50 ms, in dBFS.
+const TARGET_DB := -16.0
+
+var _zips := {}
+
+
+func _initialize() -> void:
+	var from := ""
+	var args := OS.get_cmdline_user_args()
+	for i in args.size():
+		if args[i] == "--from" and i + 1 < args.size():
+			from = args[i + 1]
+		elif args[i].begins_with("--from="):
+			from = args[i].trim_prefix("--from=")
+	if from == "":
+		printerr("Pass --from <folder with the Ovani pack zips>.")
+		quit(1)
+		return
+	var ok := _run(from)
+	for z in _zips.values():
+		z.close()
+	quit(0 if ok else 1)
+
+
+func _zip(from: String, pack: String) -> ZIPReader:
+	if _zips.has(pack):
+		return _zips[pack]
+	var z := ZIPReader.new()
+	if z.open(from.path_join(pack)) != OK:
+		printerr("Missing pack: ", from.path_join(pack))
+		return null
+	_zips[pack] = z
+	return z
+
+
+## Real audio files in a pack (not macOS metadata), with their base names.
+func _wavs(z: ZIPReader) -> Dictionary:
+	var out := {}
+	for f in z.get_files():
+		if f.contains("__MACOSX") or not f.to_lower().ends_with(".wav"):
+			continue
+		out[f.get_file().get_basename()] = f
+	return out
+
+
+func _run(from: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "/sfx"))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "/music"))
+	var ok := true
+
+	var manifest := {}
+	for name in SFX:
+		var pack: String = SFX[name][0]
+		var prefix: String = SFX[name][1]
+		var z := _zip(from, pack)
+		if z == null:
+			ok = false
+			continue
+		var all := _wavs(z)
+		var picked: Array = all.keys().filter(func(k): return k.begins_with(prefix))
+		picked.sort()
+		if picked.is_empty():
+			printerr("No files in %s starting with '%s'" % [pack, prefix])
+			ok = false
+			continue
+		manifest[name] = []
+		for i in picked.size():
+			var bytes := z.read_file(all[picked[i]])
+			var file := "%s_%d.wav" % [name, i + 1]
+			_write(OUT + "/sfx/" + file, bytes)
+			_write_import(OUT + "/sfx/" + file, false)
+			var gain := clampf(TARGET_DB - _loudest_db(bytes), -24.0, 12.0)
+			manifest[name].append({"file": file, "gain_db": snappedf(gain, 0.1)})
+		print("sfx %-12s %d variants" % [name, picked.size()])
+	_write(OUT + "/sfx/manifest.json", JSON.stringify(manifest, "\t").to_utf8_buffer())
+
+	var music := {}
+	for mood in MUSIC:
+		music[mood] = []
+		for entry in MUSIC[mood]:
+			var z := _zip(from, entry[0])
+			if z == null:
+				ok = false
+				continue
+			var all := _wavs(z)
+			if not all.has(entry[1]):
+				printerr("No '%s' in %s" % [entry[1], entry[0]])
+				ok = false
+				continue
+			var file: String = entry[1].to_lower().replace(" ", "_").replace("'", "") + ".wav"
+			_write(OUT + "/music/" + file, z.read_file(all[entry[1]]))
+			_write_import(OUT + "/music/" + file, true)
+			music[mood].append({"file": file, "loop": mood not in ["win", "lose"]})
+			print("music %-6s %s" % [mood, file])
+	_write(OUT + "/music/manifest.json", JSON.stringify(music, "\t").to_utf8_buffer())
+	print("Done. Now run: godot --headless --path godot --import")
+	return ok
+
+
+func _write(path: String, bytes: PackedByteArray) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(bytes)
+	f.close()
+
+
+## Import settings: QOA compression keeps the build small. Effects are mono
+## and trimmed; music stays stereo at 32 kHz and loops where it should.
+func _write_import(path: String, is_music: bool) -> void:
+	var p := {
+		"force/8_bit": false,
+		"force/mono": not is_music,
+		"force/max_rate": true,
+		"force/max_rate_hz": 32000 if is_music else 44100,
+		"edit/trim": not is_music,
+		"edit/normalize": false,
+		"edit/loop_mode": 0,
+		"edit/loop_begin": 0,
+		"edit/loop_end": -1,
+		"compress/mode": 2,
+	}
+	var lines := ["[remap]", "", "importer=\"wav\"", "type=\"AudioStreamWAV\"", "", "[params]", ""]
+	for k in p:
+		lines.append("%s=%s" % [k, var_to_str(p[k])])
+	_write(path + ".import", ("\n".join(lines) + "\n").to_utf8_buffer())
+
+
+## The loudest 50 ms of a PCM WAV, in dBFS (RMS, channels mixed).
+func _loudest_db(b: PackedByteArray) -> float:
+	var pos := 12
+	var channels := 1
+	var bits := 16
+	var rate := 44100
+	var data_at := -1
+	var data_len := 0
+	while pos + 8 <= b.size():
+		var id := b.slice(pos, pos + 4).get_string_from_ascii()
+		var size := b.decode_u32(pos + 4)
+		if id == "fmt ":
+			channels = b.decode_u16(pos + 10)
+			rate = b.decode_u32(pos + 12)
+			bits = b.decode_u16(pos + 22)
+		elif id == "data":
+			data_at = pos + 8
+			data_len = mini(size, b.size() - data_at)
+			break
+		pos += 8 + size + (size & 1)
+	if data_at < 0 or bits not in [16, 24, 32]:
+		return TARGET_DB
+	var step := bits / 8
+	var frames := data_len / (step * channels)
+	var win := maxi(1, rate / 20)
+	var best := 0.0
+	var acc := 0.0
+	var n := 0
+	for i in frames:
+		var v := 0.0
+		for c in channels:
+			var at := data_at + (i * channels + c) * step
+			match bits:
+				16:
+					v += b.decode_s16(at) / 32768.0
+				24:
+					var x := b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)
+					if x & 0x800000:
+						x -= 0x1000000
+					v += x / 8388608.0
+				32:
+					v += b.decode_float(at)
+		v /= channels
+		acc += v * v
+		n += 1
+		if n == win:
+			best = maxf(best, acc / n)
+			acc = 0.0
+			n = 0
+	if n > 0:
+		best = maxf(best, acc / n)
+	return linear_to_db(sqrt(best)) if best > 0.0 else TARGET_DB
