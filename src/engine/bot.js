@@ -56,7 +56,21 @@ function wantsEvent(run, rng, personality) {
   return p.item.cost > ITEMS[p.replaces.id].cost * p.replaces.q * 0.8;
 }
 
+/**
+ * The price at which greedy bots buy the next market tier: the old unlock
+ * pace (tier 2 at round 3, tier 3 at round 5).
+ */
+const MARKET_MARK = { 2: 3, 3: 6 };
+
+function wantsMarket(run, rng, personality) {
+  const price = Run.marketPrice(run);
+  if (price == null || price > run.gold) return false;
+  if (personality === 'random') return rng.chance(0.3);
+  return price <= MARKET_MARK[run.market + 1];
+}
+
 function shopRound(run, rng, personality) {
+  if (wantsMarket(run, rng, personality)) Run.upgradeMarket(run);
   if (wantsEvent(run, rng, personality)) Run.takeEvent(run);
   let rerollsLeft = 2;
   for (let guard = 0; guard < 30; guard++) {

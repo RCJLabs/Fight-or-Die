@@ -118,8 +118,12 @@ test/                   node --test
 
 From `RULES` in `src/engine/run.js`:
 
-- **Gold:** start with 10. Each round pays +8, plus interest of +1 per 5 banked (max +3).
-- **Shop:** 5 items, reroll 1g. Tier 2 items unlock at round 3, tier 3 at round 5.
+- **Gold:** start with 10. Each round pays +8, plus interest of +1 per 5 banked (max +3), plus a streak bonus as in TFT: +1 for 2–3 wins or losses in a row, +2 from 4. A draw ends a streak.
+- **Shop:** 5 items, reroll 1g.
+  - **Market tier:** the market starts at tier 1, and you buy the next tier, as in Battlegrounds. Tier 2 costs 5g and tier 3 costs 8g once you reach tier 2. Each price drops 1g every round you wait, down to 1g. Buying a tier restocks the market from it for free (a frozen shop keeps its offers). Rival bots buy at 3g and 6g, which is the old fixed pace of tier 2 at round 3 and tier 3 at round 5.
+
+    Every warrior pays the same for tiers, so warriors with a lot to buy give up real gear, while thin pools pay with gold they couldn't spend. Over two seeds of 20,000 drafted fights at round 9, the spread of warrior scores narrows from 4.1 to 2.8 (standard deviation). The Zulu goes from 42.9% to 46.0%, the Māori from 44.6% to 48.3%, and the Legionary from 59.2% to 56.7%. Rounds 3 and 6 barely change.
+  - **Freeze:** the offers you leave stay for next round, and the empty places refill. Rerolling unfreezes.
 - **Buying:**
   - Buying an item you own upgrades it (★ to ★★★).
   - Buying into an occupied slot sells the old item for half.

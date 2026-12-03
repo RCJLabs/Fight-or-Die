@@ -27,20 +27,89 @@ export const RULES = {
   lives: 5,
   maxPerks: 3,
   sellRefund: 0.5,
-  /** [fromRound, highest tier offered] */
-  tierUnlocks: [
-    [1, 1],
-    [3, 2],
-    [5, 3],
-  ],
-  /** Shop weight for items of the newest unlocked tier, so upgrades actually show up. */
+  /**
+   * The market's tier is bought, as in Battlegrounds: the next tier costs
+   * this much when you reach the one before, and 1 less each round you wait,
+   * down to marketMinCost.
+   */
+  marketCosts: { 2: 5, 3: 8 },
+  marketMinCost: 1,
+  maxMarket: 3,
+  /** Shop weight for items of the market's own tier, so upgrades actually show up. */
   newestTierWeight: 1.4,
+  /** [streak length, bonus gold], as in TFT: a run of wins, or of losses, pays. */
+  streakGold: [
+    [2, 1],
+    [4, 2],
+  ],
 };
 
-export function maxTier(round) {
+/** The tier a round's market had before tiers were bought: saves from then migrate to it. */
+const LEGACY_UNLOCKS = [
+  [1, 1],
+  [3, 2],
+  [5, 3],
+];
+
+export function legacyTier(round) {
   let tier = 1;
-  for (const [from, t] of RULES.tierUnlocks) if (round >= from) tier = t;
+  for (const [from, t] of LEGACY_UNLOCKS) if (round >= from) tier = t;
   return tier;
+}
+
+/** Brings a saved run up to date: fields added since it was saved get their defaults. */
+export function migrate(run) {
+  if (run.market == null) {
+    run.market = legacyTier(run.round);
+    run.marketSince = run.round;
+  }
+  run.frozen ??= false;
+  if (run.streak == null) {
+    let streak = 0;
+    for (const h of run.history) streak = nextStreak(streak, h.outcome);
+    run.streak = streak;
+  }
+  return run;
+}
+
+/** Price of the next market tier now, or null at the top. */
+export function marketPrice(run) {
+  if (run.market >= RULES.maxMarket) return null;
+  const base = RULES.marketCosts[run.market + 1];
+  return Math.max(RULES.marketMinCost, base - (run.round - run.marketSince));
+}
+
+export function upgradeMarket(run) {
+  const price = marketPrice(run);
+  if (price == null) return { ok: false, error: 'The market is at its top tier.' };
+  if (run.gold < price) return { ok: false, error: 'Not enough gold.' };
+  run.gold -= price;
+  run.market++;
+  run.marketSince = run.round;
+  // The market restocks from its new tier; a frozen shop keeps its offers.
+  rollShop(run, run.frozen ? frozenOffers(run) : []);
+  return { ok: true };
+}
+
+const frozenOffers = (run) => run.shop.filter((id) => id && stillUseful(run, ITEMS[id]));
+
+/** Freeze: the offers left in the shop stay for next round. Rerolling unfreezes. */
+export function toggleFreeze(run) {
+  run.frozen = !run.frozen;
+  return { ok: true };
+}
+
+/** Signed: +n after n wins in a row, -n after n losses; a draw resets it. */
+function nextStreak(streak, outcome) {
+  if (outcome === 'win') return streak > 0 ? streak + 1 : 1;
+  if (outcome === 'loss') return streak < 0 ? streak - 1 : -1;
+  return 0;
+}
+
+export function streakBonus(streak) {
+  let gold = 0;
+  for (const [n, g] of RULES.streakGold) if (Math.abs(streak) >= n) gold = g;
+  return gold;
 }
 
 /**
@@ -65,6 +134,10 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     loadout: kitToLoadout(w.startingKit),
     perks: [],
     tactics: { ...DEFAULT_TACTICS },
+    market: 1,
+    marketSince: 1,
+    frozen: false,
+    streak: 0,
     shop: [],
     history: [],
     status: 'shopping', // 'shopping' | 'won' | 'lost'
@@ -81,13 +154,14 @@ function stillUseful(run, item) {
   return !(cur && cur.id === item.id && cur.q >= MAX_QUALITY);
 }
 
-export function rollShop(run) {
+/** @param {string[]} [keep] offers that stay (a frozen shop); the rest are drawn. */
+export function rollShop(run, keep = []) {
   const rng = createRng(`${run.seed}:shop:${run.round}:${run.rerolls}`);
-  const tier = maxTier(run.round);
+  const tier = run.market;
   const entries = itemsForCulture(WARRIORS[run.warriorId].culture)
-    .filter((it) => it.tier <= tier && stillUseful(run, it))
+    .filter((it) => it.tier <= tier && stillUseful(run, it) && !keep.includes(it.id))
     .map((it) => [it.id, it.tier === tier ? RULES.newestTierWeight : 1]);
-  const shop = [];
+  const shop = [...keep];
   while (shop.length < RULES.shopSize && entries.length) {
     const id = rng.weighted(entries);
     shop.push(id);
@@ -173,6 +247,7 @@ export function reroll(run) {
   if (run.gold < RULES.rerollCost) return { ok: false, error: 'Not enough gold.' };
   run.gold -= RULES.rerollCost;
   run.rerolls++;
+  run.frozen = false;
   rollShop(run);
   return { ok: true };
 }
@@ -226,7 +301,7 @@ export function carriedWound(run) {
 /** What each event could offer the run now, in a fixed order; empty = it can't come up. */
 function eventOptions(run) {
   const last = run.history.at(-1)?.outcome ?? null;
-  const tier = maxTier(run.round);
+  const tier = run.market;
   const culture = itemsForCulture(WARRIORS[run.warriorId].culture);
   const opts = {
     // Gear slots holding something that can still improve.
@@ -319,17 +394,21 @@ export function interestFor(gold) {
 
 export function nextRound(run) {
   const interest = interestFor(run.gold);
-  run.lastIncome = { base: RULES.goldPerRound, interest };
+  const streak = streakBonus(run.streak);
+  run.lastIncome = { base: RULES.goldPerRound, interest, streak };
   run.round++;
-  run.gold += RULES.goldPerRound + interest;
+  run.gold += RULES.goldPerRound + interest + streak;
   run.rerolls = 0;
-  rollShop(run);
+  const keep = run.frozen ? frozenOffers(run) : [];
+  run.frozen = false;
+  rollShop(run, keep);
   rollEvent(run);
 }
 
 /** @param {'win'|'loss'|'draw'} outcome */
 export function recordResult(run, outcome, summary = {}) {
   run.history.push({ round: run.round, outcome, ...summary });
+  run.streak = nextStreak(run.streak, outcome);
   if (outcome === 'win') run.wins++;
   else if (outcome === 'loss') {
     run.losses++;

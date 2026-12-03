@@ -558,6 +558,12 @@ function runScriptCases() {
       } else if (roll < 0.78) {
         op = ['takeEvent'];
         result = Run.takeEvent(run);
+      } else if (roll < 0.82) {
+        op = ['upgradeMarket'];
+        result = Run.upgradeMarket(run);
+      } else if (roll < 0.85) {
+        op = ['toggleFreeze'];
+        result = Run.toggleFreeze(run);
       } else {
         op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
         Run.recordResult(run, op[1]);
@@ -594,10 +600,23 @@ function perkHunterScript() {
   return { warriorId, seed, initial, steps };
 }
 
+/** Saves from before bought market tiers and streaks, and what migrate makes of them. */
+function migrationCases() {
+  return [1, 3, 4, 7].map((round, i) => {
+    const run = Run.createRun(WARRIOR_IDS[i], `golden:migrate:${i}`);
+    run.round = round;
+    run.history = ['win', 'loss', 'loss', 'draw', 'win', 'win'].slice(0, round - 1).map((outcome, r) => ({ round: r + 1, outcome }));
+    for (const k of ['market', 'marketSince', 'frozen', 'streak']) delete run[k];
+    return { before: structuredClone(run), after: Run.migrate(run) };
+  });
+}
+
 function runCases() {
   return {
     rules: Run.RULES,
-    maxTier: Array.from({ length: 10 }, (_, i) => Run.maxTier(i + 1)),
+    legacyTier: Array.from({ length: 10 }, (_, i) => Run.legacyTier(i + 1)),
+    streakBonus: Array.from({ length: 13 }, (_, i) => Run.streakBonus(i - 6)),
+    migrations: migrationCases(),
     interest: Array.from({ length: 25 }, (_, g) => Run.interestFor(g)),
     possibleSynergies: Object.fromEntries(WARRIOR_IDS.map((w) => [w, synergiesFor(w, WARRIORS[w].culture).map((s) => s.id)])),
     drafts: draftCases(),

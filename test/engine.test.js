@@ -134,12 +134,79 @@ test('run: buy, upgrade, replace, sell and reroll follow the economy rules', () 
   assert.equal(Run.reroll(run).ok, false, 'cannot afford reroll');
 });
 
-test('run: shop is deterministic and respects tier unlocks', () => {
+test('run: shop is deterministic and respects the market tier', () => {
   const r1 = Run.createRun('knight', 'tiers');
   const r2 = Run.createRun('knight', 'tiers');
   assert.deepEqual(r1.shop, r2.shop);
   for (const id of r1.shop) assert.equal(ITEMS[id].tier, 1);
   for (const id of r1.shop) assert.equal(ITEMS[id].culture, 'knight');
+});
+
+test('run: the market tier is bought, and gets cheaper each round you wait', () => {
+  const run = Run.createRun('knight', 'market');
+  assert.equal(Run.marketPrice(run), Run.RULES.marketCosts[2]);
+  Run.recordResult(run, 'draw');
+  Run.recordResult(run, 'draw');
+  assert.equal(Run.marketPrice(run), Run.RULES.marketCosts[2] - 2);
+  const gold = run.gold;
+  assert.equal(Run.upgradeMarket(run).ok, true);
+  assert.equal(run.market, 2);
+  assert.equal(run.gold, gold - (Run.RULES.marketCosts[2] - 2));
+  assert.equal(Run.marketPrice(run), Run.RULES.marketCosts[3], 'the next tier starts at full price');
+  for (let i = 0; i < 20; i++) Run.recordResult(run, 'draw');
+  assert.equal(Run.marketPrice(run), Run.RULES.marketMinCost);
+  run.gold = 0;
+  assert.equal(Run.upgradeMarket(run).ok, false);
+  run.gold = 99;
+  const expected = structuredClone(run);
+  expected.market = 3;
+  Run.rollShop(expected);
+  Run.upgradeMarket(run);
+  assert.equal(Run.marketPrice(run), null);
+  assert.equal(Run.upgradeMarket(run).ok, false, 'top tier');
+  assert.deepEqual(run.shop, expected.shop, 'buying a tier restocks the market from it');
+});
+
+test('run: a frozen shop keeps its offers for one round; rerolling unfreezes', () => {
+  const run = Run.createRun('viking', 'freeze');
+  Run.buy(run, 0);
+  const left = run.shop.filter(Boolean);
+  Run.toggleFreeze(run);
+  Run.recordResult(run, 'win');
+  assert.deepEqual(run.shop.slice(0, left.length), left);
+  assert.equal(run.shop.length, Run.RULES.shopSize);
+  assert.equal(run.frozen, false);
+  Run.toggleFreeze(run);
+  Run.reroll(run);
+  assert.equal(run.frozen, false);
+});
+
+test('run: win and loss streaks pay gold, and old saves migrate', () => {
+  const run = Run.createRun('knight', 'streak');
+  const income = () => run.lastIncome.streak;
+  Run.recordResult(run, 'win');
+  assert.equal(income(), 0);
+  Run.recordResult(run, 'win');
+  assert.equal(income(), 1);
+  Run.recordResult(run, 'win');
+  Run.recordResult(run, 'win');
+  assert.equal(income(), 2);
+  Run.recordResult(run, 'loss');
+  assert.equal(run.streak, -1);
+  Run.recordResult(run, 'loss');
+  assert.equal(income(), 1, 'loss streaks pay too');
+  Run.recordResult(run, 'draw');
+  assert.equal(income(), 0);
+
+  const old = structuredClone(run);
+  for (const k of ['market', 'marketSince', 'frozen', 'streak']) delete old[k];
+  old.round = 4;
+  old.history.push({ round: 3, outcome: 'loss' });
+  Run.migrate(old);
+  assert.equal(old.market, 2);
+  assert.equal(old.marketSince, 4);
+  assert.equal(old.frozen, false);
+  assert.equal(old.streak, -1);
 });
 
 test('run: wins finish the run, lives end it', () => {
@@ -244,7 +311,7 @@ test('interest rewards banking gold, capped', () => {
   run.gold = 12;
   Run.nextRound(run);
   assert.equal(run.gold, 12 + Run.RULES.goldPerRound + 2);
-  assert.deepEqual(run.lastIncome, { base: Run.RULES.goldPerRound, interest: 2 });
+  assert.deepEqual(run.lastIncome, { base: Run.RULES.goldPerRound, interest: 2, streak: 0 });
 });
 
 test('fights emit one tick snapshot per tick for the HUD', () => {

@@ -41,7 +41,7 @@ let playback = null;
 function loadRun() {
   try {
     const run = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
-    return run?.version === 1 && WARRIORS[run.warriorId] ? run : null;
+    return run?.version === 1 && WARRIORS[run.warriorId] ? Run.migrate(run) : null;
   } catch {
     return null;
   }
@@ -306,6 +306,8 @@ function shopView() {
     .join('');
 
   const interest = Run.interestFor(r.gold);
+  const streak = Run.streakBonus(r.streak);
+  const price = Run.marketPrice(r);
   return `
     ${statusBar(r)}
     ${flash()}
@@ -314,10 +316,12 @@ function shopView() {
     <section>
       <div class="row"><h2>Shop</h2>
         <button data-act="reroll" ${r.gold < Run.RULES.rerollCost ? 'disabled' : ''}>Reroll (${Run.RULES.rerollCost}g)</button>
+        <button data-act="freeze" title="Keep these offers for next round">${r.frozen ? 'Unfreeze' : 'Freeze'}</button>
+        ${price != null ? `<button data-act="market" ${r.gold < price ? 'disabled' : ''} title="The price drops 1g each round you wait">Market tier ${r.market + 1} (${price}g)</button>` : ''}
       </div>
-      <p class="small muted">Tier ${Run.maxTier(r.round)} unlocked (more at rounds ${Run.RULES.tierUnlocks.slice(1).map(([rd]) => rd).join(' and ')}).
+      <p class="small muted">Market tier ${r.market}${r.frozen ? ', frozen: these offers stay for next round' : ''}.
       Next round: +${Run.RULES.goldPerRound}g income, <strong>+${interest}g interest</strong> if you bank what you have
-      (1 per ${Run.RULES.interestPer} banked, max ${Run.RULES.interestMax}).</p>
+      (1 per ${Run.RULES.interestPer} banked, max ${Run.RULES.interestMax})${streak ? `, <strong>+${streak}g</strong> for your ${Math.abs(r.streak)}-${r.streak > 0 ? 'win' : 'loss'} streak` : ''}.</p>
       <div class="grid">${shop}</div>
     </section>
     <section>
@@ -383,7 +387,7 @@ function fightView() {
   const next = run.status === 'shopping' ? 'Back to the shop →' : 'See how the run ended →';
   const income =
     run.status === 'shopping' && run.lastIncome
-      ? `<p class="small muted">Next round: +${run.lastIncome.base}g income, +${run.lastIncome.interest}g interest.</p>`
+      ? `<p class="small muted">Next round: +${run.lastIncome.base}g income, +${run.lastIncome.interest}g interest${run.lastIncome.streak ? `, +${run.lastIncome.streak}g streak` : ''}.</p>`
       : '';
   const lines = logLines(result)
     .map((l) => `<li class="ev-${l.type}" data-t="${l.t}" hidden><span class="t">${l.t}</span> ${esc(l.text)}</li>`)
@@ -720,6 +724,8 @@ const actions = {
   sell: ({ slot }) => apply(Run.sellSlot(state.run, slot)),
   'sell-perk': ({ perk }) => apply(Run.sellPerk(state.run, perk)),
   reroll: () => apply(Run.reroll(state.run)),
+  freeze: () => apply(Run.toggleFreeze(state.run)),
+  market: () => apply(Run.upgradeMarket(state.run)),
   'take-event': () => apply(Run.takeEvent(state.run)),
   fight: doFight,
   'after-fight': () => (state.screen = state.run.status === 'shopping' ? 'shop' : 'end'),

@@ -28,6 +28,13 @@ the Godot port (see CLAUDE.md).
 
 ## Gameplay depth
 
+- [x] **Market tiers, freeze and streak gold** (M), after Battlegrounds and
+  TFT: the market's tier is bought, and its price drops each round you wait.
+  Buying a tier restocks the market. Freeze keeps the shop's offers, and
+  win or loss streaks pay +1/+2g. The round-9 spread narrows (sd 4.1 →
+  2.8): every warrior pays the same for tiers, which costs full pools real
+  gear and thin pools only gold they couldn't spend.
+
 - [x] **Events between rounds** (M): a travelling smith, an old veteran, a
   merchant caravan, spoils after a win, a lingering wound after a loss
   (`src/data/events.js`). Rival bots take the smith, veteran and caravan
