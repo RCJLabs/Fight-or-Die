@@ -1894,5 +1894,1055 @@
   },
   "effect": "+5% defense, +8% damage.",
   "note": "Xōchiyāōyōtl: ritualized wars with rival states. Their purpose (captives, training, politics) is debated."
+ },
+ {
+  "id": "mongol-bow",
+  "name": "Composite bow",
+  "culture": "mongol",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.3,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 23
+   }
+  ],
+  "accuracy": 0.56,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 12,
+  "reload": 0,
+  "note": "Recurve bow of horn, wood and sinew. Plano Carpini, who visited in 1246, says each man carried two or three bows and three quivers."
+ },
+ {
+  "id": "mongol-heavy-bow",
+  "name": "War bow & heavy arrows",
+  "culture": "mongol",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 1.6,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 29
+   }
+  ],
+  "accuracy": 0.53,
+  "speed": 5,
+  "stamina": 8,
+  "ammo": 8,
+  "reload": 0,
+  "penetration": 0.25,
+  "note": "Heavier draw and broad or bodkin heads for shooting at armored men up close. Mongol arrowheads came in many specialized shapes."
+ },
+ {
+  "id": "mongol-lance",
+  "name": "Hooked lance",
+  "culture": "mongol",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 7,
+  "stamina": 7,
+  "gapFinding": 0.05,
+  "note": "Heavier cavalry carried lances, some with a hook below the head for pulling a rider from the saddle. On foot it is a spear."
+ },
+ {
+  "id": "mongol-saber",
+  "name": "Saber",
+  "culture": "mongol",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Lightly curved single-edged blade, the steppe cavalry sword. Straight swords were also carried."
+ },
+ {
+  "id": "mongol-mace",
+  "name": "Flanged mace",
+  "culture": "mongol",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.4,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 27
+   }
+  ],
+  "accuracy": 0.73,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Maces and axes were common sidearms in Mongol armies, and the answer to an armored opponent."
+ },
+ {
+  "id": "mongol-knife",
+  "name": "Knife",
+  "culture": "mongol",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 15
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.1,
+  "note": "Everyday knife carried on the belt with a sharpening stone."
+ },
+ {
+  "id": "mongol-shield",
+  "name": "Wicker shield",
+  "culture": "mongol",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 2,
+  "block": 0.12,
+  "weight": 2,
+  "note": "Small round shield of wicker or leather. Plano Carpini mentions them, though archers often went without."
+ },
+ {
+  "id": "deel",
+  "name": "Quilted deel",
+  "culture": "mongol",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.85,
+  "weight": 3,
+  "note": "Thick padded coat. The story that silk undershirts let arrows be drawn out cleanly is often repeated; the evidence is thin."
+ },
+ {
+  "id": "leather-lamellar",
+  "name": "Leather lamellar",
+  "culture": "mongol",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 4,
+  "material": "lamellar",
+  "coverage": 0.85,
+  "weight": 5.5,
+  "note": "Lacquered strips of hardened hide laced together, described by Plano Carpini. The game treats it as lamellar, a little generously."
+ },
+ {
+  "id": "iron-lamellar",
+  "name": "Iron lamellar",
+  "culture": "mongol",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "lamellar",
+  "coverage": 0.9,
+  "weight": 9,
+  "note": "Iron plates laced in rows, for the heavy cavalry and the guard."
+ },
+ {
+  "id": "mongol-helm",
+  "name": "Iron helmet",
+  "culture": "mongol",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.7,
+  "weight": 2,
+  "note": "Tall conical helmet with a neck guard of leather or mail."
+ },
+ {
+  "id": "mongol-arm-guards",
+  "name": "Lamellar arm guards",
+  "culture": "mongol",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.65,
+  "weight": 1.5,
+  "note": "Shoulder and upper-arm pieces of the same lamellar as the coat."
+ },
+ {
+  "id": "nerge",
+  "name": "The great hunt",
+  "culture": "mongol",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "rangedAccuracy": 0.1
+  },
+  "effect": "+10% ranged accuracy.",
+  "note": "The nerge: huge ring hunts that drilled whole armies in shooting and moving on signal."
+ },
+ {
+  "id": "feigned-retreat",
+  "name": "Feigned retreat",
+  "culture": "mongol",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "mobility": 0.1,
+   "rangedAccuracy": 0.04
+  },
+  "effect": "Better footwork, +4% ranged accuracy.",
+  "note": "Falling back to draw an enemy out of formation, then turning on them. On foot it becomes footwork."
+ },
+ {
+  "id": "keshig",
+  "name": "Keshig guardsman",
+  "culture": "mongol",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "accuracy": 0.05,
+   "staminaMax": 10
+  },
+  "effect": "+5% accuracy, +10 max stamina.",
+  "note": "The khan’s guard, drawn from the sons of commanders and trained as the army’s elite."
+ },
+ {
+  "id": "isijula",
+  "name": "Throwing spears",
+  "culture": "zulu",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   }
+  ],
+  "accuracy": 0.53,
+  "speed": 6,
+  "stamina": 5,
+  "ammo": 3,
+  "reload": 0,
+  "note": "Light spears thrown as the lines closed. Tradition credits Shaka with shifting the emphasis to the stabbing spear, but throwing spears stayed in use."
+ },
+ {
+  "id": "zulu-musket",
+  "name": "Trade musket",
+  "culture": "zulu",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 40
+   }
+  ],
+  "accuracy": 0.45,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 4,
+  "reload": 2,
+  "misfire": 0.15,
+  "penetration": 0.4,
+  "note": "By 1879 many Zulu owned firearms, mostly old trade muskets, with little powder or training. Modern rifles were taken at Isandlwana."
+ },
+ {
+  "id": "iklwa",
+  "name": "Iklwa",
+  "culture": "zulu",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 0.9,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 24
+   },
+   {
+    "type": "cut",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 9,
+  "stamina": 6,
+  "gapFinding": 0.1,
+  "note": "Short stabbing spear with a long broad blade, used underarm behind the shield. The name is said to imitate the sound of it being drawn out; that is tradition."
+ },
+ {
+  "id": "iwisa",
+  "name": "Iwisa",
+  "culture": "zulu",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 26
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Knobkerrie: a hardwood club with a heavy knob, carried by almost every man and sometimes thrown."
+ },
+ {
+  "id": "isizenze",
+  "name": "Isizenze",
+  "culture": "zulu",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "blunt",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Crescent-bladed war axe. Less common than the spear, and often a mark of status."
+ },
+ {
+  "id": "isihlangu",
+  "name": "Isihlangu",
+  "culture": "zulu",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.17,
+  "weight": 3,
+  "note": "Tall cowhide war shield, up to about 1.5 m. Its edge could hook an enemy’s shield aside to open him to the iklwa."
+ },
+ {
+  "id": "white-shield",
+  "name": "White war shield",
+  "culture": "zulu",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 3,
+  "cost": 6,
+  "block": 0.25,
+  "weight": 3.5,
+  "note": "Shield colors marked a regiment; white shields went to married veteran regiments. Making it block better is game shorthand for the men behind it."
+ },
+ {
+  "id": "stick-fighting",
+  "name": "Stick fighting",
+  "culture": "zulu",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.04
+  },
+  "effect": "+4% accuracy.",
+  "note": "Nguni boys spar with sticks from childhood, one hand to strike and one to parry. The practice continues today."
+ },
+ {
+  "id": "horns-of-the-buffalo",
+  "name": "Horns of the buffalo",
+  "culture": "zulu",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.08,
+   "accuracy": 0.03
+  },
+  "effect": "+8% damage, +3% accuracy.",
+  "note": "The chest pins the enemy while the horns encircle. In a duel, it means closing from an angle."
+ },
+ {
+  "id": "ibutho-veteran",
+  "name": "Ibutho veteran",
+  "culture": "zulu",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.06,
+   "staminaMax": 5
+  },
+  "effect": "+10% damage, +6% defense, +5 max stamina.",
+  "note": "Men served in age-set regiments, amabutho, bound to the king."
+ },
+ {
+  "id": "close-order-drill",
+  "name": "Close-order drill",
+  "culture": "zulu",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "defense": 0.11,
+   "block": 0.05
+  },
+  "effect": "+11% defense, +5% shield block.",
+  "note": "Shaka is credited with drilling regiments to fight shield to shield at close quarters. Much of his story comes from later, partisan sources."
+ },
+ {
+  "id": "gaesum",
+  "name": "Gaesum javelins",
+  "culture": "celt",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 24
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 3,
+  "reload": 0,
+  "note": "Heavy iron javelin. Greek and Roman writers name it as a typical Gaulish weapon."
+ },
+ {
+  "id": "celt-sling",
+  "name": "Sling",
+  "culture": "celt",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 3,
+  "hands": 2,
+  "weight": 0.4,
+  "bands": {
+   "far": 1,
+   "reach": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 19
+   }
+  ],
+  "accuracy": 0.5,
+  "speed": 6,
+  "stamina": 5,
+  "ammo": 12,
+  "reload": 0,
+  "note": "Iron Age hillforts such as Maiden Castle in Britain held stockpiles of tens of thousands of sling stones."
+ },
+ {
+  "id": "celt-spear",
+  "name": "Broad spear",
+  "culture": "celt",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   },
+   {
+    "type": "cut",
+    "power": 15
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 8,
+  "stamina": 6,
+  "note": "The most common weapon in graves. Heads were often long and broad, some with wavy edges."
+ },
+ {
+  "id": "la-tene-sword",
+  "name": "La Tène longsword",
+  "culture": "celt",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 29
+   },
+   {
+    "type": "thrust",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 8,
+  "note": "Long slashing sword. Polybius says Gaulish swords bent and had to be straightened underfoot; many surviving blades are well made."
+ },
+ {
+  "id": "champion-sword",
+  "name": "Champion’s sword",
+  "culture": "celt",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.4,
+  "bands": {
+   "reach": 0.35,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 33
+   },
+   {
+    "type": "thrust",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 7,
+  "stamina": 8,
+  "note": "The best La Tène blades were carefully forged, with decorated bronze scabbards. A noble’s weapon."
+ },
+ {
+  "id": "celt-dagger",
+  "name": "Hilted dagger",
+  "culture": "celt",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.79,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.1,
+  "note": "Some Celtic daggers have hilts shaped like a little human figure."
+ },
+ {
+  "id": "celt-shield",
+  "name": "Oval shield",
+  "culture": "celt",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.19,
+  "weight": 4.5,
+  "note": "Tall oval or long six-sided wooden shield with a central spine and iron boss."
+ },
+ {
+  "id": "celt-mail",
+  "name": "Mail shirt",
+  "culture": "celt",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 5,
+  "material": "mail",
+  "coverage": 0.8,
+  "weight": 9,
+  "note": "Mail was probably a Celtic invention; one of the oldest finds is from Ciumești in Romania, 3rd century BC. Costly, so worn by the elite."
+ },
+ {
+  "id": "celt-helm",
+  "name": "Bronze helmet",
+  "culture": "celt",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 2,
+  "material": "bronze",
+  "coverage": 0.65,
+  "weight": 1.5,
+  "note": "Montefortino-type helmet, a Celtic design the Romans later adopted."
+ },
+ {
+  "id": "champions-portion",
+  "name": "Champion’s portion",
+  "culture": "celt",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.05
+  },
+  "effect": "+5% accuracy.",
+  "note": "Posidonius says the bravest man at a feast claimed the best cut of meat, and that the claim was settled by fighting."
+ },
+ {
+  "id": "single-combat",
+  "name": "Single combat",
+  "culture": "celt",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.1
+  },
+  "effect": "+10% damage.",
+  "note": "Roman writers describe Gaulish champions stepping out before a battle to challenge any comer."
+ },
+ {
+  "id": "gaesatae",
+  "name": "Gaesatae",
+  "culture": "celt",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.15,
+   "mobility": 0.08,
+   "defense": -0.05
+  },
+  "effect": "+15% damage, better footwork, −5% defense.",
+  "note": "Polybius says the Gaesatae fought naked in the front rank at Telamon, 225 BC. He was writing about an enemy."
+ },
+ {
+  "id": "turkish-bow",
+  "name": "Turkish bow",
+  "culture": "janissary",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 23
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Short composite bow famed for its range. Early janissaries were archers before they were musketeers."
+ },
+ {
+  "id": "tufek",
+  "name": "Tüfek",
+  "culture": "janissary",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 7,
+  "hands": 2,
+  "weight": 4.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 45
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.5,
+  "note": "Long matchlock musket. Janissaries carried firearms from the mid-1400s, earlier than most European infantry."
+ },
+ {
+  "id": "yatagan",
+  "name": "Yatağan",
+  "culture": "janissary",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 0.9,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.77,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Short forward-curving sword with no guard, the typical janissary sidearm from the 16th century."
+ },
+ {
+  "id": "bozdogan",
+  "name": "Bozdoğan",
+  "culture": "janissary",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.4,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 28
+   }
+  ],
+  "accuracy": 0.73,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Flanged or ball-headed mace, also carried as a badge of command."
+ },
+ {
+  "id": "kilij",
+  "name": "Kılıç",
+  "culture": "janissary",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "thrust",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Ottoman saber. The widened last third of the blade, the yelman, adds weight to the cut."
+ },
+ {
+  "id": "bicak",
+  "name": "Bıçak",
+  "culture": "janissary",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.12,
+  "note": "Belt knife, often with a curved blade."
+ },
+ {
+  "id": "kalkan",
+  "name": "Kalkan",
+  "culture": "janissary",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.16,
+  "weight": 3,
+  "note": "Round shield of cane coiled in a spiral and bound with silk or cotton thread. Light and springy."
+ },
+ {
+  "id": "dolama",
+  "name": "Dolama coat",
+  "culture": "janissary",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.8,
+  "weight": 2.5,
+  "note": "The janissary’s long uniform coat. Calling it padded armor is a liberty; it was cloth."
+ },
+ {
+  "id": "zirh-gomlek",
+  "name": "Mail-and-plate shirt",
+  "culture": "janissary",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "mail",
+  "coverage": 0.84,
+  "weight": 10,
+  "note": "Mail set with small plates on the chest. Mostly cavalry and officers’ armor; few janissaries wore it."
+ },
+ {
+  "id": "chichak",
+  "name": "Çiçak helmet",
+  "culture": "janissary",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.72,
+  "weight": 2,
+  "note": "Helmet with a peak, sliding nasal bar and cheek pieces. A cavalry helmet; janissaries wore the tall felt börk."
+ },
+ {
+  "id": "kolcak",
+  "name": "Kolçak",
+  "culture": "janissary",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.65,
+  "weight": 1.5,
+  "note": "Plate forearm guards, often decorated, worn by officers and horsemen."
+ },
+ {
+  "id": "acemi-training",
+  "name": "Acemi oğlan schooling",
+  "culture": "janissary",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "staminaMax": 10,
+   "accuracy": 0.03
+  },
+  "effect": "+10 max stamina, +3% accuracy.",
+  "note": "Boys taken in the devşirme levy served years of labor and training before joining the corps."
+ },
+ {
+  "id": "volley-drill",
+  "name": "Volley drill",
+  "culture": "janissary",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "rangedAccuracy": 0.1
+  },
+  "effect": "+10% ranged accuracy.",
+  "note": "Some historians credit Ottoman infantry with rotating volley fire by the late 1500s. The evidence is debated."
+ },
+ {
+  "id": "orta-veteran",
+  "name": "Orta veteran",
+  "culture": "janissary",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "staminaMax": 5
+  },
+  "effect": "+10% damage, +5 max stamina.",
+  "note": "The corps was organized in ortas that shared barracks, a cauldron and a lifelong identity."
  }
 ]

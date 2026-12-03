@@ -14,7 +14,7 @@ func build() -> void:
 	if d == null:
 		main.home.call_deferred()
 		return
-	_ids = GameData.warrior_ids()
+	_ids.assign(d["offered"])
 	var compact: bool = main.compact
 	var order: Array = d["order"]
 	var turn := int(d["turn"])
@@ -51,10 +51,11 @@ func build() -> void:
 	var left := Ui.expand(Ui.vbox(body, 8), 1.0)
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	left.add_child(grid)
+	grid.columns = 5 if compact else 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 6 if compact else 8)
+	grid.add_theme_constant_override("v_separation", 6 if compact else 8)
+	Ui.scroll(left, 0).add_child(grid)
 	for id in _ids:
 		_tile(grid, id, seat_of.get(id, ""), compact)
 
@@ -125,7 +126,7 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 	var v := Ui.vbox(tile, 4)
 	var c := CenterContainer.new()
 	v.add_child(c)
-	var token := Ui.token(id, 36 if compact else 48)
+	var token := Ui.token(id, 28 if compact else 48)
 	if tile.dimmed:
 		token.modulate.a = 0.45
 	c.add_child(token)
@@ -134,6 +135,8 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 	n.clip_text = true
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var tag := "Yours" if taken_by == Lobby.PLAYER else (("Taken · " + _seat_name(taken_by)) if taken_by != "" else "Available")
+	if compact and taken_by != "" and taken_by != Lobby.PLAYER:
+		tag = "R" + taken_by.substr(1)
 	var t := Ui.label(v, tag, "Tag", false)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if taken_by == Lobby.PLAYER:

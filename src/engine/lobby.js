@@ -6,6 +6,9 @@
  * The rivals are the opponents you meet over the run, in pick order,
  * cycling (see opponentForRun in bot.js).
  *
+ * Each draft offers OFFERED warriors drawn from the whole roster, so the
+ * field changes from run to run.
+ *
  * The draft is plain JSON like the run, and everything in it follows from
  * the seed and the player's pick.
  */
@@ -15,6 +18,8 @@ import * as Run from './run.js';
 
 export const PLAYER = 'you';
 export const RIVAL_SEATS = ['r1', 'r2', 'r3', 'r4', 'r5'];
+/** How many warriors a draft offers. */
+export const OFFERED = 10;
 
 /** Fisher–Yates with the run's rng. */
 function shuffled(rng, arr) {
@@ -30,17 +35,20 @@ function shuffled(rng, arr) {
 export function createDraft(seed) {
   const rng = createRng(`${seed}:draft`);
   const order = shuffled(rng, [PLAYER, ...RIVAL_SEATS]);
+  // This draft's field, kept in roster order.
+  const drawn = new Set(shuffled(rng, WARRIOR_IDS).slice(0, OFFERED));
+  const offered = WARRIOR_IDS.filter((w) => drawn.has(w));
   // Each rival's favourite warriors, best first.
-  const prefs = Object.fromEntries(RIVAL_SEATS.map((seat) => [seat, shuffled(rng, WARRIOR_IDS)]));
-  const draft = { version: 1, seed: String(seed), order, prefs, picks: {}, turn: 0 };
+  const prefs = Object.fromEntries(RIVAL_SEATS.map((seat) => [seat, shuffled(rng, offered)]));
+  const draft = { version: 1, seed: String(seed), order, offered, prefs, picks: {}, turn: 0 };
   botsPick(draft);
   return draft;
 }
 
-/** Warriors nobody has taken yet, in WARRIOR_IDS order. */
+/** Offered warriors nobody has taken yet, in roster order. */
 export function available(draft) {
   const taken = new Set(Object.values(draft.picks));
-  return WARRIOR_IDS.filter((w) => !taken.has(w));
+  return draft.offered.filter((w) => !taken.has(w));
 }
 
 /** The seat whose turn it is, or null once everyone has picked. */

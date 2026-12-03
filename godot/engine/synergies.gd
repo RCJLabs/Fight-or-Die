@@ -43,6 +43,15 @@ static func _grapple_perk(it: Dictionary) -> bool:
 	return (0.0 if mods == null else float(mods.get("grapple", 0.0))) > 0
 
 
+## Declarative signatures (JS `parts`): how many slots hold one of their items.
+static func _parts_have(parts: Dictionary, ctx: Dictionary) -> int:
+	var have := 0
+	for slot in parts:
+		if _is_one_of(ctx, slot, parts[slot]):
+			have += 1
+	return have
+
+
 ## Number of satisfied requirements: `have` in JS's progress(ctx).
 static func progress_have(id: String, ctx: Dictionary) -> int:
 	match id:
@@ -138,7 +147,7 @@ static func synergies_for(warrior_id: String, culture: String) -> Array:
 static func synergy_status(ctx: Dictionary, culture: String) -> Array:
 	var out: Array = []
 	for s in synergies_for(ctx["warriorId"], culture):
-		var have := progress_have(s["id"], ctx)
+		var have := _parts_have(s["parts"], ctx) if s.get("parts") != null else progress_have(s["id"], ctx)
 		var need := int(s["need"])
 		out.append({
 			"id": s["id"], "name": s["name"], "req": s["req"], "effect": s["effect"], "mods": s["mods"],

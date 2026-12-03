@@ -309,7 +309,7 @@ func _load_draft() -> Variant:
 	if not FileAccess.file_exists(draft_path):
 		return null
 	var d = JSON.parse_string(FileAccess.get_file_as_string(draft_path))
-	if not (d is Dictionary) or d.get("version") != 1 or not (d.get("order") is Array):
+	if not (d is Dictionary) or d.get("version") != 1 or not (d.get("order") is Array) or not (d.get("offered") is Array):
 		return null
 	return _whole_numbers_to_int(d)
 

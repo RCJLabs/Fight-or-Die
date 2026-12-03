@@ -11,6 +11,7 @@
     "coverage": 0.04
    },
    "need": 4,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: ARMOR_SLOTS.filter((s) => ctx.loadout[s]).length, need: 4 })",
    "possibleSource": "(pool) => ARMOR_SLOTS.every((s) => poolHas(pool, (it) => it.kind === 'armor' && it.slot === s))"
   },
@@ -24,6 +25,7 @@
     "defense": 0.02
    },
    "need": 2,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'main')?.hands === 1, item(ctx, 'shield')), need: 2 })",
    "possibleSource": "(pool) =>\n      poolHas(pool, (it) => it.slot === 'main' && it.hands === 1) && poolHas(pool, (it) => it.kind === 'shield')"
   },
@@ -38,6 +40,7 @@
     "ammo": 2
    },
    "need": 2,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'ranged'), ctx.weight <= SKIRMISHER_MAX_WEIGHT), need: 2 })",
    "possibleSource": "(pool) => poolHas(pool, (it) => it.slot === 'ranged')"
   },
@@ -51,6 +54,7 @@
     "grapple": 0.06
    },
    "need": 2,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'dagger'), ctx.perks.some((p) => grapplePerk(ITEMS[p]))), need: 2 })",
    "possibleSource": "(pool) => poolHas(pool, (it) => it.slot === 'dagger') && poolHas(pool, grapplePerk)"
   },
@@ -67,6 +71,7 @@
     "defense": 0.03
    },
    "need": 3,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: n(item(ctx, 'ranged'), item(ctx, 'long'), item(ctx, 'main')), need: 3 })",
    "possibleSource": null
   },
@@ -83,6 +88,7 @@
     "coverage": 0.02
    },
    "need": 4,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: ARMOR_SLOTS.filter((s) => item(ctx, s)?.material === 'plate').length, need: 4 })",
    "possibleSource": null
   },
@@ -99,6 +105,7 @@
     "defense": 0.03
    },
    "need": 2,
+   "parts": null,
    "progressSource": "(ctx) => ({ have: n(isOneOf(ctx, 'long', ['viking-spear']), isOneOf(ctx, 'shield', ['round-shield'])), need: 2 })",
    "possibleSource": null
   },
@@ -114,6 +121,7 @@
     "accuracy": 0.03
    },
    "need": 3,
+   "parts": null,
    "progressSource": "(ctx) => ({\n      have: n(isOneOf(ctx, 'ranged', ['pilum']), isOneOf(ctx, 'main', ['gladius', 'spatha']), isOneOf(ctx, 'shield', ['scutum'])),\n      need: 3,\n    })",
    "possibleSource": null
   },
@@ -129,6 +137,7 @@
     "defense": 0.03
    },
    "need": 4,
+   "parts": null,
    "progressSource": "(ctx) => ({\n      have: n(\n        isOneOf(ctx, 'long', ['dory']),\n        isOneOf(ctx, 'shield', ['aspis']),\n        isOneOf(ctx, 'torso', ['linothorax', 'bronze-cuirass']),\n        isOneOf(ctx, 'head', ['corinthian-helm']),\n      ),\n      need: 4,\n    })",
    "possibleSource": null
   },
@@ -145,7 +154,112 @@
     "defense": 0.03
    },
    "need": 3,
+   "parts": null,
    "progressSource": "(ctx) => ({\n      have: n(\n        isOneOf(ctx, 'main', ['macuahuitl', 'great-macuahuitl']),\n        isOneOf(ctx, 'shield', ['chimalli']),\n        isOneOf(ctx, 'head', ['jaguar-helm']),\n      ),\n      need: 3,\n    })",
+   "possibleSource": null
+  },
+  {
+   "id": "bow-and-saber",
+   "name": "Bow and saber",
+   "warriors": [
+    "mongol"
+   ],
+   "req": "A Mongol bow and a saber or mace.",
+   "effect": "+4% ranged accuracy, +2 arrows.",
+   "mods": {
+    "rangedAccuracy": 0.04,
+    "ammo": 2
+   },
+   "need": 2,
+   "parts": {
+    "ranged": [
+     "mongol-bow",
+     "mongol-heavy-bow"
+    ],
+    "main": [
+     "mongol-saber",
+     "mongol-mace"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "shield-and-iklwa",
+   "name": "Shield and iklwa",
+   "warriors": [
+    "zulu"
+   ],
+   "req": "Iklwa and an isihlangu or white war shield.",
+   "effect": "Hook the shield aside: +4% accuracy, +3% defense.",
+   "mods": {
+    "accuracy": 0.04,
+    "defense": 0.03
+   },
+   "need": 2,
+   "parts": {
+    "main": [
+     "iklwa"
+    ],
+    "shield": [
+     "isihlangu",
+     "white-shield"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "noble-war-gear",
+   "name": "Noble war gear",
+   "warriors": [
+    "celt"
+   ],
+   "req": "A La Tène or champion’s sword, oval shield and mail.",
+   "effect": "+5% damage, +2% defense.",
+   "mods": {
+    "power": 0.05,
+    "defense": 0.02
+   },
+   "need": 3,
+   "parts": {
+    "main": [
+     "la-tene-sword",
+     "champion-sword"
+    ],
+    "shield": [
+     "celt-shield"
+    ],
+    "torso": [
+     "celt-mail"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "fire-and-steel",
+   "name": "Fire and steel",
+   "warriors": [
+    "janissary"
+   ],
+   "req": "Tüfek, and a yatağan or kılıç.",
+   "effect": "+3% ranged accuracy, +2% accuracy.",
+   "mods": {
+    "rangedAccuracy": 0.03,
+    "accuracy": 0.02
+   },
+   "need": 2,
+   "parts": {
+    "ranged": [
+     "tufek"
+    ],
+    "main": [
+     "yatagan",
+     "kilij"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   }
  ]

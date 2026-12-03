@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: phase 2 prototype, AI reworked.** Six warriors, synergies, interest, a placeholder fight HUD, and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Still no art, sound, PWA shell or real opponents.
+**Status: phase 2 prototype, AI reworked.** Ten warriors (16 more planned, for a pool of 22; each draft offers 10), synergies, interest, a placeholder fight HUD, and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Still no art, sound, PWA shell or real opponents.
 
 ## Run it
 
@@ -122,7 +122,7 @@ From `RULES` in `src/engine/run.js`:
   - 3 training slots.
 - **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on (+) or off (−).
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
-- **Warrior draft:** a run starts with a draft. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
+- **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 
 The result is recorded when the fight starts, so closing the tab mid-playback doesn't undo a loss. The header keeps the pre-fight numbers until the result is revealed.

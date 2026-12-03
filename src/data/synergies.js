@@ -135,7 +135,51 @@ export const SYNERGIES = [
       need: 3,
     }),
   },
+  // Declarative signatures: `parts` lists, per slot, the items that count.
+  // progress() is built from it below, and the Godot port reads it directly.
+  {
+    id: 'bow-and-saber',
+    name: 'Bow and saber',
+    warriors: ['mongol'],
+    req: 'A Mongol bow and a saber or mace.',
+    effect: '+4% ranged accuracy, +2 arrows.',
+    mods: { rangedAccuracy: 0.04, ammo: 2 },
+    parts: { ranged: ['mongol-bow', 'mongol-heavy-bow'], main: ['mongol-saber', 'mongol-mace'] },
+  },
+  {
+    id: 'shield-and-iklwa',
+    name: 'Shield and iklwa',
+    warriors: ['zulu'],
+    req: 'Iklwa and an isihlangu or white war shield.',
+    effect: 'Hook the shield aside: +4% accuracy, +3% defense.',
+    mods: { accuracy: 0.04, defense: 0.03 },
+    parts: { main: ['iklwa'], shield: ['isihlangu', 'white-shield'] },
+  },
+  {
+    id: 'noble-war-gear',
+    name: 'Noble war gear',
+    warriors: ['celt'],
+    req: 'A La Tène or champion’s sword, oval shield and mail.',
+    effect: '+5% damage, +2% defense.',
+    mods: { power: 0.05, defense: 0.02 },
+    parts: { main: ['la-tene-sword', 'champion-sword'], shield: ['celt-shield'], torso: ['celt-mail'] },
+  },
+  {
+    id: 'fire-and-steel',
+    name: 'Fire and steel',
+    warriors: ['janissary'],
+    req: 'Tüfek, and a yatağan or kılıç.',
+    effect: '+3% ranged accuracy, +2% accuracy.',
+    mods: { rangedAccuracy: 0.03, accuracy: 0.02 },
+    parts: { ranged: ['tufek'], main: ['yatagan', 'kilij'] },
+  },
 ];
+
+for (const s of SYNERGIES) {
+  if (!s.parts) continue;
+  const parts = Object.entries(s.parts);
+  s.progress = (ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length });
+}
 
 const possibleCache = new Map();
 
