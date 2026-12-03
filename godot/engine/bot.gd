@@ -20,14 +20,21 @@ static func random_tactics(rng: Rng) -> Dictionary:
 ## How much a bot wants shop slot `i`. Above 1 = worth buying.
 static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String) -> float:
 	var p = Run.preview_buy(run, i)
-	if p == null or p["cost"] > run["gold"] or p["action"] == "perks-full":
+	if p == null or p["cost"] > run["gold"] or p["action"] == "perks-full" or p["action"] == "relics-full":
 		return 0.0
 	if personality == "random":
 		return rng.next() * 3
+	return _worth(run, p, rng)
+
+
+## A greedy bot's value for getting a previewed item (see _value_of).
+static func _worth(run: Dictionary, p: Dictionary, rng: Rng) -> float:
 	var item: Dictionary = p["item"]
 	match p["action"]:
 		"learn":
 			return 2 + rng.next()
+		"take":
+			return _relic_worth(run, item) + rng.next()
 		"equip":
 			# Shields are dead weight if every weapon is two-handed.
 			if item["kind"] == "shield" and not _has_one_handed_non_dagger(run):
@@ -69,9 +76,50 @@ static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool
 	return p["item"]["cost"] > GameData.item(p["replaces"]["id"])["cost"] * p["replaces"]["q"] * 0.8
 
 
+## Bots shop one round at a time, so a relic that pays over many fights
+## (econ) is worth little to them, and missiles only to a build with a
+## missile weapon.
+static func _relic_worth(run: Dictionary, item: Dictionary) -> float:
+	if item.has("econ"):
+		return 1.2
+	if item.get("mods", {}).has("ammo") and run["loadout"].get("ranged") == null:
+		return 0.5
+	return 2.5
+
+
 ## The price at which greedy bots buy the next market tier: the old unlock
-## pace (tier 2 at round 3, tier 3 at round 5).
-const MARKET_MARK := {2: 3, 3: 6}
+## pace for tiers 2 and 3 (rounds 3 and 5). They also buy it when nothing in
+## the shop is worth their gold, since a new tier restocks the market.
+const MARKET_MARK := {2: 3, 3: 6, 4: 5}
+
+
+## Takes the best of each pending discovery (a masterwork's free offers).
+## Greedy bots score the options like shop items; random ones pick any.
+static func _resolve_discoveries(run: Dictionary, rng: Rng, personality: String) -> void:
+	for _guard in 10:
+		if run["discoveries"].is_empty():
+			return
+		var ok: Array = []
+		var options: Array = run["discoveries"][0]["options"]
+		for i in options.size():
+			var p := Run.preview_item(run, options[i])
+			if p["action"] != "perks-full" and p["action"] != "relics-full":
+				ok.append([i, p])
+		if ok.is_empty():
+			Run.skip_discovery(run)
+			continue
+		var best: int = ok[0][0]
+		if personality == "random":
+			best = rng.pick(ok)[0]
+		else:
+			var best_v := -1.0
+			for e in ok:
+				var v := _worth(run, e[1], rng)
+				if v > best_v:
+					best = e[0]
+					best_v = v
+		if not Run.pick_discovery(run, best)["ok"]:
+			Run.skip_discovery(run)
 
 
 static func _wants_market(run: Dictionary, rng: Rng, personality: String) -> bool:
@@ -88,6 +136,7 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 		Run.upgrade_market(run)
 	if _wants_event(run, rng, personality):
 		Run.take_event(run)
+	_resolve_discoveries(run, rng, personality)
 	var rerolls_left := 2
 	for _guard in 30:
 		var best := -1
@@ -99,8 +148,14 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 				best_v = v
 		if best >= 0:
 			Run.buy(run, best)
+			_resolve_discoveries(run, rng, personality)
 			continue
-		if rerolls_left > 0 and run["gold"] >= Run.RULES["rerollCost"] + 3:
+		# Nothing worth buying: a new market tier restocks the shop.
+		var price = Run.market_price(run)
+		if personality != "random" and price != null and price <= run["gold"]:
+			Run.upgrade_market(run)
+			continue
+		if rerolls_left > 0 and run["gold"] >= Run.reroll_cost(run) + 3:
 			Run.reroll(run)
 			rerolls_left -= 1
 			continue

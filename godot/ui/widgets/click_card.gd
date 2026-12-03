@@ -20,6 +20,11 @@ var dimmed := false:
 	set(v):
 		dimmed = v
 		_restyle()
+## A thick left edge in this color marks the card (e.g. a relic); clear for none.
+var accent := Color.TRANSPARENT:
+	set(v):
+		accent = v
+		_restyle()
 var _hover := false
 var _styles := {}
 
@@ -45,7 +50,12 @@ func _init() -> void:
 
 func _restyle() -> void:
 	var key := "selected" if selected else ("dimmed" if dimmed else ("hover" if _hover else "normal"))
-	add_theme_stylebox_override("panel", _styles[key])
+	var sb: StyleBoxFlat = _styles[key]
+	if accent.a > 0 and key != "selected":
+		sb = sb.duplicate()
+		sb.border_color = accent
+		sb.border_width_left = 4
+	add_theme_stylebox_override("panel", sb)
 
 
 ## Touch arrives as emulated mouse events too (Godot's default), so only

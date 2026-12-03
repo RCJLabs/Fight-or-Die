@@ -358,6 +358,9 @@ static func gear_list(build: Dictionary) -> String:
 	var perks: Array = build.get("perks", []).map(func(p): return esc(GameData.item(p)["name"]))
 	if not perks.is_empty():
 		lines.append(muted("Training:") + " " + ", ".join(perks))
+	var relics: Array = build.get("relics", []).map(func(p): return esc(GameData.item(p)["name"]))
+	if not relics.is_empty():
+		lines.append(muted("Relics:") + " " + ", ".join(relics))
 	var syn: Array = Fighter.build_synergies(build).filter(func(s): return s["active"]).map(func(s): return esc(s["name"]))
 	if not syn.is_empty():
 		lines.append(muted("Synergies:") + " " + ", ".join(syn))

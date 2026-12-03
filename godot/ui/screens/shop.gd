@@ -3,7 +3,9 @@ extends Screen
 ##   Market: the shop's items as tiles; click to inspect, button to buy.
 ##   Loadout: every gear and training slot, plus synergy progress.
 ##   Inspector: the selected item's details and actions, or the tactics.
-## Keys: 1-5 buy, R reroll, L freeze, U market tier, E event, T tactics/item, F fight.
+##   A ★★★ masterwork's discovery takes the market's place until it's chosen.
+## Keys: 1-6 buy (1-3 choose a discovery), R reroll, L freeze, U market tier,
+## E event, T tactics/item, F fight.
 
 var _r: Dictionary
 
@@ -23,7 +25,7 @@ func _selected(kind: String, key) -> bool:
 	var s = main.shop_sel
 	if not (s is Dictionary) or s["kind"] != kind:
 		return false
-	return s.get({"shop": "i", "slot": "slot", "perk": "id"}[kind]) == key
+	return s.get({"shop": "i", "slot": "slot", "perk": "id", "relic": "id", "discover": "i"}[kind]) == key
 
 
 # ── Market ──────────────────────────────────────────────────────────────────
@@ -33,15 +35,23 @@ func _market(col: VBoxContainer) -> void:
 	Ui.label(head, "Market", "H2", false)
 	_tier_chip(head)
 	Ui.spacer(head)
-	var reroll := Ui.button(head, "Reroll  %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
-	reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
+	var reroll := Ui.button(head, "Reroll  " + _reroll_price(), main.reroll, "SmallButton")
+	reroll.disabled = _r["gold"] < Run.reroll_cost(_r)
 	reroll.tooltip_text = "New market items (R)"
 	_market_bar(col)
 	Ui.rich(col, _income_text(), 13)
 	_arena_line(col)
 	_event_card(col)
 
-	_market_grid(col, 2)
+	if _r["discoveries"].is_empty():
+		_market_grid(col, 2)
+	else:
+		_discovery(col, 3)
+
+
+func _reroll_price() -> String:
+	var cost := Run.reroll_cost(_r)
+	return "free" if cost == 0 else "%dg" % cost
 
 
 func _tier_chip(parent: Control) -> void:
@@ -69,11 +79,14 @@ func _market_bar(parent: Control) -> void:
 
 ## Next round's income: base, interest, and any streak bonus.
 func _income_text() -> String:
-	var text := Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"])) 		+ Ui.muted(" on what you bank (1 per %dg, max %d)." % [Run.RULES["interestPer"], Run.RULES["interestMax"]])
+	var text := Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"]), _r) 		+ Ui.muted(" on what you bank (1 per %dg, max %d)." % [Run.RULES["interestPer"], Run.interest_max(_r)])
 	var streak := int(_r["streak"])
 	var bonus := Run.streak_bonus(streak)
 	if bonus > 0:
 		text += " [b]+%dg[/b]" % bonus + Ui.muted(" for your %d-%s streak." % [absi(streak), "win" if streak > 0 else "loss"])
+	var plunder: int = Run.relic_econ(_r)["winGold"]
+	if plunder > 0:
+		text += " [b]+%dg[/b]" % plunder + Ui.muted(" if you win.")
 	return text
 
 
@@ -110,6 +123,8 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	var p: Dictionary = Run.preview_buy(_r, i)
 	var it: Dictionary = p["item"]
 	tile.selected = _selected("shop", i)
+	if it["kind"] == "relic":
+		tile.accent = Ui.c("gold")
 	tile.tooltip_text = Ui.item_tooltip(it)
 	tile.pressed.connect(func(): main.select_in_shop({"kind": "shop", "i": i}))
 	var v := Ui.vbox(tile, 4)
@@ -137,13 +152,62 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(grow)
 	var b := Ui.button(v, _action_text(p), func(): main.buy(i), "SmallButton")
-	b.disabled = _r["gold"] < p["cost"] or p["action"] == "perks-full"
+	b.disabled = _r["gold"] < p["cost"] or _full(p)
 	b.tooltip_text = "Key %d" % (i + 1)
+
+
+## Training or relic slots full: the item can't be had until one is sold.
+static func _full(p: Dictionary) -> bool:
+	return p["action"] == "perks-full" or p["action"] == "relics-full"
+
+
+## A ★★★ masterwork's free relics (Run.pick_discovery), in the market's place.
+func _discovery(col: Control, columns: int) -> void:
+	var d: Dictionary = _r["discoveries"][0]
+	var head := Ui.hbox(col, 8)
+	var t := Ui.rich(head, "[b]Masterwork![/b] Your %s %s earns a relic. Take one, free." % [
+		Ui.esc(GameData.item(d["from"])["name"]), Describe.stars(3)], 14)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var skip := Ui.button(head, "Skip", main.skip_discovery, "SmallButton")
+	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	skip.tooltip_text = "Let it go, and back to the market"
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8 if main.compact else 10)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(grid)
+	var options: Array = d["options"]
+	for i in options.size():
+		var p := Run.preview_item(_r, options[i])
+		var it: Dictionary = p["item"]
+		var tile := ClickCard.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.accent = Ui.c("gold")
+		tile.selected = _selected("discover", i)
+		tile.tooltip_text = Ui.item_tooltip(it)
+		tile.pressed.connect(func(): main.select_in_shop({"kind": "discover", "i": i}))
+		grid.add_child(tile)
+		var v := Ui.vbox(tile, 4)
+		var top := Ui.hbox(v, 6)
+		Ui.label(top, "%d · RELIC" % (i + 1), "Tag", false)
+		Ui.spacer(top)
+		Ui.label(top, "free", "Gold", false)
+		Ui.label(v, it["name"], "H3")
+		Ui.label(v, it["effect"], "SmallMuted")
+		if not main.compact:
+			Ui.label(v, it.get("note", ""), "Note")
+		var grow := Control.new()
+		grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(grow)
+		var b := Ui.button(v, "Relics full" if _full(p) else "Take", func(): main.pick_discovery(i), "SmallButton")
+		b.disabled = _full(p)
+		b.tooltip_text = "Sell a relic first" if _full(p) else "Key %d" % (i + 1)
 
 
 ## One line about an item: its first describeItem group.
 static func _summary(it: Dictionary) -> String:
-	if it["slot"] == "perk":
+	if it["slot"] == "perk" or it["slot"] == "relic":
 		return it["effect"]
 	var g := Describe.describe_item(it).split(" | ")
 	if it["slot"] in ["head", "torso", "arms", "legs", "shield"]:
@@ -155,6 +219,10 @@ static func _action_text(p: Dictionary) -> String:
 	match p["action"]:
 		"learn":
 			return "Learn"
+		"take":
+			return "Take"
+		"relics-full":
+			return "Relics full"
 		"upgrade":
 			return "Upgrade to %s" % Describe.stars(p["toQ"])
 		"replace":
@@ -213,9 +281,14 @@ func _loadout_body(col: Control, columns: int) -> void:
 		var id = _r["perks"][k] if k < _r["perks"].size() else null
 		_slot_tile(grid, "Training", null if id == null else GameData.item(id), 1,
 			id != null and _selected("perk", id), null if id == null else {"kind": "perk", "id": id}, "perk:%s" % id)
+	for k in Run.RULES["maxRelics"]:
+		var id = _r["relics"][k] if k < _r["relics"].size() else null
+		_slot_tile(grid, "Relic", null if id == null else GameData.item(id), 1,
+			id != null and _selected("relic", id), null if id == null else {"kind": "relic", "id": id}, "relic:%s" % id)
 
 	Ui.label(col, "Synergies", "H3")
-	var list := Ui.vbox(col, 6)
+	# On desktop the panel doesn't scroll, so a long list scrolls on its own.
+	var list := Ui.vbox(col, 6) if main.compact else Ui.scroll(col, 6)
 	for s in Fighter.build_synergies(build):
 		var row := Ui.hbox(list, 8)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -242,6 +315,8 @@ func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, 
 		Ui.label(v, "empty", "SmallMuted", false)
 		return
 	tile.selected = selected
+	if it["kind"] == "relic":
+		tile.accent = Ui.c("gold")
 	tile.tooltip_text = Ui.item_tooltip(it, q)
 	tile.pressed.connect(func(): main.select_in_shop(sel))
 	var n := Ui.label(v, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "Small")
@@ -292,13 +367,13 @@ func _build_compact() -> void:
 	Ui.spacer(head)
 	match main.shop_pane:
 		"market":
-			var bonus := Run.interest_for(int(_r["gold"])) + Run.streak_bonus(int(_r["streak"]))
+			var bonus := Run.interest_for(int(_r["gold"]), _r) + Run.streak_bonus(int(_r["streak"]))
 			var chip := Ui.chip(head, "+%dg" % bonus, Ui.c("gold"))
 			chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			chip.tooltip_text = "Next round: +%dg income, plus 1g per %dg banked (max %d), plus any streak bonus." % [Run.RULES["goldPerRound"],
-				Run.RULES["interestPer"], Run.RULES["interestMax"]]
-			var reroll := Ui.button(head, "Reroll %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
-			reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
+				Run.RULES["interestPer"], Run.interest_max(_r)]
+			var reroll := Ui.button(head, "Reroll " + _reroll_price(), main.reroll, "SmallButton")
+			reroll.disabled = _r["gold"] < Run.reroll_cost(_r)
 		"loadout":
 			var fighter := Fighter.derive(Run.to_build(_r))
 			Ui.chip(head, "%s kg · ×%s" % [Ui.to_fixed(fighter.weight, 1), Ui.to_fixed(fighter.weight_mult, 2)],
@@ -312,7 +387,10 @@ func _build_compact() -> void:
 			if Run.streak_bonus(int(_r["streak"])) > 0:
 				Ui.rich(body, _income_text(), 12)
 			_event_card(body)
-			_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
+			if _r["discoveries"].is_empty():
+				_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
+			else:
+				_discovery(body, 3)
 		"loadout":
 			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 520 else 3)
 		_:
@@ -386,7 +464,7 @@ func _item_details(box: VBoxContainer) -> void:
 			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 		else:
 			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
-			Ui.label(box, "Keys: 1–5 buy · R reroll · L freeze · U market tier · E event · T tactics · F fight", "SmallMuted")
+			Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · E event · T tactics · F fight", "SmallMuted")
 		return
 	match s["kind"]:
 		"shop":
@@ -407,6 +485,8 @@ func _item_details(box: VBoxContainer) -> void:
 					_note(box, "Replaces your %s %s, which sells back for %dg." % [GameData.item(old["id"])["name"], Describe.stars(int(old["q"])), p["refund"]], "draw")
 				"perks-full":
 					_note(box, "Your %d training slots are full. Unlearn one first." % Run.RULES["maxPerks"], "loss")
+				"relics-full":
+					_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
 			var d := _synergy_delta(s["i"])
 			for syn in d["on"]:
 				_note(box, "Completes %s." % Ui.synergy_name(syn), "win")
@@ -414,7 +494,7 @@ func _item_details(box: VBoxContainer) -> void:
 				_note(box, "Breaks %s." % Ui.synergy_name(syn), "loss")
 			_item_body(box, it, q)
 			var b := Ui.button(box, _action_text(p) + "  (%dg)" % int(p["cost"]), func(): main.buy(s["i"]), "PrimaryButton")
-			b.disabled = _r["gold"] < p["cost"] or p["action"] == "perks-full"
+			b.disabled = _r["gold"] < p["cost"] or _full(p)
 			if _r["gold"] < p["cost"]:
 				Ui.label(box, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
 		"slot":
@@ -432,11 +512,33 @@ func _item_details(box: VBoxContainer) -> void:
 			_item_head(box, it, 1, "Learned")
 			_item_body(box, it, 1)
 			Ui.button(box, "Unlearn for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_perk(s["id"]), "GhostButton")
+		"relic":
+			if not _r["relics"].has(s["id"]):
+				main.shop_sel = null
+				_item_details(box)
+				return
+			var it := GameData.item(s["id"])
+			_item_head(box, it, 1, "Held")
+			_item_body(box, it, 1)
+			Ui.button(box, "Sell for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_relic(s["id"]), "GhostButton")
+		"discover":
+			if _r["discoveries"].is_empty() or s["i"] >= _r["discoveries"][0]["options"].size():
+				main.shop_sel = null
+				_item_details(box)
+				return
+			var p := Run.preview_item(_r, _r["discoveries"][0]["options"][s["i"]])
+			_item_head(box, p["item"], 1, "Free")
+			if _full(p):
+				_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
+			_item_body(box, p["item"], 1)
+			var b := Ui.button(box, "Take it", func(): main.pick_discovery(s["i"]), "PrimaryButton")
+			b.disabled = _full(p)
 
 
 func _item_head(box: VBoxContainer, it: Dictionary, q: int, right: String) -> void:
 	var row := Ui.hbox(box, 8)
-	Ui.label(row, "%s · TIER %d" % [Ui.slot_label(it["slot"]).to_upper(), int(it["tier"])], "Tag", false)
+	var tier := "RARE" if it["kind"] == "relic" else "TIER %d" % int(it["tier"])
+	Ui.label(row, "%s · %s" % [Ui.slot_label(it["slot"]).to_upper(), tier], "Tag", false)
 	Ui.spacer(row)
 	Ui.label(row, right, "Gold" if right.ends_with("g") else "SmallMuted", false)
 	Ui.label(box, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "H2")
@@ -497,6 +599,11 @@ func _plan_b(box: VBoxContainer) -> void:
 func on_key(k: Key) -> bool:
 	if k >= KEY_1 and k <= KEY_9:
 		var i := int(k - KEY_1)
+		if not _r["discoveries"].is_empty():
+			if i >= _r["discoveries"][0]["options"].size():
+				return false
+			main.pick_discovery(i)
+			return true
 		if i < _r["shop"].size() and _r["shop"][i] != null:
 			main.buy(i)
 			return true

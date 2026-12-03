@@ -27,9 +27,15 @@ const RULES := {
 	## The market's tier is bought, as in Battlegrounds: the next tier costs
 	## this much when you reach the one before, and 1 less each round you
 	## wait, down to marketMinCost. Keys are strings, as in the JSON.
-	"marketCosts": {"2": 5, "3": 8},
+	"marketCosts": {"2": 5, "3": 8, "4": 9},
 	"marketMinCost": 1,
-	"maxMarket": 3,
+	## Tier 4 is rare goods: from it, every shop also offers a relic.
+	"maxMarket": 4,
+	"relicMarket": 4,
+	"maxRelics": 2,
+	## A ★★★ masterwork of this tier or above discovers one of discoverChoices relics.
+	"masterworkMinTier": 2,
+	"discoverChoices": 3,
 	## Shop weight for items of the market's own tier, so upgrades actually show up.
 	"newestTierWeight": 1.4,
 	## [streak length, bonus gold], as in TFT: a run of wins, or of losses, pays.
@@ -65,6 +71,12 @@ static func migrate(run: Dictionary) -> Dictionary:
 		run["marketSince"] = int(run["round"])
 	if run.get("frozen") == null:
 		run["frozen"] = false
+	if run.get("relics") == null:
+		run["relics"] = []
+	if run.get("discoveries") == null:
+		run["discoveries"] = []
+	if run.get("discovered") == null:
+		run["discovered"] = 0
 	if run.get("streak") == null:
 		var streak := 0
 		for h in run["history"]:
@@ -156,6 +168,10 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 		"marketSince": 1,
 		"frozen": false,
 		"streak": 0,
+		"relics": [],
+		## Pending choices, oldest first: {reason, from?, options: [itemId]}.
+		"discoveries": [],
+		"discovered": 0,
 		"shop": [],
 		"history": [],
 		"status": "shopping", # "shopping" | "won" | "lost"
@@ -166,10 +182,22 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 	return run
 
 
-## Can this item still do anything for the run? (Not a maxed duplicate or an owned perk.)
+## Run effects of the relics held: interestMax, winGold, freeRerolls.
+static func relic_econ(run: Dictionary) -> Dictionary:
+	var econ := {"interestMax": 0, "winGold": 0, "freeRerolls": 0}
+	for id in run.get("relics", []):
+		var e: Dictionary = GameData.item(id).get("econ", {})
+		for k in e:
+			econ[k] += int(e[k])
+	return econ
+
+
+## Can this item still do anything for the run? (Not a maxed duplicate, an owned perk or relic.)
 static func _still_useful(run: Dictionary, item: Dictionary) -> bool:
 	if item["kind"] == "perk":
 		return not run["perks"].has(item["id"])
+	if item["kind"] == "relic":
+		return not run["relics"].has(item["id"])
 	var cur = run["loadout"].get(item["slot"])
 	return not (cur != null and cur["id"] == item["id"] and cur["q"] >= GameData.const_value("MAX_QUALITY"))
 
@@ -183,7 +211,7 @@ static func roll_shop(run: Dictionary, keep: Array = []) -> void:
 	for it in GameData.items_for_culture(culture):
 		if it["tier"] <= tier and _still_useful(run, it) and not keep.has(it["id"]):
 			entries.append([it["id"], RULES["newestTierWeight"] if it["tier"] == tier else 1])
-	var shop: Array = keep.duplicate()
+	var shop: Array = keep.filter(func(id): return GameData.item(id)["kind"] != "relic")
 	while shop.size() < RULES["shopSize"] and not entries.is_empty():
 		var id = rng.weighted(entries)
 		shop.append(id)
@@ -191,6 +219,19 @@ static func roll_shop(run: Dictionary, keep: Array = []) -> void:
 			if entries[k][0] == id:
 				entries.remove_at(k)
 				break
+	# Rare goods: one relic offer after the gear.
+	if int(run["market"]) >= RULES["relicMarket"]:
+		var relic_id = null
+		for id in keep:
+			if GameData.item(id)["kind"] == "relic":
+				relic_id = id
+				break
+		if relic_id == null:
+			var open: Array = GameData.relic_ids().filter(func(id): return _still_useful(run, GameData.item(id)))
+			if not open.is_empty():
+				relic_id = rng.pick(open)
+		if relic_id != null:
+			shop.append(relic_id)
 	run["shop"] = shop
 
 
@@ -212,6 +253,8 @@ static func preview_item(run: Dictionary, id: String) -> Dictionary:
 	var item := GameData.item(id)
 	if item["kind"] == "perk":
 		return {"item": item, "action": "perks-full" if run["perks"].size() >= RULES["maxPerks"] else "learn", "cost": item["cost"]}
+	if item["kind"] == "relic":
+		return {"item": item, "action": "relics-full" if run["relics"].size() >= RULES["maxRelics"] else "take", "cost": item["cost"]}
 	var cur = run["loadout"].get(item["slot"])
 	if cur != null and cur["id"] == id:
 		return {"item": item, "action": "upgrade", "toQ": int(cur["q"]) + 1, "cost": item["cost"]}
@@ -226,12 +269,22 @@ static func buy(run: Dictionary, i: int) -> Dictionary:
 		return _err("Nothing there.")
 	if run["gold"] < p["cost"]:
 		return _err("Not enough gold.")
-	if p["action"] == "perks-full":
-		return _err("Training slots full (%d). Sell one first." % RULES["maxPerks"])
+	var refusal = _refuse(p)
+	if refusal != null:
+		return refusal
 	_acquire(run, p)
 	run["gold"] -= int(p["cost"])
 	run["shop"][i] = null
 	return _ok()
+
+
+## Why a previewed item can't be had, or null.
+static func _refuse(p: Dictionary) -> Variant:
+	if p["action"] == "perks-full":
+		return _err("Training slots full (%d). Sell one first." % RULES["maxPerks"])
+	if p["action"] == "relics-full":
+		return _err("Relic slots full (%d). Sell one first." % RULES["maxRelics"])
+	return null
 
 
 ## Puts a previewed item in the run (refunding what it replaces); the caller
@@ -241,8 +294,13 @@ static func _acquire(run: Dictionary, p: Dictionary) -> void:
 	match p["action"]:
 		"learn":
 			run["perks"].append(item["id"])
+		"take":
+			run["relics"].append(item["id"])
 		"upgrade":
-			run["loadout"][item["slot"]]["q"] = mini(int(GameData.const_value("MAX_QUALITY")), p["toQ"])
+			var max_q := int(GameData.const_value("MAX_QUALITY"))
+			run["loadout"][item["slot"]]["q"] = mini(max_q, p["toQ"])
+			if int(run["loadout"][item["slot"]]["q"]) == max_q:
+				_masterwork(run, item["id"])
 		"replace":
 			run["gold"] += p["refund"]
 			run["loadout"][item["slot"]] = {"id": item["id"], "q": 1}
@@ -259,6 +317,58 @@ static func sell_slot(run: Dictionary, slot: String) -> Dictionary:
 	return _ok()
 
 
+## A ★★★ masterwork, after Battlegrounds' triples: discover one of a few
+## relics, free. Only gear of masterworkMinTier or above earns one.
+static func _masterwork(run: Dictionary, from_id: String) -> void:
+	if int(GameData.item(from_id)["tier"]) < RULES["masterworkMinTier"]:
+		return
+	var rng := Rng.new("%s:discover:%d" % [run["seed"], int(run["discovered"])])
+	run["discovered"] = int(run["discovered"]) + 1
+	var pool: Array = GameData.relic_ids().filter(func(id): return _still_useful(run, GameData.item(id)))
+	var options: Array = []
+	while options.size() < RULES["discoverChoices"] and not pool.is_empty():
+		var id = rng.pick(pool)
+		options.append(id)
+		pool = pool.filter(func(x): return x != id)
+	if not options.is_empty():
+		run["discoveries"].append({"reason": "masterwork", "from": from_id, "options": options})
+
+
+## Takes option i of the oldest pending discovery, for free.
+static func pick_discovery(run: Dictionary, i: int) -> Dictionary:
+	if run["discoveries"].is_empty():
+		return _err("Nothing to choose.")
+	var options: Array = run["discoveries"][0]["options"]
+	if i < 0 or i >= options.size():
+		return _err("Nothing there.")
+	var p := preview_item(run, options[i])
+	var refusal = _refuse(p)
+	if refusal != null:
+		return refusal
+	if p["action"] == "upgrade" and int(run["loadout"][p["item"]["slot"]]["q"]) >= int(GameData.const_value("MAX_QUALITY")):
+		return _err("It can’t be improved further.")
+	run["discoveries"].pop_front()
+	_acquire(run, p)
+	return _ok()
+
+
+## Lets the oldest pending discovery go.
+static func skip_discovery(run: Dictionary) -> Dictionary:
+	if run["discoveries"].is_empty():
+		return _err("Nothing to choose.")
+	run["discoveries"].pop_front()
+	return _ok()
+
+
+static func sell_relic(run: Dictionary, relic_id: String) -> Dictionary:
+	var idx: int = run["relics"].find(relic_id)
+	if idx < 0:
+		return _err("Not held.")
+	run["relics"].remove_at(idx)
+	run["gold"] += floori(float(GameData.item(relic_id)["cost"]) * RULES["sellRefund"])
+	return _ok()
+
+
 static func sell_perk(run: Dictionary, perk_id: String) -> Dictionary:
 	var idx: int = run["perks"].find(perk_id)
 	if idx < 0:
@@ -268,10 +378,16 @@ static func sell_perk(run: Dictionary, perk_id: String) -> Dictionary:
 	return _ok()
 
 
+## What the next reroll costs: free while the quartermaster's rerolls last.
+static func reroll_cost(run: Dictionary) -> int:
+	return 0 if int(run["rerolls"]) < relic_econ(run)["freeRerolls"] else int(RULES["rerollCost"])
+
+
 static func reroll(run: Dictionary) -> Dictionary:
-	if run["gold"] < RULES["rerollCost"]:
+	var cost := reroll_cost(run)
+	if run["gold"] < cost:
 		return _err("Not enough gold.")
-	run["gold"] -= RULES["rerollCost"]
+	run["gold"] -= cost
 	run["rerolls"] = int(run["rerolls"]) + 1
 	run["frozen"] = false
 	roll_shop(run)
@@ -319,6 +435,7 @@ static func to_build(run: Dictionary) -> Dictionary:
 		"warriorId": run["warriorId"],
 		"loadout": run["loadout"].duplicate(true),
 		"perks": run["perks"].duplicate(),
+		"relics": run["relics"].duplicate(),
 		"tactics": run["tactics"].duplicate(true),
 	}
 	var loc = carried_wound(run)
@@ -417,6 +534,8 @@ static func take_event(run: Dictionary) -> Dictionary:
 			if int(cur["q"]) >= max_q:
 				return _err("It can’t be improved further.")
 			cur["q"] = int(cur["q"]) + 1
+			if int(cur["q"]) == max_q:
+				_masterwork(run, cur["id"])
 		"veteran", "caravan":
 			var p := preview_item(run, ev["item"])
 			if p["action"] == "perks-full":
@@ -432,16 +551,22 @@ static func take_event(run: Dictionary) -> Dictionary:
 	return _ok()
 
 
-static func interest_for(gold: int) -> int:
-	return mini(RULES["interestMax"], floori(gold / float(RULES["interestPer"])))
+## run (optional): its relics can raise the cap.
+static func interest_for(gold: int, run = null) -> int:
+	return mini(interest_max(run), floori(gold / float(RULES["interestPer"])))
 
 
-static func next_round(run: Dictionary) -> void:
-	var interest := interest_for(int(run["gold"]))
+static func interest_max(run = null) -> int:
+	return int(RULES["interestMax"]) + (relic_econ(run)["interestMax"] if run != null else 0)
+
+
+## plunder: gold the last fight's win paid (plunder rights).
+static func next_round(run: Dictionary, plunder := 0) -> void:
+	var interest := interest_for(int(run["gold"]), run)
 	var streak := streak_bonus(int(run["streak"]))
-	run["lastIncome"] = {"base": RULES["goldPerRound"], "interest": interest, "streak": streak}
+	run["lastIncome"] = {"base": RULES["goldPerRound"], "interest": interest, "streak": streak, "plunder": plunder}
 	run["round"] = int(run["round"]) + 1
-	run["gold"] += RULES["goldPerRound"] + interest + streak
+	run["gold"] += RULES["goldPerRound"] + interest + streak + plunder
 	run["rerolls"] = 0
 	var keep: Array = _frozen_offers(run) if run.get("frozen", false) else []
 	run["frozen"] = false
@@ -469,4 +594,4 @@ static func record_result(run: Dictionary, outcome: String, summary := {}) -> vo
 		run["status"] = "lost"
 	else:
 		run["status"] = "shopping"
-		next_round(run)
+		next_round(run, relic_econ(run)["winGold"] if outcome == "win" else 0)

@@ -141,6 +141,12 @@ static func item(id: String) -> Dictionary:
 	return _items[id]
 
 
+## RELIC_IDS: relics (culture "relic"), in data order.
+static func relic_ids() -> Array:
+	ensure_loaded()
+	return _all_items.filter(func(i): return i["kind"] == "relic").map(func(i): return i["id"])
+
+
 static func items_for_culture(culture: String) -> Array:
 	ensure_loaded()
 	return _all_items.filter(func(i): return i["culture"] == culture)

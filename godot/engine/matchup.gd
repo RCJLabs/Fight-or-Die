@@ -15,6 +15,8 @@ static func build_value(build: Dictionary) -> int:
 			gold += int(GameData.item(e["id"])["cost"]) * int(e["q"])
 	for p in build["perks"]:
 		gold += int(GameData.item(p)["cost"])
+	for r in build.get("relics", []):
+		gold += int(GameData.item(r)["cost"])
 	return gold
 
 

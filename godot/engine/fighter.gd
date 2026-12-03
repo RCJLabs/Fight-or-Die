@@ -125,6 +125,11 @@ static func derive(build: Dictionary, arena_id = null) -> Fighter:
 		for perk_id in perks:
 			if GameData.items().has(perk_id):
 				_add_mods(f.mods, GameData.item(perk_id).get("mods"))
+	var relics = build.get("relics")
+	if relics != null:
+		for relic_id in relics:
+			if GameData.items().has(relic_id):
+				_add_mods(f.mods, GameData.item(relic_id).get("mods"))
 	for s in active:
 		_add_mods(f.mods, s["mods"])
 	var arena = null

@@ -59,6 +59,6 @@ static func describe_item(item: Dictionary, q := 1) -> String:
 		"shield":
 			return "+%s block when guarding (×1.5 vs missiles) · one-handed weapons only | %s kg" % [
 				pct(float(item["block"]) + float(qb["block"]) * k), n.call(item["weight"])]
-		"perk":
+		"perk", "relic":
 			return item["effect"]
 	return ""

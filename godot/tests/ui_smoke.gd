@@ -178,6 +178,39 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		return _done(main, err)
 	main.clear_run()
 
+	# Relics: a masterwork's discovery takes the market's place until chosen;
+	# full slots refuse more; the quartermaster's reroll is free; selling.
+	main.new_run("viking", "ui-smoke:4")
+	var r: Dictionary = main.run
+	r["gold"] = 40
+	r["market"] = Run.RULES["relicMarket"]
+	r["relics"] = ["quartermaster"]
+	Run.roll_shop(r)
+	r["loadout"]["torso"] = {"id": "byrnie", "q": 2}
+	r["shop"][0] = "byrnie"
+	main.refresh()
+	var relic_at: int = r["shop"].size() - 1
+	err = _expect(GameData.item(r["shop"][relic_at])["kind"] == "relic", "the top market tier offered no relic")
+	if err != "":
+		return _done(main, err)
+	main.buy(0)
+	err = _expect(r["discoveries"].size() == 1 and main.screen.on_key(KEY_2) and r["relics"].size() == 2 and r["discoveries"].is_empty(),
+		"a ★★★ masterwork's relic could not be chosen with key 2")
+	if err != "":
+		return _done(main, err)
+	var gold := int(r["gold"])
+	main.buy(relic_at)
+	main.reroll()
+	err = _expect(r["relics"].size() == 2 and int(r["gold"]) == gold, "full relic slots took a relic, or the free reroll cost gold")
+	if err != "":
+		return _done(main, err)
+	main.select_in_shop({"kind": "relic", "id": "quartermaster"})
+	main.sell_relic("quartermaster")
+	err = _expect(r["relics"].size() == 1 and not r["relics"].has("quartermaster") and main.shop_sel == null, "selling a relic failed")
+	if err != "":
+		return _done(main, err)
+	main.clear_run()
+
 	# Lab, both modes, finished synchronously.
 	main.lab["n"] = 100
 	for mode in ["iconic", "drafted"]:
@@ -194,7 +227,7 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _expect(res != null and res["n"] == 100 and res["mode"] == mode, "lab (%s) produced no result" % mode)
 		if err != "":
 			return _done(main, err)
-	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, lab iconic + drafted" % [
+	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, lab iconic + drafted" % [
 		status, rounds, record, buys, events, away_rounds])
 	return _done(main, "")
 

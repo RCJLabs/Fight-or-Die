@@ -127,6 +127,7 @@ func _check_data() -> String:
 	var cultures := {}
 	for id in GameData.warrior_ids():
 		cultures[GameData.warrior(id)["culture"]] = true
+	cultures["relic"] = true # relics belong to every warrior
 	for it in GameData.all_items():
 		if not cultures.has(it["culture"]):
 			return "item %s has unknown culture %s" % [it["id"], it["culture"]]
@@ -573,6 +574,12 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.upgrade_market(run)
 			"toggleFreeze":
 				result = Run.toggle_freeze(run)
+			"pickDiscovery":
+				result = Run.pick_discovery(run, int(op[1]))
+			"skipDiscovery":
+				result = Run.skip_discovery(run)
+			"sellRelic":
+				result = Run.sell_relic(run, op[1])
 			"recordResult":
 				Run.record_result(run, op[1])
 			_:

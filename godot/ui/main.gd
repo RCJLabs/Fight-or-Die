@@ -44,7 +44,8 @@ var daily := {"days": {}}
 var daily_path := "user://daily.json"
 ## The armory's culture and selected item.
 var armory := {"culture": "", "item": ""}
-## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id} | null
+## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id}
+## | {kind: "relic", id} | {kind: "discover", i} (an option of the pending discovery) | null
 var shop_sel = null
 var shop_tab := "item"
 ## The shop's left pane in the compact layout: "market", "loadout" or "tactics".
@@ -708,13 +709,23 @@ func buy(i: int) -> void:
 		"upgrade": "Upgraded %s to %s." % [it["name"], Describe.stars(p.get("toQ", 1))],
 		"replace": "Bought %s, sold %s (+%dg)." % [it["name"], GameData.item(p["replaces"]["id"])["name"], p.get("refund", 0)] if p.get("replaces") else "",
 	}.get(p["action"], "Bought %s." % it["name"])
-	var key: String = ("perk:" + it["id"]) if it["slot"] == "perk" else ("slot:" + it["slot"])
+	var key: String = ("slot:" + it["slot"]) if it["slot"] not in ["perk", "relic"] else ("%s:%s" % [it["slot"], it["id"]])
+	var found := int(run["discovered"])
 	var res: Dictionary = Run.buy(run, i)
 	if res["ok"]:
 		pulse_key = key
-		shop_sel = {"kind": "perk", "id": it["id"]} if it["slot"] == "perk" else {"kind": "slot", "slot": it["slot"]}
+		shop_sel = {"kind": "slot", "slot": it["slot"]} if it["slot"] not in ["perk", "relic"] else {"kind": it["slot"], "id": it["id"]}
 		shop_tab = "item"
+		text = _masterwork_text(found, text)
 	_after(res, text)
+
+
+## A buy or the smith that made a ★★★ masterwork says so: a relic awaits.
+func _masterwork_text(found: int, text: String) -> String:
+	if int(run["discovered"]) > found and not run["discoveries"].is_empty():
+		shop_pane = "market"
+		return text + " Masterwork! Choose a free relic."
+	return text
 
 
 func sell_slot(slot: String) -> void:
@@ -728,6 +739,31 @@ func sell_perk(id: String) -> void:
 	if shop_sel is Dictionary and shop_sel.get("id") == id:
 		shop_sel = null
 	_after(Run.sell_perk(run, id), text)
+
+
+func sell_relic(id: String) -> void:
+	var text := "Sold %s (+%dg)." % [GameData.item(id)["name"], floori(float(GameData.item(id)["cost"]) * Run.RULES["sellRefund"])]
+	if shop_sel is Dictionary and shop_sel.get("id") == id:
+		shop_sel = null
+	_after(Run.sell_relic(run, id), text)
+
+
+## Takes option i of the pending discovery (a masterwork's free relic).
+func pick_discovery(i: int) -> void:
+	var id: String = run["discoveries"][0]["options"][i] if not run["discoveries"].is_empty() and i < run["discoveries"][0]["options"].size() else ""
+	var res := Run.pick_discovery(run, i)
+	if res["ok"]:
+		pulse_key = "relic:" + id
+		shop_sel = {"kind": "relic", "id": id}
+	elif shop_sel is Dictionary and shop_sel["kind"] == "discover":
+		shop_sel = null
+	_after(res, "Took %s." % GameData.item(id)["name"] if id != "" else "")
+
+
+func skip_discovery() -> void:
+	if shop_sel is Dictionary and shop_sel["kind"] == "discover":
+		shop_sel = null
+	_after(Run.skip_discovery(run), "", "")
 
 
 func upgrade_market() -> void:
@@ -763,7 +799,11 @@ func take_event() -> void:
 			pulse_key = "slot:" + it["slot"]
 		"wound":
 			text = "The surgeon treated your wound."
-	if not _after(Run.take_event(run), text):
+	var found := int(run["discovered"])
+	var res := Run.take_event(run)
+	if res["ok"]:
+		text = _masterwork_text(found, text)
+	if not _after(res, text):
 		pulse_key = ""
 
 
