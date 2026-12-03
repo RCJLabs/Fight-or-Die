@@ -41,8 +41,9 @@ func build() -> void:
 	var how := Ui.vbox(left, 4)
 	Ui.label(how, "How a run works", "Tag")
 	for line in [
+		"Draft a warrior against five rivals. Each warrior goes to one of you.",
 		"Buy weapons, armor and training in the market, and set your tactics.",
-		"Your warrior then duels a rival on their own. Read the log to see why.",
+		"Your warrior then duels the next rival on their own. Rivals gear up too.",
 		"%d wins finishes a run. %d losses ends it." % [Run.RULES["winsToFinish"], Run.RULES["lives"]],
 		"Buying what you own upgrades it. Banked gold earns interest.",
 	]:
@@ -51,7 +52,7 @@ func build() -> void:
 	# Right: warrior picker and details.
 	var right := Ui.expand(Ui.vbox(page, 12))
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	Ui.label(right, "Choose your warrior", "H2")
+	Ui.label(right, "The warriors", "H2")
 	var grid := GridContainer.new()
 	grid.columns = _ids.size()
 	grid.add_theme_constant_override("h_separation", 10)
@@ -80,8 +81,11 @@ func build() -> void:
 func _build_compact() -> void:
 	var r = main.run
 	var page := Ui.hbox(Ui.margin(self, main.pad()), 12)
-	var left := Ui.expand(Ui.vbox(page, 8), 1.0)
-	Ui.label(left, "Choose your warrior", "H2")
+	var col := Ui.expand(Ui.vbox(page, 8), 1.0)
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# The picker scrolls if the screen is short; the run card stays in view.
+	var left := Ui.scroll(col, 8)
+	Ui.label(left, "The warriors", "H2")
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
@@ -101,11 +105,8 @@ func _build_compact() -> void:
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.clip_text = true
 		tile.pressed.connect(func(): _pick(id))
-	var grow := Control.new()
-	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(grow)
 	if r != null and r["status"] == "shopping":
-		var cont := Ui.card(left, "Card", 6)
+		var cont := Ui.card(col, "Card", 6)
 		var head := Ui.hbox(cont, 10)
 		head.add_child(Ui.token(r["warriorId"], 32))
 		var info := Ui.expand(Ui.vbox(head, 0))
@@ -139,7 +140,7 @@ func _build_compact() -> void:
 		Ui.label(row, it["name"], "Small", false)
 	Ui.label(body, "%d wins finishes a run, %d losses ends it. Buying what you own upgrades it; banked gold earns interest." % [
 		Run.RULES["winsToFinish"], Run.RULES["lives"]], "SmallMuted")
-	var start := Ui.button(right, "Start run as %s  →" % w["name"], func(): main.request_new_run(id), "PrimaryButton")
+	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size.y = 48
 
 
@@ -173,10 +174,15 @@ func _detail(parent: Node, id: String) -> void:
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.add_child(grow)
 	var foot := Ui.hbox(card, 12)
-	Ui.label(foot, "← → to choose · Enter to start", "SmallMuted", false)
+	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false)
 	Ui.spacer(foot)
-	var start := Ui.button(foot, "Start run as %s  →" % w["name"], func(): main.request_new_run(id), "PrimaryButton")
+	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size = Vector2(260, 46)
+
+
+## Runs start with a draft: you and five rivals take turns picking warriors.
+func _draft_label() -> String:
+	return "Back to the draft  →" if main.draft != null else "Draft your warrior  →"
 
 
 func _pick(id: String) -> void:
@@ -193,7 +199,7 @@ func on_key(k: Key) -> bool:
 		KEY_RIGHT, KEY_DOWN:
 			_pick(_ids[(i + 1) % _ids.size()])
 		KEY_ENTER, KEY_KP_ENTER:
-			main.request_new_run(main.title_pick)
+			main.request_draft()
 		KEY_C:
 			if main.run != null and main.run["status"] == "shopping":
 				main.continue_run()

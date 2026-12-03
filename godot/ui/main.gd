@@ -7,8 +7,13 @@ extends Control
 
 const SAVE_PATH := "user://run.json"
 const LAB_ROUND := 6
+## The shortest screen, in layout units, the compact screens are built for.
+## Phones shorter than this in dp get slightly smaller text instead of a
+## cut-off screen.
+const MIN_LAYOUT_H := 440.0
 const SCREENS := {
 	"title": preload("res://ui/screens/title.tscn"),
+	"draft": preload("res://ui/screens/draft.tscn"),
 	"shop": preload("res://ui/screens/shop.tscn"),
 	"fight": preload("res://ui/screens/fight.tscn"),
 	"end": preload("res://ui/screens/end.tscn"),
@@ -16,11 +21,18 @@ const SCREENS := {
 }
 
 var run = null ## the run Dictionary, or null
+## An unfinished warrior draft (Lobby), or null. Saved, so restarting the
+## game can't buy a better pick position.
+var draft = null
+## How many draft picks the draft screen has already revealed.
+var draft_seen := 0
 ## {result, opponent, outcome, round, before, revealed}, or null
 var fight = null
 var lab := {"a": "samurai", "b": "knight", "n": 1000, "mode": "iconic", "result": null}
 ## Where the run is saved. Tests point this elsewhere before adding Main to the tree.
 var save_path := SAVE_PATH
+## Where an unfinished draft is saved; tests point this elsewhere too.
+var draft_path := "user://draft.json"
 var screen_name := ""
 var screen: Screen
 
@@ -40,6 +52,8 @@ var pulse_key := ""
 
 var _bar: TopBar
 var _host: Control
+var _safe: MarginContainer
+var _scaling := false
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
@@ -56,8 +70,11 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	Ui.fill(bg)
-	var root := Ui.vbox(self, 0)
-	Ui.fill(root)
+	# Keeps the UI clear of notches, rounded corners and system bars.
+	_safe = MarginContainer.new()
+	add_child(_safe)
+	Ui.fill(_safe)
+	var root := Ui.vbox(_safe, 0)
 	_bar = TopBar.new(self)
 	root.add_child(_bar)
 	_host = Control.new()
@@ -66,10 +83,14 @@ func _ready() -> void:
 	_host.clip_contents = true
 	root.add_child(_host)
 	_build_toast()
+	_apply_safe_area()
 	add_child(Sfx.new())
 	run = load_run()
 	if run != null:
 		title_pick = run["warriorId"]
+	draft = _load_draft()
+	if draft != null:
+		draft_seen = int(draft["turn"])
 	show_screen("title")
 
 
@@ -77,23 +98,65 @@ func _ready() -> void:
 ## (160 per inch), the size Android text and buttons are designed at.
 ## Desktop keeps the 1280 x 720 design scaled to the window. "--phone" on
 ## the command line fakes a phone on desktop for testing.
+## "--phone=WxH" sets the fake window's size (default 1200x540).
 func _apply_scale() -> void:
 	var win := get_window()
 	if win == null:
 		return
-	var fake_phone := "--phone" in OS.get_cmdline_user_args()
-	if fake_phone:
-		win.size = Vector2i(1200, 540)
+	var fake := _fake_phone_size()
+	if fake != Vector2i.ZERO:
+		if win.size != fake:
+			win.size = fake
 	elif not OS.has_feature("mobile"):
 		return
-	var dpi := 200.0 if fake_phone else float(DisplayServer.screen_get_dpi())
+	var dpi := 200.0 if fake != Vector2i.ZERO else float(DisplayServer.screen_get_dpi())
 	var px: Vector2 = Vector2(win.size)
 	if dpi <= 0 or px.y <= 0:
 		return
 	# The stretch already maps the 1280 x 720 design onto the window; this
-	# factor then shrinks the layout to the window's size in dp.
+	# factor then shrinks the layout to the window's size in dp, but never
+	# below MIN_LAYOUT_H tall.
 	var base := minf(px.x / 1280.0, px.y / 720.0)
-	win.content_scale_factor = clampf((dpi / 160.0) / base, 1.0, 4.0)
+	var by_dp := (dpi / 160.0) / base
+	var to_fit := px.y / (MIN_LAYOUT_H * base)
+	var f := clampf(minf(by_dp, to_fit), 1.0, 4.0)
+	if absf(win.content_scale_factor - f) > 0.001:
+		win.content_scale_factor = f
+
+
+func _fake_phone_size() -> Vector2i:
+	for a in OS.get_cmdline_user_args():
+		if a == "--phone":
+			return Vector2i(1200, 540)
+		if a.begins_with("--phone="):
+			var wh := a.trim_prefix("--phone=").split("x")
+			if wh.size() == 2:
+				return Vector2i(int(wh[0]), int(wh[1]))
+	return Vector2i.ZERO
+
+
+## Margins for the parts of the screen the system covers (notch, rounded
+## corners, navigation bar), in layout units. "--safe=N" fakes N px.
+func _apply_safe_area() -> void:
+	var insets := [0.0, 0.0, 0.0, 0.0]  # left, top, right, bottom in px
+	var fake_inset := 0.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--safe="):
+			fake_inset = float(a.trim_prefix("--safe="))
+	if fake_inset > 0.0:
+		insets = [fake_inset, 0.0, fake_inset, fake_inset * 0.5]
+	elif OS.has_feature("mobile"):
+		var screen := Vector2(DisplayServer.screen_get_size())
+		var safe := DisplayServer.get_display_safe_area()
+		if safe.size.x > 0 and safe.size.y > 0:
+			insets = [safe.position.x, safe.position.y, screen.x - safe.end.x, screen.y - safe.end.y]
+	var win := get_window()
+	var px := Vector2(win.size)
+	var units := get_viewport().get_visible_rect().size
+	var per_px := units.x / px.x if px.x > 0 else 1.0
+	var names := ["left", "top", "right", "bottom"]
+	for i in 4:
+		_safe.add_theme_constant_override("margin_" + names[i], int(ceilf(maxf(0.0, insets[i]) * per_px)))
 
 
 func _wants_compact() -> bool:
@@ -102,6 +165,13 @@ func _wants_compact() -> bool:
 
 
 func _on_resized() -> void:
+	if _scaling:
+		return
+	# Phones: rotating, or system bars appearing, changes the window.
+	_scaling = true
+	_apply_scale()
+	_scaling = false
+	_apply_safe_area()
 	var c := _wants_compact()
 	if c == compact:
 		return
@@ -208,7 +278,7 @@ func go_back() -> void:
 				screen.finish()
 			else:
 				after_fight()
-		"shop", "lab", "end":
+		"shop", "lab", "end", "draft":
 			home()
 
 
@@ -235,6 +305,25 @@ func save_run() -> void:
 	f.store_string(JSON.stringify(run))
 
 
+func _load_draft() -> Variant:
+	if not FileAccess.file_exists(draft_path):
+		return null
+	var d = JSON.parse_string(FileAccess.get_file_as_string(draft_path))
+	if not (d is Dictionary) or d.get("version") != 1 or not (d.get("order") is Array):
+		return null
+	return _whole_numbers_to_int(d)
+
+
+func save_draft() -> void:
+	if draft == null:
+		if FileAccess.file_exists(draft_path):
+			DirAccess.remove_absolute(draft_path)
+		return
+	var f := FileAccess.open(draft_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(draft))
+
+
 ## A run holds only whole numbers; JSON parsing gives floats back.
 static func _whole_numbers_to_int(v):
 	if v is float and v == floorf(v):
@@ -255,6 +344,56 @@ static func new_seed() -> String:
 
 
 # ── Actions ─────────────────────────────────────────────────────────────────
+
+## "Draft your warrior": back to an unfinished draft, or a new one (after
+## confirming, if it would abandon a run in progress).
+func request_draft() -> void:
+	if draft != null:
+		show_screen("draft")
+	elif run != null and run["status"] == "shopping":
+		Ui.confirm(self, "Abandon your current run (%s, round %d) and draft a new one?" % [
+			GameData.warrior(run["warriorId"])["name"], int(run["round"])], func(): start_draft())
+	else:
+		start_draft()
+
+
+func start_draft(seed_value = null) -> void:
+	run = null
+	save_run()
+	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value)
+	draft_seen = 0
+	save_draft()
+	show_screen("draft")
+
+
+func draft_pick(warrior_id: String) -> void:
+	var res := Lobby.pick(draft, warrior_id)
+	if res["ok"]:
+		title_pick = warrior_id
+		# Your own pick shows at once; the rivals after you reveal in turn.
+		draft_seen = draft["order"].find(Lobby.PLAYER) + 1
+		save_draft()
+		Sfx.play("coin", -4.0, 0.0)
+	else:
+		Sfx.play("error", -6.0, 0.0)
+		toast(res["error"], "error")
+	refresh()
+
+
+func start_drafted_run() -> void:
+	run = Lobby.start_run(draft)
+	draft = null
+	save_draft()
+	title_pick = run["warriorId"]
+	shop_sel = null
+	shop_tab = "item"
+	shop_pane = "market"
+	save_run()
+	show_screen("shop")
+	var first: Dictionary = Lobby.rival_for(run["lobby"], 1)
+	toast("You drafted the %s. First up: Rival %s, the %s." % [GameData.warrior(run["warriorId"])["name"],
+		str(first["seat"]).substr(1), GameData.warrior(first["warriorId"])["name"]])
+
 
 func request_new_run(warrior_id: String) -> void:
 	if run != null and run["status"] == "shopping":
@@ -356,7 +495,7 @@ func set_shop_tab(tab: String) -> void:
 ## numbers until the result is revealed.
 func start_fight() -> void:
 	var r: Dictionary = run
-	var opponent := Bot.opponent_for(r["seed"], int(r["round"]))
+	var opponent := Bot.opponent_for_run(r)
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var them: String = GameData.warrior(opponent["warriorId"])["name"]
 	var result := Combat.simulate_fight(Run.to_build(r), opponent["build"], "%s:fight:%d" % [r["seed"], int(r["round"])],

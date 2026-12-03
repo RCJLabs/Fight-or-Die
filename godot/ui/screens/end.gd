@@ -71,15 +71,15 @@ func build() -> void:
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(grow)
 	var actions := Ui.hbox(page, 12)
-	var again := Ui.button(actions, "Run again as %s  →" % w["name"], func(): main.new_run(r["warriorId"]), "PrimaryButton")
+	var again := Ui.button(actions, "Draft a new run  →", func(): main.start_draft(), "PrimaryButton")
 	again.custom_minimum_size.x = 260
 	again.tooltip_text = "Enter"
-	Ui.button(actions, "Choose another warrior", main.clear_run, "GhostButton")
+	Ui.button(actions, "Home", main.clear_run, "GhostButton")
 	Ui.button(actions, "Matchup lab", main.open_lab, "GhostButton")
 
 
 func on_key(k: Key) -> bool:
 	if k == KEY_ENTER or k == KEY_KP_ENTER:
-		main.new_run(main.run["warriorId"])
+		main.start_draft()
 		return true
 	return false

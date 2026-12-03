@@ -27,7 +27,8 @@ import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/syne
 import { DEFAULT_TACTICS, TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
-import { draftBot, opponentFor } from '../src/engine/bot.js';
+import { draftBot, opponentFor, opponentForRun } from '../src/engine/bot.js';
+import * as Lobby from '../src/engine/lobby.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { buildSynergies, deriveFighter, totalWeight } from '../src/engine/fighter.js';
@@ -458,6 +459,36 @@ function opponentCases() {
 }
 
 /**
+ * Warrior drafts: the draft as created (bots ahead of the player picked),
+ * a refused pick of a taken warrior, the player's pick, a refused second
+ * pick, the finished draft, the run it starts, and that run's rival in
+ * several rounds.
+ */
+function lobbyCases() {
+  const out = [];
+  for (let k = 0; k < 8; k++) {
+    const seed = `golden:lobby:${k}`;
+    const draft = Lobby.createDraft(seed);
+    const created = structuredClone(draft);
+    const available = Lobby.available(draft);
+    const choice = createRng(`golden:lobby-pick:${k}`).pick(available);
+    const taken = Object.values(draft.picks)[0] ?? null;
+    const ops = [];
+    if (taken) ops.push({ pick: taken, result: Lobby.pick(draft, taken) });
+    ops.push({ pick: choice, result: Lobby.pick(draft, choice) });
+    ops.push({ pick: choice, result: Lobby.pick(draft, choice) });
+    const run = Lobby.startRun(draft);
+    const startRun = structuredClone(run);
+    const opponents = [1, 2, 5, 6, 10].map((round) => {
+      run.round = round;
+      return { round, ...opponentForRun(run) };
+    });
+    out.push({ seed, created, available, ops, draft: structuredClone(draft), lobby: Lobby.lobbyOf(draft), run: startRun, opponents });
+  }
+  return out;
+}
+
+/**
  * Scripted runs: a seeded sequence of player operations, with the result and
  * the whole run object after each. The port replays `ops` and compares.
  */
@@ -532,6 +563,7 @@ function runCases() {
     possibleSynergies: Object.fromEntries(WARRIOR_IDS.map((w) => [w, synergiesFor(w, WARRIORS[w].culture).map((s) => s.id)])),
     drafts: draftCases(),
     opponents: opponentCases(),
+    lobbies: lobbyCases(),
     scripts: [...runScriptCases(), perkHunterScript()],
   };
 }
@@ -575,7 +607,7 @@ export function exportAll() {
   const fights = fightCases(pool);
   if (fights.missing.length) throw new Error(`Golden fights miss rules: ${fights.missing.join(', ')}`);
   const runs = runCases();
-  const { drafts, opponents, scripts, ...runMeta } = runs;
+  const { drafts, opponents, lobbies, scripts, ...runMeta } = runs;
   const g = (name) => `godot/tests/golden/${name}.json`;
   return {
     ...exportData(),
@@ -585,9 +617,10 @@ export function exportAll() {
     [g('decisions')]: fixtureFile({ about: 'ai.decide at random mid-fight states, all four bands, both sides.' }, decisionCases(pool)),
     [g('fights')]: fixtureFile({ about: 'Full fights with per-tick state and rng draw counts.', coverage: fights.coverage }, fights.cases),
     [g('fight-summaries')]: fixtureFile({ about: 'More fights, outcome only.' }, summaryCases(pool)),
-    [g('runs')]: fixtureFile({ about: 'Run economy and bot drafting.', ...runMeta }, [
+    [g('runs')]: fixtureFile({ about: 'Run economy, bot drafting and the warrior draft.', ...runMeta }, [
       ...drafts.map((d) => ({ kind: 'draft', ...d })),
       ...opponents.map((o) => ({ kind: 'opponent', ...o })),
+      ...lobbies.map((l) => ({ kind: 'lobby', ...l })),
       ...scripts.map((s) => ({ kind: 'script', ...s })),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),

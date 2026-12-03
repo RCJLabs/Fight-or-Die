@@ -7,16 +7,19 @@ import { ITEMS } from '../data/items/index.js';
 import { SYNERGIES } from '../data/synergies.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
-import { opponentFor } from '../engine/bot.js';
+import { opponentForRun } from '../engine/bot.js';
 import { iconicBuild } from '../engine/builds.js';
 import { simulateFight } from '../engine/combat.js';
 import { describeItem, stars } from '../engine/describe.js';
 import { buildSynergies, deriveFighter } from '../engine/fighter.js';
 import { buildValue, runDraftedMatchup, runMatchup } from '../engine/matchup.js';
 import { breakdown, logLines } from '../engine/report.js';
+import * as Lobby from '../engine/lobby.js';
 import * as Run from '../engine/run.js';
 
 const SAVE_KEY = 'fight-or-die.run.v1';
+/** An unfinished draft, so reloading can't buy a better pick position. */
+const DRAFT_KEY = 'fight-or-die.draft.v1';
 const TICK_MS = 420;
 const LAB_ROUND = 6;
 const app = document.getElementById('app');
@@ -24,6 +27,7 @@ const app = document.getElementById('app');
 const state = {
   screen: 'title',
   run: loadRun(),
+  draft: loadDraft(),
   fight: null, // { result, opponent, outcome, round }
   lab: { a: 'samurai', b: 'knight', n: 1000, mode: 'iconic', result: null, running: false },
   flash: null,
@@ -37,6 +41,22 @@ function loadRun() {
     return run?.version === 1 && WARRIORS[run.warriorId] ? run : null;
   } catch {
     return null;
+  }
+}
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+    return d?.version === 1 && Array.isArray(d.order) ? d : null;
+  } catch {
+    return null;
+  }
+}
+function saveDraft() {
+  try {
+    if (state.draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(state.draft));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* storage unavailable */
   }
 }
 function saveRun() {
@@ -118,7 +138,6 @@ function titleView() {
       <p>${esc(w.blurb)}</p>
       <p class="small muted">Passive: ${esc(w.passive.name)}. ${esc(w.passive.desc)}</p>
       <p class="small muted">Starts with: ${kit}</p>
-      <button data-act="new-run" data-warrior="${id}">Start run as ${esc(w.name)}</button>
     </article>`;
   }).join('');
   return `
@@ -129,6 +148,9 @@ function titleView() {
     ${cont}
     <section>
       <h2>New run</h2>
+      <p><button class="primary" data-act="new-run">${state.draft ? 'Back to the draft' : 'Draft your warrior'} →</button></p>
+      <p class="small muted">You and five rivals take turns picking a warrior in a random order. Each warrior goes to one of you, so someone may take yours first.
+      The rivals you draft against are the opponents you meet, and their gear grows round by round.</p>
       <div class="grid">${cards}</div>
       <p class="small muted">Buy gear between fights and set your tactics. Your warrior then fights a drafted rival on their own.
       ${Run.RULES.winsToFinish} wins completes a run. Losing ${Run.RULES.lives} times ends it. Buying an item you already own upgrades it.
@@ -139,6 +161,44 @@ function titleView() {
       <p>Pick any two warriors and run the fight 1,000 times.</p>
       <button data-act="open-lab">Open lab</button>
     </section>`;
+}
+
+const seatName = (seat) => (seat === Lobby.PLAYER ? 'You' : `Rival ${seat.slice(1)}`);
+
+function draftView() {
+  const d = state.draft;
+  const mine = Lobby.onTheClock(d) === Lobby.PLAYER;
+  const free = Lobby.available(d);
+  const seats = d.order
+    .map((seat, i) => {
+      const w = d.picks[seat];
+      const now = i === d.turn;
+      return `<li class="${seat === Lobby.PLAYER ? 'you' : ''}${now ? ' now' : ''}">
+        <span class="muted">${i + 1}.</span> <strong>${seatName(seat)}</strong>
+        ${w ? `<span class="token sm" data-w="${w}">${initial(w)}</span> ${esc(WARRIORS[w].name)}` : now ? '<em>picking…</em>' : ''}
+      </li>`;
+    })
+    .join('');
+  const takenBy = Object.fromEntries(Object.entries(d.picks).map(([seat, w]) => [w, seat]));
+  const cards = WARRIOR_IDS.map((id) => {
+    const w = WARRIORS[id];
+    const by = takenBy[id];
+    return `<article class="card${by ? ' sold' : ''}">
+      <div class="row"><h3>${esc(w.name)}</h3><span class="token sm" data-w="${id}">${initial(id)}</span></div>
+      <p class="small">${esc(w.blurb)}</p>
+      ${by ? `<p class="tag">Taken by ${by === Lobby.PLAYER ? 'you' : seatName(by)}</p>` : ''}
+      ${mine && free.includes(id) ? `<button class="primary" data-act="draft-pick" data-warrior="${id}">Pick ${esc(w.name)}</button>` : ''}
+    </article>`;
+  }).join('');
+  const done = Lobby.isDone(d);
+  return `
+    <header class="top"><h1>Warrior draft</h1>
+      <p class="muted">${done ? `You drafted the ${esc(WARRIORS[d.picks[Lobby.PLAYER]].name)}. Your rivals, in the order you meet them, are below.` : 'Your pick. The rivals ahead of you have chosen.'}</p>
+    </header>
+    <section><ol class="draft-order">${seats}</ol></section>
+    ${done ? `<p><button class="primary" data-act="draft-start">Start the run →</button></p>` : ''}
+    <section><div class="grid">${cards}</div></section>
+    <p><button class="ghost" data-act="home">Back</button></p>`;
 }
 
 function shopView() {
@@ -242,7 +302,7 @@ function shopView() {
       <div class="tactics">${tactics}</div>
     </section>
     <div class="actions">
-      <button class="primary" data-act="fight">Fight round ${r.round} →</button>
+      <button class="primary" data-act="fight">Fight round ${r.round}${r.lobby ? ` vs the ${esc(WARRIORS[Lobby.rivalFor(r.lobby, r.round).warriorId].name)}` : ''} →</button>
       <button class="ghost" data-act="home">Menu</button>
       <button class="ghost" data-act="abandon">Abandon run</button>
     </div>`;
@@ -509,7 +569,7 @@ function apply(res) {
 
 function doFight() {
   const r = state.run;
-  const opponent = opponentFor(r.seed, r.round);
+  const opponent = opponentForRun(r);
   const you = WARRIORS[r.warriorId].name;
   const them = WARRIORS[opponent.warriorId].name;
   const result = simulateFight(Run.toBuild(r), opponent.build, `${r.seed}:fight:${r.round}`, {
@@ -545,10 +605,24 @@ function runLab() {
 }
 
 const actions = {
-  'new-run': ({ warrior }) => {
-    if (state.run?.status === 'shopping' && !confirm('Abandon your current run?')) return;
-    state.run = Run.createRun(warrior, newSeed());
+  'new-run': () => {
+    if (!state.draft) {
+      if (state.run?.status === 'shopping' && !confirm('Abandon your current run?')) return;
+      state.draft = Lobby.createDraft(newSeed());
+      saveDraft();
+    }
     state.flash = null;
+    state.screen = 'draft';
+  },
+  'draft-pick': ({ warrior }) => {
+    const res = Lobby.pick(state.draft, warrior);
+    state.flash = res.ok ? null : res.error;
+    saveDraft();
+  },
+  'draft-start': () => {
+    state.run = Lobby.startRun(state.draft);
+    state.draft = null;
+    saveDraft();
     saveRun();
     state.screen = 'shop';
   },
@@ -574,7 +648,7 @@ const actions = {
   'open-lab': () => (state.screen = 'lab'),
 };
 
-const views = { title: titleView, shop: shopView, fight: fightView, end: endView, lab: labView };
+const views = { title: titleView, draft: draftView, shop: shopView, fight: fightView, end: endView, lab: labView };
 
 function render() {
   stopPlayback();

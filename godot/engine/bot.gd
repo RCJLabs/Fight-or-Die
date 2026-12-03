@@ -94,3 +94,21 @@ static func opponent_for(seed_value, round: int) -> Dictionary:
 	var warrior_id: String = rng.pick(GameData.warrior_ids())
 	var personality := "greedy" if rng.chance(0.75) else "random"
 	return draft_bot(warrior_id, round, key, personality)
+
+
+## A lobby rival's build in a given round. The same bot shops round after
+## round (one seed per rival), so a rival met again has grown.
+static func rival_opponent(seed_value, rival: Dictionary, round: int) -> Dictionary:
+	var key := "%s:rival:%s" % [Rng.seed_string(seed_value), rival["seat"]]
+	var personality := "greedy" if Rng.new(key).chance(0.75) else "random"
+	var out := {"seat": rival["seat"]}
+	out.merge(draft_bot(rival["warriorId"], round, key, personality))
+	return out
+
+
+## The opponent for a run's current round: its lobby rival, or a random bot
+## for runs without a lobby.
+static func opponent_for_run(run: Dictionary) -> Dictionary:
+	if not run.has("lobby"):
+		return opponent_for(run["seed"], int(run["round"]))
+	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]))

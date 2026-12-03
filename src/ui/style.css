@@ -216,3 +216,10 @@ footer.build { max-width: 980px; margin: -40px auto 0; padding: 0 16px 24px; }
 .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
 .pill.on { color: var(--win); border-color: var(--win); }
 .pill.off { color: var(--loss); border-color: var(--loss); }
+
+/* Draft */
+.draft-order { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-left: 0; list-style: none; }
+.draft-order li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.draft-order li.you { border-color: var(--accent); }
+.draft-order li.now { box-shadow: 0 0 0 2px var(--accent); }
+.draft-order .token.sm { width: 22px; height: 22px; font-size: 11px; }

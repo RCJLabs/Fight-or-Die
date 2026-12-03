@@ -49,7 +49,9 @@ static func max_tier(round: int) -> int:
 
 ## JS createRun(warriorId, seed = Date.now()). Pass a seed: the wall-clock
 ## default is only for convenience and makes the run unreproducible.
-static func create_run(warrior_id: String, seed_value = null) -> Dictionary:
+## lobby: from Lobby.lobby_of(draft), the run's rivals. Runs without one
+## (bots, tests, saves from before the draft) meet a random bot each round.
+static func create_run(warrior_id: String, seed_value = null, lobby = null) -> Dictionary:
 	if not GameData.warriors().has(warrior_id):
 		push_error("Unknown warrior: %s" % warrior_id)
 		return {}
@@ -74,6 +76,8 @@ static func create_run(warrior_id: String, seed_value = null) -> Dictionary:
 		"history": [],
 		"status": "shopping", # "shopping" | "won" | "lost"
 	}
+	if lobby != null:
+		run["lobby"] = lobby.duplicate(true)
 	roll_shop(run)
 	return run
 

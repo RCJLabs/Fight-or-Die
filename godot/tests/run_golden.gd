@@ -504,12 +504,34 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual.merge(Bot.opponent_for(c["seed"], int(c["round"])))
 			"script":
 				actual = _replay_script(c)
+			"lobby":
+				actual = _replay_lobby(c)
 			_:
 				return "%s[%d]: unknown kind %s" % [stem, i, c["kind"]]
 		err = GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
 		if err != "":
 			return err
 	return ""
+
+
+## The warrior draft, replayed the way export-godot.js lobbyCases records it.
+func _replay_lobby(c: Dictionary) -> Dictionary:
+	var draft := Lobby.create_draft(c["seed"])
+	var created := draft.duplicate(true)
+	var available := Lobby.available(draft)
+	var ops: Array = []
+	for op in c["ops"]:
+		ops.append({"pick": op["pick"], "result": Lobby.pick(draft, op["pick"])})
+	var run := Lobby.start_run(draft)
+	var start := run.duplicate(true)
+	var opponents: Array = []
+	for o in c["opponents"]:
+		run["round"] = int(o["round"])
+		var opp := {"round": o["round"]}
+		opp.merge(Bot.opponent_for_run(run))
+		opponents.append(opp)
+	return {"kind": "lobby", "seed": c["seed"], "created": created, "available": available, "ops": ops,
+		"draft": draft.duplicate(true), "lobby": Lobby.lobby_of(draft), "run": start, "opponents": opponents}
 
 
 func _replay_script(c: Dictionary) -> Dictionary:

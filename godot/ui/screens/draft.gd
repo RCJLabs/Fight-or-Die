@@ -1,0 +1,186 @@
+extends Screen
+## Warrior draft: you and five rivals pick in a seeded random order, and
+## each warrior goes to one seat (Lobby). The rivals' picks ahead of you are
+## revealed one by one, then you pick, then the rest reveal and the run can
+## start. Keys: ← → browse, Enter picks or starts.
+
+const REVEAL_SEC := 0.5
+
+var _ids: Array[String] = []
+
+
+func build() -> void:
+	var d = main.draft
+	if d == null:
+		main.home.call_deferred()
+		return
+	_ids = GameData.warrior_ids()
+	var compact: bool = main.compact
+	var order: Array = d["order"]
+	var turn := int(d["turn"])
+	var shown := mini(main.draft_seen, turn)
+	var revealing := shown < turn
+	var done := Lobby.is_done(d) and not revealing
+	var my_turn: bool = Lobby.on_the_clock(d) == Lobby.PLAYER and not revealing
+	var seat_of := {}
+	for i in shown:
+		seat_of[d["picks"][order[i]]] = order[i]
+	# On your turn, keep the highlight on someone you can still take.
+	if my_turn and seat_of.has(main.title_pick):
+		main.title_pick = Lobby.available(d)[0]
+	if not _ids.has(main.title_pick):
+		main.title_pick = _ids[0]
+
+	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
+	var head := Ui.hbox(page, 10)
+	Ui.label(head, "Warrior draft", "H2" if compact else "H1", false)
+	var status := "Your pick." if my_turn else ("Draft complete. You meet the rivals in pick order." if done else "Rivals are picking…")
+	var st := Ui.label(head, status, "Muted", false)
+	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not compact:
+		Ui.spacer(head)
+		Ui.label(head, "Each warrior goes to one seat.", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	# The six seats in pick order.
+	var seats := Ui.hbox(page, 6)
+	for i in order.size():
+		_seat(seats, d, i, shown, done)
+
+	var body := Ui.hbox(page, 12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := Ui.expand(Ui.vbox(body, 8), 1.0)
+	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	left.add_child(grid)
+	for id in _ids:
+		_tile(grid, id, seat_of.get(id, ""), compact)
+
+	var right := Ui.expand(Ui.vbox(body, 8), 1.25)
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var card := Ui.card(right, "Card", 8)
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail(Ui.scroll(card, 8), main.title_pick)
+	var btn: Button
+	if done:
+		btn = Ui.button(right, "Start the run  →", main.start_drafted_run, "PrimaryButton")
+	elif my_turn:
+		var id := main.title_pick
+		var free: bool = not seat_of.has(id)
+		btn = Ui.button(right, ("Pick the %s  →" % GameData.warrior(id)["name"]) if free else "Taken", func(): main.draft_pick(id), "PrimaryButton")
+		btn.disabled = not free
+	else:
+		btn = Ui.button(right, "Rivals are picking…", func(): pass, "PrimaryButton")
+		btn.disabled = true
+	btn.custom_minimum_size.y = 48
+	btn.tooltip_text = "Enter"
+
+	if revealing:
+		get_tree().create_timer(REVEAL_SEC).timeout.connect(_reveal_next)
+
+
+func _reveal_next() -> void:
+	if not is_inside_tree() or main.draft == null:
+		return
+	main.draft_seen += 1
+	Sfx.play("click", -4.0, 0.1)
+	rebuild()
+
+
+func _seat_name(seat: String) -> String:
+	return "You" if seat == Lobby.PLAYER else "Rival %s" % seat.substr(1)
+
+
+func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) -> void:
+	var seat: String = d["order"][i]
+	var mine := seat == Lobby.PLAYER
+	var now := i == shown and not done
+	var panel := PanelContainer.new()
+	var border := Ui.c("accent") if now else (Ui.c("side_a") if mine else Ui.c("line"))
+	panel.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), border, 8, 2 if (now or mine) else 1, 8, 5))
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(panel)
+	var v := Ui.vbox(panel, 2)
+	Ui.label(v, "%d · %s" % [i + 1, _seat_name(seat).to_upper()], "Tag", false)
+	var line := Ui.hbox(v, 6)
+	if i < shown:
+		var w: String = d["picks"][seat]
+		line.add_child(Ui.token(w, 22))
+		var n := Ui.label(line, GameData.warrior(w)["name"], "Small", false)
+		n.clip_text = true
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		Ui.label(line, "Picking…" if now else "—", "SmallMuted", false)
+
+
+func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> void:
+	var tile := ClickCard.new()
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.selected = id == main.title_pick
+	tile.dimmed = taken_by != "" and taken_by != Lobby.PLAYER
+	grid.add_child(tile)
+	var v := Ui.vbox(tile, 4)
+	var c := CenterContainer.new()
+	v.add_child(c)
+	var token := Ui.token(id, 36 if compact else 48)
+	if tile.dimmed:
+		token.modulate.a = 0.45
+	c.add_child(token)
+	var n := Ui.label(v, GameData.warrior(id)["name"], "Small" if compact else "H3", false)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var tag := "Yours" if taken_by == Lobby.PLAYER else (("Taken · " + _seat_name(taken_by)) if taken_by != "" else "Available")
+	var t := Ui.label(v, tag, "Tag", false)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if taken_by == Lobby.PLAYER:
+		t.add_theme_color_override("font_color", Ui.c("win"))
+	tile.pressed.connect(func():
+		if main.title_pick != id:
+			main.title_pick = id
+			rebuild())
+
+
+func _detail(body: VBoxContainer, id: String) -> void:
+	var w := GameData.warrior(id)
+	var head := Ui.hbox(body, 12)
+	head.add_child(Ui.token(id, 48))
+	var names := Ui.expand(Ui.vbox(head, 0))
+	Ui.label(names, w["name"], "H1")
+	Ui.label(names, str(w["era"]).to_upper(), "Tag")
+	Ui.label(body, w["blurb"], "Small")
+	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
+	Ui.label(body, w["passive"]["desc"], "SmallMuted")
+	Ui.label(body, "Starting kit", "H3")
+	for slot in w["startingKit"]:
+		var row := Ui.hbox(body, 8)
+		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 90
+		Ui.label(row, GameData.item(w["startingKit"][slot])["name"], "Small", false)
+
+
+func on_key(k: Key) -> bool:
+	var d = main.draft
+	if d == null:
+		return false
+	var i := _ids.find(main.title_pick)
+	match k:
+		KEY_LEFT, KEY_UP:
+			main.title_pick = _ids[(i - 1 + _ids.size()) % _ids.size()]
+			rebuild()
+		KEY_RIGHT, KEY_DOWN:
+			main.title_pick = _ids[(i + 1) % _ids.size()]
+			rebuild()
+		KEY_ENTER, KEY_KP_ENTER:
+			var revealing: bool = main.draft_seen < int(d["turn"])
+			if revealing:
+				return false
+			if Lobby.is_done(d):
+				main.start_drafted_run()
+			elif Lobby.available(d).has(main.title_pick):
+				main.draft_pick(main.title_pick)
+		_:
+			return false
+	return true

@@ -9,6 +9,7 @@ extends RefCounted
 ## Uses its own save file, never the player's.
 
 const SAVE := "user://ui_smoke_test.json"
+const DRAFT := "user://ui_smoke_draft.json"
 const LOGGER_SOURCE := """extends Logger
 var errors: Array = []
 func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtraces: Array) -> void:
@@ -29,8 +30,9 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	if FileAccess.file_exists(SAVE):
-		DirAccess.remove_absolute(SAVE)
+	for f in [SAVE, DRAFT]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
 	return err
 
 
@@ -51,18 +53,33 @@ static func _expect(cond: bool, what: String) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	if FileAccess.file_exists(SAVE):
-		DirAccess.remove_absolute(SAVE)
+	for f in [SAVE, DRAFT]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
 	main.save_path = SAVE
+	main.draft_path = DRAFT
 	tree.root.add_child(main)
 	var err := ""
 	err = _expect(main.screen_name == "title" and main.screen.get_child_count() > 0, "title screen did not build")
 	if err != "":
 		return _done(main, err)
 
-	main.new_run("samurai", "ui-smoke:1")
-	err = _expect(main.screen_name == "shop" and main.run != null, "new run did not open the shop")
+	# The draft: rivals ahead pick, you pick, the rest pick, the run starts.
+	main.start_draft("ui-smoke:1")
+	err = _expect(main.screen_name == "draft" and main.draft != null and Lobby.on_the_clock(main.draft) == Lobby.PLAYER,
+		"draft did not open on the player's pick")
+	if err != "":
+		return _done(main, err)
+	main.draft_seen = int(main.draft["turn"])
+	main.refresh()
+	main.draft_pick(Lobby.available(main.draft)[0])
+	err = _expect(Lobby.is_done(main.draft) and FileAccess.file_exists(DRAFT), "draft did not finish and save")
+	if err != "":
+		return _done(main, err)
+	main.start_drafted_run()
+	err = _expect(main.screen_name == "shop" and main.run != null and main.run.has("lobby") and main.draft == null
+		and not FileAccess.file_exists(DRAFT), "drafted run did not open the shop")
 	if err != "":
 		return _done(main, err)
 	main.home()

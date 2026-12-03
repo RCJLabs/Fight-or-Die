@@ -256,12 +256,30 @@ func _build_compact() -> void:
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_item_details(Ui.scroll(card, 8))
 	var row := Ui.hbox(right, 8)
-	var fight := Ui.button(row, "Fight round %d  →" % int(_r["round"]), main.start_fight, "PrimaryButton")
+	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
+	fight.tooltip_text = _fight_tip()
 	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fight.custom_minimum_size.y = 48
 	fight.add_theme_font_size_override("font_size", 17)
 	var quit := Ui.button(row, "Abandon", main.request_abandon, "SmallButton")
 	quit.custom_minimum_size.y = 48
+
+
+## "Fight the Viking": the lobby rival this round (or the round, for old saves).
+func _fight_label() -> String:
+	if not _r.has("lobby"):
+		return "Fight round %d  →" % int(_r["round"])
+	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
+	return "Fight the %s  →" % GameData.warrior(rival["warriorId"])["name"]
+
+
+func _fight_tip() -> String:
+	if not _r.has("lobby"):
+		return "Round %d" % int(_r["round"])
+	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
+	var met: bool = int(_r["round"]) > _r["lobby"]["rivals"].size()
+	return "Round %d: Rival %s, the %s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),
+		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else ""]
 
 
 func _inspector(col: VBoxContainer) -> void:
@@ -277,10 +295,10 @@ func _inspector(col: VBoxContainer) -> void:
 	else:
 		_item_details(body)
 
-	var fight := Ui.button(col, "Fight round %d  →" % int(_r["round"]), main.start_fight, "PrimaryButton")
+	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
 	fight.custom_minimum_size.y = 50
 	fight.add_theme_font_size_override("font_size", 17)
-	fight.tooltip_text = "F"
+	fight.tooltip_text = _fight_tip() + " (F)"
 	var foot := Ui.hbox(col, 8)
 	Ui.spacer(foot)
 	Ui.button(foot, "Abandon run", main.request_abandon, "SmallButton")
