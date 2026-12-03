@@ -102,8 +102,8 @@ export const SYNERGIES = [
     name: 'Legionary kit',
     warriors: ['roman'],
     req: 'Pilum, gladius or spatha, and scutum.',
-    effect: '+3% accuracy.',
-    mods: { accuracy: 0.03 },
+    effect: '+2% accuracy.',
+    mods: { accuracy: 0.02 },
     progress: (ctx) => ({
       have: n(isOneOf(ctx, 'ranged', ['pilum']), isOneOf(ctx, 'main', ['gladius', 'spatha']), isOneOf(ctx, 'shield', ['scutum'])),
       need: 3,

@@ -78,9 +78,11 @@ the Godot port (see CLAUDE.md).
   buy the most value per gold and order for the matchup, in the fight
   that's played. Against the old greedy bot: 50% at round 3, 46–48% at
   round 7 while banking, 54–56% at round 9 (`npm run sim -- bots`).
-  - [ ] Follow-up: the Legionary scores 60.4% at round 9 with smart bots
-    (57.3% before), the highest of any warrior. Look at the Legionary kit
-    synergy if players find it strong too.
+  - [x] ~~Follow-up: the Legionary scores 60.2% at round 9 with smart
+    bots (57.3% before).~~ Banked gold buys more for deep pools. The
+    Legionary kit now gives +2% accuracy, not +3%: 58.0% at round 9, and
+    the spread is 2.8 (3.1 before the cut). A lorica segmentata at 8g
+    instead of 7g changed nothing.
   - [x] ~~Follow-up: bots read your warrior by its iconic kit.~~ They
     read the build you last fought with (a run's history records whether
     it had a ranged weapon). No warrior moves more than 0.9 points: the

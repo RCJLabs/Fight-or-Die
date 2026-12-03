@@ -139,9 +139,9 @@
     "roman"
    ],
    "req": "Pilum, gladius or spatha, and scutum.",
-   "effect": "+3% accuracy.",
+   "effect": "+2% accuracy.",
    "mods": {
-    "accuracy": 0.03
+    "accuracy": 0.02
    },
    "need": 3,
    "partial": null,

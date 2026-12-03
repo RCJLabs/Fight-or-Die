@@ -187,7 +187,7 @@ From `RULES` in `src/engine/run.js`:
 
   Against the old greedy bot, which spends everything every round (`npm run sim -- bots`, 3,000 mirror pairs per round, both seatings, two seeds): 50% at round 3, 52% at round 5, 46–48% at round 7 while it holds 12g in the bank, then 54–56% at round 9 and 53–54% at rounds 11–13. Champions are still greedy drafts.
 
-  Over two seeds of 20,000 drafted fights, the spread of warrior scores is 3.0, 2.5 and 3.2 at rounds 3, 6 and 9 (2.9, 2.6 and 2.7 with greedy bots). The banking rounds favor warriors whose strength isn't in the shop: the Knight gains 5.3 points at round 6, and the Māori and Comanche lose about 4. At round 9 the Legionary rises from 57.3% to 60.4%.
+  Over two seeds of 20,000 drafted fights, the spread of warrior scores is 3.0, 2.3 and 2.8 at rounds 3, 6 and 9 (2.9, 2.6 and 2.7 with greedy bots). The banking rounds favor warriors whose strength isn't in the shop: the Knight gains about 5 points at round 6, and the Māori and Comanche lose about 4. Banked gold also buys more for deep pools when it's spent: the Legionary rose from 57.3% to 60.2% at round 9, so the Legionary kit now gives +2% accuracy, not +3%. That brings it to 58.0%, still the strongest at round 9 (the next is 54.3%), and to 53.8% at round 6 and 49.5% at round 3.
 
 The result is recorded when the fight starts, so closing the tab mid-playback doesn't undo a loss. The header keeps the pre-fight numbers until the result is revealed.
 
