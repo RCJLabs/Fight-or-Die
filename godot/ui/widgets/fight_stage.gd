@@ -1431,10 +1431,14 @@ func _arm_color(b: Body) -> Color:
 			return STEEL
 		"glad-manica":
 			return Color("#e8e2d0")
-		"galerus":
+		"galerus", "greek-arm-guard":
 			return BRONZE
 		"ming-arm-guards":
 			return Color("#7a1f1f")
+		"splint-vambraces":
+			return Color("#6d7178")
+		"matemecatl":
+			return Color("#8a5a2b")
 	return Color.TRANSPARENT
 
 
@@ -1455,6 +1459,10 @@ func _shin_color(b: Body) -> Color:
 			return BRONZE
 		"ls-tassets":
 			return STEEL
+		"splint-greaves":
+			return Color("#6d7178")
+		"cotzehuatl":
+			return Color("#b8862e")
 	return Color.TRANSPARENT
 
 
