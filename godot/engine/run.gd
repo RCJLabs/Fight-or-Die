@@ -24,11 +24,21 @@ const RULES := {
 	"lives": 5,
 	"maxPerks": 3,
 	"sellRefund": 0.5,
-	## [fromRound, highest tier offered]
-	"tierUnlocks": [[1, 1], [3, 2], [5, 3]],
-	## Shop weight for items of the newest unlocked tier, so upgrades actually show up.
+	## The market's tier is bought, as in Battlegrounds: the next tier costs
+	## this much when you reach the one before, and 1 less each round you
+	## wait, down to marketMinCost. Keys are strings, as in the JSON.
+	"marketCosts": {"2": 5, "3": 8},
+	"marketMinCost": 1,
+	"maxMarket": 3,
+	## Shop weight for items of the market's own tier, so upgrades actually show up.
 	"newestTierWeight": 1.4,
+	## [streak length, bonus gold], as in TFT: a run of wins, or of losses, pays.
+	"streakGold": [[2, 1], [4, 2]],
 }
+
+## The tier a round's market had before tiers were bought: saves from then
+## migrate to it.
+const LEGACY_UNLOCKS := [[1, 1], [3, 2], [5, 3]]
 
 
 static func _ok() -> Dictionary:
@@ -39,12 +49,82 @@ static func _err(msg: String) -> Dictionary:
 	return {"ok": false, "error": msg}
 
 
-static func max_tier(round: int) -> int:
+static func legacy_tier(round: int) -> int:
 	var tier := 1
-	for u in RULES["tierUnlocks"]:
+	for u in LEGACY_UNLOCKS:
 		if round >= u[0]:
 			tier = u[1]
 	return tier
+
+
+## Brings a saved run up to date: fields added since it was saved get their
+## defaults. Returns the run.
+static func migrate(run: Dictionary) -> Dictionary:
+	if run.get("market") == null:
+		run["market"] = legacy_tier(int(run["round"]))
+		run["marketSince"] = int(run["round"])
+	if run.get("frozen") == null:
+		run["frozen"] = false
+	if run.get("streak") == null:
+		var streak := 0
+		for h in run["history"]:
+			streak = _next_streak(streak, h["outcome"])
+		run["streak"] = streak
+	return run
+
+
+## Price of the next market tier now, or null at the top.
+static func market_price(run: Dictionary) -> Variant:
+	var tier := int(run["market"])
+	if tier >= RULES["maxMarket"]:
+		return null
+	var base: int = RULES["marketCosts"][str(tier + 1)]
+	return maxi(RULES["marketMinCost"], base - (int(run["round"]) - int(run["marketSince"])))
+
+
+static func upgrade_market(run: Dictionary) -> Dictionary:
+	var price = market_price(run)
+	if price == null:
+		return _err("The market is at its top tier.")
+	if run["gold"] < price:
+		return _err("Not enough gold.")
+	run["gold"] -= price
+	run["market"] = int(run["market"]) + 1
+	run["marketSince"] = int(run["round"])
+	# The market restocks from its new tier; a frozen shop keeps its offers.
+	roll_shop(run, _frozen_offers(run) if run.get("frozen", false) else [])
+	return _ok()
+
+
+static func _frozen_offers(run: Dictionary) -> Array:
+	var keep: Array = []
+	for id in run["shop"]:
+		if id != null and _still_useful(run, GameData.item(id)):
+			keep.append(id)
+	return keep
+
+
+## Freeze: the offers left in the shop stay for next round. Rerolling unfreezes.
+static func toggle_freeze(run: Dictionary) -> Dictionary:
+	run["frozen"] = not run.get("frozen", false)
+	return _ok()
+
+
+## Signed: +n after n wins in a row, -n after n losses; a draw resets it.
+static func _next_streak(streak: int, outcome: String) -> int:
+	if outcome == "win":
+		return streak + 1 if streak > 0 else 1
+	if outcome == "loss":
+		return streak - 1 if streak < 0 else -1
+	return 0
+
+
+static func streak_bonus(streak: int) -> int:
+	var gold := 0
+	for s in RULES["streakGold"]:
+		if absi(streak) >= s[0]:
+			gold = s[1]
+	return gold
 
 
 ## JS createRun(warriorId, seed = Date.now()). Pass a seed: the wall-clock
@@ -72,6 +152,10 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 		"loadout": Builds.kit_to_loadout(w["startingKit"]),
 		"perks": [],
 		"tactics": GameData.default_tactics().duplicate(),
+		"market": 1,
+		"marketSince": 1,
+		"frozen": false,
+		"streak": 0,
 		"shop": [],
 		"history": [],
 		"status": "shopping", # "shopping" | "won" | "lost"
@@ -90,15 +174,16 @@ static func _still_useful(run: Dictionary, item: Dictionary) -> bool:
 	return not (cur != null and cur["id"] == item["id"] and cur["q"] >= GameData.const_value("MAX_QUALITY"))
 
 
-static func roll_shop(run: Dictionary) -> void:
+## keep: offers that stay (a frozen shop); the rest are drawn.
+static func roll_shop(run: Dictionary, keep: Array = []) -> void:
 	var rng := Rng.new("%s:shop:%d:%d" % [run["seed"], int(run["round"]), int(run["rerolls"])])
-	var tier := max_tier(int(run["round"]))
+	var tier := int(run["market"])
 	var culture: String = GameData.warrior(run["warriorId"])["culture"]
 	var entries: Array = []
 	for it in GameData.items_for_culture(culture):
-		if it["tier"] <= tier and _still_useful(run, it):
+		if it["tier"] <= tier and _still_useful(run, it) and not keep.has(it["id"]):
 			entries.append([it["id"], RULES["newestTierWeight"] if it["tier"] == tier else 1])
-	var shop: Array = []
+	var shop: Array = keep.duplicate()
 	while shop.size() < RULES["shopSize"] and not entries.is_empty():
 		var id = rng.weighted(entries)
 		shop.append(id)
@@ -188,6 +273,7 @@ static func reroll(run: Dictionary) -> Dictionary:
 		return _err("Not enough gold.")
 	run["gold"] -= RULES["rerollCost"]
 	run["rerolls"] = int(run["rerolls"]) + 1
+	run["frozen"] = false
 	roll_shop(run)
 	return _ok()
 
@@ -254,7 +340,7 @@ static func carried_wound(run: Dictionary) -> Variant:
 static func _event_options(run: Dictionary) -> Dictionary:
 	var history: Array = run["history"]
 	var last = history.back()["outcome"] if not history.is_empty() else null
-	var tier := max_tier(int(run["round"]))
+	var tier := int(run["market"])
 	var culture: Array = GameData.items_for_culture(GameData.warrior(run["warriorId"])["culture"])
 	var max_q := int(GameData.const_value("MAX_QUALITY"))
 	var smith: Array = []
@@ -352,11 +438,14 @@ static func interest_for(gold: int) -> int:
 
 static func next_round(run: Dictionary) -> void:
 	var interest := interest_for(int(run["gold"]))
-	run["lastIncome"] = {"base": RULES["goldPerRound"], "interest": interest}
+	var streak := streak_bonus(int(run["streak"]))
+	run["lastIncome"] = {"base": RULES["goldPerRound"], "interest": interest, "streak": streak}
 	run["round"] = int(run["round"]) + 1
-	run["gold"] += RULES["goldPerRound"] + interest
+	run["gold"] += RULES["goldPerRound"] + interest + streak
 	run["rerolls"] = 0
-	roll_shop(run)
+	var keep: Array = _frozen_offers(run) if run.get("frozen", false) else []
+	run["frozen"] = false
+	roll_shop(run, keep)
 	roll_event(run)
 
 
@@ -365,6 +454,7 @@ static func record_result(run: Dictionary, outcome: String, summary := {}) -> vo
 	var entry := {"round": run["round"], "outcome": outcome}
 	entry.merge(summary, true)
 	run["history"].append(entry)
+	run["streak"] = _next_streak(int(run["streak"]), outcome)
 	if outcome == "win":
 		run["wins"] += 1
 	elif outcome == "loss":

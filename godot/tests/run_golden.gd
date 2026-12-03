@@ -476,19 +476,26 @@ func _suite_fight_summaries(cases: Array, _meta: Dictionary, stem: String) -> St
 
 # ── Step 6: run economy and bots ────────────────────────────────────────────
 
-## meta {rules, maxTier, interest, possibleSynergies}; cases by kind:
+## meta {rules, legacyTier, streakBonus, migrations, interest, possibleSynergies}; cases by kind:
 ## draft, opponent, script {warriorId, seed, initial, steps[{op, result, run}]}.
 func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
-	var max_tier: Array = []
+	var legacy_tier: Array = []
 	for r in 10:
-		max_tier.append(Run.max_tier(r + 1))
+		legacy_tier.append(Run.legacy_tier(r + 1))
+	var streak: Array = []
+	for s in 13:
+		streak.append(Run.streak_bonus(s - 6))
+	var migrations: Array = []
+	for m in meta["migrations"]:
+		migrations.append({"before": m["before"], "after": Run.migrate(m["before"].duplicate(true))})
 	var interest: Array = []
 	for g in 25:
 		interest.append(Run.interest_for(g))
 	var possible := {}
 	for w in GameData.warrior_ids():
 		possible[w] = Synergies.synergies_for(w, GameData.warrior(w)["culture"]).map(func(s): return s["id"])
-	var meta_actual := {"about": meta["about"], "rules": Run.RULES, "maxTier": max_tier, "interest": interest, "possibleSynergies": possible}
+	var meta_actual := {"about": meta["about"], "rules": Run.RULES, "legacyTier": legacy_tier, "streakBonus": streak,
+		"migrations": migrations, "interest": interest, "possibleSynergies": possible}
 	var err := GoldenCompare.compare(meta, meta_actual, stem + ".meta")
 	if err != "":
 		return err
@@ -562,6 +569,10 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.take_event(run)
 			"setSwitch":
 				result = Run.set_switch(run, op[1], op[2])
+			"upgradeMarket":
+				result = Run.upgrade_market(run)
+			"toggleFreeze":
+				result = Run.toggle_freeze(run)
 			"recordResult":
 				Run.record_result(run, op[1])
 			_:

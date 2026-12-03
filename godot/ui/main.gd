@@ -472,7 +472,7 @@ func load_run() -> Variant:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not (data is Dictionary) or data.get("version") != 1 or not GameData.warriors().has(data.get("warriorId")):
 		return null
-	return _whole_numbers_to_int(data)
+	return Run.migrate(_whole_numbers_to_int(data))
 
 
 func save_run() -> void:
@@ -728,6 +728,16 @@ func sell_perk(id: String) -> void:
 	if shop_sel is Dictionary and shop_sel.get("id") == id:
 		shop_sel = null
 	_after(Run.sell_perk(run, id), text)
+
+
+func upgrade_market() -> void:
+	var res := Run.upgrade_market(run)
+	_after(res, "The market now offers tier %d gear." % int(run["market"]), "coin")
+
+
+func toggle_freeze() -> void:
+	var frozen: bool = not run.get("frozen", false)
+	_after(Run.toggle_freeze(run), "Frozen: these offers stay for next round." if frozen else "Unfrozen.", "click")
 
 
 func reroll() -> void:

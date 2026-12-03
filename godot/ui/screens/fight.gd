@@ -379,7 +379,9 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.label(rb, "Decisive blow: %s" % b["decisive"], "Small")
 	var run: Dictionary = main.run
 	if run["status"] == "shopping" and run.has("lastIncome"):
-		Ui.label(rb, "Next round: +%dg income, +%dg interest." % [run["lastIncome"]["base"], run["lastIncome"]["interest"]], "SmallMuted")
+		var inc: Dictionary = run["lastIncome"]
+		var streak := int(inc.get("streak", 0))
+		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
 	var cont := Ui.button(rb, "Back to the shop  →" if run["status"] == "shopping" else "See how the run ended  →", main.after_fight, "PrimaryButton")
 	cont.tooltip_text = "Enter"
 	_cont_after = cont

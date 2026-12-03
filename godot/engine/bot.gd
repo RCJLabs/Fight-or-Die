@@ -69,7 +69,23 @@ static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool
 	return p["item"]["cost"] > GameData.item(p["replaces"]["id"])["cost"] * p["replaces"]["q"] * 0.8
 
 
+## The price at which greedy bots buy the next market tier: the old unlock
+## pace (tier 2 at round 3, tier 3 at round 5).
+const MARKET_MARK := {2: 3, 3: 6}
+
+
+static func _wants_market(run: Dictionary, rng: Rng, personality: String) -> bool:
+	var price = Run.market_price(run)
+	if price == null or price > run["gold"]:
+		return false
+	if personality == "random":
+		return rng.chance(0.3)
+	return price <= MARKET_MARK[int(run["market"]) + 1]
+
+
 static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
+	if _wants_market(run, rng, personality):
+		Run.upgrade_market(run)
 	if _wants_event(run, rng, personality):
 		Run.take_event(run)
 	var rerolls_left := 2

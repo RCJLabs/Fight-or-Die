@@ -111,6 +111,26 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 			main.reroll()
 			main.set_tactic("tempo", "patient")
 			main.sell_slot("dagger")
+		# Buy the next market tier when it's cheap; freeze once.
+		var price = Run.market_price(main.run)
+		if price != null and price <= 3 and price <= main.run["gold"]:
+			var tier := int(main.run["market"])
+			main.upgrade_market()
+			err = _expect(int(main.run["market"]) == tier + 1, "buying market tier %d failed" % (tier + 1))
+			if err != "":
+				return _done(main, err)
+		if rounds == 2:
+			var left: Array = main.run["shop"].filter(func(id): return id != null)
+			main.toggle_freeze()
+			main.start_fight()
+			main.screen.finish()
+			main.after_fight()
+			rounds += 1
+			if main.run["status"] != "shopping":
+				break
+			err = _expect(main.run["shop"].slice(0, left.size()) == left and not main.run["frozen"], "a frozen shop did not keep its offers")
+			if err != "":
+				return _done(main, err)
 		main.start_fight()
 		err = _expect(main.screen_name == "fight", "fight screen did not open")
 		if err != "":

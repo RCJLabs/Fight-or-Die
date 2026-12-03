@@ -3,7 +3,7 @@ extends Screen
 ##   Market: the shop's items as tiles; click to inspect, button to buy.
 ##   Loadout: every gear and training slot, plus synergy progress.
 ##   Inspector: the selected item's details and actions, or the tactics.
-## Keys: 1-5 buy, R reroll, T tactics/item, F fight.
+## Keys: 1-5 buy, R reroll, L freeze, U market tier, E event, T tactics/item, F fight.
 
 var _r: Dictionary
 
@@ -31,23 +31,50 @@ func _selected(kind: String, key) -> bool:
 func _market(col: VBoxContainer) -> void:
 	var head := Ui.hbox(col, 10)
 	Ui.label(head, "Market", "H2", false)
-	Ui.chip(head, "TIER %d" % Run.max_tier(int(_r["round"])), Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tier_chip(head)
 	Ui.spacer(head)
 	var reroll := Ui.button(head, "Reroll  %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
 	reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
 	reroll.tooltip_text = "New market items (R)"
-
-	var next_unlock := ""
-	for u in Run.RULES["tierUnlocks"]:
-		if int(u[0]) > int(_r["round"]):
-			next_unlock = " Tier %d unlocks at round %d." % [u[1], u[0]]
-			break
-	Ui.rich(col, Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"]))
-		+ Ui.muted(" on what you bank (1 per %dg, max %d).%s" % [Run.RULES["interestPer"], Run.RULES["interestMax"], next_unlock]), 13)
+	_market_bar(col)
+	Ui.rich(col, _income_text(), 13)
 	_arena_line(col)
 	_event_card(col)
 
 	_market_grid(col, 2)
+
+
+func _tier_chip(parent: Control) -> void:
+	var text := "TIER %d" % int(_r["market"])
+	if _r.get("frozen", false):
+		text += " · FROZEN"
+	Ui.chip(parent, text, Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## Freeze and the next market tier (Run.toggle_freeze, Run.upgrade_market).
+func _market_bar(parent: Control) -> void:
+	var row := Ui.hbox(parent, 8)
+	var frozen: bool = _r.get("frozen", false)
+	var fz := Ui.button(row, "Unfreeze" if frozen else "Freeze", main.toggle_freeze, "SmallButton")
+	fz.tooltip_text = "Keep the offers you leave for next round. Rerolling unfreezes (L)"
+	var price = Run.market_price(_r)
+	if price != null:
+		var up := Ui.button(row, "Market tier %d  %dg" % [int(_r["market"]) + 1, price], main.upgrade_market, "SmallButton")
+		up.disabled = _r["gold"] < price
+		up.tooltip_text = "Better gear in the market. The price drops 1g each round you wait (U)"
+		Ui.label(row, "−1g a round", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	else:
+		Ui.label(row, "Top market tier", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## Next round's income: base, interest, and any streak bonus.
+func _income_text() -> String:
+	var text := Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"])) 		+ Ui.muted(" on what you bank (1 per %dg, max %d)." % [Run.RULES["interestPer"], Run.RULES["interestMax"]])
+	var streak := int(_r["streak"])
+	var bonus := Run.streak_bonus(streak)
+	if bonus > 0:
+		text += " [b]+%dg[/b]" % bonus + Ui.muted(" for your %d-%s streak." % [absi(streak), "win" if streak > 0 else "loss"])
+	return text
 
 
 ## The coming fight's battlefield, so the build can answer it.
@@ -265,9 +292,10 @@ func _build_compact() -> void:
 	Ui.spacer(head)
 	match main.shop_pane:
 		"market":
-			var chip := Ui.chip(head, "+%dg interest" % Run.interest_for(int(_r["gold"])), Ui.c("gold"))
+			var bonus := Run.interest_for(int(_r["gold"])) + Run.streak_bonus(int(_r["streak"]))
+			var chip := Ui.chip(head, "+%dg" % bonus, Ui.c("gold"))
 			chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			chip.tooltip_text = "Next round: +%dg income, plus 1g per %dg banked (max %d)." % [Run.RULES["goldPerRound"],
+			chip.tooltip_text = "Next round: +%dg income, plus 1g per %dg banked (max %d), plus any streak bonus." % [Run.RULES["goldPerRound"],
 				Run.RULES["interestPer"], Run.RULES["interestMax"]]
 			var reroll := Ui.button(head, "Reroll %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
 			reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
@@ -278,6 +306,11 @@ func _build_compact() -> void:
 	var body := Ui.scroll(left, 8)
 	match main.shop_pane:
 		"market":
+			var bar := Ui.hbox(body, 8)
+			_tier_chip(bar)
+			_market_bar(bar)
+			if Run.streak_bonus(int(_r["streak"])) > 0:
+				Ui.rich(body, _income_text(), 12)
 			_event_card(body)
 			_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
 		"loadout":
@@ -353,7 +386,7 @@ func _item_details(box: VBoxContainer) -> void:
 			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 		else:
 			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
-			Ui.label(box, "Keys: 1–5 buy · R reroll · E event · T tactics · F fight", "SmallMuted")
+			Ui.label(box, "Keys: 1–5 buy · R reroll · L freeze · U market tier · E event · T tactics · F fight", "SmallMuted")
 		return
 	match s["kind"]:
 		"shop":
@@ -471,6 +504,12 @@ func on_key(k: Key) -> bool:
 	match k:
 		KEY_R:
 			main.reroll()
+		KEY_L:
+			main.toggle_freeze()
+		KEY_U:
+			if Run.market_price(_r) == null:
+				return false
+			main.upgrade_market()
 		KEY_F:
 			main.start_fight()
 		KEY_E:
