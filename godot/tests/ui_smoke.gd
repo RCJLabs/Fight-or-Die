@@ -211,6 +211,26 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		return _done(main, err)
 	main.clear_run()
 
+	# Battle orders: issued from the Tactics pane, changed for a refund, then
+	# spent by the fight and shown in its log.
+	main.new_run("mongol", "ui-smoke:6")
+	r = main.run
+	r["gold"] = 10
+	main.set_shop_tab("tactics")
+	main.set_order("night-raid")
+	main.set_order("stakes")
+	err = _expect(r["order"] == "stakes" and int(r["gold"]) == 10 - int(GameData.order("stakes")["cost"]), "changing a battle order did not refund the old one")
+	if err != "":
+		return _done(main, err)
+	main.start_fight()
+	main.screen.finish()
+	var lines: Array = Report.log_lines(main.fight["result"])
+	err = _expect(r["order"] == null and lines[0]["type"] == "order", "the fight did not spend the battle order, or its log left it out")
+	if err != "":
+		return _done(main, err)
+	main.after_fight()
+	main.clear_run()
+
 	# The final champion: ten wins, one more shop, then the fight for the crown.
 	main.new_run("knight", "ui-smoke:5")
 	while int(main.run["wins"]) < int(Run.RULES["winsToFinish"]):
@@ -245,7 +265,7 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _expect(res != null and res["n"] == 100 and res["mode"] == mode, "lab (%s) produced no result" % mode)
 		if err != "":
 			return _done(main, err)
-	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, the final champion, lab iconic + drafted" % [
+	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, a battle order, the final champion, lab iconic + drafted" % [
 		status, rounds, record, buys, events, away_rounds])
 	return _done(main, "")
 

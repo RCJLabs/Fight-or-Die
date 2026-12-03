@@ -143,7 +143,8 @@ func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 	Ui.rich(card, Ui.gear_list(f["opponent"]["build"]), 13)
 	var you := Ui.card(box, "Card", 6)
 	Ui.label(you, "You", "Tag")
-	Ui.rich(you, Ui.gear_list(Run.to_build(main.run)), 13)
+	# The build that fought: the run has since spent its battle order.
+	Ui.rich(you, Ui.gear_list(f["result"]["builds"]["a"]), 13)
 
 
 func _stage(parent: Node, f: Dictionary) -> void:

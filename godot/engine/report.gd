@@ -43,6 +43,8 @@ static func format_event(e: Dictionary, names: Dictionary) -> Variant:
 			return "%s is staggered and can’t act." % A
 		"exhausted":
 			return "%s is exhausted." % A
+		"order":
+			return "%s %s." % [A, GameData.order(e["order"])["log"]]
 		"switch":
 			var how := "changes plan"
 			for c in GameData.tactic_switches():

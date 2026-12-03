@@ -820,6 +820,17 @@ func set_switch(key: String, value) -> void:
 	_after(Run.set_switch(run, key, value), "", "")
 
 
+## Issues a battle order for the next fight (null withdraws it).
+func set_order(id) -> void:
+	var was = run.get("order")
+	var text := ""
+	if id != null:
+		text = "Order issued: %s." % GameData.order(id)["name"]
+	elif was != null:
+		text = "Withdrew %s: +%dg." % [GameData.order(was)["name"], int(GameData.order(was)["cost"])]
+	_after(Run.set_order(run, id), text)
+
+
 func select_in_shop(sel) -> void:
 	shop_sel = sel
 	shop_tab = "item"

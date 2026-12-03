@@ -105,10 +105,11 @@ static func build_synergies(build: Dictionary) -> Array:
 	)
 
 
-## JS deriveFighter(build).
+## JS deriveFighter(build, arenaId, foeMods).
 ## arena_id: the battlefield (GameData.arenas()), whose effects apply on top
-## of the build.
-static func derive(build: Dictionary, arena_id = null) -> Fighter:
+## of the build. foe_mods: what the opponent's battle order does to this
+## fighter (GameData.orders() `foe`).
+static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fighter:
 	var warrior_id: String = build["warriorId"]
 	if not GameData.warriors().has(warrior_id):
 		push_error("Unknown warrior: %s" % warrior_id)
@@ -132,6 +133,12 @@ static func derive(build: Dictionary, arena_id = null) -> Fighter:
 				_add_mods(f.mods, GameData.item(relic_id).get("mods"))
 	for s in active:
 		_add_mods(f.mods, s["mods"])
+	var order_id = build.get("order")
+	if order_id != null:
+		if GameData.order(order_id) == null:
+			push_error("Unknown order: %s" % order_id)
+			return null
+		_add_mods(f.mods, GameData.order(order_id).get("mods"))
 	var arena = null
 	if arena_id != null:
 		if not GameData.arenas().has(arena_id):
@@ -139,6 +146,8 @@ static func derive(build: Dictionary, arena_id = null) -> Fighter:
 			return null
 		arena = GameData.arenas()[arena_id]
 		_add_mods(f.mods, arena.get("mods"))
+	if foe_mods != null:
+		_add_mods(f.mods, foe_mods)
 
 	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
 	var loadout: Dictionary = build["loadout"]

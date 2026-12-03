@@ -405,6 +405,9 @@ static func gear_list(build: Dictionary) -> String:
 	var sw = build["tactics"].get("switch")
 	if sw is Dictionary:
 		lines.append(muted("Plan B:") + " " + esc(switch_text(sw)))
+	if build.get("order") != null:
+		var o: Dictionary = GameData.order(build["order"])
+		lines.append(muted("Battle order:") + " " + esc("%s: %s" % [o["name"], o["effect"]]))
 	return "\n".join(lines)
 
 

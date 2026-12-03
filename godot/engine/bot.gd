@@ -177,7 +177,27 @@ static func draft_bot(warrior_id: String, rounds: int, seed_value, personality :
 				Run.champion_reward(run, null)
 			Run.next_round(run)
 		_shop_round(run, rng, personality)
+		_issue_order(run, Rng.new("%s:order:%d" % [seed_s, r]))
 	return {"warriorId": warrior_id, "personality": personality, "build": Run.to_build(run)}
+
+
+## JS issueOrder: a battle order for the coming fight, if the bot has gold
+## left and the dice say so (ORDER_RULES.botChance): one that suits its
+## build, by the order's `bot` rule. Its own rng, so orders leave the rest of
+## a draft's draws alone.
+static func _issue_order(run: Dictionary, rng: Rng) -> void:
+	if not rng.chance(GameData.order_rules()["botChance"]):
+		return
+	var kind := "ranged" if run["loadout"].get("ranged") != null else "melee"
+	var fits: Array = []
+	for id in GameData.order_ids():
+		var o: Dictionary = GameData.order(id)
+		if int(o["cost"]) > int(run["gold"]) or o.get("bot") == null:
+			continue
+		if o["bot"] == "any" or o["bot"] == kind:
+			fits.append(id)
+	if not fits.is_empty():
+		Run.set_order(run, rng.pick(fits))
 
 
 ## A champion met in `round`: a greedy draft lootLead or finalLead rounds

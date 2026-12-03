@@ -620,6 +620,7 @@ func _note(box: VBoxContainer, text: String, color: String) -> void:
 
 
 func _tactics(box: VBoxContainer) -> void:
+	_orders(box)
 	var options := GameData.tactic_options()
 	for key in options:
 		Ui.label(box, key.capitalize(), "H3")
@@ -629,6 +630,36 @@ func _tactics(box: VBoxContainer) -> void:
 			if o["id"] == _r["tactics"][key]:
 				Ui.label(box, o["desc"], "SmallMuted")
 	_plan_b(box)
+
+
+## Battle orders (Run.set_order): one fight only, paid now, and refunded if
+## you change your mind. Orders you can't issue show why.
+func _orders(box: VBoxContainer) -> void:
+	Ui.label(box, "Battle order", "H3")
+	Ui.label(box, "For the next fight only. Paid now; changing it refunds the old one.", "SmallMuted")
+	var held = _r.get("order")
+	var refund: int = int(GameData.order(held)["cost"]) if held != null else 0
+	var items: Array = [["None", null]]
+	var why: Array = [""]
+	for id in GameData.order_ids():
+		var o: Dictionary = GameData.order(id)
+		var reason := ""
+		if o.get("needs") == "ranged" and _r["loadout"].get("ranged") == null:
+			reason = "needs a ranged weapon"
+		elif id != held and int(o["cost"]) > int(_r["gold"]) + refund:
+			reason = "not enough gold"
+		items.append(["%s · %dg%s" % [o["name"], int(o["cost"]), " (%s)" % reason if reason != "" else ""], id])
+		why.append(reason)
+	var opt := Ui.option(box, items, held, func(v): main.set_order(v))
+	for i in items.size():
+		if why[i] != "":
+			opt.set_item_disabled(i, true)
+		if items[i][1] != null:
+			opt.set_item_tooltip(i, GameData.order(items[i][1])["effect"])
+	if held != null:
+		var o: Dictionary = GameData.order(held)
+		Ui.label(box, o["effect"], "Small")
+		Ui.label(box, o["note"], "Note")
 
 
 ## The tactics switch (Run.set_switch): when it fires, and what it changes.

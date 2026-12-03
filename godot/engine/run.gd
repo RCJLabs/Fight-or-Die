@@ -79,6 +79,8 @@ static func migrate(run: Dictionary) -> Dictionary:
 		run["discoveries"] = []
 	if run.get("discovered") == null:
 		run["discovered"] = 0
+	if run.get("order") == null:
+		run["order"] = null
 	if run.get("streak") == null:
 		var streak := 0
 		for h in run["history"]:
@@ -174,6 +176,8 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 		## Beat the final champion (src/data/champions.js).
 		"crowned": false,
 		"relics": [],
+		## The battle order issued for the next fight (GameData.orders()), or null.
+		"order": null,
 		## Pending choices, oldest first: {reason, from?, options: [itemId]}.
 		"discoveries": [],
 		"discovered": 0,
@@ -474,6 +478,27 @@ static func set_switch(run: Dictionary, key: String, value) -> Dictionary:
 	return _ok()
 
 
+## JS setOrder: issues a battle order for the next fight (null withdraws
+## it). It's paid now; changing or withdrawing it refunds the old one, as it
+## isn't spent until the fight.
+static func set_order(run: Dictionary, id) -> Dictionary:
+	if run["status"] != "shopping":
+		return _err("The run is over.")
+	var next = null if id == null else GameData.order(id)
+	if id != null and next == null:
+		return _err("Unknown order.")
+	if id == run.get("order"):
+		return _ok()
+	var refund: int = int(GameData.order(run["order"])["cost"]) if run.get("order") != null else 0
+	if next != null and next.get("needs") == "ranged" and run["loadout"].get("ranged") == null:
+		return _err("It needs a ranged weapon.")
+	if next != null and int(run["gold"]) + refund < int(next["cost"]):
+		return _err("Not enough gold.")
+	run["gold"] = int(run["gold"]) + refund - (int(next["cost"]) if next != null else 0)
+	run["order"] = next["id"] if next != null else null
+	return _ok()
+
+
 static func to_build(run: Dictionary) -> Dictionary:
 	var build := {
 		"warriorId": run["warriorId"],
@@ -482,6 +507,8 @@ static func to_build(run: Dictionary) -> Dictionary:
 		"relics": run["relics"].duplicate(),
 		"tactics": run["tactics"].duplicate(true),
 	}
+	if run.get("order") != null:
+		build["order"] = run["order"]
 	var loc = carried_wound(run)
 	if loc != null:
 		build["wounds"] = {loc: int(GameData.events()["wound"]["level"])}
@@ -613,6 +640,7 @@ static func next_round(run: Dictionary, plunder := 0) -> void:
 	run["round"] = int(run["round"]) + 1
 	run["gold"] += RULES["goldPerRound"] + interest + streak + plunder
 	run["rerolls"] = 0
+	run["order"] = null
 	var keep: Array = _frozen_offers(run) if run.get("frozen", false) else []
 	run["frozen"] = false
 	roll_shop(run, keep)
@@ -626,8 +654,12 @@ static func record_result(run: Dictionary, outcome: String, summary := {}) -> vo
 	var entry := {"round": run["round"], "outcome": outcome}
 	if champ != null:
 		entry["champion"] = champ["id"]
+	if run.get("order") != null:
+		entry["order"] = run["order"]
 	entry.merge(summary, true)
 	run["history"].append(entry)
+	# The fight spent the battle order.
+	run["order"] = null
 	if champ != null and champ["kind"] == "final":
 		# The run is complete either way; the final decides the crown.
 		run["crowned"] = outcome == "win"

@@ -36,6 +36,9 @@ static var _event_rules: Dictionary = {}
 static var _champions: Dictionary = {}
 static var _champion_ids: Array[String] = []
 static var _champion_rules: Dictionary = {}
+static var _orders: Dictionary = {}
+static var _order_ids: Array[String] = []
+static var _order_rules: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -112,6 +115,16 @@ static func ensure_loaded() -> void:
 		for champ in ch["champions"]:
 			_champions[champ["id"]] = champ
 			_champion_ids.append(champ["id"])
+
+	var od = load_json("orders.json")
+	_orders = {}
+	_order_ids.clear()
+	_order_rules = {}
+	if od is Dictionary:
+		_order_rules = od["rules"]
+		for o in od["orders"]:
+			_orders[o["id"]] = o
+			_order_ids.append(o["id"])
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -228,6 +241,29 @@ static func champion_ids() -> Array[String]:
 static func champion_rules() -> Dictionary:
 	ensure_loaded()
 	return _champion_rules
+
+
+## Battle orders (src/data/orders.js), id -> order, in orders.json order.
+static func orders() -> Dictionary:
+	ensure_loaded()
+	return _orders
+
+
+static func order_ids() -> Array[String]:
+	ensure_loaded()
+	return _order_ids
+
+
+## The order, or null for an unknown id.
+static func order(id: String) -> Variant:
+	ensure_loaded()
+	return _orders.get(id)
+
+
+## ORDER_RULES: {botChance}.
+static func order_rules() -> Dictionary:
+	ensure_loaded()
+	return _order_rules
 
 
 static func tactic_options() -> Dictionary:

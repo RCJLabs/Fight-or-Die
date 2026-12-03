@@ -40,9 +40,23 @@ static func simulate_fight(build_a: Dictionary, build_b: Dictionary, seed_value,
 
 ## JS createFight(buildA, buildB, seed, opts). opts: {maxTicks?, startBand?, names?}.
 static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, opts := {}) -> Fight:
+	# Battle orders (GameData.orders()): either side's field replaces a drawn
+	# battlefield, and either side's band opens the fight (the closer, if both).
+	var oa = GameData.order(build_a["order"]) if build_a.get("order") != null else null
+	var ob = GameData.order(build_b["order"]) if build_b.get("order") != null else null
+	var field = null
+	for o in [oa, ob]:
+		if field == null and o != null and o.get("field") != null:
+			field = o["field"]
 	var arena = opts.get("arena")
-	var fa := Fighter.derive(build_a, arena)
-	var fb := Fighter.derive(build_b, arena)
+	if arena != null and field != null:
+		arena = field
+	var bands: Array = []
+	for o in [oa, ob]:
+		if o != null and o.get("band") != null:
+			bands.append(int(o["band"]))
+	var fa := Fighter.derive(build_a, arena, ob.get("foe") if ob != null else null)
+	var fb := Fighter.derive(build_b, arena, oa.get("foe") if oa != null else null)
 	var fight := Fight.new()
 	fight.arena = arena
 	fight.seed = Rng.seed_string(seed_value)
@@ -56,7 +70,12 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	fight.b = Combatant.create(fb, "b")
 	_carry_wounds(fight.a, build_a.get("wounds"))
 	_carry_wounds(fight.b, build_b.get("wounds"))
+	for pair in [["a", oa], ["b", ob]]:
+		if pair[1] != null:
+			fight.events.append({"t": 0, "type": "order", "who": pair[0], "order": pair[1]["id"]})
 	var start_band = opts.get("startBand")
+	if start_band == null and not bands.is_empty():
+		start_band = bands.max()
 	if start_band == null and arena != null:
 		start_band = GameData.arenas()[arena].get("startBand")
 	fight.band = 0 if start_band == null else int(start_band)
