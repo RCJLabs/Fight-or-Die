@@ -68,7 +68,7 @@ static func record_of(run: Dictionary) -> Dictionary:
 	var status: String = run["status"]
 	return {"status": "playing" if status == "shopping" else status, "warriorId": run["warriorId"],
 		"wins": run["wins"], "losses": run["losses"], "draws": run["draws"], "round": run["round"],
-		"history": run["history"].map(func(h): return h["outcome"])}
+		"crowned": run.get("crowned", false), "history": run["history"].map(func(h): return h["outcome"])}
 
 
 ## Text to paste anywhere: the date, the warrior, the record, one square
@@ -77,6 +77,6 @@ static func share_text(date: String, rec: Dictionary) -> String:
 	var squares: Array = rec.get("history", []).map(func(o): return SQUARES.get(o, "⬜"))
 	var head := "Fight or Die · Daily %s" % date
 	var w: String = GameData.warrior(rec["warriorId"])["name"] if GameData.warriors().has(rec.get("warriorId", "")) else "?"
-	var result := "%s · %d wins, %d losses%s" % [w, int(rec.get("wins", 0)), int(rec.get("losses", 0)),
-		"" if rec["status"] != "abandoned" else " (abandoned)"]
+	var result := "%s · %d wins, %d losses%s%s" % [w, int(rec.get("wins", 0)), int(rec.get("losses", 0)),
+		"" if rec["status"] != "abandoned" else " (abandoned)", " · 👑 Champion" if rec.get("crowned", false) else ""]
 	return "%s\n%s\n%s" % [head, result, "".join(squares)]

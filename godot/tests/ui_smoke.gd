@@ -211,6 +211,24 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		return _done(main, err)
 	main.clear_run()
 
+	# The final champion: ten wins, one more shop, then the fight for the crown.
+	main.new_run("knight", "ui-smoke:5")
+	while int(main.run["wins"]) < int(Run.RULES["winsToFinish"]):
+		Run.record_result(main.run, "win")
+	main.refresh()
+	err = _expect(main.screen_name == "shop" and Run.champion_round(main.run)["kind"] == "final", "ten wins did not bring the final champion")
+	if err != "":
+		return _done(main, err)
+	main.start_fight()
+	main.screen.finish()
+	var crowned: bool = main.fight["outcome"] == "win"
+	main.after_fight()
+	err = _expect(main.screen_name == "end" and main.run["status"] == "won" and main.run["crowned"] == crowned,
+		"the final champion did not end the run (crowned should be %s)" % crowned)
+	if err != "":
+		return _done(main, err)
+	main.clear_run()
+
 	# Lab, both modes, finished synchronously.
 	main.lab["n"] = 100
 	for mode in ["iconic", "drafted"]:
@@ -227,7 +245,7 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _expect(res != null and res["n"] == 100 and res["mode"] == mode, "lab (%s) produced no result" % mode)
 		if err != "":
 			return _done(main, err)
-	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, lab iconic + drafted" % [
+	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, the final champion, lab iconic + drafted" % [
 		status, rounds, record, buys, events, away_rounds])
 	return _done(main, "")
 

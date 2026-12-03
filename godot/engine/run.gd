@@ -71,6 +71,8 @@ static func migrate(run: Dictionary) -> Dictionary:
 		run["marketSince"] = int(run["round"])
 	if run.get("frozen") == null:
 		run["frozen"] = false
+	if run.get("crowned") == null:
+		run["crowned"] = false
 	if run.get("relics") == null:
 		run["relics"] = []
 	if run.get("discoveries") == null:
@@ -80,7 +82,8 @@ static func migrate(run: Dictionary) -> Dictionary:
 	if run.get("streak") == null:
 		var streak := 0
 		for h in run["history"]:
-			streak = _next_streak(streak, h["outcome"])
+			if not h.has("champion"):
+				streak = _next_streak(streak, h["outcome"])
 		run["streak"] = streak
 	return run
 
@@ -168,6 +171,8 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 		"marketSince": 1,
 		"frozen": false,
 		"streak": 0,
+		## Beat the final champion (src/data/champions.js).
+		"crowned": false,
 		"relics": [],
 		## Pending choices, oldest first: {reason, from?, options: [itemId]}.
 		"discoveries": [],
@@ -322,6 +327,17 @@ static func sell_slot(run: Dictionary, slot: String) -> Dictionary:
 static func _masterwork(run: Dictionary, from_id: String) -> void:
 	if int(GameData.item(from_id)["tier"]) < RULES["masterworkMinTier"]:
 		return
+	_discover(run, "masterwork", from_id)
+
+
+## A loot champion beaten: discover one of a few relics. from: the
+## champion's id, or null (a rival bot).
+static func champion_reward(run: Dictionary, from) -> void:
+	_discover(run, "champion", from)
+
+
+## Queues a choice of discoverChoices relics the run doesn't hold.
+static func _discover(run: Dictionary, reason: String, from) -> void:
 	var rng := Rng.new("%s:discover:%d" % [run["seed"], int(run["discovered"])])
 	run["discovered"] = int(run["discovered"]) + 1
 	var pool: Array = GameData.relic_ids().filter(func(id): return _still_useful(run, GameData.item(id)))
@@ -331,7 +347,35 @@ static func _masterwork(run: Dictionary, from_id: String) -> void:
 		options.append(id)
 		pool = pool.filter(func(x): return x != id)
 	if not options.is_empty():
-		run["discoveries"].append({"reason": "masterwork", "from": from_id, "options": options})
+		run["discoveries"].append({"reason": reason, "from": from, "options": options})
+
+
+## The run's champions, drawn from its seed: one for each loot round, then
+## the final one. Never a champion of your own warrior.
+static func champions_for_run(run: Dictionary) -> Dictionary:
+	var rng := Rng.new("%s:champions" % run["seed"])
+	var pool: Array = GameData.champion_ids().filter(func(id): return GameData.champions()[id]["warriorId"] != run["warriorId"])
+	var picks: Array = []
+	for i in GameData.champion_rules()["lootRounds"].size() + 1:
+		var id = rng.pick(pool)
+		picks.append(id)
+		pool = pool.filter(func(x): return x != id)
+	return {"loot": picks.slice(0, picks.size() - 1), "final": picks.back()}
+
+
+## This round's champion, or null: {id, kind: "loot" | "final"}. The final
+## comes once you have winsToFinish wins.
+static func champion_round(run: Dictionary) -> Variant:
+	if run["status"] != "shopping":
+		return null
+	var c := champions_for_run(run)
+	if int(run["wins"]) >= RULES["winsToFinish"]:
+		return {"id": c["final"], "kind": "final"}
+	var loot: Array = GameData.champion_rules()["lootRounds"]
+	for i in loot.size():
+		if int(loot[i]) == int(run["round"]):
+			return {"id": c["loot"][i], "kind": "loot"}
+	return null
 
 
 ## Takes option i of the oldest pending discovery, for free.
@@ -455,8 +499,9 @@ static func carried_wound(run: Dictionary) -> Variant:
 
 ## What each event could offer the run now; empty = it can't come up.
 static func _event_options(run: Dictionary) -> Dictionary:
+	# Champion rounds leave no spoils and no wound.
 	var history: Array = run["history"]
-	var last = history.back()["outcome"] if not history.is_empty() else null
+	var last = history.back()["outcome"] if not history.is_empty() and not history.back().has("champion") else null
 	var tier := int(run["market"])
 	var culture: Array = GameData.items_for_culture(GameData.warrior(run["warriorId"])["culture"])
 	var max_q := int(GameData.const_value("MAX_QUALITY"))
@@ -575,22 +620,34 @@ static func next_round(run: Dictionary, plunder := 0) -> void:
 
 
 ## outcome: "win" | "loss" | "draw". summary's keys are added to the history entry.
+## A champion round adds the champion's id to the entry: see champion_round.
 static func record_result(run: Dictionary, outcome: String, summary := {}) -> void:
+	var champ = champion_round(run)
 	var entry := {"round": run["round"], "outcome": outcome}
+	if champ != null:
+		entry["champion"] = champ["id"]
 	entry.merge(summary, true)
 	run["history"].append(entry)
-	run["streak"] = _next_streak(int(run["streak"]), outcome)
-	if outcome == "win":
-		run["wins"] += 1
-	elif outcome == "loss":
-		run["losses"] += 1
-		run["lives"] -= 1
-	else:
-		run["draws"] += 1
-
-	if run["wins"] >= RULES["winsToFinish"]:
+	if champ != null and champ["kind"] == "final":
+		# The run is complete either way; the final decides the crown.
+		run["crowned"] = outcome == "win"
 		run["status"] = "won"
-	elif run["lives"] <= 0:
+		return
+	if champ != null:
+		# A loot round: a win earns a relic, and nothing else changes.
+		if outcome == "win":
+			champion_reward(run, champ["id"])
+	else:
+		run["streak"] = _next_streak(int(run["streak"]), outcome)
+		if outcome == "win":
+			run["wins"] += 1
+		elif outcome == "loss":
+			run["losses"] += 1
+			run["lives"] -= 1
+		else:
+			run["draws"] += 1
+
+	if run["lives"] <= 0:
 		run["status"] = "lost"
 	else:
 		run["status"] = "shopping"

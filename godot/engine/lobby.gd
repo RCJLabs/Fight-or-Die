@@ -95,6 +95,13 @@ static func start_run(draft: Dictionary) -> Dictionary:
 
 
 ## The rival a run meets in a round: the rivals in pick order, cycling.
+## Loot rounds, where a champion takes the rival's place, don't count, so
+## every rival is met before any is met again.
 static func rival_for(lobby: Dictionary, round: int) -> Dictionary:
 	var rivals: Array = lobby["rivals"]
-	return rivals[(round - 1) % rivals.size()]
+	return rivals[rival_fights(round) % rivals.size()]
+
+
+## How many rival fights come before `round`.
+static func rival_fights(round: int) -> int:
+	return round - 1 - GameData.champion_rules()["lootRounds"].filter(func(r): return int(r) < round).size()

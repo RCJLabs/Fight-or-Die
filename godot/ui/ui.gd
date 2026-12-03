@@ -346,6 +346,32 @@ static func thousands(n: int) -> String:
 	return s + out
 
 
+## What a champion fight's result means for the run.
+static func champion_outcome(champ: Dictionary, outcome: String) -> String:
+	var wins := int(Run.RULES["winsToFinish"])
+	if champ["kind"] == "final":
+		return "You are crowned Champion!" if outcome == "win" else "No crown, but your %d wins stand." % wins
+	return "Champion beaten: choose a relic in the shop." if outcome == "win" else "A champion round: no life lost."
+
+
+## "Shaka (Zulu)": a champion's name and warrior.
+static func champion_who(id: String) -> String:
+	var c: Dictionary = GameData.champions()[id]
+	return "%s (%s)" % [c["name"], GameData.warrior(c["warriorId"])["name"]]
+
+
+## The champions a run has still to meet, for tooltips.
+static func champions_ahead(run: Dictionary) -> String:
+	var picks := Run.champions_for_run(run)
+	var loot: Array = GameData.champion_rules()["lootRounds"]
+	var ahead: Array = []
+	for i in loot.size():
+		if int(loot[i]) > int(run["round"]):
+			ahead.append("round %d, %s" % [int(loot[i]), champion_who(picks["loot"][i])])
+	ahead.append("after %d wins, %s" % [int(Run.RULES["winsToFinish"]), champion_who(picks["final"])])
+	return "Champions ahead: %s." % "; ".join(ahead)
+
+
 ## JS gearList(build) as BBCode lines.
 static func gear_list(build: Dictionary) -> String:
 	var gear: Array = []

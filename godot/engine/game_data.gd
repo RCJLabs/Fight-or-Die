@@ -33,6 +33,9 @@ static var _arena_ids: Array[String] = []
 static var _events: Dictionary = {}
 static var _event_ids: Array[String] = []
 static var _event_rules: Dictionary = {}
+static var _champions: Dictionary = {}
+static var _champion_ids: Array[String] = []
+static var _champion_rules: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -99,6 +102,16 @@ static func ensure_loaded() -> void:
 		for e in ev["events"]:
 			_events[e["id"]] = e
 			_event_ids.append(e["id"])
+
+	var ch = load_json("champions.json")
+	_champions = {}
+	_champion_ids.clear()
+	_champion_rules = {}
+	if ch is Dictionary:
+		_champion_rules = ch["rules"]
+		for champ in ch["champions"]:
+			_champions[champ["id"]] = champ
+			_champion_ids.append(champ["id"])
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -198,6 +211,23 @@ static func event_rules() -> Dictionary:
 static func materials() -> Dictionary:
 	ensure_loaded()
 	return _materials
+
+
+## Champions (src/data/champions.js), id -> champion, in champions.json order.
+static func champions() -> Dictionary:
+	ensure_loaded()
+	return _champions
+
+
+static func champion_ids() -> Array[String]:
+	ensure_loaded()
+	return _champion_ids
+
+
+## CHAMPION_RULES: {lootRounds, lootLead, finalLead, finalRelics, botWinChance}.
+static func champion_rules() -> Dictionary:
+	ensure_loaded()
+	return _champion_rules
 
 
 static func tactic_options() -> Dictionary:

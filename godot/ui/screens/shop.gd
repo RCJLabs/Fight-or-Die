@@ -41,12 +41,17 @@ func _market(col: VBoxContainer) -> void:
 	_market_bar(col)
 	Ui.rich(col, _income_text(), 13)
 	_arena_line(col)
+	_champion_card(col)
 	_event_card(col)
 
+	# The cards above the grid come and go (champion, event), so the grid
+	# scrolls rather than push the column past the window.
+	var area := Ui.scroll(col, 0)
+	area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if _r["discoveries"].is_empty():
-		_market_grid(col, 2)
+		_market_grid(area, 2)
 	else:
-		_discovery(col, 3)
+		_discovery(area, 3)
 
 
 func _reroll_price() -> String:
@@ -161,12 +166,17 @@ static func _full(p: Dictionary) -> bool:
 	return p["action"] == "perks-full" or p["action"] == "relics-full"
 
 
-## A ★★★ masterwork's free relics (Run.pick_discovery), in the market's place.
+## A pending discovery's free relics (Run.pick_discovery), from a ★★★
+## masterwork or a champion, in the market's place.
 func _discovery(col: Control, columns: int) -> void:
 	var d: Dictionary = _r["discoveries"][0]
 	var head := Ui.hbox(col, 8)
-	var t := Ui.rich(head, "[b]Masterwork![/b] Your %s %s earns a relic. Take one, free." % [
-		Ui.esc(GameData.item(d["from"])["name"]), Describe.stars(3)], 14)
+	var why := ""
+	if d["reason"] == "champion":
+		why = "[b]You beat %s:[/b] their spoils include a relic." % Ui.esc(GameData.champions()[d["from"]]["name"])
+	else:
+		why = "[b]Masterwork![/b] Your %s %s earns a relic." % [Ui.esc(GameData.item(d["from"])["name"]), Describe.stars(3)]
+	var t := Ui.rich(head, why + " Take one, free.", 14)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var skip := Ui.button(head, "Skip", main.skip_discovery, "SmallButton")
 	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -330,6 +340,32 @@ func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, 
 
 ## Left: Market / Loadout / Tactics, one at a time. Right: the selected
 ## item's details and the Fight button, always in view.
+## A champion round (Run.champion_round): who, and what's at stake.
+func _champion_card(parent: Control) -> void:
+	var champ = Run.champion_round(_r)
+	if champ == null:
+		return
+	var c: Dictionary = GameData.champions()[champ["id"]]
+	var panel := Ui.panel()
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 8, 1, 12, 8)
+	sb.border_color = Ui.c("gold")
+	sb.border_width_left = 4
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.tooltip_text = c["note"]
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(panel)
+	var row := Ui.hbox(panel, 10)
+	row.add_child(Ui.token(c["warriorId"], 36))
+	var who := Ui.esc(Ui.champion_who(champ["id"]))
+	var text := ""
+	if champ["kind"] == "final":
+		text = "[b]The final champion.[/b] %s stands between you and the crown. Win to be crowned Champion; your %d wins stand either way." % [
+			who, int(Run.RULES["winsToFinish"])]
+	else:
+		text = "[b]Champion round.[/b] Instead of a rival you face %s. Win and you choose a relic; lose and it costs no life." % who
+	Ui.rich(row, text, 13).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
 ## The round's event (Run.roll_event): what it offers and a button to take it.
 func _event_card(parent: Control) -> void:
 	var ev = _r.get("event")
@@ -386,6 +422,7 @@ func _build_compact() -> void:
 			_market_bar(bar)
 			if Run.streak_bonus(int(_r["streak"])) > 0:
 				Ui.rich(body, _income_text(), 12)
+			_champion_card(body)
 			_event_card(body)
 			if _r["discoveries"].is_empty():
 				_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
@@ -414,6 +451,10 @@ func _build_compact() -> void:
 
 ## "Fight the Viking": the lobby rival this round (or the round, for old saves).
 func _fight_label() -> String:
+	var champ = Run.champion_round(_r)
+	if champ != null:
+		var name: String = GameData.champions()[champ["id"]]["name"]
+		return ("Fight %s for the crown  →" if champ["kind"] == "final" else "Fight %s  →") % name
 	if not _r.has("lobby"):
 		return "Fight round %d  →" % int(_r["round"])
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
@@ -425,10 +466,16 @@ func _fight_tip() -> String:
 	var where := "
 %s: %s
 %s" % [a["name"], a["desc"], a["note"]]
+	var champ = Run.champion_round(_r)
+	if champ != null:
+		var c: Dictionary = GameData.champions()[champ["id"]]
+		return "Round %d: %s, %s\n%s%s" % [int(_r["round"]), Ui.champion_who(champ["id"]),
+			"the final champion" if champ["kind"] == "final" else "a champion", c["note"], where]
+	where += "\n" + Ui.champions_ahead(_r)
 	if not _r.has("lobby"):
 		return "Round %d%s" % [int(_r["round"]), where]
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
-	var met: bool = int(_r["round"]) > _r["lobby"]["rivals"].size()
+	var met: bool = Lobby.rival_fights(int(_r["round"])) >= _r["lobby"]["rivals"].size()
 	return "Round %d: Rival %s, the %s%s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),
 		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else "", where]
 

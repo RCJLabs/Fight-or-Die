@@ -169,11 +169,39 @@ static func draft_bot(warrior_id: String, rounds: int, seed_value, personality :
 	var rng := Rng.new("%s:brain" % seed_s)
 	var run := Run.create_run(warrior_id, "%s:bot" % seed_s)
 	run["tactics"] = random_tactics(rng)
+	var rules := GameData.champion_rules()
 	for r in range(1, rounds + 1):
 		if r > 1:
+			# Rival bots meet the loot champions too, and sometimes win a relic.
+			if rules["lootRounds"].any(func(x): return int(x) == r - 1) and rng.chance(rules["botWinChance"]):
+				Run.champion_reward(run, null)
 			Run.next_round(run)
 		_shop_round(run, rng, personality)
 	return {"warriorId": warrior_id, "personality": personality, "build": Run.to_build(run)}
+
+
+## A champion met in `round`: a greedy draft lootLead or finalLead rounds
+## ahead, carrying the champion's relic instead of whatever the draft held;
+## the final champion also carries war prizes, fight relics drawn from the
+## seed, up to finalRelics.
+static func champion_opponent(seed_value, round: int, champ: Dictionary) -> Dictionary:
+	var rules := GameData.champion_rules()
+	var c: Dictionary = GameData.champions()[champ["id"]]
+	var final: bool = champ["kind"] == "final"
+	var key := "%s:champion:%s" % [Rng.seed_string(seed_value), champ["id"]]
+	var build: Dictionary = draft_bot(c["warriorId"], round + int(rules["finalLead"] if final else rules["lootLead"]), key, "greedy")["build"]
+	var relics: Array = c["relics"].duplicate()
+	if final:
+		var rng := Rng.new("%s:prize" % key)
+		var prizes: Array = GameData.relic_ids().filter(func(id): return not GameData.item(id).has("econ") and not relics.has(id))
+		while relics.size() < int(rules["finalRelics"]) and not prizes.is_empty():
+			var id = rng.pick(prizes)
+			relics.append(id)
+			prizes = prizes.filter(func(x): return x != id)
+	build["relics"] = relics
+	var who := champ.duplicate()
+	who["name"] = c["name"]
+	return {"warriorId": c["warriorId"], "personality": "champion", "champion": who, "build": build}
 
 
 ## The opponent a run faces in a given round. Deterministic per (seed, round).
@@ -197,7 +225,11 @@ static func rival_opponent(seed_value, rival: Dictionary, round: int) -> Diction
 
 ## The opponent for a run's current round: its lobby rival, or a random bot
 ## for runs without a lobby.
+## A champion, the lobby rival, or a random bot for runs without a lobby.
 static func opponent_for_run(run: Dictionary) -> Dictionary:
+	var champ = Run.champion_round(run)
+	if champ != null:
+		return champion_opponent(run["seed"], int(run["round"]), champ)
 	if not run.has("lobby"):
 		return opponent_for(run["seed"], int(run["round"]))
 	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]))

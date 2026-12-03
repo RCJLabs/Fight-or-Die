@@ -131,8 +131,15 @@ func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 	var row := Ui.hbox(card, 10)
 	row.add_child(Ui.token(f["opponent"]["warriorId"], 36))
 	var n := Ui.expand(Ui.vbox(row, 0))
-	Ui.label(n, "Your rival", "Tag")
-	Ui.label(n, GameData.warrior(f["opponent"]["warriorId"])["name"], "H3")
+	var champ = f["opponent"].get("champion")
+	if champ is Dictionary:
+		Ui.label(n, "Final champion" if champ["kind"] == "final" else "Champion", "Tag")
+		Ui.label(n, Ui.champion_who(champ["id"]), "H3")
+		n.tooltip_text = GameData.champions()[champ["id"]]["note"]
+		n.mouse_filter = Control.MOUSE_FILTER_PASS
+	else:
+		Ui.label(n, "Your rival", "Tag")
+		Ui.label(n, GameData.warrior(f["opponent"]["warriorId"])["name"], "H3")
 	Ui.rich(card, Ui.gear_list(f["opponent"]["build"]), 13)
 	var you := Ui.card(box, "Card", 6)
 	Ui.label(you, "You", "Tag")
@@ -377,6 +384,9 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	Ui.label(rb, b["headline"], "H3")
 	if b["decisive"] != null:
 		Ui.label(rb, "Decisive blow: %s" % b["decisive"], "Small")
+	if f["opponent"].get("champion") is Dictionary:
+		var note := Ui.label(rb, Ui.champion_outcome(f["opponent"]["champion"], outcome), "H3")
+		note.add_theme_color_override("font_color", Ui.c("gold"))
 	var run: Dictionary = main.run
 	if run["status"] == "shopping" and run.has("lastIncome"):
 		var inc: Dictionary = run["lastIncome"]

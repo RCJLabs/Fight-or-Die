@@ -24,7 +24,7 @@ func build() -> void:
 	var row := Ui.hbox(banner, 20)
 	row.add_child(Ui.token(r["warriorId"], 48 if compact else 72))
 	var text := Ui.expand(Ui.vbox(row, 4))
-	var title := Ui.label(text, "Run complete" if won else "Run over", "H1" if compact else "Display")
+	var title := Ui.label(text, "Crowned Champion" if r.get("crowned", false) else ("Run complete" if won else "Run over"), "H1" if compact else "Display")
 	title.add_theme_color_override("font_color", color)
 	Ui.label(text, "%s%s · %d rounds" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], r["history"].size()], "Muted")
 	var record := Ui.hbox(row, 28)
@@ -48,8 +48,14 @@ func build() -> void:
 		tile.add_theme_stylebox_override("panel", tsb)
 		tile.custom_minimum_size.x = 104
 		var opp = GameData.warriors().get(h.get("opponent"))
-		tile.tooltip_text = "Round %d: %s vs %s, %s in %s ticks" % [h["round"], oc, "?" if opp == null else opp["name"],
+		var champ = GameData.champions().get(h.get("champion", ""))
+		var opp_name: String = "?" if opp == null else opp["name"]
+		if champ != null:
+			opp_name = champ["name"]
+		tile.tooltip_text = "Round %d: %s vs %s, %s in %s ticks" % [h["round"], oc, Ui.champion_who(champ["id"]) if champ != null else opp_name,
 			h.get("method", "?"), JsText.js_num(h.get("ticks", 0))]
+		if champ != null:
+			tsb.border_width_left = 6
 		rounds.add_child(tile)
 		var v := Ui.vbox(tile, 4)
 		var top := Ui.hbox(v, 6)
@@ -60,7 +66,10 @@ func build() -> void:
 		var opp_row := Ui.hbox(v, 6)
 		if opp != null:
 			opp_row.add_child(Ui.token(h["opponent"], 22))
-		Ui.label(opp_row, "?" if opp == null else opp["name"], "Small", false)
+		var opp_label := Ui.label(opp_row, opp_name, "Small", false)
+		opp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		opp_label.clip_text = true
+		opp_label.custom_minimum_size.x = 60
 		Ui.label(v, "%s, %s t" % [h.get("method", "?"), JsText.js_num(h.get("ticks", 0))], "SmallMuted", false)
 
 	Ui.label(page, "Final build", "H2")

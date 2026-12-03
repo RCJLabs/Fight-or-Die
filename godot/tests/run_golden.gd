@@ -495,8 +495,15 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 	var possible := {}
 	for w in GameData.warrior_ids():
 		possible[w] = Synergies.synergies_for(w, GameData.warrior(w)["culture"]).map(func(s): return s["id"])
+	var picks := {}
+	for w in GameData.warrior_ids():
+		picks[w] = Run.champions_for_run({"seed": "golden:champs:%s" % w, "warriorId": w})
+	var fights: Array = []
+	for r in 16:
+		fights.append(Lobby.rival_fights(r + 1))
 	var meta_actual := {"about": meta["about"], "rules": Run.RULES, "legacyTier": legacy_tier, "streakBonus": streak,
-		"migrations": migrations, "interest": interest, "possibleSynergies": possible}
+		"migrations": migrations, "interest": interest, "possibleSynergies": possible, "championPicks": picks,
+		"rivalFights": fights}
 	var err := GoldenCompare.compare(meta, meta_actual, stem + ".meta")
 	if err != "":
 		return err
@@ -512,6 +519,9 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 			"opponent":
 				actual = {"kind": "opponent", "seed": c["seed"], "round": c["round"]}
 				actual.merge(Bot.opponent_for(c["seed"], int(c["round"])))
+			"champion":
+				actual = {"kind": "champion", "seed": c["seed"], "round": c["round"], "champ": c["champ"],
+					"opponent": Bot.champion_opponent(c["seed"], int(c["round"]), c["champ"])}
 			"script":
 				actual = _replay_script(c)
 			"lobby":
@@ -537,7 +547,8 @@ func _replay_lobby(c: Dictionary) -> Dictionary:
 	var opponents: Array = []
 	for o in c["opponents"]:
 		run["round"] = int(o["round"])
-		var opp := {"round": o["round"]}
+		run["wins"] = int(o["wins"])
+		var opp := {"round": o["round"], "wins": o["wins"]}
 		opp.merge(Bot.opponent_for_run(run))
 		opponents.append(opp)
 	var arenas: Array = []

@@ -418,14 +418,18 @@ func catch_up() -> Array:
 		guard += 1
 		var at := int(run["deadline"])
 		var f := _resolve_round()
-		var them: String = GameData.warrior(f["opponent"]["warriorId"])["name"]
-		lines.append("Round %d: %s the %s." % [f["round"], {"win": "beat", "loss": "lost to"}.get(f["outcome"], "drew with"), them])
+		var them: String = "the " + GameData.warrior(f["opponent"]["warriorId"])["name"]
+		if f["opponent"].has("champion"):
+			them = "%s, %s" % [f["opponent"]["champion"]["name"], "the final champion" if f["opponent"]["champion"]["kind"] == "final" else "a champion"]
+		lines.append("Round %d: %s %s." % [f["round"], {"win": "beat", "loss": "lost to"}.get(f["outcome"], "drew with"), them])
 		if run["status"] == "shopping":
 			run["deadline"] = at + RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"]))
 			save_run()
 		else:
-			lines.append("The run is over: %s, %d–%d." % ["won" if run["status"] == "won" else "out of lives",
-				int(run["wins"]), int(run["losses"])])
+			var how := "out of lives"
+			if run["status"] == "won":
+				how = "crowned Champion" if run.get("crowned", false) else "a %d-win finish" % int(run["wins"])
+			lines.append("The run is over: %s, %d–%d." % [how, int(run["wins"]), int(run["losses"])])
 	return lines
 
 
@@ -853,7 +857,8 @@ func _resolve_round() -> Dictionary:
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var them: String = GameData.warrior(opponent["warriorId"])["name"]
 	var result := Combat.simulate_fight(Run.to_build(r), opponent["build"], "%s:fight:%d" % [r["seed"], int(r["round"])],
-		{"names": {"a": "Your %s" % you, "b": "Rival %s" % them}, "arena": Arena.arena_for_run(r)})
+		{"names": {"a": "Your %s" % you, "b": opponent["champion"]["name"] if opponent.has("champion") else "Rival %s" % them},
+		"arena": Arena.arena_for_run(r)})
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
