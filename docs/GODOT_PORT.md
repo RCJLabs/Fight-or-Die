@@ -239,10 +239,11 @@ Every draw has to happen in the same order and under the same conditions. **Per 
 
 **Bots:** `draftBot` uses rng `"<seed>:brain"`.
 1. Three picks for random tactics: range, target, tempo.
-2. Then, per shop pass, `valueOf` draws once per slot that holds an item the bot can afford and that isn't `perks-full`.
+2. Then, per shop pass, `valueOf` draws once per slot that holds an item the bot can afford and that isn't `perks-full`. A smart bot draws for every such slot, even one it then can't spend on (its bank).
 3. The bot's run uses seed `"<seed>:bot"`.
+4. Battle orders use their own rng, `"<seed>:order:<round>"`. Greedy and random bots draw `chance(orderChance)` every round, then pick. Smart bots order only in the last round, and draw only the pick.
 
-**Opponents:** `opponentFor` uses rng `"<seed>:opp:<round>"`: `pick(WARRIOR_IDS)`, then `chance(0.75)` for greedy.
+**Opponents:** `opponentFor` uses rng `"<seed>:opp:<round>"`: `pick(WARRIOR_IDS)`, then `chance(smartShare)` for a smart bot, else random.
 
 Short-circuit evaluation decides which draws happen. GDScript's `and` and `or` short-circuit like JS's `&&` and `||`, so keep each condition in the same order.
 
@@ -380,8 +381,8 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
 **`runs.json`**
 - `meta` holds `rules`, `maxTier[round-1]`, `interest[gold]` and `possibleSynergies` per warrior.
 - Cases by `kind`:
-  - `draft`: `draftBot(warriorId, rounds, seed, personality).build`
-  - `opponent`: `opponentFor(seed, round)`
+  - `draft`: `draftRun(warriorId, rounds, seed, personality, foe)`: its `build` (`toBuild`) and `gold`
+  - `opponent`: `opponentFor(seed, round, foe)`
   - `script`: `{warriorId, seed, initial, steps[{op, result, run}]}`
     - Start from `createRun(warriorId, seed)`, which should equal `initial`.
     - Then replay each `op`:

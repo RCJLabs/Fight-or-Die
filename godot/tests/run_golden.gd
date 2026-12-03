@@ -514,12 +514,13 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 		var actual: Dictionary
 		match c["kind"]:
 			"draft":
-				var d := Bot.draft_bot(c["warriorId"], int(c["rounds"]), c["seed"], c["personality"])
+				var foe = c["foe"]
+				var d := Bot.draft_run(c["warriorId"], int(c["rounds"]), c["seed"], c["personality"], foe)
 				actual = {"kind": "draft", "warriorId": c["warriorId"], "rounds": c["rounds"], "seed": c["seed"],
-					"personality": c["personality"], "build": d["build"]}
+					"personality": c["personality"], "foe": foe, "build": Run.to_build(d), "gold": d["gold"]}
 			"opponent":
-				actual = {"kind": "opponent", "seed": c["seed"], "round": c["round"]}
-				actual.merge(Bot.opponent_for(c["seed"], int(c["round"])))
+				actual = {"kind": "opponent", "seed": c["seed"], "round": c["round"], "foe": c["foe"]}
+				actual.merge(Bot.opponent_for(c["seed"], int(c["round"]), c["foe"]))
 			"champion":
 				actual = {"kind": "champion", "seed": c["seed"], "round": c["round"], "champ": c["champ"],
 					"opponent": Bot.champion_opponent(c["seed"], int(c["round"]), c["champ"])}

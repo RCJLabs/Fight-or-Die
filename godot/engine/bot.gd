@@ -1,7 +1,8 @@
 class_name Bot
 extends RefCounted
 ## Port of src/engine/bot.js: bot drafters that shop through the same run
-## rules as the player. Gate: tests/golden/runs.json (draft, opponent).
+## rules as the player, tuned by BOT_RULES (src/data/bots.js, bots.json).
+## Gate: tests/golden/runs.json (draft, opponent).
 ##
 ## RNG (GODOT_PORT.md 6.2): rng "<seed>:brain" picks range, target, tempo,
 ## then valueOf draws once per shop slot holding an affordable item that
@@ -24,17 +25,46 @@ static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String) ->
 		return 0.0
 	if personality == "random":
 		return rng.next() * 3
-	return _worth(run, p, rng)
+	return _worth(run, p, rng, personality)
 
 
-## A greedy bot's value for getting a previewed item (see _value_of).
-static func _worth(run: Dictionary, p: Dictionary, rng: Rng) -> float:
+## Gold a smart bot keeps banked for interest (BOT_RULES): none in the
+## opening or the spend-down, else its share of the interest cap.
+static func bank_target(run: Dictionary) -> int:
+	var rules := GameData.bot_rules()
+	var round := int(run["round"])
+	if round <= int(rules["openRounds"]):
+		return 0
+	if int(rules["spendFrom"]) > 0 and round >= int(rules["spendFrom"]):
+		return 0
+	return floori(float(rules["bank"]) * Run.interest_max(run) * int(Run.RULES["interestPer"]))
+
+
+## May a bot spend `cost` on something worth `v`? Smart bots keep their
+## bank, unless it's a strong buy.
+static func _can_spend(run: Dictionary, personality: String, cost: int, v: float) -> bool:
+	if personality != "smart":
+		return true
+	return int(run["gold"]) - cost >= bank_target(run) or v >= float(GameData.bot_rules()["strongBuy"])
+
+
+## How a bot reads its opponent: "ranged" or "melee" by the warrior's
+## iconic kit (all a player knows of a rival, too), or "" if unknown (JS
+## null).
+static func style_of(warrior_id) -> String:
+	if warrior_id == null or warrior_id == "":
+		return ""
+	return "ranged" if Builds.iconic_build(warrior_id)["loadout"].get("ranged") != null else "melee"
+
+
+## A bot's value for getting a previewed item (see _value_of).
+static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "greedy") -> float:
 	var item: Dictionary = p["item"]
 	match p["action"]:
 		"learn":
 			return 2 + rng.next()
 		"take":
-			return _relic_worth(run, item) + rng.next()
+			return _relic_worth(run, item, personality) + rng.next()
 		"equip":
 			# Shields are dead weight if every weapon is two-handed.
 			if item["kind"] == "shield" and not _has_one_handed_non_dagger(run):
@@ -60,8 +90,8 @@ static func _has_one_handed_non_dagger(run: Dictionary) -> bool:
 	return false
 
 
-## Should the bot take the round's event offer? Greedy bots take the good
-## deals; random ones flip a coin.
+## Should the bot take the round's event offer? Greedy and smart bots take
+## the good deals; random ones flip a coin.
 static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool:
 	var ev = run.get("event")
 	if not (ev is Dictionary) or ev.get("taken", false) or ev["cost"] > run["gold"]:
@@ -76,10 +106,19 @@ static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool
 	return p["item"]["cost"] > GameData.item(p["replaces"]["id"])["cost"] * p["replaces"]["q"] * 0.8
 
 
-## Bots shop one round at a time, so a relic that pays over many fights
-## (econ) is worth little to them, and missiles only to a build with a
-## missile weapon.
-static func _relic_worth(run: Dictionary, item: Dictionary) -> float:
+## Greedy bots shop one round at a time, so a relic that pays over many
+## fights (econ) is worth little to them, and missiles only to a build with
+## a missile weapon. Smart bots bank, so a war chest pays them while they
+## do, and they reroll, so a quartermaster does too. Bots never earn
+## plunder: their fights aren't played out.
+static func _relic_worth(run: Dictionary, item: Dictionary, personality: String) -> float:
+	if item.has("econ") and personality == "smart":
+		var econ: Dictionary = item["econ"]
+		if econ.get("interestMax", 0):
+			return 2.6 if bank_target(run) > 0 else 1.2
+		if econ.get("freeRerolls", 0):
+			return 1.6
+		return 0.3
 	if item.has("econ"):
 		return 1.2
 	if item.get("mods", {}).has("ammo") and run["loadout"].get("ranged") == null:
@@ -87,14 +126,9 @@ static func _relic_worth(run: Dictionary, item: Dictionary) -> float:
 	return 2.5
 
 
-## The price at which greedy bots buy the next market tier: the old unlock
-## pace for tiers 2 and 3 (rounds 3 and 5). They also buy it when nothing in
-## the shop is worth their gold, since a new tier restocks the market.
-const MARKET_MARK := {2: 3, 3: 6, 4: 5}
-
-
 ## Takes the best of each pending discovery (a masterwork's free offers).
-## Greedy bots score the options like shop items; random ones pick any.
+## Greedy and smart bots score the options like shop items; random ones
+## pick any.
 static func _resolve_discoveries(run: Dictionary, rng: Rng, personality: String) -> void:
 	for _guard in 10:
 		if run["discoveries"].is_empty():
@@ -114,7 +148,7 @@ static func _resolve_discoveries(run: Dictionary, rng: Rng, personality: String)
 		else:
 			var best_v := -1.0
 			for e in ok:
-				var v := _worth(run, e[1], rng)
+				var v := _worth(run, e[1], rng, personality)
 				if v > best_v:
 					best = e[0]
 					best_v = v
@@ -122,13 +156,15 @@ static func _resolve_discoveries(run: Dictionary, rng: Rng, personality: String)
 			Run.skip_discovery(run)
 
 
+## Bots buy the next market tier at BOT_RULES.marketMark: the old unlock
+## pace for tiers 2 and 3 (rounds 3 and 5).
 static func _wants_market(run: Dictionary, rng: Rng, personality: String) -> bool:
 	var price = Run.market_price(run)
 	if price == null or price > run["gold"]:
 		return false
 	if personality == "random":
 		return rng.chance(0.3)
-	return price <= MARKET_MARK[int(run["market"]) + 1]
+	return price <= int(GameData.bot_rules()["marketMark"][str(int(run["market"]) + 1)])
 
 
 static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
@@ -137,38 +173,102 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 	if _wants_event(run, rng, personality):
 		Run.take_event(run)
 	_resolve_discoveries(run, rng, personality)
-	var rerolls_left := 2
+	var smart := personality == "smart"
+	var rerolls_left: int = int(GameData.bot_rules()["rerolls"]) if smart else 2
 	for _guard in 30:
 		var best := -1
 		var best_v := 1.0
 		for i in run["shop"].size():
 			var v := _value_of(run, i, rng, personality)
-			if v > best_v:
+			if v <= 1:
+				continue
+			var cost := int(Run.preview_buy(run, i)["cost"])
+			if not _can_spend(run, personality, cost, v):
+				continue
+			# Smart bots buy the most value for their gold, not the most value.
+			var score := 1 + (v - 1) / maxf(1.0, cost) if smart else v
+			if score > best_v:
 				best = i
-				best_v = v
+				best_v = score
 		if best >= 0:
 			Run.buy(run, best)
 			_resolve_discoveries(run, rng, personality)
 			continue
 		# Nothing worth buying: a new market tier restocks the shop.
 		var price = Run.market_price(run)
-		if personality != "random" and price != null and price <= run["gold"]:
+		if personality != "random" and price != null and price <= run["gold"] and _can_spend(run, personality, int(price), 0.0):
 			Run.upgrade_market(run)
 			continue
-		if rerolls_left > 0 and run["gold"] >= Run.reroll_cost(run) + 3:
+		# Rerolls, keeping 3g to buy with: smart bots pay from above their
+		# bank, and a free one (quartermaster) doesn't count.
+		var rcost := Run.reroll_cost(run)
+		if (smart and rcost == 0) or (rerolls_left > 0 and int(run["gold"]) - rcost >= (bank_target(run) if smart else 0) + 3):
 			Run.reroll(run)
-			rerolls_left -= 1
+			if rcost > 0 or not smart:
+				rerolls_left -= 1
 			continue
 		break
 
 
-## Draft a build by shopping for `rounds` rounds. personality: "greedy" | "random".
-## Returns {warriorId, personality, build}.
-static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy") -> Dictionary:
+## A battle order for the coming fight (JS issueOrder). Its own rng, so
+## orders leave the rest of a draft's draws alone.
+##   greedy, random  BOT_RULES.orderChance of the time, any affordable order
+##           their build suits (the order's bot.mine)
+##   smart   the order that suits the matchup best: one whose `bot` rule
+##           names both sides beats one naming one, beats a general one. A
+##           general order only comes from gold above its bank. foe: the
+##           opponent's style (style_of), or "" if unknown.
+static func _issue_order(run: Dictionary, rng: Rng, personality: String, foe: String) -> void:
+	var mine := "ranged" if run["loadout"].get("ranged") != null else "melee"
+	var usable: Array = []
+	for id in GameData.order_ids():
+		var o: Dictionary = GameData.order(id)
+		var b = o.get("bot")
+		if b is Dictionary and int(o["cost"]) <= int(run["gold"]) and (b["mine"] == "any" or b["mine"] == mine):
+			usable.append(id)
+	if personality != "smart":
+		if not rng.chance(float(GameData.bot_rules()["orderChance"])):
+			return
+		if not usable.is_empty():
+			Run.set_order(run, rng.pick(usable))
+		return
+	var best: Array = []
+	var best_fit := -1
+	for id in usable:
+		var b: Dictionary = GameData.order(id)["bot"]
+		if b["foe"] != "any" and b["foe"] != foe:
+			continue
+		var fit := int(b["mine"] != "any") + int(b["foe"] != "any")
+		if fit > best_fit:
+			best = [id]
+			best_fit = fit
+		elif fit == best_fit:
+			best.append(id)
+	if best.is_empty():
+		return
+	var pick: String = rng.pick(best)
+	if best_fit == 0 and int(run["gold"]) - int(GameData.order(pick)["cost"]) < bank_target(run):
+		return
+	Run.set_order(run, pick)
+
+
+## Draft a build by shopping for `rounds` rounds.
+## personality: "smart" | "greedy" | "random". foe: the warrior it fights in
+## the last round, or null. Smart bots issue a battle order only for that
+## fight, the one played out, and pick it for the matchup (style_of); see
+## draftBot in bot.js. Returns {warriorId, personality, build}.
+static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null) -> Dictionary:
+	return {"warriorId": warrior_id, "personality": personality,
+		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe))}
+
+
+## The run behind draft_bot, as it stands after its last round's shopping.
+static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:brain" % seed_s)
 	var run := Run.create_run(warrior_id, "%s:bot" % seed_s)
 	run["tactics"] = random_tactics(rng)
+	var foe_style := style_of(foe)
 	var rules := GameData.champion_rules()
 	for r in range(1, rounds + 1):
 		if r > 1:
@@ -177,27 +277,9 @@ static func draft_bot(warrior_id: String, rounds: int, seed_value, personality :
 				Run.champion_reward(run, null)
 			Run.next_round(run)
 		_shop_round(run, rng, personality)
-		_issue_order(run, Rng.new("%s:order:%d" % [seed_s, r]))
-	return {"warriorId": warrior_id, "personality": personality, "build": Run.to_build(run)}
-
-
-## JS issueOrder: a battle order for the coming fight, if the bot has gold
-## left and the dice say so (ORDER_RULES.botChance): one that suits its
-## build, by the order's `bot` rule. Its own rng, so orders leave the rest of
-## a draft's draws alone.
-static func _issue_order(run: Dictionary, rng: Rng) -> void:
-	if not rng.chance(GameData.order_rules()["botChance"]):
-		return
-	var kind := "ranged" if run["loadout"].get("ranged") != null else "melee"
-	var fits: Array = []
-	for id in GameData.order_ids():
-		var o: Dictionary = GameData.order(id)
-		if int(o["cost"]) > int(run["gold"]) or o.get("bot") == null:
-			continue
-		if o["bot"] == "any" or o["bot"] == kind:
-			fits.append(id)
-	if not fits.is_empty():
-		Run.set_order(run, rng.pick(fits))
+		if personality != "smart" or r == rounds:
+			_issue_order(run, Rng.new("%s:order:%d" % [seed_s, r]), personality, foe_style)
+	return run
 
 
 ## A champion met in `round`: a greedy draft lootLead or finalLead rounds
@@ -224,32 +306,33 @@ static func champion_opponent(seed_value, round: int, champ: Dictionary) -> Dict
 	return {"warriorId": c["warriorId"], "personality": "champion", "champion": who, "build": build}
 
 
-## The opponent a run faces in a given round. Deterministic per (seed, round).
-static func opponent_for(seed_value, round: int) -> Dictionary:
+## The opponent a run faces in a given round, deterministic per (seed,
+## round): a smart bot (BOT_RULES.smartShare) or a random one. foe: the
+## run's warrior, for the smart bot's battle order.
+static func opponent_for(seed_value, round: int, foe = null) -> Dictionary:
 	var key := "%s:opp:%d" % [Rng.seed_string(seed_value), round]
 	var rng := Rng.new(key)
 	var warrior_id: String = rng.pick(GameData.warrior_ids())
-	var personality := "greedy" if rng.chance(0.75) else "random"
-	return draft_bot(warrior_id, round, key, personality)
+	var personality := "smart" if rng.chance(float(GameData.bot_rules()["smartShare"])) else "random"
+	return draft_bot(warrior_id, round, key, personality, foe)
 
 
 ## A lobby rival's build in a given round. The same bot shops round after
 ## round (one seed per rival), so a rival met again has grown.
-static func rival_opponent(seed_value, rival: Dictionary, round: int) -> Dictionary:
+static func rival_opponent(seed_value, rival: Dictionary, round: int, foe = null) -> Dictionary:
 	var key := "%s:rival:%s" % [Rng.seed_string(seed_value), rival["seat"]]
-	var personality := "greedy" if Rng.new(key).chance(0.75) else "random"
+	var personality := "smart" if Rng.new(key).chance(float(GameData.bot_rules()["smartShare"])) else "random"
 	var out := {"seat": rival["seat"]}
-	out.merge(draft_bot(rival["warriorId"], round, key, personality))
+	out.merge(draft_bot(rival["warriorId"], round, key, personality, foe))
 	return out
 
 
-## The opponent for a run's current round: its lobby rival, or a random bot
-## for runs without a lobby.
-## A champion, the lobby rival, or a random bot for runs without a lobby.
+## The opponent for a run's current round: a champion, its lobby rival, or
+## a random bot for runs without a lobby.
 static func opponent_for_run(run: Dictionary) -> Dictionary:
 	var champ = Run.champion_round(run)
 	if champ != null:
 		return champion_opponent(run["seed"], int(run["round"]), champ)
 	if not run.has("lobby"):
-		return opponent_for(run["seed"], int(run["round"]))
-	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]))
+		return opponent_for(run["seed"], int(run["round"]), run["warriorId"])
+	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]), run["warriorId"])

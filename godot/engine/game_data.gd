@@ -38,7 +38,7 @@ static var _champion_ids: Array[String] = []
 static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
 static var _order_ids: Array[String] = []
-static var _order_rules: Dictionary = {}
+static var _bot_rules: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -119,12 +119,13 @@ static func ensure_loaded() -> void:
 	var od = load_json("orders.json")
 	_orders = {}
 	_order_ids.clear()
-	_order_rules = {}
 	if od is Dictionary:
-		_order_rules = od["rules"]
 		for o in od["orders"]:
 			_orders[o["id"]] = o
 			_order_ids.append(o["id"])
+
+	var bd = load_json("bots.json")
+	_bot_rules = bd["rules"] if bd is Dictionary else {}
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -260,10 +261,10 @@ static func order(id: String) -> Variant:
 	return _orders.get(id)
 
 
-## ORDER_RULES: {botChance}.
-static func order_rules() -> Dictionary:
+## BOT_RULES (src/data/bots.js): how rival bots shop.
+static func bot_rules() -> Dictionary:
 	ensure_loaded()
-	return _order_rules
+	return _bot_rules
 
 
 static func tactic_options() -> Dictionary:
