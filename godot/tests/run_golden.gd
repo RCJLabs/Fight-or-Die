@@ -556,6 +556,8 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.sell_perk(run, op[1])
 			"setTactic":
 				result = Run.set_tactic(run, op[1], op[2])
+			"takeEvent":
+				result = Run.take_event(run)
 			"recordResult":
 				Run.record_result(run, op[1])
 			_:

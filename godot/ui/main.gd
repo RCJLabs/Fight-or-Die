@@ -736,6 +736,27 @@ func reroll() -> void:
 	_after(Run.reroll(run), "Rerolled the market.", "reroll")
 
 
+## Takes the round's event offer (Run.take_event).
+func take_event() -> void:
+	var ev: Dictionary = run["event"]
+	var it: Dictionary = GameData.item(ev["item"]) if ev.has("item") else {}
+	var text := ""
+	match ev["id"]:
+		"smith":
+			text = "The smith improved your %s to %s." % [it["name"], Describe.stars(int(run["loadout"][ev["slot"]]["q"]) + 1)]
+			pulse_key = "slot:" + ev["slot"]
+		"veteran":
+			text = "Learned %s from the veteran." % it["name"]
+			pulse_key = "perk:" + it["id"]
+		"caravan":
+			text = "Bought %s from the caravan." % it["name"]
+			pulse_key = "slot:" + it["slot"]
+		"wound":
+			text = "The surgeon treated your wound."
+	if not _after(Run.take_event(run), text):
+		pulse_key = ""
+
+
 func set_tactic(key: String, value: String) -> void:
 	_after(Run.set_tactic(run, key, value), "", "")
 

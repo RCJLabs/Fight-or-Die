@@ -247,6 +247,42 @@ static func confirm(host: Node, text: String, on_yes: Callable) -> void:
 	d.popup_centered()
 
 
+## What a run's event offers, in words, and the label of the button that
+## takes it (null for a gift). Same wording as the web version's eventText.
+static func event_text(r: Dictionary) -> Dictionary:
+	var ev: Dictionary = r["event"]
+	var it: Dictionary = GameData.item(ev["item"]) if ev.has("item") else {}
+	if ev.get("taken", false):
+		match ev["id"]:
+			"smith":
+				var e = r["loadout"].get(ev["slot"])
+				return {"text": "Improved your %s to %s." % [it["name"], Describe.stars(int(e["q"]) if e != null else 1)], "take": null}
+			"veteran":
+				return {"text": "Taught you %s." % it["name"], "take": null}
+			"caravan":
+				return {"text": "Sold you %s." % it["name"], "take": null}
+			"wound":
+				return {"text": "A surgeon treated your wound.", "take": null}
+	match ev["id"]:
+		"smith":
+			var cur = r["loadout"].get(ev["slot"])
+			var q: int = int(cur["q"]) if cur != null and cur["id"] == ev["item"] else 1
+			return {"text": "Improves your %s from %s to %s for %dg (the market charges %dg)." % [it["name"], Describe.stars(q),
+				Describe.stars(q + 1), int(ev["cost"]), int(it["cost"])], "take": "Improve it (%dg)" % int(ev["cost"])}
+		"veteran":
+			return {"text": "Teaches you %s for %dg (the market charges %dg): %s" % [it["name"], int(ev["cost"]), int(it["cost"]),
+				it["effect"]], "take": "Learn it (%dg)" % int(ev["cost"])}
+		"caravan":
+			return {"text": "Sells %s, tier %d, for %dg: %s" % [it["name"], int(it["tier"]), int(ev["cost"]),
+				Describe.describe_item(it, 1)], "take": "Buy it (%dg)" % int(ev["cost"])}
+		"spoils":
+			return {"text": "Your beaten rival’s purse: +%dg." % int(ev["gold"]), "take": null}
+		"wound":
+			return {"text": "Your warrior carries a light wound to the %s into the next fight, unless a surgeon treats it for %dg." % [
+				ev["location"], int(ev["cost"])], "take": "Treat it (%dg)" % int(ev["cost"])}
+	return {"text": "", "take": null}
+
+
 ## A message with an OK button.
 static func notice(host: Node, title: String, text: String) -> void:
 	var d := AcceptDialog.new()

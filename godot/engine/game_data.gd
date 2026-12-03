@@ -30,6 +30,9 @@ static var _items: Dictionary = {}
 static var _warriors: Dictionary = {}
 static var _arenas: Dictionary = {}
 static var _arena_ids: Array[String] = []
+static var _events: Dictionary = {}
+static var _event_ids: Array[String] = []
+static var _event_rules: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -86,6 +89,16 @@ static func ensure_loaded() -> void:
 		for arena in ar:
 			_arenas[arena["id"]] = arena
 			_arena_ids.append(arena["id"])
+
+	var ev = load_json("events.json")
+	_events = {}
+	_event_ids.clear()
+	_event_rules = {}
+	if ev is Dictionary:
+		_event_rules = ev["rules"]
+		for e in ev["events"]:
+			_events[e["id"]] = e
+			_event_ids.append(e["id"])
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -157,6 +170,23 @@ static func arenas() -> Dictionary:
 static func arena_ids() -> Array[String]:
 	ensure_loaded()
 	return _arena_ids
+
+
+## Events between rounds (src/data/events.js), id -> event, in events.json order.
+static func events() -> Dictionary:
+	ensure_loaded()
+	return _events
+
+
+static func event_ids() -> Array[String]:
+	ensure_loaded()
+	return _event_ids
+
+
+## EVENT_RULES: {chance}.
+static func event_rules() -> Dictionary:
+	ensure_loaded()
+	return _event_rules
 
 
 static func materials() -> Dictionary:

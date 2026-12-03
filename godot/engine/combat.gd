@@ -54,11 +54,27 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	fight.names = _default_names(fa, fb) if names == null else names
 	fight.a = Combatant.create(fa, "a")
 	fight.b = Combatant.create(fb, "b")
+	_carry_wounds(fight.a, build_a.get("wounds"))
+	_carry_wounds(fight.b, build_b.get("wounds"))
 	var start_band = opts.get("startBand")
 	if start_band == null and arena != null:
 		start_band = GameData.arenas()[arena].get("startBand")
 	fight.band = 0 if start_band == null else int(start_band)
 	return fight
+
+
+## JS carryWounds: wounds a build carries into the fight (a lingering wound
+## from the run), as levels by location. The damage taken there starts at
+## that level's threshold. Blood starts full, and like any wound it bleeds
+## once the fighting starts.
+static func _carry_wounds(c: Combatant, wounds) -> void:
+	if not (wounds is Dictionary):
+		return
+	for loc in c.wounds:
+		var level := mini(3, int(wounds.get(loc, 0)))
+		if level > 0:
+			c.hurt[loc] = Formulas.WOUND_THRESHOLDS[loc][level - 1]
+			c.wounds[loc] = level
 
 
 ## JS cloneFight(fight, seed): a copy that continues with its own rng, for

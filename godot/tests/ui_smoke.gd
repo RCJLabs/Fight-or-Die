@@ -90,8 +90,18 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 
 	var rounds := 0
 	var buys := 0
+	var events := 0
 	while main.run["status"] == "shopping" and rounds < 40:
-		# Shop like a cautious player: buy what's affordable, try one reroll and a tactic.
+		# Shop like a cautious player: take the event's offer, buy what's
+		# affordable, try one reroll and a tactic.
+		var ev = main.run.get("event")
+		if ev is Dictionary and not ev.get("taken", false) and ev["cost"] <= main.run["gold"]:
+			var gold_before := int(main.run["gold"])
+			main.take_event()
+			err = _expect(main.run["event"].get("taken", false) and int(main.run["gold"]) <= gold_before, "taking the %s offer failed" % ev["id"])
+			if err != "":
+				return _done(main, err)
+			events += 1
 		for i in main.run["shop"].size():
 			var p = Run.preview_buy(main.run, i)
 			if p != null and p["cost"] <= main.run["gold"] and p["action"] != "perks-full":
@@ -164,8 +174,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _expect(res != null and res["n"] == 100 and res["mode"] == mode, "lab (%s) produced no result" % mode)
 		if err != "":
 			return _done(main, err)
-	summary.append("run %s in %d rounds (%s, %d buys), a run left alone played %d rounds, lab iconic + drafted" % [status, rounds,
-		record, buys, away_rounds])
+	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, lab iconic + drafted" % [
+		status, rounds, record, buys, events, away_rounds])
 	return _done(main, "")
 
 

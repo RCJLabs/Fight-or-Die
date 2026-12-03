@@ -45,6 +45,7 @@ func _market(col: VBoxContainer) -> void:
 	Ui.rich(col, Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"]))
 		+ Ui.muted(" on what you bank (1 per %dg, max %d).%s" % [Run.RULES["interestPer"], Run.RULES["interestMax"], next_unlock]), 13)
 	_arena_line(col)
+	_event_card(col)
 
 	_market_grid(col, 2)
 
@@ -227,6 +228,31 @@ func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, 
 
 ## Left: Market / Loadout / Tactics, one at a time. Right: the selected
 ## item's details and the Fight button, always in view.
+## The round's event (Run.roll_event): what it offers and a button to take it.
+func _event_card(parent: Control) -> void:
+	var ev = _r.get("event")
+	if not (ev is Dictionary):
+		return
+	var data: Dictionary = GameData.events()[ev["id"]]
+	var t := Ui.event_text(_r)
+	var panel := Ui.panel()
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 8, 1, 12, 8)
+	sb.border_color = Ui.c("gold")
+	sb.border_width_left = 4
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.tooltip_text = data["note"]
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(panel)
+	var row := Ui.hbox(panel, 10)
+	var text := Ui.rich(row, "[b]%s.[/b] %s" % [Ui.esc(data["name"]), Ui.esc(t["text"])], 13)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not ev.get("taken", false):
+		var b := Ui.button(row, t["take"], main.take_event, "SmallButton")
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.disabled = int(_r["gold"]) < int(ev["cost"])
+		b.tooltip_text = "Not enough gold." if b.disabled else "Take the offer (E)"
+
+
 func _build_compact() -> void:
 	if main.shop_tab == "tactics":
 		main.shop_pane = "tactics"
@@ -252,6 +278,7 @@ func _build_compact() -> void:
 	var body := Ui.scroll(left, 8)
 	match main.shop_pane:
 		"market":
+			_event_card(body)
 			_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
 		"loadout":
 			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 520 else 3)
@@ -326,7 +353,7 @@ func _item_details(box: VBoxContainer) -> void:
 			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 		else:
 			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
-			Ui.label(box, "Keys: 1–5 buy · R reroll · T tactics · F fight", "SmallMuted")
+			Ui.label(box, "Keys: 1–5 buy · R reroll · E event · T tactics · F fight", "SmallMuted")
 		return
 	match s["kind"]:
 		"shop":
@@ -420,6 +447,11 @@ func on_key(k: Key) -> bool:
 			main.reroll()
 		KEY_F:
 			main.start_fight()
+		KEY_E:
+			var ev = _r.get("event")
+			if not (ev is Dictionary) or ev.get("taken", false):
+				return false
+			main.take_event()
 		KEY_T:
 			if main.compact:
 				main.set_shop_pane("market" if main.shop_pane == "tactics" else "tactics")

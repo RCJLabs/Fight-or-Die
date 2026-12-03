@@ -53,7 +53,25 @@ static func _has_one_handed_non_dagger(run: Dictionary) -> bool:
 	return false
 
 
+## Should the bot take the round's event offer? Greedy bots take the good
+## deals; random ones flip a coin.
+static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool:
+	var ev = run.get("event")
+	if not (ev is Dictionary) or ev.get("taken", false) or ev["cost"] > run["gold"]:
+		return false
+	if personality == "random":
+		return rng.chance(0.5)
+	if ev["id"] != "caravan":
+		return true
+	var p := Run.preview_item(run, ev["item"])
+	if p["action"] != "replace":
+		return true
+	return p["item"]["cost"] > GameData.item(p["replaces"]["id"])["cost"] * p["replaces"]["q"] * 0.8
+
+
 static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
+	if _wants_event(run, rng, personality):
+		Run.take_event(run)
 	var rerolls_left := 2
 	for _guard in 30:
 		var best := -1

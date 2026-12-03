@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## The run is a plain Dictionary with JS's keys, so it saves as JSON as is.
 ## Functions mutate it in place and return {ok: true} or {ok: false, error}.
-## Shop rolls are seeded from (run seed, round, reroll count), so there is no
-## RNG state to save.
+## Shop rolls are seeded from (run seed, round, reroll count), and a round's
+## event from (run seed, round), so there is no RNG state to save.
 ##
 ## A run loaded back from JSON has float numbers; every count used in a seed
 ## string or an index goes through int().
@@ -119,7 +119,11 @@ static func preview_buy(run: Dictionary, i: int) -> Variant:
 	var shop: Array = run["shop"]
 	if i < 0 or i >= shop.size() or shop[i] == null:
 		return null
-	var id: String = shop[i]
+	return preview_item(run, shop[i])
+
+
+## What getting item `id` would do: learn, equip, upgrade or replace.
+static func preview_item(run: Dictionary, id: String) -> Dictionary:
 	var item := GameData.item(id)
 	if item["kind"] == "perk":
 		return {"item": item, "action": "perks-full" if run["perks"].size() >= RULES["maxPerks"] else "learn", "cost": item["cost"]}
@@ -137,10 +141,19 @@ static func buy(run: Dictionary, i: int) -> Dictionary:
 		return _err("Nothing there.")
 	if run["gold"] < p["cost"]:
 		return _err("Not enough gold.")
+	if p["action"] == "perks-full":
+		return _err("Training slots full (%d). Sell one first." % RULES["maxPerks"])
+	_acquire(run, p)
+	run["gold"] -= int(p["cost"])
+	run["shop"][i] = null
+	return _ok()
+
+
+## Puts a previewed item in the run (refunding what it replaces); the caller
+## charges for it.
+static func _acquire(run: Dictionary, p: Dictionary) -> void:
 	var item: Dictionary = p["item"]
 	match p["action"]:
-		"perks-full":
-			return _err("Training slots full (%d). Sell one first." % RULES["maxPerks"])
 		"learn":
 			run["perks"].append(item["id"])
 		"upgrade":
@@ -150,9 +163,6 @@ static func buy(run: Dictionary, i: int) -> Dictionary:
 			run["loadout"][item["slot"]] = {"id": item["id"], "q": 1}
 		"equip":
 			run["loadout"][item["slot"]] = {"id": item["id"], "q": 1}
-	run["gold"] -= int(p["cost"])
-	run["shop"][i] = null
-	return _ok()
 
 
 static func sell_slot(run: Dictionary, slot: String) -> Dictionary:
@@ -191,12 +201,121 @@ static func set_tactic(run: Dictionary, key: String, value: String) -> Dictionar
 
 
 static func to_build(run: Dictionary) -> Dictionary:
-	return {
+	var build := {
 		"warriorId": run["warriorId"],
 		"loadout": run["loadout"].duplicate(true),
 		"perks": run["perks"].duplicate(),
 		"tactics": run["tactics"].duplicate(),
 	}
+	var loc = carried_wound(run)
+	if loc != null:
+		build["wounds"] = {loc: int(GameData.events()["wound"]["level"])}
+	return build
+
+
+## Where the run's warrior carries an untreated lingering wound into the next
+## fight, or null.
+static func carried_wound(run: Dictionary) -> Variant:
+	var ev = run.get("event")
+	if ev is Dictionary and ev["id"] == "wound" and not ev.get("taken", false):
+		return ev["location"]
+	return null
+
+
+## What each event could offer the run now; empty = it can't come up.
+static func _event_options(run: Dictionary) -> Dictionary:
+	var history: Array = run["history"]
+	var last = history.back()["outcome"] if not history.is_empty() else null
+	var tier := max_tier(int(run["round"]))
+	var culture: Array = GameData.items_for_culture(GameData.warrior(run["warriorId"])["culture"])
+	var max_q := int(GameData.const_value("MAX_QUALITY"))
+	var smith: Array = []
+	for s in GameData.const_value("GEAR_SLOTS"):
+		var cur = run["loadout"].get(s)
+		if cur != null and int(cur["q"]) < max_q:
+			smith.append(s)
+	var veteran: Array = []
+	if run["perks"].size() < RULES["maxPerks"]:
+		for it in culture:
+			if it["kind"] == "perk" and it["tier"] <= tier and not run["perks"].has(it["id"]):
+				veteran.append(it["id"])
+	var caravan: Array = []
+	for it in culture:
+		if it["kind"] != "perk" and int(it["tier"]) == tier + 1 and _still_useful(run, it):
+			caravan.append(it["id"])
+	var opts := {"smith": smith, "veteran": veteran, "caravan": caravan, "spoils": ["purse"], "wound": ["arms", "legs"]}
+	for id in GameData.event_ids():
+		var after = GameData.events()[id].get("after")
+		if after != null and after != last:
+			opts[id] = []
+	return opts
+
+
+## Shop price of an event's item, after its discount.
+static func _offer_cost(event: Dictionary, item_id: String) -> int:
+	return maxi(1, ceili(float(GameData.item(item_id)["cost"]) * float(event.get("discount", 1))))
+
+
+## Draws the round's event, if any, from (run seed, round). Gifts apply at
+## once; offers wait in run["event"] until taken or the round ends.
+static func roll_event(run: Dictionary) -> void:
+	run.erase("event")
+	var rng := Rng.new("%s:event:%d" % [run["seed"], int(run["round"])])
+	if not rng.chance(float(GameData.event_rules()["chance"])):
+		return
+	var opts := _event_options(run)
+	var open: Array = []
+	for id in GameData.event_ids():
+		if not opts[id].is_empty():
+			open.append([id, GameData.events()[id]["weight"]])
+	if open.is_empty():
+		return
+	var id: String = rng.weighted(open)
+	var pick = rng.pick(opts[id])
+	var ev: Dictionary = GameData.events()[id]
+	match id:
+		"smith":
+			var cur: Dictionary = run["loadout"][pick]
+			run["event"] = {"id": id, "slot": pick, "item": cur["id"], "cost": _offer_cost(ev, cur["id"])}
+		"veteran", "caravan":
+			run["event"] = {"id": id, "item": pick, "cost": _offer_cost(ev, pick)}
+		"spoils":
+			run["gold"] += int(ev["gold"])
+			run["event"] = {"id": id, "gold": int(ev["gold"]), "taken": true}
+		"wound":
+			run["event"] = {"id": id, "location": pick, "cost": int(ev["cost"])}
+
+
+## Takes the round's offer: pays for it and gets it (an upgrade, a
+## technique, gear, a surgeon).
+static func take_event(run: Dictionary) -> Dictionary:
+	var ev = run.get("event")
+	if not (ev is Dictionary) or ev.get("taken", false) or GameData.events()[ev["id"]]["kind"] != "offer":
+		return _err("Nothing on offer.")
+	if run["gold"] < ev["cost"]:
+		return _err("Not enough gold.")
+	var max_q := int(GameData.const_value("MAX_QUALITY"))
+	match ev["id"]:
+		"smith":
+			var cur = run["loadout"].get(ev["slot"])
+			if cur == null or cur["id"] != ev["item"]:
+				return _err("The smith came for your %s." % GameData.item(ev["item"])["name"])
+			if int(cur["q"]) >= max_q:
+				return _err("It can’t be improved further.")
+			cur["q"] = int(cur["q"]) + 1
+		"veteran", "caravan":
+			var p := preview_item(run, ev["item"])
+			if p["action"] == "perks-full":
+				return _err("Training slots full (%d). Sell one first." % RULES["maxPerks"])
+			if p["action"] == "upgrade" and int(run["loadout"][p["item"]["slot"]]["q"]) >= max_q:
+				return _err("It can’t be improved further.")
+			if p["item"]["kind"] == "perk" and run["perks"].has(ev["item"]):
+				return _err("Already learned.")
+			_acquire(run, p)
+		# wound: the surgeon treats it, so it stays out of the next fight.
+	run["gold"] -= int(ev["cost"])
+	ev["taken"] = true
+	return _ok()
 
 
 static func interest_for(gold: int) -> int:
@@ -210,6 +329,7 @@ static func next_round(run: Dictionary) -> void:
 	run["gold"] += RULES["goldPerRound"] + interest
 	run["rerolls"] = 0
 	roll_shop(run)
+	roll_event(run)
 
 
 ## outcome: "win" | "loss" | "draw". summary's keys are added to the history entry.
