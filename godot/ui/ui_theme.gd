@@ -33,6 +33,9 @@ const STAMINA := Color("#c9a227")
 
 ## The palette in use. Set by build().
 static var P: Dictionary = LIGHT
+## Phone-sized layout (see Main.compact): smaller headings, tighter cards,
+## taller touch targets. Set by build().
+static var COMPACT := false
 
 
 static func box(bg: Color, border: Color = Color.TRANSPARENT, radius := 8, border_w := 1, mx := 12, my := 8) -> StyleBoxFlat:
@@ -48,8 +51,9 @@ static func box(bg: Color, border: Color = Color.TRANSPARENT, radius := 8, borde
 	return sb
 
 
-static func build(dark: bool) -> Theme:
+static func build(dark: bool, compact := false) -> Theme:
 	P = DARK if dark else LIGHT
+	COMPACT = compact
 	var t := Theme.new()
 	t.default_font_size = 15
 
@@ -58,7 +62,7 @@ static func build(dark: bool) -> Theme:
 		t.set_color("font_color" if type == "Label" else "default_color", type, P["fg"])
 	t.set_color("font_color", "LineEdit", P["fg"])
 	var labels := {
-		"Display": [40, "fg"], "H1": [28, "fg"], "H2": [19, "fg"], "H3": [16, "fg"], "Muted": [15, "muted"], "Small": [13, "fg"],
+		"Display": [30 if compact else 40, "fg"], "H1": [22 if compact else 28, "fg"], "H2": [17 if compact else 19, "fg"], "H3": [16, "fg"], "Muted": [15, "muted"], "Small": [13, "fg"],
 		"SmallMuted": [13, "muted"], "Tag": [12, "muted"], "Stats": [12, "muted"], "Note": [13, "muted"], "Gold": [15, "gold"],
 	}
 	for v in labels:
@@ -129,12 +133,12 @@ static func build(dark: bool) -> Theme:
 	# Panels
 	t.set_stylebox("panel", "PanelContainer", StyleBoxEmpty.new())
 	t.set_type_variation("Card", "PanelContainer")
-	t.set_stylebox("panel", "Card", box(P["card"], P["line"], 10, 1, 12, 12))
+	t.set_stylebox("panel", "Card", box(P["card"], P["line"], 10, 1, 10 if compact else 12, 9 if compact else 12))
 	t.set_type_variation("SoldCard", "PanelContainer")
 	var sold := box(Color.TRANSPARENT, P["line"], 10, 1, 12, 12)
 	t.set_stylebox("panel", "SoldCard", sold)
 	t.set_type_variation("TopBar", "PanelContainer")
-	var bar := box(P["card"], Color.TRANSPARENT, 0, 0, 16, 8)
+	var bar := box(P["card"], Color.TRANSPARENT, 0, 0, 10 if compact else 16, 4 if compact else 8)
 	bar.border_color = P["line"]
 	bar.border_width_bottom = 1
 	t.set_stylebox("panel", "TopBar", bar)

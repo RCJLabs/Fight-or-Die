@@ -7,7 +7,12 @@ func build() -> void:
 	var r: Dictionary = main.run
 	var won: bool = r["status"] == "won"
 	var w := GameData.warrior(r["warriorId"])
-	var page := Ui.vbox(Ui.margin(self, 24), 16)
+	var compact: bool = main.compact
+	var page: VBoxContainer
+	if compact:
+		page = Ui.scroll_page(self, 10)
+	else:
+		page = Ui.vbox(Ui.margin(self, 24), 16)
 
 	var banner := PanelContainer.new()
 	var color := Ui.c("win") if won else Ui.c("loss")
@@ -17,15 +22,15 @@ func build() -> void:
 	banner.add_theme_stylebox_override("panel", sb)
 	page.add_child(banner)
 	var row := Ui.hbox(banner, 20)
-	row.add_child(Ui.token(r["warriorId"], 72))
+	row.add_child(Ui.token(r["warriorId"], 48 if compact else 72))
 	var text := Ui.expand(Ui.vbox(row, 4))
-	var title := Ui.label(text, "Run complete" if won else "Run over", "Display")
+	var title := Ui.label(text, "Run complete" if won else "Run over", "H1" if compact else "Display")
 	title.add_theme_color_override("font_color", color)
 	Ui.label(text, "%s · %d rounds" % [w["name"], r["history"].size()], "Muted")
 	var record := Ui.hbox(row, 28)
 	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
 		var v := Ui.vbox(record, 0)
-		var n := Ui.label(v, str(part[1]), "Display", false)
+		var n := Ui.label(v, str(part[1]), "H1" if compact else "Display", false)
 		n.add_theme_color_override("font_color", Ui.c(part[2]))
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var l := Ui.label(v, part[0].to_upper(), "Tag", false)

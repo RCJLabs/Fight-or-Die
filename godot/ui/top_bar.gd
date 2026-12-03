@@ -14,6 +14,8 @@ var _lives_holder: HBoxContainer
 var _gold: Label
 var _nav := {}
 var _last := {}
+var _home: Button
+var _labels: Array = []
 
 
 func _init(m: Main) -> void:
@@ -22,6 +24,7 @@ func _init(m: Main) -> void:
 	custom_minimum_size.y = 52
 	var row := Ui.hbox(self, 18)
 	var home := Button.new()
+	_home = home
 	home.text = "Fight or Die"
 	home.theme_type_variation = "NavButton"
 	home.add_theme_font_size_override("font_size", 18)
@@ -44,6 +47,16 @@ func _init(m: Main) -> void:
 	_gold.tooltip_text = "Gold"
 	_gold.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(VSeparator.new())
+	var sound := Button.new()
+	sound.theme_type_variation = "NavButton"
+	sound.focus_mode = Control.FOCUS_NONE
+	sound.tooltip_text = "Sound effects"
+	sound.pressed.connect(func():
+		Sfx.set_on(not Sfx.is_on())
+		_sound_text(sound)
+		Sfx.play("click", -6.0))
+	_sound_text.call_deferred(sound)
+	row.add_child(sound)
 	for key in ["title", "lab"]:
 		var b := Button.new()
 		b.text = {"title": "Home", "lab": "Lab"}[key]
@@ -72,6 +85,7 @@ func update(r, screen_name: String) -> void:
 	_round.text = "Round %d" % int(r["round"])
 	_pips(_wins_holder, "Wins", int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8.0)
 	_pips(_lives_holder, "Lives", int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10.0)
+	relayout()
 	var gold := int(r["gold"])
 	_gold.text = "%dg" % gold
 	if _last.has("gold") and _last.get("warriorId") == r["warriorId"] and _last["gold"] != gold:
@@ -79,10 +93,23 @@ func update(r, screen_name: String) -> void:
 	_last = {"warriorId": r["warriorId"], "gold": gold}
 
 
+func _sound_text(b: Button) -> void:
+	b.text = "Sound on" if Sfx.is_on() else "Muted"
+
+
+## Tightens the bar for the compact layout: no warrior name, no pip labels.
+func relayout() -> void:
+	var c := main.compact
+	custom_minimum_size.y = 44 if c else 52
+	_warrior.visible = not c
+	_home.add_theme_font_size_override("font_size", 16 if c else 18)
+	_run_box.add_theme_constant_override("separation", 10 if c else 16)
+
+
 func _pips(holder: HBoxContainer, label: String, n: int, total: int, color: Color, d: float) -> void:
 	for ch in holder.get_children():
 		ch.queue_free()
-	Ui.label(holder, label, "SmallMuted", false)
+	Ui.label(holder, label, "SmallMuted", false).visible = not main.compact
 	holder.add_child(Pips.new(n, total, color, d))
 	holder.tooltip_text = "%s: %d of %d" % [label, n, total]
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS

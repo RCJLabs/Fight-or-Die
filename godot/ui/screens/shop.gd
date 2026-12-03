@@ -10,6 +10,9 @@ var _r: Dictionary
 
 func build() -> void:
 	_r = main.run
+	if main.compact:
+		_build_compact()
+		return
 	var cols := Ui.hbox(Ui.margin(self, 16), 16)
 	_market(Ui.expand(Ui.vbox(cols, 10), 5.4))
 	_loadout(Ui.expand(Ui.vbox(cols, 10), 4.0))
@@ -42,10 +45,14 @@ func _market(col: VBoxContainer) -> void:
 	Ui.rich(col, Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"]))
 		+ Ui.muted(" on what you bank (1 per %dg, max %d).%s" % [Run.RULES["interestPer"], Run.RULES["interestMax"], next_unlock]), 13)
 
+	_market_grid(col, 2)
+
+
+func _market_grid(col: Control, columns: int) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8 if main.compact else 10)
+	grid.add_theme_constant_override("v_separation", 8 if main.compact else 10)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(grid)
 	for i in _r["shop"].size():
@@ -81,7 +88,7 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	var d := _synergy_delta(i)
 	var line := _summary(it)
 	var info := Ui.label(v, line, "SmallMuted")
-	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() else 1
+	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not main.compact else 1
 	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if not d["on"].is_empty() or not d["off"].is_empty():
 		var pills := HFlowContainer.new()
@@ -153,8 +160,13 @@ func _loadout(col: VBoxContainer) -> void:
 	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	weight.tooltip_text = "What you carry. Heavier kit makes every action cost more stamina.\n%s: %s" % [w["passive"]["name"], w["passive"]["desc"]]
 
+	_loadout_body(col, 3)
+
+
+func _loadout_body(col: Control, columns: int) -> void:
+	var build := Run.to_build(_r)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
@@ -185,7 +197,7 @@ func _loadout(col: VBoxContainer) -> void:
 func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, sel, key: String) -> void:
 	var tile := ClickCard.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.custom_minimum_size.y = 66
+	tile.custom_minimum_size.y = 58 if main.compact else 66
 	grid.add_child(tile)
 	var v := Ui.vbox(tile, 2)
 	Ui.label(v, label.to_upper(), "Tag", false)
@@ -203,6 +215,54 @@ func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, 
 
 
 # ── Inspector ───────────────────────────────────────────────────────────────
+
+# ── Compact (phone) layout ──────────────────────────────────────────────────
+
+## Left: Market / Loadout / Tactics, one at a time. Right: the selected
+## item's details and the Fight button, always in view.
+func _build_compact() -> void:
+	if main.shop_tab == "tactics":
+		main.shop_pane = "tactics"
+		main.shop_tab = "item"
+	var cols := Ui.hbox(Ui.margin(self, main.pad()), 10)
+	var avail: float = main.size.x - main.pad() * 2 - 10
+	var left := Ui.expand(Ui.vbox(cols, 8), 1.7)
+	var head := Ui.hbox(left, 8)
+	Ui.segmented(head, [["Market", "market"], ["Loadout", "loadout"], ["Tactics", "tactics"]], main.shop_pane, main.set_shop_pane)
+	Ui.spacer(head)
+	match main.shop_pane:
+		"market":
+			var chip := Ui.chip(head, "+%dg interest" % Run.interest_for(int(_r["gold"])), Ui.c("gold"))
+			chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			chip.tooltip_text = "Next round: +%dg income, plus 1g per %dg banked (max %d)." % [Run.RULES["goldPerRound"],
+				Run.RULES["interestPer"], Run.RULES["interestMax"]]
+			var reroll := Ui.button(head, "Reroll %dg" % Run.RULES["rerollCost"], main.reroll, "SmallButton")
+			reroll.disabled = _r["gold"] < Run.RULES["rerollCost"]
+		"loadout":
+			var fighter := Fighter.derive(Run.to_build(_r))
+			Ui.chip(head, "%s kg · ×%s" % [Ui.to_fixed(fighter.weight, 1), Ui.to_fixed(fighter.weight_mult, 2)],
+				Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var body := Ui.scroll(left, 8)
+	match main.shop_pane:
+		"market":
+			_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
+		"loadout":
+			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 520 else 3)
+		_:
+			_tactics(body)
+
+	var right := Ui.expand(Ui.vbox(cols, 8), 1.0)
+	var card := Ui.card(right, "Card", 8)
+	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_item_details(Ui.scroll(card, 8))
+	var row := Ui.hbox(right, 8)
+	var fight := Ui.button(row, "Fight round %d  →" % int(_r["round"]), main.start_fight, "PrimaryButton")
+	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fight.custom_minimum_size.y = 48
+	fight.add_theme_font_size_override("font_size", 17)
+	var quit := Ui.button(row, "Abandon", main.request_abandon, "SmallButton")
+	quit.custom_minimum_size.y = 48
+
 
 func _inspector(col: VBoxContainer) -> void:
 	var tabs := Ui.segmented(col, [["Item", "item", "Details of what you selected (T)"], ["Tactics", "tactics", "How your warrior fights (T)"]],
@@ -230,8 +290,11 @@ func _item_details(box: VBoxContainer) -> void:
 	var s = main.shop_sel
 	if not (s is Dictionary):
 		Ui.label(box, "Nothing selected", "H3")
-		Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
-		Ui.label(box, "Keys: 1–5 buy · R reroll · T tactics · F fight", "SmallMuted")
+		if main.compact:
+			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
+		else:
+			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
+			Ui.label(box, "Keys: 1–5 buy · R reroll · T tactics · F fight", "SmallMuted")
 		return
 	match s["kind"]:
 		"shop":
@@ -326,7 +389,10 @@ func on_key(k: Key) -> bool:
 		KEY_F:
 			main.start_fight()
 		KEY_T:
-			main.set_shop_tab("item" if main.shop_tab == "tactics" else "tactics")
+			if main.compact:
+				main.set_shop_pane("market" if main.shop_pane == "tactics" else "tactics")
+			else:
+				main.set_shop_tab("item" if main.shop_tab == "tactics" else "tactics")
 		_:
 			return false
 	return true

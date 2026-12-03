@@ -29,7 +29,12 @@ var title_pick := ""
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id} | null
 var shop_sel = null
 var shop_tab := "item"
+## The shop's left pane in the compact layout: "market", "loadout" or "tactics".
+var shop_pane := "market"
 var fight_speed := 1
+## Phone-sized layout: true when the window, in layout units, is too small
+## for the desktop screens (a phone in landscape is about 900 x 410).
+var compact := false
 ## A control to flash after the next rebuild: "slot:<slot>", "perk:<id>", "gold"...
 var pulse_key := ""
 
@@ -42,7 +47,10 @@ var _toast_tween: Tween
 
 func _ready() -> void:
 	Ui.fill(self)
-	theme = UiTheme.build(DisplayServer.is_dark_mode())
+	_apply_scale()
+	compact = _wants_compact()
+	theme = UiTheme.build(DisplayServer.is_dark_mode(), compact)
+	get_viewport().size_changed.connect(_on_resized)
 	var bg := ColorRect.new()
 	bg.color = UiTheme.P["bg"]
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -58,10 +66,56 @@ func _ready() -> void:
 	_host.clip_contents = true
 	root.add_child(_host)
 	_build_toast()
+	add_child(Sfx.new())
 	run = load_run()
 	if run != null:
 		title_pick = run["warriorId"]
 	show_screen("title")
+
+
+## On phones and tablets, scale so one layout unit is about one Android dp
+## (160 per inch), the size Android text and buttons are designed at.
+## Desktop keeps the 1280 x 720 design scaled to the window. "--phone" on
+## the command line fakes a phone on desktop for testing.
+func _apply_scale() -> void:
+	var win := get_window()
+	if win == null:
+		return
+	var fake_phone := "--phone" in OS.get_cmdline_user_args()
+	if fake_phone:
+		win.size = Vector2i(1200, 540)
+	elif not OS.has_feature("mobile"):
+		return
+	var dpi := 200.0 if fake_phone else float(DisplayServer.screen_get_dpi())
+	var px: Vector2 = Vector2(win.size)
+	if dpi <= 0 or px.y <= 0:
+		return
+	# The stretch already maps the 1280 x 720 design onto the window; this
+	# factor then shrinks the layout to the window's size in dp.
+	var base := minf(px.x / 1280.0, px.y / 720.0)
+	win.content_scale_factor = clampf((dpi / 160.0) / base, 1.0, 4.0)
+
+
+func _wants_compact() -> bool:
+	var s := get_viewport().get_visible_rect().size
+	return s.y < 560 or s.x < 980
+
+
+func _on_resized() -> void:
+	var c := _wants_compact()
+	if c == compact:
+		return
+	compact = c
+	theme = UiTheme.build(DisplayServer.is_dark_mode(), compact)
+	_bar.relayout()
+	# Don't restart a fight that's playing; it picks up the layout next screen.
+	if screen != null and not (screen_name == "fight" and not fight["revealed"]):
+		refresh()
+
+
+## Outer margin for screens.
+func pad() -> int:
+	return 10 if compact else 16
 
 
 func show_screen(name: String) -> void:
@@ -114,7 +168,9 @@ func toast(text: String, kind := "info") -> void:
 	_toast_label.add_theme_color_override("font_color", Color.WHITE if kind == "error" else Ui.c("bg"))
 	_toast.reset_size()
 	var place := func():
-		_toast.position = Vector2((size.x - _toast.size.x) / 2.0, size.y - _toast.size.y - 28)
+		# On a phone the bottom edge holds the main buttons; use the top.
+		var y: float = (_bar.size.y + 8) if compact else (size.y - _toast.size.y - 28)
+		_toast.position = Vector2((size.x - _toast.size.x) / 2.0, y)
 	place.call_deferred()
 	if _toast_tween != null:
 		_toast_tween.kill()
@@ -223,12 +279,15 @@ func continue_run() -> void:
 
 
 ## Saves and re-renders after a shop action; toasts the error, or ok_text.
-func _after(res: Dictionary, ok_text := "") -> bool:
+func _after(res: Dictionary, ok_text := "", sound := "coin") -> bool:
 	if res["ok"]:
 		save_run()
+		if sound != "":
+			Sfx.play(sound, -4.0, 0.0)
 		if ok_text != "":
 			toast(ok_text)
 	else:
+		Sfx.play("error", -6.0, 0.0)
 		toast(res["error"], "error")
 	refresh()
 	return res["ok"]
@@ -269,16 +328,21 @@ func sell_perk(id: String) -> void:
 func reroll() -> void:
 	if shop_sel is Dictionary and shop_sel["kind"] == "shop":
 		shop_sel = null
-	_after(Run.reroll(run), "Rerolled the market.")
+	_after(Run.reroll(run), "Rerolled the market.", "reroll")
 
 
 func set_tactic(key: String, value: String) -> void:
-	_after(Run.set_tactic(run, key, value))
+	_after(Run.set_tactic(run, key, value), "", "")
 
 
 func select_in_shop(sel) -> void:
 	shop_sel = sel
 	shop_tab = "item"
+	refresh()
+
+
+func set_shop_pane(pane: String) -> void:
+	shop_pane = pane
 	refresh()
 
 

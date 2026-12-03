@@ -15,12 +15,25 @@ var _progress_label: Label
 func build() -> void:
 	var L: Dictionary = main.lab
 	var running := _job != null
-	var cols := Ui.hbox(Ui.margin(self, 16), 20)
+	var compact: bool = main.compact
+	var cols := Ui.hbox(Ui.margin(self, main.pad()), 12 if compact else 20)
 
-	var left := Ui.vbox(cols, 12)
-	left.custom_minimum_size.x = 470
+	var left: VBoxContainer
+	var bottom: VBoxContainer  # where Run and the progress go
+	if compact:
+		# Scrolls on a phone; the results keep the right side.
+		var holder := Ui.vbox(cols, 0)
+		holder.custom_minimum_size.x = 400
+		holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left = Ui.scroll(holder, 8)
+		bottom = Ui.vbox(holder, 6)
+	else:
+		left = Ui.vbox(cols, 12)
+		left.custom_minimum_size.x = 470
+		bottom = left
 	Ui.label(left, "Matchup lab", "H1")
-	Ui.label(left, "The same engine as the game, run many times. Historical kits differ in value, so plate-heavy kits have an edge; equal budget compares warriors for the same gold.", "SmallMuted")
+	if not compact:
+		Ui.label(left, "The same engine as the game, run many times. Historical kits differ in value, so plate-heavy kits have an edge; equal budget compares warriors for the same gold.", "SmallMuted")
 	_seg(left, [["Historical kits", "iconic", "Each warrior in their standard kit"],
 		["Equal budget", "drafted", "A fresh bot draft per fight with round-%d gold" % Main.LAB_ROUND]], L["mode"], "mode", running)
 
@@ -33,7 +46,7 @@ func build() -> void:
 	swap.disabled = running
 	_side_card(Ui.expand(Ui.vbox(sides, 0)), "b", running)
 
-	var row := Ui.hbox(left, 10)
+	var row := Ui.hbox(bottom, 10)
 	var counts := [100, 1000] if L["mode"] == "drafted" else [100, 1000, 5000]
 	_seg(row, counts.map(func(n): return [Ui.thousands(n), n]), L["n"], "n", running)
 	Ui.spacer(row)
@@ -41,7 +54,7 @@ func build() -> void:
 	run_b.disabled = running
 	run_b.tooltip_text = "Enter"
 	if running:
-		var prog := Ui.hbox(left, 10)
+		var prog := Ui.hbox(bottom, 10)
 		_progress = ProgressBar.new()
 		_progress.show_percentage = false
 		_progress.custom_minimum_size = Vector2(0, 12)
@@ -82,7 +95,7 @@ func _side_card(box: VBoxContainer, key: String, running: bool) -> void:
 	Ui.label(names, "SIDE " + key.to_upper(), "Tag", false)
 	Ui.label(names, GameData.warrior(L[key])["name"], "H3", false)
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 3 if main.compact else 6
 	grid.add_theme_constant_override("h_separation", 4)
 	card.add_child(grid)
 	for id in GameData.warrior_ids():
@@ -90,9 +103,10 @@ func _side_card(box: VBoxContainer, key: String, running: bool) -> void:
 		b.theme_type_variation = "NavButton"
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = GameData.warrior(id)["name"]
-		b.custom_minimum_size = Vector2(30, 30)
+		var d := 38 if main.compact else 30
+		b.custom_minimum_size = Vector2(d, d)
 		b.disabled = running or id == L[key]
-		var t := Ui.token(id, 24)
+		var t := Ui.token(id, d - 6)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t.modulate.a = 1.0 if id == L[key] else 0.55
 		b.add_child(t)

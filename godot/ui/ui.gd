@@ -84,9 +84,14 @@ static func button(parent: Node, text: String, on_press: Callable, variation := 
 	b.text = text
 	if variation != "":
 		b.theme_type_variation = variation
-	b.custom_minimum_size.y = 32 if variation == "SmallButton" else 40
+	# Taller on phones: these are touch targets there.
+	if UiTheme.COMPACT:
+		b.custom_minimum_size.y = 38 if variation == "SmallButton" else 44
+	else:
+		b.custom_minimum_size.y = 32 if variation == "SmallButton" else 40
 	# Keyboard shortcuts drive the game; a focused button would also eat Space/Enter.
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): Sfx.play("click", -10.0))
 	b.pressed.connect(on_press)
 	parent.add_child(b)
 	return b
@@ -275,12 +280,15 @@ static func segmented(parent: Node, items: Array, selected, on_select: Callable,
 		b.toggle_mode = true
 		b.button_group = group
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size.y = 34
+		b.custom_minimum_size.y = 40 if UiTheme.COMPACT else 34
 		b.button_pressed = it[1] == selected
 		if it.size() > 2:
 			b.tooltip_text = it[2]
 		var value = it[1]
-		b.pressed.connect(func(): if value != selected: on_select.call(value))
+		b.pressed.connect(func():
+			Sfx.play("click", -10.0)
+			if value != selected:
+				on_select.call(value))
 		box.add_child(b)
 	return box
 

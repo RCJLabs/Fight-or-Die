@@ -62,6 +62,10 @@ const LENGTH := {
 	"mace": 34, "quauhololli": 36, "macuahuitl": 42, "great-macuahuitl": 56,
 }
 const RANGED := ["bow", "crossbow", "gun", "javelin"]
+## Weapons that swing with a heavier whoosh.
+const HEAVY := ["longaxe", "poleaxe", "glaive", "club", "mace", "axe"]
+## Shields that thud (wood, hide) rather than ring (bronze-faced).
+const WOOD_SHIELDS := ["round-shield", "scutum", "chimalli", "heater-shield"]
 const LONG := ["spear", "glaive", "poleaxe", "longaxe"]
 ## Weapon slots to look in for each band, best first.
 const BAND_SLOTS := [["ranged", "long", "main", "dagger"], ["long", "main", "dagger", "ranged"],
@@ -211,7 +215,9 @@ func play_tick(snap: Dictionary, events: Array) -> void:
 				continue
 			var tw := _tween()
 			tw.tween_interval(start)
-			tw.tween_callback(func(): b.stride = 1.0)
+			tw.tween_callback(func():
+				b.stride = 1.0
+				Sfx.play("step", -12.0, 0.15))
 			tw.tween_property(b, "band", float(band), 0.24).set_trans(Tween.TRANS_SINE)
 			tw.tween_callback(func():
 				b.stride = 0.0
@@ -411,6 +417,8 @@ func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
 			wind = {"arm": -2.35, "tilt": -0.55, "extend": 0.0, "lunge": -4.0, "lean": -0.12}
 			strike = {"arm": 0.45, "tilt": 0.55, "extend": 0.4, "lunge": lunge, "lean": 0.28}
 		_parallel(tw, att, wind, 0.1)
+		var heavy := k in HEAVY or wid in ["nodachi", "great-macuahuitl", "kanabo"]
+		tw.tween_callback(func(): Sfx.play("swing_heavy" if heavy else "swing", -6.0))
 		_parallel(tw, att, strike, 0.07, Tween.TRANS_QUAD, Tween.EASE_IN)
 		tw.tween_callback(func(): _impact(att, def, e, death))
 		tw.tween_interval(0.04)
@@ -466,8 +474,10 @@ func _release(att: Body, def: Body, e: Dictionary, k: String, death) -> void:
 				"life": 0.15, "t": 0.0, "color": Color("#ffd27a")})
 		_shake = maxf(_shake, 3.0)
 	if e.get("outcome") == "misfire":
+		Sfx.play("error", -8.0)
 		_say(att, "Misfire", Color("#c0b8a8"), 14)
 		return
+	Sfx.play({"bow": "bow", "crossbow": "crossbow", "gun": "gun", "javelin": "throw"}.get(k, "bow"), -2.0 if k == "gun" else -5.0)
 	var loc: String = e.get("loc", "torso")
 	var target := _to_screen(def, _loc_point(def, loc))
 	var hit: bool = e.get("dmg", 0) > 0 or e.get("outcome") == "blocked"
@@ -487,6 +497,23 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 	var outcome: String = e.get("outcome", "miss")
 	var dmg := int(e.get("dmg", 0))
 	var away := Vector2(att.facing, 0)
+	var ranged := _kind(String(e.get("weapon", ""))) in RANGED
+	match outcome:
+		"miss":
+			pass
+		"blocked":
+			var sh: String = def.gear.get("shield", "")
+			Sfx.play("block_wood" if sh in WOOD_SHIELDS else "clash", -3.0)
+		"deflected":
+			Sfx.play("clash", -3.0)
+		_:
+			if ranged:
+				Sfx.play("arrow_hit", -3.0)
+			Sfx.play("hit_heavy" if dmg >= 14 else "hit", -2.0 if dmg >= 14 else -4.0)
+			if outcome == "through":
+				Sfx.play("clash", -12.0)
+			if e.get("stunned", false):
+				Sfx.play("ring", -10.0, 0.0)
 	match outcome:
 		"miss":
 			_say(def, "miss", Color("#d8d2c8", 0.85), 13)
@@ -561,6 +588,7 @@ func _kill(b: Body, label: String) -> void:
 	_parallel(tw, b, {"fall": 1.0, "recoil": 22.0, "lunge": 0.0}, 0.55, Tween.TRANS_QUAD, Tween.EASE_IN)
 	_parallel(tw.parallel(), b, _dead_pose(), 0.4)
 	tw.tween_callback(func():
+		Sfx.play("fall", 0.0, 0.03)
 		_shake = maxf(_shake, 9.0)
 		_dust(b)
 		_pools.append({"who": b.side, "r": 0.0, "grow": 30.0})

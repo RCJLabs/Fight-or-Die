@@ -23,6 +23,8 @@ var _log: RichTextLabel
 var _tick_label: Label
 var _pause: Button
 var _controls: HBoxContainer
+var _head_continue: Button
+var _side: Control
 var _side_live: Control
 var _side_done: Control
 var _stage_view: FightStage
@@ -45,12 +47,17 @@ func build() -> void:
 	_done = false
 	main.update_bar(main.run if f["revealed"] else f["before"])
 
-	var page := Ui.vbox(Ui.margin(self, 16), 12)
+	var compact: bool = main.compact
+	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
 	var head := Ui.hbox(page, 12)
-	Ui.label(head, "Round %d" % f["round"], "H2", false)
+	Ui.label(head, ("R%d" if compact else "Round %d") % f["round"], "H2", false)
 	var vs := Ui.rich(head, "[color=%s]%s[/color]  %s  [color=%s]%s[/color]" % [Ui.hex("side_a"), Ui.esc(_result["names"]["a"]),
-		Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 16)
+		Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 14 if compact else 16)
 	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# On a phone the result card's button is below the fold: this one shows
+	# in the header once the fight is over.
+	_head_continue = Ui.button(head, "Continue  →", main.after_fight, "PrimaryButton")
+	_head_continue.visible = false
 	_controls = Ui.hbox(head, 8)
 	_tick_label = Ui.label(_controls, "", "SmallMuted", false)
 	_tick_label.custom_minimum_size.x = 80
@@ -63,7 +70,7 @@ func build() -> void:
 
 	_stage(page, f)
 
-	var cols := Ui.hbox(page, 16)
+	var cols := Ui.hbox(page, 10 if compact else 16)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cols.size_flags_stretch_ratio = 1.0
 	var log_card := Ui.card(Ui.expand(Ui.vbox(cols, 0), 3.0), "Card", 0)
@@ -74,13 +81,16 @@ func build() -> void:
 	_log.scroll_following = true
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_log.add_theme_font_size_override("normal_font_size", 14)
-	_log.add_theme_font_size_override("bold_font_size", 14)
+	_log.add_theme_font_size_override("normal_font_size", 13 if compact else 14)
+	_log.add_theme_font_size_override("bold_font_size", 13 if compact else 14)
 	_log.add_theme_constant_override("line_separation", 3)
 	_log.tab_stops = PackedFloat32Array([30.0])
 	log_card.add_child(_log)
 
 	var side := Ui.expand(Ui.vbox(cols, 0), 2.0)
+	_side = side
+	# On a phone the log gets the full width while the fight plays.
+	side.visible = not compact
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side_live = Ui.scroll(side, 10)
 	_side_live.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -119,8 +129,8 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UiTheme.box(Color("#1b1512"), Ui.c("line"), 10, 1, 0, 0))
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.size_flags_stretch_ratio = 1.25
-	card.custom_minimum_size.y = 250
+	card.size_flags_stretch_ratio = 1.8 if main.compact else 1.25
+	card.custom_minimum_size.y = 170 if main.compact else 250
 	card.clip_contents = true
 	parent.add_child(card)
 	var holder := Control.new()
@@ -142,7 +152,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	for side in ["a", "b"]:
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", UiTheme.box(Color(0.06, 0.04, 0.04, 0.62), Color.TRANSPARENT, 8, 0, 10, 6))
-		panel.custom_minimum_size.x = 300
+		panel.custom_minimum_size.x = 210 if main.compact else 300
 		panel.mouse_filter = Control.MOUSE_FILTER_PASS
 		hud.add_child(panel)
 		_hud_box(Ui.vbox(panel, 3), side)
@@ -275,6 +285,8 @@ func _finish(snap: bool) -> void:
 	if _done:
 		return
 	_done = true
+	if not main.fight["revealed"]:
+		Sfx.play({"win": "victory", "loss": "defeat"}.get(main.fight["outcome"], "draw"), -4.0, 0.0)
 	if _timer != null:
 		_timer.stop()
 	_reveal_lines(1 << 30)
@@ -289,6 +301,8 @@ func _finish(snap: bool) -> void:
 	_k = _ticks.size()
 	_update_tick_label()
 	_controls.visible = false
+	_head_continue.visible = main.compact
+	_side.visible = true
 	_side_live.get_parent().visible = false
 	_side_done.get_parent().visible = true
 	var f: Dictionary = main.fight

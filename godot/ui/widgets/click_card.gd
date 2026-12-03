@@ -44,11 +44,21 @@ func _restyle() -> void:
 	add_theme_stylebox_override("panel", _styles[key])
 
 
+## Touch arrives as emulated mouse events too (Godot's default), so only
+## the mouse ones are handled. A press that moved far (scrolling a list on a
+## phone) isn't a tap.
+var _down_at := Vector2.INF
+
+
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if get_global_rect().has_point(event.global_position):
-			accept_event()
-			pressed.emit()
-	elif event is InputEventScreenTouch and not event.pressed:
+	if not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if event.pressed:
+		_down_at = event.global_position
+		return
+	var moved: float = _down_at.distance_to(event.global_position) if _down_at != Vector2.INF else 0.0
+	_down_at = Vector2.INF
+	if get_global_rect().has_point(event.global_position) and moved < 14.0:
 		accept_event()
+		Sfx.play("click", -10.0)
 		pressed.emit()
