@@ -1,0 +1,94 @@
+/**
+ * Bot drafters. They shop through the same run rules as the player.
+ *
+ * Phase 1 uses these as opponents. Later they seed the pool of opponent
+ * snapshots before there are enough real players.
+ */
+import { ITEMS } from '../data/items/index.js';
+import { TACTIC_OPTIONS } from '../data/tactics.js';
+import { WARRIOR_IDS } from '../data/warriors.js';
+import { createRng } from './rng.js';
+import * as Run from './run.js';
+
+export function randomTactics(rng) {
+  return {
+    range: rng.pick(TACTIC_OPTIONS.range).id,
+    target: rng.pick(TACTIC_OPTIONS.target).id,
+    tempo: rng.pick(TACTIC_OPTIONS.tempo).id,
+  };
+}
+
+/** How much a bot wants shop slot `i`. Above 1 = worth buying. */
+function valueOf(run, i, rng, personality) {
+  const p = Run.previewBuy(run, i);
+  if (!p || p.cost > run.gold || p.action === 'perks-full') return 0;
+  if (personality === 'random') return rng.next() * 3;
+  const { item } = p;
+  switch (p.action) {
+    case 'learn':
+      return 2 + rng.next();
+    case 'equip':
+      // Shields are dead weight if every weapon is two-handed.
+      if (item.kind === 'shield' && !Object.values(run.loadout).some((e) => e && ITEMS[e.id].hands === 1 && ITEMS[e.id].slot !== 'dagger'))
+        return 0.5 * rng.next();
+      return 3 + item.tier * 0.3 + rng.next();
+    case 'upgrade':
+      return 1.4 + rng.next() * 0.6;
+    case 'replace': {
+      const cur = ITEMS[p.replaces.id];
+      const delta = item.cost - cur.cost * p.replaces.q * 0.8;
+      return delta > 0 ? 1 + delta * 0.4 + rng.next() * 0.5 : 0.3 * rng.next();
+    }
+    default:
+      return 0;
+  }
+}
+
+function shopRound(run, rng, personality) {
+  let rerollsLeft = 2;
+  for (let guard = 0; guard < 30; guard++) {
+    let best = -1;
+    let bestV = 1;
+    for (let i = 0; i < run.shop.length; i++) {
+      const v = valueOf(run, i, rng, personality);
+      if (v > bestV) {
+        best = i;
+        bestV = v;
+      }
+    }
+    if (best >= 0) {
+      Run.buy(run, best);
+      continue;
+    }
+    if (rerollsLeft > 0 && run.gold >= Run.RULES.rerollCost + 3) {
+      Run.reroll(run);
+      rerollsLeft--;
+      continue;
+    }
+    break;
+  }
+}
+
+/**
+ * Draft a build by shopping for `rounds` rounds.
+ * @param {'greedy'|'random'} personality
+ */
+export function draftBot(warriorId, rounds, seed, personality = 'greedy') {
+  const rng = createRng(`${seed}:brain`);
+  const run = Run.createRun(warriorId, `${seed}:bot`);
+  run.tactics = randomTactics(rng);
+  for (let r = 1; r <= rounds; r++) {
+    if (r > 1) Run.nextRound(run);
+    shopRound(run, rng, personality);
+  }
+  return { warriorId, personality, build: Run.toBuild(run) };
+}
+
+/** The opponent a run faces in a given round. Deterministic per (seed, round). */
+export function opponentFor(seed, round) {
+  const key = `${seed}:opp:${round}`;
+  const rng = createRng(key);
+  const warriorId = rng.pick(WARRIOR_IDS);
+  const personality = rng.chance(0.75) ? 'greedy' : 'random';
+  return draftBot(warriorId, round, key, personality);
+}

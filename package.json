@@ -1,0 +1,15 @@
+{
+  "name": "fight-or-die",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Historical-warrior loadout auto-battler. Phase 1 prototype.",
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.js",
+    "sim": "node tools/sim.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

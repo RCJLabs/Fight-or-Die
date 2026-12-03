@@ -1,0 +1,42 @@
+/** Human-readable item stats. Shared by the browser UI and the CLI. */
+import { QUALITY_BONUS } from '../data/constants.js';
+import { MATERIALS } from '../data/materials.js';
+
+const pct = (x) => `${Math.round(x * 100)}%`;
+export const stars = (q) => '★'.repeat(q);
+
+export function describeItem(item, q = 1) {
+  const k = q - 1;
+  switch (item.kind) {
+    case 'weapon': {
+      const bands = Object.entries(item.bands)
+        .filter(([, v]) => v > 0)
+        .map(([b, v]) => `${b} ${pct(v)}`)
+        .join(' · ');
+      const atk = item.attacks.map((a) => `${a.type} ${Math.round(a.power * (1 + QUALITY_BONUS.power * k))}`).join(' / ');
+      const extra = [];
+      if (item.ammo) extra.push(`${item.ammo} shots`);
+      if (item.reload) extra.push(`reload ${item.reload}`);
+      if (item.misfire) extra.push(`misfire ${pct(item.misfire)}`);
+      if (item.gapFinding) extra.push(`gap +${pct(item.gapFinding)}`);
+      if (item.penetration) extra.push(`pierce ${pct(item.penetration)}`);
+      return [
+        bands,
+        atk,
+        `acc ${pct(item.accuracy + QUALITY_BONUS.accuracy * k)} · speed ${item.speed} · stamina ${item.stamina}`,
+        `${item.weight} kg · ${item.hands === 2 ? 'two-handed' : 'one-handed'}${extra.length ? ' · ' + extra.join(' · ') : ''}`,
+      ].join(' | ');
+    }
+    case 'armor': {
+      const m = MATERIALS[item.material];
+      const cov = Math.min(0.98, item.coverage + QUALITY_BONUS.coverage * k);
+      return `${m.name}: stops cut ${pct(m.cut)} · thrust ${pct(m.thrust)} · blunt ${pct(m.blunt)} | covers ${pct(cov)} | ${item.weight} kg`;
+    }
+    case 'shield':
+      return `+${pct(item.block + QUALITY_BONUS.block * k)} block when guarding (×1.5 vs missiles) · one-handed weapons only | ${item.weight} kg`;
+    case 'perk':
+      return item.effect;
+    default:
+      return '';
+  }
+}

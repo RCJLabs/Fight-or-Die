@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/**
+ * Balance and debug harness. Runs the same engine as the browser.
+ *
+ *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S]
+ *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
+ *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40]
+ *
+ * Without --round, fight/matchup use each warrior's iconic historical kit.
+ * With --round, they use bot-drafted builds from that point in a run.
+ */
+import { ITEMS } from '../src/data/items/index.js';
+import { TACTIC_OPTIONS } from '../src/data/tactics.js';
+import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
+import { draftBot } from '../src/engine/bot.js';
+import { iconicBuild } from '../src/engine/builds.js';
+import { simulateFight } from '../src/engine/combat.js';
+import { runMatchup } from '../src/engine/matchup.js';
+import { breakdownLines, formatLog } from '../src/engine/report.js';
+import { createRng } from '../src/engine/rng.js';
+
+function parseArgs(argv) {
+  const [cmd = 'help', ...rest] = argv;
+  const opts = {};
+  for (let i = 0; i < rest.length; i++) {
+    const k = rest[i].replace(/^-+/, '');
+    const v = rest[i + 1] && !rest[i + 1].startsWith('-') ? rest[++i] : true;
+    opts[k] = v;
+  }
+  return { cmd, opts };
+}
+
+const pct = (x, n) => (n ? ((100 * x) / n).toFixed(1) : '0.0') + '%';
+const pad = (s, n) => String(s).padEnd(n);
+const lpad = (s, n) => String(s).padStart(n);
+
+function buildFor(warriorId, round, seed) {
+  if (!WARRIORS[warriorId]) throw new Error(`Unknown warrior "${warriorId}". Options: ${WARRIOR_IDS.join(', ')}`);
+  return round ? draftBot(warriorId, Number(round), seed).build : iconicBuild(warriorId);
+}
+
+function describeBuild(build) {
+  const gear = Object.entries(build.loadout)
+    .filter(([, e]) => e)
+    .map(([, e]) => ITEMS[e.id].name + (e.q > 1 ? ` ★${e.q}` : ''));
+  const perks = build.perks.map((p) => ITEMS[p].name);
+  const t = build.tactics;
+  return `${WARRIORS[build.warriorId].name}: ${gear.join(', ')}${perks.length ? ` | ${perks.join(', ')}` : ''} | tactics ${t.range}/${t.target}/${t.tempo}`;
+}
+
+function cmdFight(o) {
+  const seed = o.seed ?? 'demo';
+  const A = buildFor(o.a ?? 'samurai', o.round, `${seed}:A`);
+  const B = buildFor(o.b ?? 'knight', o.round, `${seed}:B`);
+  console.log(describeBuild(A));
+  console.log(describeBuild(B));
+  console.log('');
+  const r = simulateFight(A, B, seed);
+  for (const line of formatLog(r)) console.log(line);
+  console.log('');
+  for (const line of breakdownLines(r)) console.log(line);
+}
+
+function cmdMatchup(o) {
+  const seed = o.seed ?? 'matchup';
+  const n = Number(o.n ?? 1000);
+  const A = buildFor(o.a ?? 'samurai', o.round, `${seed}:A`);
+  const B = buildFor(o.b ?? 'knight', o.round, `${seed}:B`);
+  console.log(`A  ${describeBuild(A)}`);
+  console.log(`B  ${describeBuild(B)}`);
+  const r = runMatchup(A, B, { n, seed });
+  console.log('');
+  console.log(`${n} fights · A ${pct(r.wins.a, n)} · B ${pct(r.wins.b, n)} · draw ${pct(r.draws, n)} · avg ${r.avgTicks.toFixed(1)} ticks`);
+  console.log(`Endings: ${Object.entries(r.methods).map(([m, c]) => `${m} ${pct(c, n)}`).join(' · ')}`);
+  for (const side of ['a', 'b']) {
+    const k = Object.entries(r.killers[side]).sort((x, y) => y[1] - x[1]);
+    if (k.length) console.log(`${side.toUpperCase()} kills by: ${k.map(([id, c]) => `${ITEMS[id].name} ${c}`).join(' · ')}`);
+  }
+  console.log(`Replay one: node tools/sim.js fight --seed ${r.sampleSeed}${o.round ? ' (note: drafted builds use a different seed in fight mode)' : ''}`);
+}
+
+function cmdDrafts(o) {
+  const seed = o.seed ?? 'drafts';
+  const n = Number(o.n ?? 2000);
+  const minSeen = Number(o.min ?? 40);
+  const rounds = String(o.rounds ?? '2,5,8')
+    .split(',')
+    .map(Number);
+
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${round}`);
+    const cross = { samurai: 0, knight: 0, draw: 0, n: 0 };
+    const methods = {};
+    let ticks = 0;
+    const itemStats = {}; // id → { seen, score }
+    const tacticStats = {}; // "range:hold" → { seen, score }
+    const warriorStats = {}; // warriorId → { seen, score }, baseline for item deltas
+    const note = (key, store, score) => {
+      const s = (store[key] ??= { seen: 0, score: 0 });
+      s.seen++;
+      s.score += score;
+    };
+
+    for (let i = 0; i < n; i++) {
+      const wa = rng.pick(WARRIOR_IDS);
+      const wb = rng.pick(WARRIOR_IDS);
+      const pa = rng.chance(0.75) ? 'greedy' : 'random';
+      const pb = rng.chance(0.75) ? 'greedy' : 'random';
+      const A = draftBot(wa, round, `${seed}:${round}:${i}:A`, pa).build;
+      const B = draftBot(wb, round, `${seed}:${round}:${i}:B`, pb).build;
+      const r = simulateFight(A, B, `${seed}:${round}:${i}`);
+      ticks += r.ticks;
+      methods[r.method] = (methods[r.method] ?? 0) + 1;
+
+      const scoreA = r.winner === 'a' ? 1 : r.winner === 'b' ? 0 : 0.5;
+      for (const [build, score] of [
+        [A, scoreA],
+        [B, 1 - scoreA],
+      ]) {
+        note(build.warriorId, warriorStats, score);
+        for (const e of Object.values(build.loadout)) if (e) note(e.id, itemStats, score);
+        for (const p of build.perks) note(p, itemStats, score);
+        for (const [k, v] of Object.entries(build.tactics)) note(`${k}:${v}`, tacticStats, score);
+      }
+
+      if (wa !== wb) {
+        cross.n++;
+        if (!r.winner) cross.draw++;
+        else cross[r.winner === 'a' ? wa : wb]++;
+      }
+    }
+
+    console.log(`\n══ Round ${round} · ${n} drafted fights · seed ${seed} ══`);
+    console.log(
+      `Samurai vs Knight (${cross.n} fights): Samurai ${pct(cross.samurai, cross.n)} · Knight ${pct(cross.knight, cross.n)} · draw ${pct(cross.draw, cross.n)}`,
+    );
+    console.log(`Avg length ${(ticks / n).toFixed(1)} ticks · ${Object.entries(methods).map(([m, c]) => `${m} ${pct(c, n)}`).join(' · ')}`);
+
+    const base = (w) => warriorStats[w].score / warriorStats[w].seen;
+    console.log(`\nItems: score when equipped, and Δ vs that warrior's average (min ${minSeen} appearances)`);
+    console.log(`  ${pad('item', 24)}${pad('warrior', 9)}${lpad('seen', 6)}${lpad('score', 8)}${lpad('Δ', 8)}`);
+    Object.entries(itemStats)
+      .filter(([, s]) => s.seen >= minSeen)
+      .map(([id, s]) => ({ id, s, delta: s.score / s.seen - base(ITEMS[id].culture) }))
+      .sort((x, y) => y.delta - x.delta)
+      .forEach(({ id, s, delta }) => {
+        const d = `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(1)}`;
+        console.log(`  ${pad(ITEMS[id].name, 24)}${pad(ITEMS[id].culture, 9)}${lpad(s.seen, 6)}${lpad(pct(s.score, s.seen), 8)}${lpad(d, 8)}`);
+      });
+
+    console.log('\nTactics');
+    for (const key of Object.keys(TACTIC_OPTIONS)) {
+      const parts = TACTIC_OPTIONS[key].map((opt) => {
+        const s = tacticStats[`${key}:${opt.id}`];
+        return `${opt.id} ${s ? pct(s.score, s.seen) : '-'}`;
+      });
+      console.log(`  ${pad(key, 8)}${parts.join(' · ')}`);
+    }
+  }
+}
+
+const { cmd, opts } = parseArgs(process.argv.slice(2));
+const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts };
+if (!commands[cmd]) {
+  console.log('Usage: node tools/sim.js <fight|matchup|drafts> [options]  (see header of tools/sim.js)');
+  process.exit(cmd === 'help' ? 0 : 1);
+}
+commands[cmd](opts);

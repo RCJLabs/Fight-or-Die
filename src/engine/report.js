@@ -1,0 +1,177 @@
+/**
+ * Turns a fight result into text: a play-by-play log and a breakdown of why
+ * it went the way it did. The breakdown matters more than it looks. In an
+ * auto-battler it's the player's only feedback on their build.
+ */
+import { BAND_LABELS, BANDS } from '../data/constants.js';
+import { ITEMS } from '../data/items/index.js';
+
+const SEV_WORDS = ['a glancing blow', 'a wound', 'a serious wound', 'a grievous wound'];
+const other = (side) => (side === 'a' ? 'b' : 'a');
+const itemName = (id) => ITEMS[id]?.name ?? id;
+
+export function formatEvent(e, names) {
+  const A = names[e.who];
+  const B = e.who ? names[other(e.who)] : '';
+  switch (e.type) {
+    case 'attack':
+      return formatAttack(e, A, B);
+    case 'move':
+      return formatMove(e, names);
+    case 'reload':
+      return e.done ? `${A} finishes reloading the ${itemName(e.weapon)}.` : `${A} reloads the ${itemName(e.weapon)}…`;
+    case 'stagger':
+      return `${A} is staggered and can’t act.`;
+    case 'exhausted':
+      return `${A} is exhausted.`;
+    case 'death':
+      return e.cause === 'bled out' ? `${A} bleeds out.` : `${A} falls.`;
+    case 'end':
+      if (e.method === 'decision') return `Time is called. ${names[e.winner]} wins on condition.`;
+      if (e.method === 'draw') return 'Time is called. Neither has the edge: draw.';
+      if (e.method === 'mutual') return 'Both fighters fall: draw.';
+      return `${names[e.winner]} wins.`;
+    default:
+      return null;
+  }
+}
+
+function formatAttack(e, A, B) {
+  const item = ITEMS[e.weapon];
+  const wn = item.name;
+  const ranged = item.slot === 'ranged';
+  const lead = ranged ? `${A} shoots the ${wn}` : `${A} attacks with the ${wn}`;
+  const ammo = e.lastShot ? ' (last shot)' : '';
+  if (e.outcome === 'misfire') return `${A}’s ${wn} misfires!${ammo}`;
+  if (e.outcome === 'miss') return `${lead}: misses.${ammo}`;
+  if (e.outcome === 'blocked') return `${lead}: blocked by ${B}’s shield.${ammo}`;
+
+  const how = ranged ? 'shot' : e.attackType;
+  const draw = e.firstStrike ? ' Draw-cut!' : '';
+  const head = `${A}’s ${wn} ${how} hits ${B}’s ${e.loc}${ammo}`;
+  const armor = e.armor ? itemName(e.armor) : null;
+  const sev = SEV_WORDS[e.sev];
+  let line;
+  switch (e.outcome) {
+    case 'deflected':
+      line = `${head}: turned by the ${armor} (${e.dmg}).`;
+      break;
+    case 'through':
+      line = `${head}: drives through the ${armor}, ${e.dmg} dmg, ${sev}.`;
+      break;
+    case 'gap':
+      line = `${head}: finds a gap in the ${armor}, ${e.dmg} dmg, ${sev}.`;
+      break;
+    default:
+      line = `${head}: ${e.dmg} dmg, ${sev}.`;
+  }
+  if (e.woundLevel >= 3 && e.woundUp) {
+    if (e.loc === 'arms') line += ' Arm disabled.';
+    if (e.loc === 'legs') line += ' Leg crippled.';
+  }
+  if (e.stunned) line += ' Staggered!';
+  return draw + (draw ? ' ' : '') + line;
+}
+
+function formatMove(e, names) {
+  const to = BAND_LABELS[e.to];
+  const A = names[e.who];
+  const B = e.who ? names[other(e.who)] : '';
+  switch (e.kind) {
+    case 'both-close':
+      return `Both close in, now at ${to}.`;
+    case 'both-back':
+      return `Both step back, now at ${to}.`;
+    case 'contest':
+      if (e.winner === e.who) return `${A} presses in and ${B} can’t keep away. Now at ${to}.`;
+      return e.to === e.from ? `${B} keeps the distance.` : `${B} gives ground faster than ${A} can follow. Now at ${to}.`;
+    case 'advance':
+      if (!e.ok) return `${A} tries to close but can’t.`;
+      return e.to === 3 ? `${A} closes into the clinch.` : `${A} closes to ${to}.`;
+    case 'retreat':
+      return e.ok ? `${A} falls back to ${to}.` : `${A} tries to back off but can’t.`;
+    case 'escape':
+      return e.ok ? `${A} breaks free of the clinch.` : `${A} can’t break ${B}’s hold.`;
+    default:
+      return null;
+  }
+}
+
+/** @returns {{t: number, text: string, type: string}[]} */
+export function logLines(result) {
+  const lines = [];
+  for (const e of result.events) {
+    const text = formatEvent(e, result.names);
+    if (text) lines.push({ t: e.t, text, type: e.type });
+  }
+  return lines;
+}
+
+export function formatLog(result) {
+  return logLines(result).map((l) => `[${String(l.t).padStart(2, '0')}] ${l.text}`);
+}
+
+const METHOD_WORDS = { killed: 'killed', 'bled out': 'bled out', decision: 'on condition', draw: 'draw', mutual: 'both fell' };
+
+export function breakdown(result) {
+  const { names, final } = result;
+  const fighters = ['a', 'b'].map((side) => {
+    const f = final[side];
+    const s = f.stats;
+    const weapons = Object.entries(s.byWeapon)
+      .sort((x, y) => y[1].damage - x[1].damage)
+      .map(([id, w]) => `${itemName(id)} ${w.hits}/${w.attacks} hits, ${w.damage} dmg${w.kills ? ', the kill' : ''}`);
+    const wounds = Object.entries(f.wounds)
+      .filter(([, v]) => v > 0)
+      .map(([loc, v]) => `${loc} ${v}`);
+    return {
+      side,
+      name: names[side],
+      blood: f.blood,
+      wounds: wounds.length ? wounds.join(', ') : 'none',
+      attacks: s.attacks,
+      hits: s.hits,
+      hitPct: s.attacks ? Math.round((s.hits / s.attacks) * 100) : 0,
+      damage: s.damage,
+      turned: s.turned,
+      gaps: s.gaps,
+      blocks: s.blocks,
+      misfires: s.misfires,
+      weapons,
+    };
+  });
+
+  const range = BANDS.map((b, i) => `${BAND_LABELS[i]} ${result.ticksAt[i]}`).join(' · ');
+  const kill = result.events.find((e) => e.type === 'death');
+  let decisive = null;
+  if (kill) {
+    const blow = [...result.events].reverse().find((e) => e.type === 'attack' && e.dmg > 0 && e.who !== kill.who);
+    if (blow) decisive = formatEvent(blow, names);
+  }
+
+  return {
+    headline: result.winner
+      ? `${names[result.winner]} wins (${METHOD_WORDS[result.method]}, ${result.ticks} ticks)`
+      : `Draw (${METHOD_WORDS[result.method]}, ${result.ticks} ticks)`,
+    range,
+    fighters,
+    decisive,
+  };
+}
+
+export function breakdownLines(result) {
+  const b = breakdown(result);
+  const out = [b.headline, `Time at range: ${b.range}`];
+  for (const f of b.fighters) {
+    out.push('');
+    out.push(`${f.name}: ${f.blood} blood left · wounds: ${f.wounds}`);
+    out.push(`  ${f.attacks} attacks, ${f.hits} hits (${f.hitPct}%), ${f.damage} dmg dealt`);
+    out.push(`  blows turned by armor ${f.turned} · gaps found ${f.gaps} · shield blocks ${f.blocks}${f.misfires ? ` · misfires ${f.misfires}` : ''}`);
+    for (const w of f.weapons) out.push(`  - ${w}`);
+  }
+  if (b.decisive) {
+    out.push('');
+    out.push(`Decisive blow: ${b.decisive}`);
+  }
+  return out;
+}
