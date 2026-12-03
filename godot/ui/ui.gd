@@ -299,6 +299,14 @@ static func slot_label(slot: String) -> String:
 	return GameData.const_value(SLOT_LABELS_KEY).get(slot, slot)
 
 
+## "Jaguar regalia (2)": a synergy status at its breakpoint; the count only
+## for tiered synergies.
+static func synergy_label(s: Dictionary) -> String:
+	if s["tiers"].size() > 1 and int(s["tier"]) > 0:
+		return "%s (%d)" % [s["name"], int(s["tiers"][int(s["tier"]) - 1]["need"])]
+	return s["name"]
+
+
 static func synergy_name(id: String) -> String:
 	for s in GameData.synergy_defs():
 		if s["id"] == id:

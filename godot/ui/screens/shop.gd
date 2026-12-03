@@ -150,9 +150,9 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 		pills.add_theme_constant_override("h_separation", 4)
 		v.add_child(pills)
 		for s in d["on"]:
-			Ui.chip(pills, "+ " + Ui.synergy_name(s), Ui.c("win"))
+			Ui.chip(pills, "+ " + s, Ui.c("win"))
 		for s in d["off"]:
-			Ui.chip(pills, "− " + Ui.synergy_name(s), Ui.c("loss"))
+			Ui.chip(pills, "− " + s, Ui.c("loss"))
 	var grow := Control.new()
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(grow)
@@ -242,22 +242,32 @@ static func _action_text(p: Dictionary) -> String:
 	return "Buy"
 
 
-## Which synergies buying shop slot i would switch on or off.
+## What buying shop slot i would do to your synergies: labels of those it
+## switches on or takes up a breakpoint (on), and of those it drops or takes
+## down one (off, as they'd be after).
 func _synergy_delta(i: int) -> Dictionary:
-	var before := _active_ids(Run.to_build(_r))
+	var before := _tiers(Run.to_build(_r))
 	var trial: Dictionary = _r.duplicate(true)
 	trial["gold"] = 1 << 40
 	if not Run.buy(trial, i)["ok"]:
 		return {"on": [], "off": []}
-	var after := _active_ids(Run.to_build(trial))
-	return {
-		"on": after.filter(func(id): return not before.has(id)),
-		"off": before.filter(func(id): return not after.has(id)),
-	}
+	var on: Array = []
+	var off: Array = []
+	for s in Fighter.build_synergies(Run.to_build(trial)):
+		var was := int(before.get(s["id"], 0))
+		if int(s["tier"]) > was:
+			on.append(Ui.synergy_label(s))
+		elif int(s["tier"]) < was:
+			off.append(Ui.synergy_label(s) if int(s["tier"]) > 0 else s["name"])
+	return {"on": on, "off": off}
 
 
-func _active_ids(build: Dictionary) -> Array:
-	return Fighter.build_synergies(build).filter(func(s): return s["active"]).map(func(s): return s["id"])
+## Synergy id -> breakpoints reached.
+func _tiers(build: Dictionary) -> Dictionary:
+	var out := {}
+	for s in Fighter.build_synergies(build):
+		out[s["id"]] = int(s["tier"])
+	return out
 
 
 # ── Loadout ─────────────────────────────────────────────────────────────────
@@ -302,8 +312,11 @@ func _loadout_body(col: Control, columns: int) -> void:
 	for s in Fighter.build_synergies(build):
 		var row := Ui.hbox(list, 8)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.tooltip_text = "%s\nNeeds: %s\nGives: %s" % [s["name"], s["req"], s["effect"]]
-		var n := Ui.label(row, ("✓ " if s["active"] else "") + s["name"], "Small", false)
+		var gives: String = s["effect"]
+		if s["tiers"].size() > 1:
+			gives = "".join(s["tiers"].map(func(t): return "\n  %d: %s" % [int(t["need"]), t["effect"]]))
+		row.tooltip_text = "%s\nNeeds: %s\nGives: %s" % [s["name"], s["req"], gives]
+		var n := Ui.label(row, ("✓ " if s["active"] else "") + Ui.synergy_label(s), "Small", false)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if s["active"]:
 			n.add_theme_color_override("font_color", Ui.c("win"))
@@ -536,9 +549,9 @@ func _item_details(box: VBoxContainer) -> void:
 					_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
 			var d := _synergy_delta(s["i"])
 			for syn in d["on"]:
-				_note(box, "Completes %s." % Ui.synergy_name(syn), "win")
+				_note(box, "Completes %s." % syn, "win")
 			for syn in d["off"]:
-				_note(box, "Breaks %s." % Ui.synergy_name(syn), "loss")
+				_note(box, "Breaks %s." % syn, "loss")
 			_item_body(box, it, q)
 			var b := Ui.button(box, _action_text(p) + "  (%dg)" % int(p["cost"]), func(): main.buy(s["i"]), "PrimaryButton")
 			b.disabled = _r["gold"] < p["cost"] or _full(p)

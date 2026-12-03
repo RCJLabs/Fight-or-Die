@@ -16,6 +16,8 @@ var _clock: Button
 var _nav := {}
 var _last := {}
 var _home: Button
+var _row: HBoxContainer
+var _seps: Array = []
 var _labels: Array = []
 
 
@@ -24,6 +26,7 @@ func _init(m: Main) -> void:
 	theme_type_variation = "TopBar"
 	custom_minimum_size.y = 52
 	var row := Ui.hbox(self, 18)
+	_row = row
 	var home := Button.new()
 	_home = home
 	home.text = "Fight or Die"
@@ -38,7 +41,8 @@ func _init(m: Main) -> void:
 	_token_holder = CenterContainer.new()
 	_run_box.add_child(_token_holder)
 	_warrior = Ui.label(_run_box, "", "H3", false)
-	_run_box.add_child(VSeparator.new())
+	_seps.append(VSeparator.new())
+	_run_box.add_child(_seps[-1])
 	_round = Ui.label(_run_box, "", "", false)
 	_wins_holder = Ui.hbox(_run_box, 6)
 	_lives_holder = Ui.hbox(_run_box, 6)
@@ -55,7 +59,8 @@ func _init(m: Main) -> void:
 	_gold.add_theme_font_size_override("font_size", 18)
 	_gold.tooltip_text = "Gold"
 	_gold.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_child(VSeparator.new())
+	_seps.append(VSeparator.new())
+	row.add_child(_seps[-1])
 	var sound := Button.new()
 	sound.theme_type_variation = "NavButton"
 	sound.focus_mode = Control.FOCUS_NONE
@@ -94,6 +99,7 @@ func update(r, screen_name: String) -> void:
 		return
 	if _last.get("warriorId") != r["warriorId"]:
 		for ch in _token_holder.get_children():
+			_token_holder.remove_child(ch)
 			ch.queue_free()
 		_token_holder.add_child(Ui.token(r["warriorId"], 30))
 		_last = {}
@@ -111,7 +117,10 @@ func update(r, screen_name: String) -> void:
 
 ## The clock's text ("" hides it); urgent turns it red.
 func set_clock(text: String, urgent: bool) -> void:
+	var was := _clock.visible
 	_clock.visible = text != ""
+	if _clock.visible != was:
+		_fit()
 	if text == "":
 		return
 	_clock.text = text
@@ -129,13 +138,43 @@ func _sound_text(b: Button) -> void:
 func relayout() -> void:
 	var c := main.compact
 	custom_minimum_size.y = 44 if c else 52
-	_warrior.visible = not c
 	_home.add_theme_font_size_override("font_size", 16 if c else 18)
+	_fit()
+
+
+## Fits the bar to the window, giving things up in turn until it does: the
+## warrior's name (long ones like Persian Immortal, plus the clock, run past
+## a 1280-wide window), then spacing, then the "Fight or Die" title (Home
+## does the same). A bar wider than the window pushes every screen off its
+## right edge. Then the dividers, for 16:9 phones.
+func _fit() -> void:
+	var c := main.compact
+	_warrior.visible = not c
+	_home.visible = true
+	for sep in _seps:
+		sep.visible = true
+	_row.add_theme_constant_override("separation", 18)
 	_run_box.add_theme_constant_override("separation", 10 if c else 16)
+	var steps := [
+		func(): _warrior.visible = false,
+		func():
+			_row.add_theme_constant_override("separation", 10)
+			_run_box.add_theme_constant_override("separation", 8),
+		func(): _home.visible = false,
+		func():
+			for sep in _seps:
+				sep.visible = false,
+	]
+	for step in steps:
+		if get_combined_minimum_size().x <= get_viewport_rect().size.x:
+			return
+		step.call()
 
 
 func _pips(holder: HBoxContainer, label: String, n: int, total: int, color: Color, d: float) -> void:
+	# Out of the bar now, not at the end of the frame: _fit measures it.
 	for ch in holder.get_children():
+		holder.remove_child(ch)
 		ch.queue_free()
 	Ui.label(holder, label, "SmallMuted", false).visible = not main.compact
 	holder.add_child(Pips.new(n, total, color, d))

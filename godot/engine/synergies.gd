@@ -142,16 +142,32 @@ static func synergies_for(warrior_id: String, culture: String) -> Array:
 	return _possible_cache[warrior_id]
 
 
+## JS synergyTiers: a synergy's breakpoints, lowest first: its partial
+## sets, then the full set.
+static func synergy_tiers(s: Dictionary) -> Array:
+	var tiers: Array = []
+	if s.get("partial") != null:
+		tiers.append_array(s["partial"])
+	tiers.append({"need": s["need"], "mods": s["mods"], "effect": s["effect"]})
+	return tiers
+
+
 ## JS synergyStatus(ctx, culture): every relevant synergy with progress.
-## Returns [{id, name, req, effect, mods, have, need, active}, ...].
+## Returns [{id, name, req, effect, mods, have, need, active, tier, tiers}, ...]:
+## tier counts the breakpoints reached; effect and mods are that
+## breakpoint's (the full set's while none is); need is the full set's.
 static func synergy_status(ctx: Dictionary, culture: String) -> Array:
 	var out: Array = []
 	for s in synergies_for(ctx["warriorId"], culture):
 		var have := _parts_have(s["parts"], ctx) if s.get("parts") != null else progress_have(s["id"], ctx)
-		var need := int(s["need"])
+		var tiers := synergy_tiers(s)
+		var tier := tiers.filter(func(t): return have >= int(t["need"])).size()
+		var at: Dictionary = tiers[maxi(0, tier - 1)]
 		out.append({
-			"id": s["id"], "name": s["name"], "req": s["req"], "effect": s["effect"], "mods": s["mods"],
-			"have": have, "need": need, "active": have >= need,
+			"id": s["id"], "name": s["name"], "req": s["req"],
+			"effect": at["effect"] if tier > 0 else s["effect"], "mods": at["mods"] if tier > 0 else s["mods"],
+			"have": have, "need": int(s["need"]), "active": tier > 0, "tier": tier,
+			"tiers": tiers.map(func(t): return {"need": t["need"], "effect": t["effect"]}),
 		})
 	return out
 

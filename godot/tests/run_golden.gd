@@ -188,14 +188,15 @@ func _suite_rng(cases: Array, _meta: Dictionary, stem: String) -> String:
 
 # ── Step 2: fighters ────────────────────────────────────────────────────────
 
-## {build, totalWeight, buildValue, synergyStatus[{id, have, need, active}], fighter}
+## {build, totalWeight, buildValue, synergyStatus[{id, have, need, active, tier, tiers, effect, mods}], fighter}
 func _suite_fighters(cases: Array, _meta: Dictionary, stem: String) -> String:
 	for i in cases.size():
 		var c: Dictionary = cases[i]
 		var build: Dictionary = c["build"]
 		var status: Array = []
 		for s in Fighter.build_synergies(build):
-			status.append({"id": s["id"], "have": s["have"], "need": s["need"], "active": s["active"]})
+			status.append({"id": s["id"], "have": s["have"], "need": s["need"], "active": s["active"], "tier": s["tier"],
+				"tiers": s["tiers"], "effect": s["effect"], "mods": s["mods"]})
 		var f := Fighter.derive(build)
 		if f == null:
 			return "%s[%d]: derive returned null" % [stem, i]
