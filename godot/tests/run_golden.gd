@@ -528,12 +528,43 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = _replay_script(c)
 			"lobby":
 				actual = _replay_lobby(c)
+			"unlockDraft":
+				actual = _replay_unlock_draft(c)
+			"profile":
+				actual = _replay_profile(c)
+			"profileMigration":
+				actual = {"kind": "profileMigration", "saved": c["saved"], "migrated": Unlocks.migrate_profile(c["saved"])}
 			_:
 				return "%s[%d]: unknown kind %s" % [stem, i, c["kind"]]
 		err = GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])
 		if err != "":
 			return err
 	return ""
+
+
+## A draft for a part-recruited roster (export-godot.js unlockCases).
+func _replay_unlock_draft(c: Dictionary) -> Dictionary:
+	var draft := Lobby.create_draft(c["seed"], c["unlocked"])
+	var created := draft.duplicate(true)
+	var pickable := Lobby.pickable(draft)
+	var ops: Array = []
+	for op in c["ops"]:
+		ops.append({"pick": op["pick"], "result": Lobby.pick(draft, op["pick"])})
+	return {"kind": "unlockDraft", "seed": c["seed"], "unlocked": c["unlocked"], "created": created,
+		"pickable": pickable, "ops": ops, "draft": draft}
+
+
+## A profile through a series of fights (export-godot.js unlockCases).
+func _replay_profile(c: Dictionary) -> Dictionary:
+	var profile := Unlocks.create_profile()
+	var created := profile.duplicate(true)
+	var out: Array = []
+	for i in c["fights"].size():
+		var f: Dictionary = c["fights"][i]
+		var res = Unlocks.record_fight(profile, f["opponent"], f["outcome"], null if i % 3 == 0 else "golden:unlock-run:%d" % i)
+		out.append({"opponent": f["opponent"], "outcome": f["outcome"], "result": res, "profile": profile.duplicate(true),
+			"progress": Unlocks.recruit_progress(profile, "inca" if f["opponent"] == "bogus" else f["opponent"])})
+	return {"kind": "profile", "created": created, "fights": out, "locked": Unlocks.locked_ids(profile)}
 
 
 ## The warrior draft, replayed the way export-godot.js lobbyCases records it.

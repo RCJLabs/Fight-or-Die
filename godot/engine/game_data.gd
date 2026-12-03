@@ -39,6 +39,7 @@ static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
+static var _unlock_rules: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
 static var _tactics: Dictionary = {}
@@ -126,6 +127,8 @@ static func ensure_loaded() -> void:
 
 	var bd = load_json("bots.json")
 	_bot_rules = bd["rules"] if bd is Dictionary else {}
+	var ud = load_json("unlocks.json")
+	_unlock_rules = ud["rules"] if ud is Dictionary else {}
 
 	var m = load_json("materials.json")
 	_materials = m if m is Dictionary else {}
@@ -259,6 +262,12 @@ static func order_ids() -> Array[String]:
 static func order(id: String) -> Variant:
 	ensure_loaded()
 	return _orders.get(id)
+
+
+## UNLOCK_RULES (src/data/unlocks.js): the starting roster and recruiting.
+static func unlock_rules() -> Dictionary:
+	ensure_loaded()
+	return _unlock_rules
 
 
 ## BOT_RULES (src/data/bots.js): how rival bots shop.
