@@ -22,12 +22,19 @@ export function randomTactics(rng) {
 /** How much a bot wants shop slot `i`. Above 1 = worth buying. */
 function valueOf(run, i, rng, personality) {
   const p = Run.previewBuy(run, i);
-  if (!p || p.cost > run.gold || p.action === 'perks-full') return 0;
+  if (!p || p.cost > run.gold || p.action === 'perks-full' || p.action === 'relics-full') return 0;
   if (personality === 'random') return rng.next() * 3;
+  return worth(run, p, rng);
+}
+
+/** A greedy bot's value for getting a previewed item (see valueOf). */
+function worth(run, p, rng) {
   const { item } = p;
   switch (p.action) {
     case 'learn':
       return 2 + rng.next();
+    case 'take':
+      return relicWorth(run, item) + rng.next();
     case 'equip':
       // Shields are dead weight if every weapon is two-handed.
       if (item.kind === 'shield' && !Object.values(run.loadout).some((e) => e && ITEMS[e.id].hands === 1 && ITEMS[e.id].slot !== 'dagger'))
@@ -45,6 +52,17 @@ function valueOf(run, i, rng, personality) {
   }
 }
 
+/**
+ * Bots shop one round at a time, so a relic that pays over many fights
+ * (econ) is worth little to them, and missiles only to a build with a
+ * missile weapon.
+ */
+function relicWorth(run, item) {
+  if (item.econ) return 1.2;
+  if (item.mods?.ammo && !run.loadout.ranged) return 0.5;
+  return 2.5;
+}
+
 /** Should the bot take the round's event offer? Greedy bots take the good deals; random ones flip a coin. */
 function wantsEvent(run, rng, personality) {
   const ev = run.event;
@@ -58,9 +76,38 @@ function wantsEvent(run, rng, personality) {
 
 /**
  * The price at which greedy bots buy the next market tier: the old unlock
- * pace (tier 2 at round 3, tier 3 at round 5).
+ * pace for tiers 2 and 3 (rounds 3 and 5). They also buy it when nothing
+ * in the shop is worth their gold, since a new tier restocks the market.
  */
-const MARKET_MARK = { 2: 3, 3: 6 };
+const MARKET_MARK = { 2: 3, 3: 6, 4: 5 };
+
+/**
+ * Takes the best of each pending discovery (a masterwork's free offers).
+ * Greedy bots score the options like shop items; random ones pick any.
+ */
+function resolveDiscoveries(run, rng, personality) {
+  for (let guard = 0; guard < 10 && run.discoveries.length; guard++) {
+    const { options } = run.discoveries[0];
+    const ok = options.map((id, i) => [i, Run.previewItem(run, id)]).filter(([, p]) => p.action !== 'perks-full' && p.action !== 'relics-full');
+    if (!ok.length) {
+      Run.skipDiscovery(run);
+      continue;
+    }
+    let best = ok[0][0];
+    if (personality === 'random') best = rng.pick(ok)[0];
+    else {
+      let bestV = -1;
+      for (const [i, p] of ok) {
+        const v = worth(run, p, rng);
+        if (v > bestV) {
+          best = i;
+          bestV = v;
+        }
+      }
+    }
+    if (!Run.pickDiscovery(run, best).ok) Run.skipDiscovery(run);
+  }
+}
 
 function wantsMarket(run, rng, personality) {
   const price = Run.marketPrice(run);
@@ -72,6 +119,7 @@ function wantsMarket(run, rng, personality) {
 function shopRound(run, rng, personality) {
   if (wantsMarket(run, rng, personality)) Run.upgradeMarket(run);
   if (wantsEvent(run, rng, personality)) Run.takeEvent(run);
+  resolveDiscoveries(run, rng, personality);
   let rerollsLeft = 2;
   for (let guard = 0; guard < 30; guard++) {
     let best = -1;
@@ -85,9 +133,16 @@ function shopRound(run, rng, personality) {
     }
     if (best >= 0) {
       Run.buy(run, best);
+      resolveDiscoveries(run, rng, personality);
       continue;
     }
-    if (rerollsLeft > 0 && run.gold >= Run.RULES.rerollCost + 3) {
+    // Nothing worth buying: a new market tier restocks the shop.
+    const price = Run.marketPrice(run);
+    if (personality !== 'random' && price != null && price <= run.gold) {
+      Run.upgradeMarket(run);
+      continue;
+    }
+    if (rerollsLeft > 0 && run.gold >= Run.rerollCost(run) + 3) {
       Run.reroll(run);
       rerollsLeft--;
       continue;

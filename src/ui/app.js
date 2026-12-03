@@ -111,6 +111,7 @@ function gearList(build) {
     .filter(Boolean)
     .map((e) => esc(ITEMS[e.id].name) + (e.q > 1 ? ` ${stars(e.q)}` : ''));
   const perks = build.perks.map((p) => esc(ITEMS[p].name));
+  const relics = (build.relics ?? []).map((p) => esc(ITEMS[p].name));
   const t = build.tactics;
   const tac = Object.keys(TACTIC_OPTIONS)
     .map((k) => TACTIC_OPTIONS[k].find((o) => o.id === t[k])?.name)
@@ -119,6 +120,7 @@ function gearList(build) {
   return [
     gear.join(', '),
     perks.length ? `<span class="muted">Training:</span> ${perks.join(', ')}` : '',
+    relics.length ? `<span class="muted">Relics:</span> ${relics.join(', ')}` : '',
     syn.length ? `<span class="muted">Synergies:</span> ${syn.join(', ')}` : '',
     `<span class="muted">Tactics:</span> ${esc(tac)}`,
     t.switch ? `<span class="muted">Plan B:</span> ${esc(switchText(t.switch))}` : '',
@@ -248,15 +250,17 @@ function shopView() {
       if (p.action === 'upgrade') label = `Upgrade to ${stars(p.toQ)}`;
       if (p.action === 'replace') label = `Replace ${ITEMS[p.replaces.id].name} (+${p.refund}g back)`;
       if (p.action === 'perks-full') label = 'Training slots full';
-      const disabled = r.gold < p.cost || p.action === 'perks-full';
+      if (p.action === 'take') label = 'Take';
+      if (p.action === 'relics-full') label = 'Relic slots full';
+      const disabled = r.gold < p.cost || p.action === 'perks-full' || p.action === 'relics-full';
       const d = synergyDelta(r, i);
       const syn = [
         ...d.on.map((s) => `<span class="pill on">+ ${esc(synergyName(s))}</span>`),
         ...d.off.map((s) => `<span class="pill off">− ${esc(synergyName(s))}</span>`),
       ].join(' ');
-      return `<article class="card">
+      return `<article class="card${it.kind === 'relic' ? ' relic' : ''}">
         <div class="row"><h3>${esc(it.name)}</h3><span class="cost">${p.cost}g</span></div>
-        <p class="tag">${esc(SLOT_LABELS[it.slot])} · tier ${it.tier}</p>
+        <p class="tag">${esc(SLOT_LABELS[it.slot])} · ${it.kind === 'relic' ? 'rare' : `tier ${it.tier}`}</p>
         ${syn ? `<p>${syn}</p>` : ''}
         <p class="stats">${esc(describeItem(it))}</p>
         <p class="note">${esc(it.note)}</p>
@@ -284,6 +288,14 @@ function shopView() {
     })
     .join('');
 
+  const relics = r.relics
+    .map((id) => {
+      const it = ITEMS[id];
+      return `<tr><th>Relic</th><td><strong>${esc(it.name)}</strong><div class="stats">${esc(it.effect)}</div></td>
+        <td><button class="small" data-act="sell-relic" data-relic="${id}">Sell +${Math.floor(it.cost * Run.RULES.sellRefund)}g</button></td></tr>`;
+    })
+    .join('');
+
   const synergies = buildSynergies(build)
     .map(
       (s) => `<div class="syn ${s.active ? 'on' : ''}">
@@ -305,9 +317,11 @@ function shopView() {
     })
     .join('');
 
-  const interest = Run.interestFor(r.gold);
+  const interest = Run.interestFor(r.gold, r);
   const streak = Run.streakBonus(r.streak);
   const price = Run.marketPrice(r);
+  const rerollCost = Run.rerollCost(r);
+  const plunder = Run.relicEcon(r).winGold;
   return `
     ${statusBar(r)}
     ${flash()}
@@ -315,20 +329,22 @@ function shopView() {
     ${eventNote(r)}
     <section>
       <div class="row"><h2>Shop</h2>
-        <button data-act="reroll" ${r.gold < Run.RULES.rerollCost ? 'disabled' : ''}>Reroll (${Run.RULES.rerollCost}g)</button>
+        <button data-act="reroll" ${r.gold < rerollCost ? 'disabled' : ''}>Reroll (${rerollCost ? `${rerollCost}g` : 'free'})</button>
         <button data-act="freeze" title="Keep these offers for next round">${r.frozen ? 'Unfreeze' : 'Freeze'}</button>
         ${price != null ? `<button data-act="market" ${r.gold < price ? 'disabled' : ''} title="The price drops 1g each round you wait">Market tier ${r.market + 1} (${price}g)</button>` : ''}
       </div>
       <p class="small muted">Market tier ${r.market}${r.frozen ? ', frozen: these offers stay for next round' : ''}.
       Next round: +${Run.RULES.goldPerRound}g income, <strong>+${interest}g interest</strong> if you bank what you have
-      (1 per ${Run.RULES.interestPer} banked, max ${Run.RULES.interestMax})${streak ? `, <strong>+${streak}g</strong> for your ${Math.abs(r.streak)}-${r.streak > 0 ? 'win' : 'loss'} streak` : ''}.</p>
+      (1 per ${Run.RULES.interestPer} banked, max ${Run.interestMax(r)})${streak ? `, <strong>+${streak}g</strong> for your ${Math.abs(r.streak)}-${r.streak > 0 ? 'win' : 'loss'} streak` : ''}${plunder ? `, and <strong>+${plunder}g</strong> if you win` : ''}.
+      ${r.market >= Run.RULES.relicMarket ? 'Rare goods: the last offer is a relic.' : `From market tier ${Run.RULES.relicMarket}, a relic is on offer too.`}</p>
+      ${discoveryView(r)}
       <div class="grid">${shop}</div>
     </section>
     <section>
       <h2>Your ${esc(w.name)}</h2>
       <p class="small muted">Carrying ${fighter.weight.toFixed(1)} kg, so actions cost ×${fighter.weightMult.toFixed(2)} stamina.
-      ${esc(w.passive.name)}: ${esc(w.passive.desc)} Training ${r.perks.length}/${Run.RULES.maxPerks}.</p>
-      <table class="loadout">${gear}${perks}</table>
+      ${esc(w.passive.name)}: ${esc(w.passive.desc)} Training ${r.perks.length}/${Run.RULES.maxPerks}, relics ${r.relics.length}/${Run.RULES.maxRelics}.</p>
+      <table class="loadout">${gear}${perks}${relics}</table>
     </section>
     <section>
       <h2>Synergies</h2>
@@ -343,6 +359,31 @@ function shopView() {
       <button class="ghost" data-act="home">Menu</button>
       <button class="ghost" data-act="abandon">Abandon run</button>
     </div>`;
+}
+
+/** A ★★★ masterwork's discovery (Run.pickDiscovery): its offers, free, and a skip. */
+function discoveryView(r) {
+  const d = r.discoveries[0];
+  if (!d) return '';
+  const options = d.options
+    .map((id, i) => {
+      const p = Run.previewItem(r, id);
+      const it = p.item;
+      const full = p.action === 'relics-full' || p.action === 'perks-full';
+      return `<article class="card relic">
+        <div class="row"><h3>${esc(it.name)}</h3><span class="cost">free</span></div>
+        <p class="tag">${esc(SLOT_LABELS[it.slot])} · rare</p>
+        <p class="stats">${esc(describeItem(it))}</p>
+        <p class="note">${esc(it.note)}</p>
+        <button data-act="discover" data-i="${i}" ${full ? 'disabled' : ''}>${full ? 'Relic slots full: sell one' : 'Take'}</button>
+      </article>`;
+    })
+    .join('');
+  return `<div class="discovery">
+    <div class="row"><h3>Masterwork! Your ${esc(ITEMS[d.from].name)} ${stars(3)} earns a relic. Take one, free.</h3>
+      <button class="ghost small" data-act="skip-discovery">Skip</button></div>
+    <div class="grid">${options}</div>
+  </div>`;
 }
 
 function fighterCard(f, result) {
@@ -723,6 +764,9 @@ const actions = {
   buy: ({ i }) => apply(Run.buy(state.run, Number(i))),
   sell: ({ slot }) => apply(Run.sellSlot(state.run, slot)),
   'sell-perk': ({ perk }) => apply(Run.sellPerk(state.run, perk)),
+  'sell-relic': ({ relic }) => apply(Run.sellRelic(state.run, relic)),
+  discover: ({ i }) => apply(Run.pickDiscovery(state.run, Number(i))),
+  'skip-discovery': () => apply(Run.skipDiscovery(state.run)),
   reroll: () => apply(Run.reroll(state.run)),
   freeze: () => apply(Run.toggleFreeze(state.run)),
   market: () => apply(Run.upgradeMarket(state.run)),

@@ -58,6 +58,7 @@ Each warrior has 13–19 items across three tiers. Every item has a historical `
 index.html              entry point
 src/data/               everything you tune
   items/<culture>.js    item pools, one file per warrior
+  items/relics.js       relics: rare items open to every warrior
   synergies.js          set bonuses (data-driven: progress + effect)
   warriors.js           passives, starting/iconic kits
   materials.js, tactics.js, constants.js
@@ -119,15 +120,19 @@ test/                   node --test
 From `RULES` in `src/engine/run.js`:
 
 - **Gold:** start with 10. Each round pays +8, plus interest of +1 per 5 banked (max +3), plus a streak bonus as in TFT: +1 for 2–3 wins or losses in a row, +2 from 4. A draw ends a streak.
-- **Shop:** 5 items, reroll 1g.
-  - **Market tier:** the market starts at tier 1, and you buy the next tier, as in Battlegrounds. Tier 2 costs 5g and tier 3 costs 8g once you reach tier 2. Each price drops 1g every round you wait, down to 1g. Buying a tier restocks the market from it for free (a frozen shop keeps its offers). Rival bots buy at 3g and 6g, which is the old fixed pace of tier 2 at round 3 and tier 3 at round 5.
+- **Shop:** 5 items, plus a relic from market tier 4. Reroll 1g.
+  - **Market tier:** the market starts at tier 1, and you buy the next tier, as in Battlegrounds. Tier 2 costs 5g, tier 3 costs 8g once you reach tier 2, and tier 4 (rare goods: relics) costs 9g once you reach tier 3. Each price drops 1g every round you wait, down to 1g. Buying a tier restocks the market from it for free (a frozen shop keeps its offers). Rival bots buy at 3g and 6g, which is the old fixed pace of tier 2 at round 3 and tier 3 at round 5, and tier 4 at 5g. They also buy a tier when nothing in the shop is worth their gold.
 
     Every warrior pays the same for tiers, so warriors with a lot to buy give up real gear, while thin pools pay with gold they couldn't spend. Over two seeds of 20,000 drafted fights at round 9, the spread of warrior scores narrows from 4.1 to 2.8 (standard deviation). The Zulu goes from 42.9% to 46.0%, the Māori from 44.6% to 48.3%, and the Legionary from 59.2% to 56.7%. Rounds 3 and 6 barely change.
   - **Freeze:** the offers you leave stay for next round, and the empty places refill. Rerolling unfreezes.
 - **Buying:**
   - Buying an item you own upgrades it (★ to ★★★).
   - Buying into an occupied slot sells the old item for half.
-  - 3 training slots.
+  - 3 training slots and 2 relic slots.
+- **Relics** (`src/data/items/relics.js`): rare items open to every warrior, like TFT's artifacts and Battlegrounds' trinkets. Six help in the fight: wootz steel (+8% damage), a reliquary (+4% defense), a fight book (+5% accuracy), a battle standard (+15 max stamina, +2% defense), a Milanese armorer's mark (+8% armor coverage) and three quivers (+3 missiles, +3% ranged accuracy). Three help the run: a war chest (interest up to +5g), plunder rights (+2g after a win) and a quartermaster (the first reroll each round is free).
+  - **Masterworks:** topping a tier-2 or tier-3 item up to ★★★, by buying it or through the smith, discovers a relic, free: pick one of three, as Battlegrounds' triples do. The choice takes the market's place in the shop until you pick or skip it. Tier-1 gear earns none, because cheap triples favoured small item pools, which triple fastest. In the sims, free gear as the reward raised round 3's spread from 3.0 to 4.9 (from the tier above) or 3.4 (same tier), and relics from tier-1 triples raised it to 3.5.
+
+    Over two seeds of 20,000 drafted fights, the round-9 spread of warrior scores stays at 2.7 (2.8 before relics), and rounds 3 and 6 don't change. The thin pools gain: the Zulu goes from 46.0% to 47.7%, the Māori from 48.3% to 51.0% and the Comanche from 47.5% to 50.0%. The Legionary edges up from 56.7% to 57.4%, and the Hussite drops from 49.6% to 46.0%. The fight relics lift their holders 1–4 points. The run relics score below their holders' average for bots, which shop one round at a time and value them low.
 - **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on (+) or off (−).
 - **Battlefields:** from round 2, each fight is on a battlefield drawn from the run seed, shown in the shop before you buy (`src/data/arenas.js`). Its effects apply to both fighters:
   - Open field: none (the most common).

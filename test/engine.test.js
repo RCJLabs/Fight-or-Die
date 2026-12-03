@@ -32,6 +32,11 @@ test('item data is well-formed', () => {
   for (const it of ALL_ITEMS) {
     assert.ok(!ids.has(it.id), `duplicate id ${it.id}`);
     ids.add(it.id);
+    if (it.kind === 'relic') {
+      assert.ok(it.culture === 'relic' && it.slot === 'relic' && it.tier === 4 && it.cost > 0, `${it.id} relic fields`);
+      assert.ok(it.effect && it.note && (it.mods || it.econ), `${it.id} relic effect`);
+      continue;
+    }
     assert.ok(WARRIOR_IDS.includes(it.culture), `${it.id} culture`);
     assert.ok(it.cost > 0 && [1, 2, 3].includes(it.tier), `${it.id} cost/tier`);
     if (it.kind === 'weapon') {
@@ -162,9 +167,80 @@ test('run: the market tier is bought, and gets cheaper each round you wait', () 
   expected.market = 3;
   Run.rollShop(expected);
   Run.upgradeMarket(run);
+  assert.deepEqual(run.shop, expected.shop, 'buying a tier restocks the market from it');
+  assert.equal(Run.marketPrice(run), Run.RULES.marketCosts[4]);
+  Run.upgradeMarket(run);
   assert.equal(Run.marketPrice(run), null);
   assert.equal(Run.upgradeMarket(run).ok, false, 'top tier');
-  assert.deepEqual(run.shop, expected.shop, 'buying a tier restocks the market from it');
+});
+
+test('run: relics come from the top market tier, fill two slots, and work', () => {
+  const run = Run.createRun('zulu', 'relics');
+  run.gold = 99;
+  for (let t = 2; t < Run.RULES.relicMarket; t++) Run.upgradeMarket(run);
+  assert.ok(!run.shop.some((id) => ITEMS[id].kind === 'relic'), 'no relic below the top tier');
+  Run.upgradeMarket(run);
+  assert.equal(run.shop.length, Run.RULES.shopSize + 1);
+  const relicAt = () => run.shop.findIndex((id) => id && ITEMS[id].kind === 'relic');
+  const take = (id) => {
+    run.shop[relicAt()] = id;
+    return Run.buy(run, relicAt());
+  };
+  assert.equal(take('war-chest').ok, true);
+  assert.equal(Run.interestFor(50, run), Run.RULES.interestMax + 2);
+  assert.equal(take('quartermaster').ok, true);
+  run.shop.push('fight-book');
+  assert.equal(Run.buy(run, run.shop.length - 1).error, `Relic slots full (${Run.RULES.maxRelics}). Sell one first.`);
+  const gold = run.gold;
+  assert.equal(Run.rerollCost(run), 0);
+  Run.reroll(run);
+  assert.equal(run.gold, gold, 'the first reroll is free');
+  assert.equal(Run.rerollCost(run), Run.RULES.rerollCost);
+  assert.ok(!run.shop.some((id) => id === 'war-chest' || id === 'quartermaster'), 'held relics leave the market');
+  assert.equal(Run.sellRelic(run, 'war-chest').ok, true);
+  assert.equal(run.gold, gold + Math.floor(ITEMS['war-chest'].cost * Run.RULES.sellRefund));
+  run.relics = ['plunder-rights', 'wootz-steel'];
+  const before = run.gold;
+  Run.recordResult(run, 'win');
+  assert.equal(run.lastIncome.plunder, 2);
+  assert.equal(run.gold, before + Run.RULES.goldPerRound + run.lastIncome.interest + run.lastIncome.streak + 2);
+  const f = deriveFighter(Run.toBuild(run));
+  assert.equal(f.mods.power, deriveFighter({ ...Run.toBuild(run), relics: [] }).mods.power + 0.08);
+});
+
+test('run: a ★★★ masterwork of tier-2 gear discovers a free relic', () => {
+  const run = Run.createRun('viking', 'masterwork');
+  run.gold = 99;
+  // Tier-1 gear makes no masterwork.
+  run.loadout.main.q = 2;
+  run.shop[0] = run.loadout.main.id;
+  Run.buy(run, 0);
+  assert.equal(run.loadout.main.q, 3);
+  assert.equal(run.discoveries.length, 0);
+  run.loadout.torso = { id: 'byrnie', q: 1 };
+  for (let i = 0; i < 2; i++) {
+    run.shop[0] = 'byrnie';
+    Run.buy(run, 0);
+  }
+  assert.equal(run.discoveries.length, 1);
+  const d = run.discoveries[0];
+  assert.equal(d.from, 'byrnie');
+  assert.equal(d.options.length, Run.RULES.discoverChoices);
+  assert.ok(d.options.every((o) => ITEMS[o].kind === 'relic'));
+  const gold = run.gold;
+  assert.equal(Run.pickDiscovery(run, 1).ok, true);
+  assert.equal(run.gold, gold, 'free');
+  assert.deepEqual(run.relics, [d.options[1]]);
+  assert.equal(Run.pickDiscovery(run, 0).ok, false);
+  // The smith's star counts too; skipping lets it go.
+  run.loadout.head = { id: 'gjermundbu', q: 2 };
+  run.loadout.legs = { id: 'splint-greaves', q: 2 };
+  run.event = { id: 'smith', slot: 'legs', item: 'splint-greaves', cost: 1 };
+  assert.equal(Run.takeEvent(run).ok, true);
+  assert.equal(run.discoveries.length, 1);
+  assert.ok(!run.discoveries[0].options.includes(run.relics[0]), 'held relics are not offered');
+  assert.equal(Run.skipDiscovery(run).ok, true);
+  assert.equal(run.discoveries.length, 0);
 });
 
 test('run: a frozen shop keeps its offers for one round; rerolling unfreezes', () => {
@@ -311,7 +387,7 @@ test('interest rewards banking gold, capped', () => {
   run.gold = 12;
   Run.nextRound(run);
   assert.equal(run.gold, 12 + Run.RULES.goldPerRound + 2);
-  assert.deepEqual(run.lastIncome, { base: Run.RULES.goldPerRound, interest: 2, streak: 0 });
+  assert.deepEqual(run.lastIncome, { base: Run.RULES.goldPerRound, interest: 2, streak: 0, plunder: 0 });
 });
 
 test('fights emit one tick snapshot per tick for the HUD', () => {

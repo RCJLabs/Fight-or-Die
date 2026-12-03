@@ -19,6 +19,7 @@ import { ROMAN_ITEMS } from './roman.js';
 import { SAMURAI_ITEMS } from './samurai.js';
 import { SPARTAN_ITEMS } from './spartan.js';
 import { VIKING_ITEMS } from './viking.js';
+import { RELIC_ITEMS } from './relics.js';
 import { ZULU_ITEMS } from './zulu.js';
 
 export const ALL_ITEMS = [
@@ -44,9 +45,13 @@ export const ALL_ITEMS = [
   ...COMANCHE_ITEMS,
   ...INCA_ITEMS,
   ...APACHE_ITEMS,
+  ...RELIC_ITEMS,
 ];
 export const ITEMS = Object.fromEntries(ALL_ITEMS.map((i) => [i.id, i]));
 
+export const RELIC_IDS = RELIC_ITEMS.map((r) => r.id);
+
+/** A culture's market pool. Relics have their own culture, 'relic'. */
 export function itemsForCulture(culture) {
   return ALL_ITEMS.filter((i) => i.culture === culture);
 }

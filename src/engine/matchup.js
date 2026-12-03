@@ -12,6 +12,7 @@ export function buildValue(build) {
   let gold = 0;
   for (const e of Object.values(build.loadout)) if (e) gold += ITEMS[e.id].cost * e.q;
   for (const p of build.perks) gold += ITEMS[p].cost;
+  for (const r of build.relics ?? []) gold += ITEMS[r].cost;
   return gold;
 }
 

@@ -67,6 +67,7 @@ export function deriveFighter(build, arenaId = null) {
   const mods = { ...ZERO_MODS };
   addMods(mods, warrior.passive.mods);
   for (const perkId of build.perks ?? []) addMods(mods, ITEMS[perkId]?.mods);
+  for (const relicId of build.relics ?? []) addMods(mods, ITEMS[relicId]?.mods);
   for (const s of synergies) addMods(mods, s.mods);
   const arena = arenaId ? ARENAS[arenaId] : null;
   if (arenaId && !arena) throw new Error(`Unknown arena: ${arenaId}`);

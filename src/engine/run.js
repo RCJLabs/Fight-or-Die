@@ -8,7 +8,7 @@
  */
 import { GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
-import { ITEMS, itemsForCulture } from '../data/items/index.js';
+import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
@@ -32,9 +32,15 @@ export const RULES = {
    * this much when you reach the one before, and 1 less each round you wait,
    * down to marketMinCost.
    */
-  marketCosts: { 2: 5, 3: 8 },
+  marketCosts: { 2: 5, 3: 8, 4: 9 },
   marketMinCost: 1,
-  maxMarket: 3,
+  /** Tier 4 is rare goods: from it, every shop also offers a relic. */
+  maxMarket: 4,
+  relicMarket: 4,
+  maxRelics: 2,
+  /** A ★★★ masterwork of this tier or above discovers one of discoverChoices relics. */
+  masterworkMinTier: 2,
+  discoverChoices: 3,
   /** Shop weight for items of the market's own tier, so upgrades actually show up. */
   newestTierWeight: 1.4,
   /** [streak length, bonus gold], as in TFT: a run of wins, or of losses, pays. */
@@ -64,6 +70,9 @@ export function migrate(run) {
     run.marketSince = run.round;
   }
   run.frozen ??= false;
+  run.relics ??= [];
+  run.discoveries ??= [];
+  run.discovered ??= 0;
   if (run.streak == null) {
     let streak = 0;
     for (const h of run.history) streak = nextStreak(streak, h.outcome);
@@ -138,6 +147,10 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     marketSince: 1,
     frozen: false,
     streak: 0,
+    relics: [],
+    /** Pending choices, oldest first: { reason, from?, options: [itemId] }. */
+    discoveries: [],
+    discovered: 0,
     shop: [],
     history: [],
     status: 'shopping', // 'shopping' | 'won' | 'lost'
@@ -147,9 +160,17 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
   return run;
 }
 
-/** Can this item still do anything for the run? (Not a maxed duplicate or an owned perk.) */
+/** Run effects of the relics held: interestMax, winGold, freeRerolls. */
+export function relicEcon(run) {
+  const econ = { interestMax: 0, winGold: 0, freeRerolls: 0 };
+  for (const id of run.relics ?? []) for (const [k, v] of Object.entries(ITEMS[id].econ ?? {})) econ[k] += v;
+  return econ;
+}
+
+/** Can this item still do anything for the run? (Not a maxed duplicate, an owned perk or relic.) */
 function stillUseful(run, item) {
   if (item.kind === 'perk') return !run.perks.includes(item.id);
+  if (item.kind === 'relic') return !run.relics.includes(item.id);
   const cur = run.loadout[item.slot];
   return !(cur && cur.id === item.id && cur.q >= MAX_QUALITY);
 }
@@ -161,7 +182,7 @@ export function rollShop(run, keep = []) {
   const entries = itemsForCulture(WARRIORS[run.warriorId].culture)
     .filter((it) => it.tier <= tier && stillUseful(run, it) && !keep.includes(it.id))
     .map((it) => [it.id, it.tier === tier ? RULES.newestTierWeight : 1]);
-  const shop = [...keep];
+  const shop = keep.filter((id) => ITEMS[id].kind !== 'relic');
   while (shop.length < RULES.shopSize && entries.length) {
     const id = rng.weighted(entries);
     shop.push(id);
@@ -169,6 +190,13 @@ export function rollShop(run, keep = []) {
       entries.findIndex((e) => e[0] === id),
       1,
     );
+  }
+  // Rare goods: one relic offer after the gear.
+  if (run.market >= RULES.relicMarket) {
+    const kept = keep.find((id) => ITEMS[id].kind === 'relic');
+    const open = RELIC_IDS.filter((id) => stillUseful(run, ITEMS[id]));
+    const relicId = kept ?? (open.length ? rng.pick(open) : null);
+    if (relicId) shop.push(relicId);
   }
   run.shop = shop;
 }
@@ -190,6 +218,9 @@ export function previewItem(run, id) {
   if (item.kind === 'perk') {
     return { item, action: run.perks.length >= RULES.maxPerks ? 'perks-full' : 'learn', cost: item.cost };
   }
+  if (item.kind === 'relic') {
+    return { item, action: run.relics.length >= RULES.maxRelics ? 'relics-full' : 'take', cost: item.cost };
+  }
   const cur = run.loadout[item.slot];
   if (cur && cur.id === id) return { item, action: 'upgrade', toQ: cur.q + 1, cost: item.cost };
   if (cur) return { item, action: 'replace', replaces: cur, refund: refundFor(cur), cost: item.cost };
@@ -200,11 +231,19 @@ export function buy(run, i) {
   const p = previewBuy(run, i);
   if (!p) return { ok: false, error: 'Nothing there.' };
   if (run.gold < p.cost) return { ok: false, error: 'Not enough gold.' };
-  if (p.action === 'perks-full') return { ok: false, error: `Training slots full (${RULES.maxPerks}). Sell one first.` };
+  const refusal = refuse(p);
+  if (refusal) return refusal;
   acquire(run, p);
   run.gold -= p.cost;
   run.shop[i] = null;
   return { ok: true };
+}
+
+/** Why a previewed item can't be had, or null. */
+function refuse(p) {
+  if (p.action === 'perks-full') return { ok: false, error: `Training slots full (${RULES.maxPerks}). Sell one first.` };
+  if (p.action === 'relics-full') return { ok: false, error: `Relic slots full (${RULES.maxRelics}). Sell one first.` };
+  return null;
 }
 
 /** Puts a previewed item in the run (refunding what it replaces); the caller charges for it. */
@@ -214,8 +253,12 @@ function acquire(run, p) {
     case 'learn':
       run.perks.push(item.id);
       break;
+    case 'take':
+      run.relics.push(item.id);
+      break;
     case 'upgrade':
       run.loadout[item.slot].q = Math.min(MAX_QUALITY, p.toQ);
+      if (run.loadout[item.slot].q === MAX_QUALITY) masterwork(run, item.id);
       break;
     case 'replace':
       run.gold += p.refund;
@@ -235,6 +278,56 @@ export function sellSlot(run, slot) {
   return { ok: true };
 }
 
+/**
+ * A ★★★ masterwork, after Battlegrounds' triples: discover one of a few
+ * relics, free. Only gear of masterworkMinTier or above earns one: free
+ * gear (tried first) or relics from cheap tier-1 triples favored small
+ * pools, which triple fastest.
+ */
+function masterwork(run, fromId) {
+  if (ITEMS[fromId].tier < RULES.masterworkMinTier) return;
+  const rng = createRng(`${run.seed}:discover:${run.discovered}`);
+  run.discovered++;
+  let pool = RELIC_IDS.filter((id) => stillUseful(run, ITEMS[id]));
+  const options = [];
+  while (options.length < RULES.discoverChoices && pool.length) {
+    const id = rng.pick(pool);
+    options.push(id);
+    pool = pool.filter((x) => x !== id);
+  }
+  if (options.length) run.discoveries.push({ reason: 'masterwork', from: fromId, options });
+}
+
+/** Takes option `i` of the oldest pending discovery, for free. */
+export function pickDiscovery(run, i) {
+  const d = run.discoveries[0];
+  if (!d) return { ok: false, error: 'Nothing to choose.' };
+  const id = d.options[i];
+  if (!id) return { ok: false, error: 'Nothing there.' };
+  const p = previewItem(run, id);
+  const refusal = refuse(p);
+  if (refusal) return refusal;
+  if (p.action === 'upgrade' && run.loadout[p.item.slot].q >= MAX_QUALITY) return { ok: false, error: 'It can’t be improved further.' };
+  run.discoveries.shift();
+  acquire(run, p);
+  return { ok: true };
+}
+
+/** Lets the oldest pending discovery go. */
+export function skipDiscovery(run) {
+  if (!run.discoveries.length) return { ok: false, error: 'Nothing to choose.' };
+  run.discoveries.shift();
+  return { ok: true };
+}
+
+export function sellRelic(run, relicId) {
+  const idx = run.relics.indexOf(relicId);
+  if (idx < 0) return { ok: false, error: 'Not held.' };
+  run.relics.splice(idx, 1);
+  run.gold += Math.floor(ITEMS[relicId].cost * RULES.sellRefund);
+  return { ok: true };
+}
+
 export function sellPerk(run, perkId) {
   const idx = run.perks.indexOf(perkId);
   if (idx < 0) return { ok: false, error: 'Not learned.' };
@@ -243,9 +336,15 @@ export function sellPerk(run, perkId) {
   return { ok: true };
 }
 
+/** What the next reroll costs: free while the quartermaster's rerolls last. */
+export function rerollCost(run) {
+  return run.rerolls < relicEcon(run).freeRerolls ? 0 : RULES.rerollCost;
+}
+
 export function reroll(run) {
-  if (run.gold < RULES.rerollCost) return { ok: false, error: 'Not enough gold.' };
-  run.gold -= RULES.rerollCost;
+  const cost = rerollCost(run);
+  if (run.gold < cost) return { ok: false, error: 'Not enough gold.' };
+  run.gold -= cost;
   run.rerolls++;
   run.frozen = false;
   rollShop(run);
@@ -286,6 +385,7 @@ export function toBuild(run) {
     warriorId: run.warriorId,
     loadout: structuredClone(run.loadout),
     perks: [...run.perks],
+    relics: [...run.relics],
     tactics: structuredClone(run.tactics),
   };
   const loc = carriedWound(run);
@@ -370,6 +470,7 @@ export function takeEvent(run) {
       if (!cur || cur.id !== ev.item) return { ok: false, error: `The smith came for your ${ITEMS[ev.item].name}.` };
       if (cur.q >= MAX_QUALITY) return { ok: false, error: 'It can’t be improved further.' };
       cur.q++;
+      if (cur.q === MAX_QUALITY) masterwork(run, cur.id);
       break;
     }
     case 'veteran':
@@ -388,16 +489,22 @@ export function takeEvent(run) {
   return { ok: true };
 }
 
-export function interestFor(gold) {
-  return Math.min(RULES.interestMax, Math.floor(gold / RULES.interestPer));
+/** @param {object} [run] its relics can raise the cap */
+export function interestFor(gold, run = null) {
+  return Math.min(interestMax(run), Math.floor(gold / RULES.interestPer));
 }
 
-export function nextRound(run) {
-  const interest = interestFor(run.gold);
+export function interestMax(run = null) {
+  return RULES.interestMax + (run ? relicEcon(run).interestMax : 0);
+}
+
+/** @param {number} [plunder] gold the last fight's win paid (plunder rights) */
+export function nextRound(run, plunder = 0) {
+  const interest = interestFor(run.gold, run);
   const streak = streakBonus(run.streak);
-  run.lastIncome = { base: RULES.goldPerRound, interest, streak };
+  run.lastIncome = { base: RULES.goldPerRound, interest, streak, plunder };
   run.round++;
-  run.gold += RULES.goldPerRound + interest + streak;
+  run.gold += RULES.goldPerRound + interest + streak + plunder;
   run.rerolls = 0;
   const keep = run.frozen ? frozenOffers(run) : [];
   run.frozen = false;
@@ -419,6 +526,6 @@ export function recordResult(run, outcome, summary = {}) {
   else if (run.lives <= 0) run.status = 'lost';
   else {
     run.status = 'shopping';
-    nextRound(run);
+    nextRound(run, outcome === 'win' ? relicEcon(run).winGold : 0);
   }
 }

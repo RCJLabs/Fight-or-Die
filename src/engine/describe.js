@@ -38,6 +38,7 @@ export function describeItem(item, q = 1) {
     case 'shield':
       return `+${pct(item.block + QUALITY_BONUS.block * k)} block when guarding (×1.5 vs missiles) · one-handed weapons only | ${item.weight} kg`;
     case 'perk':
+    case 'relic':
       return item.effect;
     default:
       return '';

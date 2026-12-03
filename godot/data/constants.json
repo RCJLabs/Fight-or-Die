@@ -67,7 +67,8 @@
   "torso": "Torso",
   "arms": "Arms",
   "legs": "Legs",
-  "perk": "Training"
+  "perk": "Training",
+  "relic": "Relic"
  },
  "TARGET_FOCUS": 2.5,
  "WEAPON_SLOTS": [

@@ -35,6 +35,13 @@ the Godot port (see CLAUDE.md).
   2.8): every warrior pays the same for tiers, which costs full pools real
   gear and thin pools only gold they couldn't spend.
 
+- [x] **Relics and masterworks** (M), after TFT's artifacts and
+  Battlegrounds' trinkets and triples: nine rare items open to every
+  warrior, six for the fight and three for the run (interest, plunder,
+  rerolls), in two relic slots. From market tier 4 every shop offers one,
+  and a ★★★ masterwork of tier-2+ gear discovers one free. The round-9
+  spread stays at 2.7; the Zulu, Māori and Comanche gain 2–3 points.
+  - [ ] Follow-up: the Hussite lost 3.6 points at round 9. Find out why.
 - [x] **Events between rounds** (M): a travelling smith, an old veteran, a
   merchant caravan, spoils after a win, a lingering wound after a loss
   (`src/data/events.js`). Rival bots take the smith, veteran and caravan
@@ -80,10 +87,10 @@ the Godot port (see CLAUDE.md).
   basis for the Viking (Valsgärde splints), Spartan (bronze arm guard) and
   Jaguar Warrior (matemecatl, cotzehuatl). Viking +7 and Spartan +4.5 at
   round 9.
-  - [ ] Follow-up: the Zulu, Māori, Comanche, Apache and Inca wore no limb
+  - [x] Follow-up: the Zulu, Māori, Comanche, Apache and Inca wore no limb
     armor and max out their pools by round 9 (build value 51–71g against
-    78–89g). They need gold sinks open to every warrior: rare items and
-    market upgrades.
+    78–89g). They needed gold sinks open to every warrior: market tiers and
+    relics now give them that.
 - [ ] **Second wave of warriors** (L): e.g. Varangian, Shaolin, Swiss
   pikeman.
 

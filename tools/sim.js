@@ -44,7 +44,7 @@ function describeBuild(build) {
   const gear = Object.entries(build.loadout)
     .filter(([, e]) => e)
     .map(([, e]) => ITEMS[e.id].name + (e.q > 1 ? ` ★${e.q}` : ''));
-  const perks = build.perks.map((p) => ITEMS[p].name);
+  const perks = [...build.perks, ...(build.relics ?? [])].map((p) => ITEMS[p].name);
   const t = build.tactics;
   return `${WARRIORS[build.warriorId].name}: ${gear.join(', ')}${perks.length ? ` | ${perks.join(', ')}` : ''} | tactics ${t.range}/${t.target}/${t.tempo}`;
 }
@@ -96,6 +96,7 @@ function cmdDrafts(o) {
     const methods = {};
     let ticks = 0;
     const itemStats = {}; // id → { seen, score }
+    const relicStats = {}; // "relicId@warriorId" → { seen, score }
     const tacticStats = {}; // "range:hold" → { seen, score }
     const warriorStats = {}; // warriorId → { seen, score }, baseline for item deltas
     const note = (key, store, score) => {
@@ -123,6 +124,7 @@ function cmdDrafts(o) {
         note(build.warriorId, warriorStats, score);
         for (const e of Object.values(build.loadout)) if (e) note(e.id, itemStats, score);
         for (const p of build.perks) note(p, itemStats, score);
+        for (const id of build.relics ?? []) note(`${id}@${build.warriorId}`, relicStats, score);
         for (const [k, v] of Object.entries(build.tactics)) note(`${k}:${v}`, tacticStats, score);
       }
       for (const s of r.synergies.a) note(s, synergyStats, scoreA);
@@ -161,6 +163,23 @@ function cmdDrafts(o) {
         const d = `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(1)}`;
         console.log(`  ${pad(ITEMS[id].name, 24)}${pad(ITEMS[id].culture, 9)}${lpad(s.seen, 6)}${lpad(pct(s.score, s.seen), 8)}${lpad(d, 8)}`);
       });
+
+    // Relics belong to no culture: each holder's score is set against that warrior's average.
+    const relics = {};
+    for (const [key, s] of Object.entries(relicStats)) {
+      const [id, w] = key.split('@');
+      const r = (relics[id] ??= { seen: 0, score: 0, delta: 0 });
+      r.seen += s.seen;
+      r.score += s.score;
+      r.delta += s.score - base(w) * s.seen;
+    }
+    if (Object.keys(relics).length) {
+      console.log("\nRelics: score when held, and Δ vs the holder's average");
+      for (const [id, r] of Object.entries(relics).sort((x, y) => y[1].delta / y[1].seen - x[1].delta / x[1].seen)) {
+        const d = r.delta / r.seen;
+        console.log(`  ${pad(ITEMS[id].name, 24)}${lpad(r.seen, 15)}${lpad(pct(r.score, r.seen), 8)}${lpad(`${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}`, 8)}`);
+      }
+    }
 
     console.log('\nSynergies (score while active)');
     for (const [id, st] of Object.entries(synergyStats).sort((x, y) => y[1].seen - x[1].seen)) {

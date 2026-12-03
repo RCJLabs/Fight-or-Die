@@ -558,6 +558,11 @@ function runScriptCases() {
       } else if (roll < 0.78) {
         op = ['takeEvent'];
         result = Run.takeEvent(run);
+      } else if (roll < 0.8) {
+        op = [rng.pick(['pickDiscovery', 'skipDiscovery', 'sellRelic'])];
+        if (op[0] === 'pickDiscovery') op.push(rng.int(0, Run.RULES.discoverChoices));
+        if (op[0] === 'sellRelic') op.push(run.relics.length && rng.chance(0.8) ? rng.pick(run.relics) : 'not-a-relic');
+        result = op[0] === 'pickDiscovery' ? Run.pickDiscovery(run, op[1]) : op[0] === 'skipDiscovery' ? Run.skipDiscovery(run) : Run.sellRelic(run, op[1]);
       } else if (roll < 0.82) {
         op = ['upgradeMarket'];
         result = Run.upgradeMarket(run);
@@ -611,6 +616,90 @@ function migrationCases() {
   });
 }
 
+/**
+ * A run that climbs to the top market tier for relics: buys them, fills the
+ * slots and sells one, and tops up tier-2+ gear to ★★★ for masterwork
+ * discoveries, picking some and skipping others. Wins pay its way.
+ */
+/** focus: 'econ' hunts the economy relics and banks gold; 'masterwork' tops up gear to ★★★. */
+function relicHunterScript(warriorId, seed, focus) {
+  const run = Run.createRun(warriorId, seed);
+  const initial = structuredClone(run);
+  const steps = [];
+  const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+  const ECON = focus === 'econ' ? ['plunder-rights', 'war-chest', 'quartermaster'] : [];
+  for (let i = 0; i < 160 && run.status === 'shopping'; i++) {
+    if (run.discoveries.length) {
+      if (i % 3) step(['pickDiscovery', i % Run.RULES.discoverChoices], Run.pickDiscovery(run, i % Run.RULES.discoverChoices));
+      else step(['skipDiscovery'], Run.skipDiscovery(run));
+      continue;
+    }
+    const price = Run.marketPrice(run);
+    if (price != null && price <= run.gold) {
+      step(['upgradeMarket'], Run.upgradeMarket(run));
+      continue;
+    }
+    // The economy relics first: make room for one if it's on offer.
+    const relicAt = run.shop.findIndex((id) => id && ITEMS[id].kind === 'relic');
+    const offer = relicAt >= 0 ? run.shop[relicAt] : null;
+    if (focus === 'econ' && offer && ITEMS[offer].cost <= run.gold) {
+      const spare = run.relics.find((id) => !ECON.includes(id));
+      if (run.relics.length >= Run.RULES.maxRelics && ECON.includes(offer) && spare) {
+        step(['sellRelic', spare], Run.sellRelic(run, spare));
+        continue;
+      }
+      if (run.relics.length < Run.RULES.maxRelics || i % 5 === 0) {
+        step(['buy', relicAt], Run.buy(run, relicAt));
+        continue;
+      }
+    }
+    if (focus === 'econ' && run.relics.includes('quartermaster') && run.rerolls === 0) {
+      step(['reroll'], Run.reroll(run));
+      continue;
+    }
+    // With the war chest, bank gold for the higher interest.
+    const banking = focus === 'econ' && run.relics.includes('war-chest') && run.gold < 30;
+    const gear = (action) =>
+      run.shop.findIndex((id) => {
+        if (!id || ITEMS[id].kind === 'relic' || ITEMS[id].cost > run.gold || ITEMS[id].tier < 2) return false;
+        const p = Run.previewItem(run, id);
+        return action ? p.action === action : p.action !== 'perks-full';
+      });
+    // Masterworks come from topping up gear already held.
+    const slot = banking ? -1 : focus === 'masterwork' && gear('upgrade') >= 0 ? gear('upgrade') : gear(null);
+    if (slot >= 0) step(['buy', slot], Run.buy(run, slot));
+    else if (!banking && run.gold >= Run.rerollCost(run) + 6) step(['reroll'], Run.reroll(run));
+    else {
+      Run.recordResult(run, focus === 'econ' ? (run.round % 4 ? 'win' : 'draw') : run.round % 3 ? 'draw' : 'win');
+      step(['recordResult', run.history.at(-1).outcome], null);
+    }
+  }
+  return { warriorId, seed, initial, steps };
+}
+
+/** Relic hunts on a few seeds, checked to cover every relic rule the port must match. */
+function relicScripts() {
+  const scripts = [
+    relicHunterScript('viking', 'golden:run:relics', 'econ'),
+    relicHunterScript('zulu', 'golden:run:relics:2', 'econ'),
+    relicHunterScript('knight', 'golden:run:masterwork', 'masterwork'),
+  ];
+  const seen = new Set();
+  for (const s of scripts) {
+    for (const st of s.steps) {
+      const { run } = st;
+      if (st.result && !st.result.ok && st.result.error.startsWith('Relic slots full')) seen.add('relics-full');
+      if (run.lastIncome?.plunder) seen.add('plunder');
+      if (run.lastIncome?.interest > Run.RULES.interestMax) seen.add('war-chest');
+      if (st.op[0] === 'reroll' && run.relics.includes('quartermaster') && run.rerolls === 1) seen.add('free-reroll');
+      if (st.op[0] === 'pickDiscovery' && st.result.ok) seen.add('discover');
+    }
+  }
+  const missing = ['relics-full', 'plunder', 'war-chest', 'free-reroll', 'discover'].filter((k) => !seen.has(k));
+  if (missing.length) throw new Error(`Relic scripts miss: ${missing.join(', ')}`);
+  return scripts;
+}
+
 function runCases() {
   return {
     rules: Run.RULES,
@@ -622,7 +711,7 @@ function runCases() {
     drafts: draftCases(),
     opponents: opponentCases(),
     lobbies: lobbyCases(),
-    scripts: [...runScriptCases(), perkHunterScript()],
+    scripts: [...runScriptCases(), perkHunterScript(), ...relicScripts()],
   };
 }
 

@@ -29,6 +29,7 @@ export const SLOT_LABELS = {
   arms: 'Arms',
   legs: 'Legs',
   perk: 'Training',
+  relic: 'Relic',
 };
 
 /** Buying a duplicate upgrades the item, up to this quality (shown as stars). */
