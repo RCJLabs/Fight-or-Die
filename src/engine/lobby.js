@@ -7,12 +7,15 @@
  * cycling (see opponentForRun in bot.js).
  *
  * Each draft offers OFFERED warriors drawn from the whole roster, so the
- * field changes from run to run.
+ * field changes from run to run. Rivals may take any of them; you may take
+ * only warriors you've recruited (src/engine/unlocks.js), and the draft
+ * offers enough of those that one is always left for you.
  *
  * The draft is plain JSON like the run, and everything in it follows from
  * the seed and the player's pick.
  */
 import { CHAMPION_RULES } from '../data/champions.js';
+import { UNLOCK_RULES } from '../data/unlocks.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -32,16 +35,34 @@ function shuffled(rng, arr) {
   return a;
 }
 
-/** A new draft, with the bots ahead of you already picked. */
-export function createDraft(seed) {
+/**
+ * A new draft, with the bots ahead of you already picked.
+ * @param {string[]|null} [unlocked] the warriors you may pick (your
+ *   profile's roster); null for all of them, as in the daily challenge.
+ *   Warriors you may not pick are listed in the draft's `locked`.
+ */
+export function createDraft(seed, unlocked = null) {
   const rng = createRng(`${seed}:draft`);
   const order = shuffled(rng, [PLAYER, ...RIVAL_SEATS]);
+  const pool = shuffled(rng, WARRIOR_IDS);
+  const field = pool.slice(0, OFFERED);
+  const open = new Set(unlocked ?? WARRIOR_IDS);
+  // Too few you may pick: swap warriors you can't, last drawn first, for
+  // ones you can from further down the shuffle. No extra draws, so the
+  // seed's draft is otherwise unchanged.
+  const need = Math.min(UNLOCK_RULES.draftMinOpen, open.size);
+  const extra = pool.slice(OFFERED).filter((w) => open.has(w));
+  for (let i = field.length - 1; i >= 0 && field.filter((w) => open.has(w)).length < need && extra.length; i--) {
+    if (!open.has(field[i])) field[i] = extra.shift();
+  }
   // This draft's field, kept in roster order.
-  const drawn = new Set(shuffled(rng, WARRIOR_IDS).slice(0, OFFERED));
+  const drawn = new Set(field);
   const offered = WARRIOR_IDS.filter((w) => drawn.has(w));
   // Each rival's favourite warriors, best first.
   const prefs = Object.fromEntries(RIVAL_SEATS.map((seat) => [seat, shuffled(rng, offered)]));
   const draft = { version: 1, seed: String(seed), order, offered, prefs, picks: {}, turn: 0 };
+  const locked = offered.filter((w) => !open.has(w));
+  if (locked.length) draft.locked = locked;
   botsPick(draft);
   return draft;
 }
@@ -50,6 +71,11 @@ export function createDraft(seed) {
 export function available(draft) {
   const taken = new Set(Object.values(draft.picks));
   return draft.offered.filter((w) => !taken.has(w));
+}
+
+/** The available warriors you may pick: not taken, and recruited. */
+export function pickable(draft) {
+  return available(draft).filter((w) => !draft.locked?.includes(w));
 }
 
 /** The seat whose turn it is, or null once everyone has picked. */
@@ -75,6 +101,7 @@ function botsPick(draft) {
 export function pick(draft, warriorId) {
   if (onTheClock(draft) !== PLAYER) return { ok: false, error: 'Not your pick.' };
   if (!available(draft).includes(warriorId)) return { ok: false, error: 'Already taken.' };
+  if (draft.locked?.includes(warriorId)) return { ok: false, error: 'You have not recruited this warrior yet.' };
   draft.picks[PLAYER] = warriorId;
   draft.turn++;
   botsPick(draft);

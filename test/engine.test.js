@@ -8,6 +8,8 @@ import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { championOpponent, draftBot, opponentForRun, rivalOpponent } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
+import * as Unlocks from '../src/engine/unlocks.js';
+import { UNLOCK_RULES } from '../src/data/unlocks.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { cloneFight, createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { decide } from '../src/engine/ai.js';
@@ -723,4 +725,46 @@ test('smart bots bank gold for interest, then spend it down', async () => {
   const early = draftBot('roman', 6, 'grow', 'smart', 'mongol').build;
   const later = draftBot('roman', 9, 'grow', 'smart', 'mongol').build;
   assert.ok(Object.values(early.loadout).filter(Boolean).length <= Object.values(later.loadout).filter(Boolean).length);
+});
+
+test('unlocks: you start with the first twelve and recruit a warrior by beating it twice', () => {
+  const p = Unlocks.createProfile();
+  assert.deepEqual(p.unlocked, UNLOCK_RULES.starting);
+  assert.equal(Unlocks.lockedIds(p).length, WARRIOR_IDS.length - UNLOCK_RULES.starting.length);
+  assert.equal(Unlocks.recordFight(p, 'gladiator', 'loss'), null);
+  assert.equal(Unlocks.recordFight(p, 'gladiator', 'draw'), null);
+  assert.equal(Unlocks.recordFight(p, 'gladiator', 'win', 's1'), null);
+  assert.deepEqual(Unlocks.recruitProgress(p, 'gladiator'), { wins: 1, need: 2, recruited: false });
+  assert.equal(Unlocks.recordFight(p, 'samurai', 'win'), null, 'already on your roster');
+  assert.equal(Unlocks.recordFight(p, 'gladiator', 'win', 's2'), 'gladiator');
+  assert.ok(Unlocks.isUnlocked(p, 'gladiator'));
+  assert.equal(p.recruitedIn.gladiator, 's2');
+  assert.deepEqual(p.unlocked, WARRIOR_IDS.filter((w) => p.unlocked.includes(w)), 'kept in roster order');
+  assert.equal(p.wins.gladiator, undefined);
+  // Saves: unknown warriors dropped, the starting roster always in.
+  const m = Unlocks.migrateProfile({ version: 1, unlocked: ['inca', 'nobody'], wins: { inca: 1, maori: 1.0 } });
+  assert.ok(m.unlocked.includes('inca') && !m.unlocked.includes('nobody') && m.unlocked.includes('samurai'));
+  assert.deepEqual(m.wins, { maori: 1 });
+  assert.deepEqual(Unlocks.migrateProfile('junk'), Unlocks.createProfile());
+});
+
+test('unlocks: a draft always leaves you a warrior you have recruited', () => {
+  const roster = UNLOCK_RULES.starting;
+  let swapped = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = Lobby.createDraft(`unlock-draft-${i}`, roster);
+    const all = Lobby.createDraft(`unlock-draft-${i}`);
+    assert.ok(d.offered.filter((w) => roster.includes(w)).length >= UNLOCK_RULES.draftMinOpen);
+    assert.deepEqual(d.locked ?? [], d.offered.filter((w) => !roster.includes(w)));
+    if (d.offered.join() !== all.offered.join()) swapped++;
+    else assert.deepEqual({ ...d, locked: undefined }, { ...all, locked: undefined }, 'unchanged when nothing needs swapping');
+    const mine = Lobby.pickable(d);
+    assert.ok(mine.length >= 1 && mine.every((w) => roster.includes(w)));
+    const locked = Lobby.available(d).find((w) => d.locked?.includes(w));
+    if (locked) assert.equal(Lobby.pick(d, locked).ok, false);
+    assert.ok(Lobby.pick(d, mine[0]).ok);
+  }
+  assert.ok(swapped > 0 && swapped < 400, `swapped ${swapped}`);
+  assert.equal(Lobby.createDraft('x', WARRIOR_IDS).locked, undefined);
+  assert.deepEqual(Lobby.createDraft('x', WARRIOR_IDS), Lobby.createDraft('x'), 'everyone recruited: the draft as before');
 });

@@ -1,0 +1,20 @@
+{
+ "rules": {
+  "starting": [
+   "samurai",
+   "knight",
+   "viking",
+   "roman",
+   "spartan",
+   "aztec",
+   "mongol",
+   "zulu",
+   "celt",
+   "janissary",
+   "rajput",
+   "ming"
+  ],
+  "winsToRecruit": 2,
+  "draftMinOpen": 6
+ }
+}

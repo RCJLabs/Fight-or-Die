@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
 import { BOT_RULES } from '../src/data/bots.js';
+import { UNLOCK_RULES } from '../src/data/unlocks.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../src/data/events.js';
 import * as CONSTANTS from '../src/data/constants.js';
@@ -35,6 +36,7 @@ import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { championOpponent, draftBot, draftRun, opponentFor, opponentForRun } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
+import * as Unlocks from '../src/engine/unlocks.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { buildSynergies, deriveFighter, totalWeight } from '../src/engine/fighter.js';
@@ -80,6 +82,7 @@ function exportData() {
     'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
     'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
     'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
+    'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -583,6 +586,55 @@ function lobbyCases() {
 }
 
 /**
+ * Unlocks: drafts for a part-recruited roster (the field, what you may
+ * pick, a refused pick of a warrior you haven't recruited, your pick), and
+ * a profile through a series of fights, then migrations of saved profiles.
+ */
+function unlockCases() {
+  const drafts = [];
+  const rosters = [UNLOCK_RULES.starting, [...UNLOCK_RULES.starting, 'gladiator', 'maori', 'inca']];
+  for (let k = 0; k < 16; k++) {
+    const unlocked = rosters[k % 2];
+    const seed = `golden:unlock:${k}`;
+    const draft = Lobby.createDraft(seed, unlocked);
+    const created = structuredClone(draft);
+    const pickable = Lobby.pickable(draft);
+    const ops = [];
+    const lockedFree = Lobby.available(draft).find((w) => draft.locked?.includes(w));
+    if (lockedFree) ops.push({ pick: lockedFree, result: Lobby.pick(draft, lockedFree) });
+    ops.push({ pick: pickable[0], result: Lobby.pick(draft, pickable[0]) });
+    drafts.push({ seed, unlocked, created, pickable, ops, draft: structuredClone(draft) });
+  }
+  const swapped = drafts.some((c) => c.created.offered.join() !== Lobby.createDraft(c.seed).offered.join());
+  const refused = drafts.some((c) => c.ops.length > 1);
+  if (!swapped || !refused) throw new Error(`unlock cases: swapped ${swapped}, refused ${refused}`);
+
+  const profile = Unlocks.createProfile();
+  const created = structuredClone(profile);
+  const fights = [
+    ['gladiator', 'loss'], ['gladiator', 'win'], ['samurai', 'win'], ['gladiator', 'draw'], ['gladiator', 'win'],
+    ['gladiator', 'win'], ['maori', 'win'], ['bogus', 'win'], ['apache', 'win'], ['maori', 'win'],
+  ].map(([opponent, outcome], i) => ({
+    opponent,
+    outcome,
+    result: Unlocks.recordFight(profile, opponent, outcome, i % 3 ? `golden:unlock-run:${i}` : null),
+    profile: structuredClone(profile),
+    progress: Unlocks.recruitProgress(profile, opponent === 'bogus' ? 'inca' : opponent),
+  }));
+  const saved = [
+    null,
+    { version: 2, unlocked: [] },
+    { version: 1, unlocked: ['gladiator', 'bogus'], wins: { maori: 1, samurai: 3, inca: 'x', gladiator: 1 }, recruitedIn: { gladiator: 'seed', inca: 'x' } },
+    { version: 1, unlocked: [], wins: null },
+  ];
+  return {
+    drafts,
+    profile: { created, fights, locked: Unlocks.lockedIds(profile) },
+    migrations: saved.map((p) => ({ saved: p, migrated: Unlocks.migrateProfile(structuredClone(p)) })),
+  };
+}
+
+/**
  * Scripted runs: a seeded sequence of player operations, with the result and
  * the whole run object after each. The port replays `ops` and compares.
  */
@@ -867,6 +919,7 @@ function runCases() {
     champions: championCases(),
     opponents: opponentCases(),
     lobbies: lobbyCases(),
+    unlocks: unlockCases(),
     scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), ...relicScripts(), ...championScripts()]),
   };
 }
@@ -934,7 +987,7 @@ export function exportAll() {
   const fights = fightCases(pool);
   if (fights.missing.length) throw new Error(`Golden fights miss rules: ${fights.missing.join(', ')}`);
   const runs = runCases();
-  const { drafts, opponents, lobbies, scripts, champions, ...runMeta } = runs;
+  const { drafts, opponents, lobbies, unlocks, scripts, champions, ...runMeta } = runs;
   const g = (name) => `godot/tests/golden/${name}.json`;
   return {
     ...exportData(),
@@ -949,6 +1002,9 @@ export function exportAll() {
       ...opponents.map((o) => ({ kind: 'opponent', ...o })),
       ...champions.map((c) => ({ kind: 'champion', ...c })),
       ...lobbies.map((l) => ({ kind: 'lobby', ...l })),
+      ...unlocks.drafts.map((u) => ({ kind: 'unlockDraft', ...u })),
+      { kind: 'profile', ...unlocks.profile },
+      ...unlocks.migrations.map((m) => ({ kind: 'profileMigration', ...m })),
       ...scripts.map((s) => ({ kind: 'script', ...s })),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
