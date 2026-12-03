@@ -116,12 +116,20 @@ the Godot port (see CLAUDE.md).
 
 - [x] **Fight juice** (S): slow motion and shake were already in; added
   hit-stop on heavy blows and phone vibration (follows the sound setting).
-- [ ] **Battlefield ambience** (S): wind, distant battle, an arena crowd.
+- [x] **Battlefield ambience** (S): a quiet bed under each fight, by
+  setting: wind (dawn, noon, dusk, mud), arctic wind (snow), rain with
+  thunder, desert wind (heat), crickets (night), insects (forest). It
+  follows the sound setting and loops by crossfading. The owned packs have
+  no crowd or distant battle; those wait for a pack that does (Godot).
 - [x] **First-run tutorial** (M): one-time tips that point at each
   screen's controls, plus ones that wait for events, champions, relics and
   recruits. The clock stops while a tip is open; Skip, and a title-screen
   button to see them again (Godot).
-- [ ] **Fight speed and skip on phones** (S): review the controls.
+- [x] **Fight speed and skip on phones** (S): on a phone the header drops
+  the names (the stage shows them) for three thumb-sized buttons: pause,
+  one speed button that cycles 1×, 2×, 4×, and skip. Tapping the stage
+  pauses or plays it everywhere, with a marker; toasts no longer cover the
+  controls (Godot).
 - [x] **Art pass on the fighters** (M): heads in profile with nose, jaw,
   eye, brow, mouth and ear; hair and helmets the right way round; beards
   and moustaches on the jaw; a neck; light and shade on the torso. The
@@ -142,8 +150,10 @@ the Godot port (see CLAUDE.md).
 
 ## Housekeeping and release
 
-- [ ] **README refresh** (S): sound is in, the Knight notes are stale.
-- [ ] **Web version parity** (M): music, the armory, the daily challenge,
+- [x] **README refresh** (S): status, the Godot client, all 22 warriors,
+  a 2 × 20,000-fight balance snapshot, the iconic-kit and Knight notes, item
+  outliers, known gaps.
+- [ ] **Web version parity** (M): music, sound effects, ambience, the armory, the daily challenge,
   portraits, turn timers, unlocks, the tips, achievements and the art pass for the
   browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play

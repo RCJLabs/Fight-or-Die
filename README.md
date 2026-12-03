@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: phase 2 prototype, AI reworked.** 22 warriors (each draft offers 10), synergies, interest, a placeholder fight HUD, and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Still no art, sound, PWA shell or real opponents.
+**Status: the Godot 4 client is the main version**, with Windows and Android debug builds. It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The browser version in this repo is the original prototype: the same engine and rules, without those. 22 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). No PWA shell, real opponents or backend yet.
 
 ## Run it
 
@@ -28,7 +28,13 @@ The game is plain ES modules, so GitHub Pages can serve it straight from the rep
 
 ### Godot port
 
-A port to Godot 4 (GDScript) is starting. `docs/GODOT_PORT.md` is the briefing. `npm run export:godot` writes the game data as JSON plus golden fixtures: RNG draws, derived fighters, formula values, AI decisions, full fight traces, run economy and text. The port has to reproduce them exactly. `npm test` fails if they go stale after a JS change.
+The Godot 4 (GDScript) client in `godot/` runs the same engine, ported, and has to reproduce the JS one exactly. `docs/GODOT_PORT.md` is the briefing. `npm run export:godot` writes the game data as JSON plus golden fixtures: RNG draws, derived fighters, formula values, AI decisions, full fight traces, run economy and text. `npm test` fails if they go stale after a JS change, and the Godot suite replays them:
+
+```sh
+godot --headless --path godot -s res://tests/run_golden.gd   # golden fixtures plus a UI smoke test
+```
+
+Rules change in JS first, then in the port. The music, sound effects and ambience are licensed and not in git; `godot/audio/README.md` says how to import them. Without them the game runs with synthesized effects and no music.
 
 ### Play it from a file (OneDrive, Dropbox, a USB stick)
 
@@ -46,14 +52,30 @@ Browsers won't load ES modules from `file://`, so this bundles everything into o
 
 | Warrior | Passive | Starting kit | Signature synergy |
 |---|---|---|---|
-| Samurai | +5% ranged accuracy, +3% defense, +10 stamina | katana, tantō, dō-maru | Bow, spear and sword |
-| Knight | carried weight costs 15% less stamina | arming sword, bollock dagger, mail hauberk | White harness (plate on all four locations) |
-| Viking | Seafarer: +10 stamina, better footwork | spear, bearded axe, round shield | Shield and spear |
-| Legionary | carried weight costs 10% less stamina | gladius, pugio, scutum | Legionary kit |
-| Spartan | Agoge: +10 stamina | dory, xiphos, aspis | Hoplite panoply |
-| Jaguar Warrior | +8% grappling, +4% defense | macuahuitl, chimalli, ichcahuipilli | Jaguar regalia |
+| Samurai | Way of horse and bow: +5% ranged accuracy, +5% defense, +10 max stamina | Katana, Tantō, Dō-maru | Bow, spear and sword (ranged weapon, polearm and main weapon all equipped) |
+| Knight | Trained in harness: carried weight costs 15% less stamina | Arming sword, Bollock dagger, Heater shield, Mail coif, Mail hauberk | White harness (plate on all four locations) |
+| Viking | Seafarer: +10 max stamina, better footwork, +4% damage | Spear, Bearded axe, Round shield | Shield and spear (spear and round shield) |
+| Legionary | Professional soldier: carried weight costs 10% less stamina | Gladius, Pugio, Scutum, Lorica hamata | Legionary kit (pilum, gladius or spatha, and scutum) |
+| Spartan | Agoge: +10 max stamina | Dory, Xiphos, Aspis | Hoplite panoply (dory, aspis, a cuirass and a Corinthian helmet) |
+| Jaguar Warrior | Taker of captives: +8% accuracy in the clinch, +4% defense | Macuahuitl, Chimalli, Ichcahuipilli | Jaguar regalia (a macuahuitl, chimalli and jaguar helmet) |
+| Mongol | Born in the saddle: +5% ranged accuracy, +3 arrows, better footwork | Composite bow, Saber, Quilted deel | Bow and saber (a Mongol bow and a saber or mace) |
+| Zulu | Amabutho: much better footwork, +3% defense | Iklwa, Isihlangu | Shield and iklwa (an iklwa or isizenze, and an isihlangu or white war shield) |
+| Celt | Warrior aristocracy: +6% damage | Broad spear, La Tène longsword, Oval shield | Noble war gear (a La Tène or champion’s sword, oval shield and mail) |
+| Janissary | Kapıkulu: +6% ranged accuracy | Turkish bow, Yatağan, Dolama coat | Fire and steel (tüfek, and a yatağan or kılıç) |
+| Rajput | Born to the sword: +4% damage, +1% accuracy | Khanda, Katar, Chilta hazar masha | Khanda and dhal (a khanda or talwar, a dhal and a katar) |
+| Ming Soldier | Drilled squad: +3% accuracy | Crossbow, Dāo, Cotton armor | Rattan shield and saber (a rattan shield and a dāo) |
+| Egyptian | Pharaoh’s archers: +6% ranged accuracy, better footwork | Self bow, Khopesh, Hide shield | Bow and khopesh (a bow and a khopesh) |
+| Persian Immortal | The Immortals: +10 max stamina, +2% defense | Composite bow, Short spear, Spara | Spara and bow (a bow, a spara and a short spear) |
+| Mamluk | Furūsiyya: +2% ranged accuracy | Composite bow, Sword, Quilted jubba | Mamluk panoply (bow, a sword or dabbūs, and a kazaghand or jawshan) |
+| Landsknecht | Mercenary: +10 max stamina | Pike, Katzbalger, Slashed doublet | Pike and shot (arquebus, and a pike or halberd) |
+| Gladiator | Showman: +3% accuracy | Rete, Fuscina, Pugio | Retiarius (net, trident and dagger); Murmillo (gladius, murmillo shield and helmet) |
+| Hussite | Wagon fort: +4% ranged accuracy, +5 max stamina | Crossbow, War flail, Gambeson | Pavise and gun (a pavise and a crossbow or gun) |
+| Māori Toa | Taiaha footwork: better footwork | Taiaha, Patu | Taiaha and patu (a taiaha or tewhatewha, and a patu, wahaika or mere); Musket Wars (a musket and a patu, wahaika or mere) |
+| Comanche | Lords of the plains: better footwork, +2% ranged accuracy | Short bow, War club, Buffalo-hide shield | Bow and hide shield (short bow and buffalo-hide shield) |
+| Inca | Imperial levy: +10 max stamina, +3% accuracy, +3% defense | Warak’a, Champi, Quilted cotton tunic | Sling and champi (warak’a sling and champi) |
+| Apache | Desert endurance: +10 max stamina, better footwork, +1% defense | Mulberry bow, War club, Knife | Desert raider (a bow or rifle and a knife) |
 
-Each warrior has 13–19 items across three tiers. Every item has a historical `note`, and the notes flag the liberties taken.
+Each warrior has 11–19 items across three tiers. Every item has a historical `note`, and the notes flag the liberties taken.
 
 ## Layout
 
@@ -67,6 +89,9 @@ src/data/               everything you tune
   bots.js               how rival bots shop: their gold, bank and orders
   synergies.js          set bonuses (data-driven: progress, effect, breakpoints)
   warriors.js           passives, starting/iconic kits
+  arenas.js, events.js  battlefields and the events between rounds
+  unlocks.js            the starting roster and what recruits the rest
+  achievements.js       achievements and their thresholds
   materials.js, tactics.js, constants.js
 src/engine/             pure logic, no DOM. Runs identically in Node and the browser
   rng.js                seeded PRNG: same seed, same fight
@@ -75,8 +100,12 @@ src/engine/             pure logic, no DOM. Runs identically in Node and the bro
   ai.js                 per-tick decisions (pure: no state mutation)
   combat.js             simulateFight, plus createFight / stepFight / cloneFight for tick-level tools
   run.js                auto-battler run: shop, gold, interest, upgrades, rounds, lives
-  bot.js                bot drafters (opponents now, seed pool for async PvP later)
+  bot.js                bot drafters (opponents now, seed pool for async PvP later); playRun for whole bot runs
   lobby.js              the warrior draft and the rivals it gives a run
+  arena.js              the battlefield a fight is played on
+  builds.js             iconic and starting builds
+  unlocks.js            the roster profile: wins toward recruits
+  achievements.js       checks a run against the achievements
   matchup.js            N-fight aggregate: iconic kits or equal-budget drafts
   report.js             fight log text + breakdown
   describe.js           item stat strings
@@ -85,7 +114,11 @@ tools/sim.js            balance / debug CLI
 tools/ai-lab.js         AI diagnostics: tempo matrix, head-to-head duels, decision oracle
 tools/serve.js          zero-dependency static server
 tools/export-godot.js   data + golden fixtures for the Godot port
-godot/                  Godot port (data/ and tests/golden/ are generated from the JS engine)
+godot/                  Godot 4 client (data/ and tests/golden/ are generated from the JS engine)
+  engine/               the engine, ported line for line
+  ui/                   screens, widgets, fight stage, music, sound effects, ambience, tips
+  tests/                golden replay and the UI smoke test
+  tools/import_audio.gd copies the licensed music and sounds in (audio/ is not in git)
 docs/GODOT_PORT.md      port briefing: order, determinism rules, fixture formats
 test/                   node --test
 ```
@@ -251,23 +284,42 @@ The Lab runs N fights between two warriors in one of two modes:
 
 ### Snapshot
 
-`npm run sim -- drafts --rounds 3,6,9 -n 4000 --seed readme`, warrior score vs. other warriors (mirrors excluded):
+`npm run sim -- drafts --rounds 3,6,9 -n 20000`, seeds `readme` and `readme2` averaged: each warrior's score against the other warriors (mirrors excluded). December 2026.
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 53.9% | 46.8% | 44.8% |
-| Knight | 43.4% | 50.5% | 57.0% |
-| Viking | 54.7% | 48.4% | 43.8% |
-| Legionary | 47.7% | 55.5% | 58.6% |
-| Spartan | 51.3% | 50.4% | 50.5% |
-| Jaguar Warrior | 49.3% | 48.7% | 45.8% |
-| Avg fight length | 9.9 ticks | 9.8 ticks | 9.5 ticks |
+| Samurai | 53.0% | 52.2% | 48.7% |
+| Knight | 45.2% | 52.3% | 55.0% |
+| Viking | 55.2% | 51.1% | 50.5% |
+| Legionary | 48.2% | 55.3% | 58.1% |
+| Spartan | 44.4% | 46.7% | 50.1% |
+| Jaguar Warrior | 51.1% | 47.4% | 46.7% |
+| Mongol | 50.0% | 50.9% | 51.5% |
+| Zulu | 55.1% | 56.2% | 45.7% |
+| Celt | 47.6% | 46.4% | 47.9% |
+| Janissary | 47.8% | 51.9% | 50.0% |
+| Rajput | 50.5% | 50.3% | 48.8% |
+| Ming Soldier | 51.2% | 49.3% | 49.4% |
+| Egyptian | 48.6% | 47.2% | 45.7% |
+| Persian Immortal | 56.9% | 52.4% | 52.8% |
+| Mamluk | 46.2% | 49.7% | 51.5% |
+| Landsknecht | 50.7% | 51.1% | 49.8% |
+| Gladiator | 48.4% | 49.2% | 54.1% |
+| Hussite | 45.4% | 47.0% | 48.5% |
+| Māori Toa | 52.6% | 50.5% | 45.4% |
+| Comanche | 49.7% | 47.7% | 50.7% |
+| Inca | 53.3% | 46.8% | 48.4% |
+| Apache | 48.4% | 48.7% | 50.4% |
+| Spread (standard deviation) | 3.3 | 2.6 | 3.0 |
+| Avg fight length | 8.9 ticks | 8.3 ticks | 7.4 ticks |
 
-Each warrior's score is based on about 1,100 fights, so ±3 points is noise. Individual cells of the 6×6 matrix are based on about 110 fights each and swing ±10 between seeds. Don't tune off a single cell.
+Each warrior's score is based on about 3,500 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 350, which is ±5. Cells of the 22×22 matrix have under 100 fights each and swing ±10 between seeds. Don't tune off a single cell.
 
-All mirror matches sit at 48–52% (2,000 fights each), so there's no side bias.
+Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-**This is wider than the phase-2 snapshot (45–55.5%).** The smarter AI uses shields and armor properly, and it moved the meta a lot. Before the rebalance below, the Legionary was at 74% and the Samurai at 26% by round 9. The rebalance:
+The Persian Immortal and the Zulu lead early, and the Legionary and the Knight late, when their armor arrives. The Spartan starts weakest and recovers to 50%; the Māori, Zulu and Egyptian fade to about 45.5% by round 9.
+
+When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 
 - two-handed blows bypass 60% of shield block, and two-handed guards parry
 - synergies no longer add shield block
@@ -278,12 +330,12 @@ All mirror matches sit at 48–52% (2,000 fights each), so there's no side bias.
 
 ### Iconic kits are lopsided by design
 
-Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Samurai 27g, Viking 26g. With those kits the knight beats everyone 77–87%. Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
+Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajput and Mamluk 31g, Legionary and Ming Soldier 30g, Gladiator 14g). With those kits the Knight beats 19 of the other 21 warriors 61–91% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 64%, and the Inca is even (48% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
 
 ## Known gaps
 
-- **Balance numbers reflect bot drafting**, which is naive (simple shopping heuristics plus an interest bank, and a quarter random). Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
-- **Warriors from cultures that wore little armor run out of things to buy.** By round 9, bots have maxed every item their pool offers. Their build is then worth 51g for the Zulu and 62–71g for the Comanche, Māori, Apache and Inca, against 78–89g for full pools. They trail at round 9: Zulu 43%, Māori 45%, Comanche 45%, Inca 46%, against 59.5% for the Legionary (two seeds × 20,000 drafted fights). These cultures didn't wear limb armor, so the fix is gold sinks open to every warrior, not invented armor.
+- **Balance numbers reflect bot drafting.** Three bots in four run an economy (see Rival bots), but they're heuristics, and the rest buy at random. Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
+- **Warriors from cultures that wore little armor run out of things to buy.** Before market tiers and relics, bots had maxed every item their pool offered by round 9. Their build was then worth 51g for the Zulu and 62–71g for the Comanche, Māori, Apache and Inca, against 78–89g for full pools, and they trailed at round 9: Zulu 43%, Māori 45%, Comanche 45%, Inca 46%, against 59.5% for the Legionary (two seeds × 20,000 drafted fights). These cultures didn't wear limb armor, so the fix is gold sinks open to every warrior, not invented armor.
 
   In December 2026 three pools gained limb armor with a historical basis:
   - Viking: splinted arm and leg guards after the Valsgärde 8 grave.
@@ -293,15 +345,14 @@ Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Sa
   At round 9 the Viking went from 45.5% to 52.5% and the Spartan from 48.7% to 53.2%. The Aztec pieces made no difference: the Jaguar Warrior fills every slot already, and its late-game trouble lies elsewhere.
 
   Events between rounds stretch this a little, because they make gold go further. Over two seeds of 20,000 drafted fights, the spread of warrior scores at round 9 is 4.0 points (standard deviation) with events and 3.4 without. Most of that comes from the veteran's half-price techniques. No warrior moves by more than 3 points; the Legionary, already on top, goes from 56.5% to 58.8%.
-- **The Knight scales steeply:** 43% at round 3, 57% at round 9. It's the only shield warrior with no shield in its starting kit, and its plate arrives at tier 3.
-- **Item outliers past ±6:**
-  - Vambraces +11.8 (round 3)
-  - Plate cuirass +7.9 (round 6)
-  - Dane axe −6 to −7 at every round
-  - Longsword −8.1 and estoc −7.9
-  - Mail byrnie −6.9
+
+  Market tiers and relics were the gold sinks. In the snapshot above, round 9 has the Māori at 45.4%, the Zulu and Egyptian at 45.7% and the Inca at 48.4%, against 58.1% for the Legionary; the Comanche is now at 50.7%.
+- **The Knight and Legionary scale steeply:** the Knight goes from 45.2% at round 3 to 55.0% at round 9, and the Legionary from 48.2% to 58.1%. The Knight's plate arrives at tier 3, and its plate cuirass scores 8.5 points over the Knight's average at round 6.
+- **Item outliers past ±6** (Δ, both seeds of the snapshot, items seen at least 200 times):
+  - Strong: tier-3 perks and plate at round 6. Sengoku veteran (Samurai) +10.9, Toa (Māori) +9.2, plate cuirass (Knight) +8.5, War leader (Apache) +6.5, Flower-war veteran (Jaguar Warrior) +6.0. Dabbūs (Mamluk) +6.5 at round 3.
+  - Weak: by round 9, tier 1–2 items still carried, mostly missile weapons and light armor. Pākē cloak (Māori) −16.1, píšťala (Hussite) −15.1, kōtaha (Māori) −13.7, composite bow (Ming) −12.7, throwing spears (Zulu) −12.1, sling (Persian) −11.2, and eleven more between −6 and −10. At round 6: píšťala −13.3, jiàn (Ming) −10.9, wahaika (Māori) −9.7, flanged mace (Knight) −9.6.
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
-- **Fights are shorter** (about 10 ticks, down from 14), because fighters attack instead of dancing.
+- **Fights are short:** 7.4 to 8.9 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.
 - **Historical liberties**, flagged in each item's `note`:
   - knight crossbow (not knightly)
@@ -309,4 +360,6 @@ Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Sa
   - every warrior spans several centuries of gear
   - the two-handed-vs-shield rule is a simplification
   - Aztec gear is the least certain, since the sources are mostly post-conquest Spanish accounts and codices. Worth a review by someone who knows the material.
-- No PWA shell, art, sound, async opponents or backend yet.
+- **The browser version lags the Godot client:** no music, sound effects, ambience, armory, daily challenge, unlocks, tips or achievements (see `docs/BACKLOG.md`, Web version parity).
+- **Battlefield ambience is weather and wildlife only.** The licensed packs have no crowd or distant battle to use.
+- No PWA shell, async opponents or backend yet.
