@@ -48,13 +48,29 @@ static func _can_spend(run: Dictionary, personality: String, cost: int, v: float
 	return int(run["gold"]) - cost >= bank_target(run) or v >= float(GameData.bot_rules()["strongBuy"])
 
 
-## How a bot reads its opponent: "ranged" or "melee" by the warrior's
-## iconic kit (all a player knows of a rival, too), or "" if unknown (JS
-## null).
-static func style_of(warrior_id) -> String:
-	if warrior_id == null or warrior_id == "":
+## How a bot reads its opponent: "ranged" or "melee", or "" if unknown
+## (JS null). foe: what it knows of them, either
+##   {style}     the build they last fought with, which the whole lobby saw
+##               (a run's history records it)
+##   warrior id  only who they are: read from the warrior's starting kit,
+##               as before their first fight
+static func style_of(foe) -> String:
+	if foe is Dictionary:
+		return str(foe.get("style", "")) if foe.get("style") != null else ""
+	if foe == null or foe == "":
 		return ""
-	return "ranged" if Builds.iconic_build(warrior_id)["loadout"].get("ranged") != null else "melee"
+	var kit := Builds.kit_to_loadout(GameData.warrior(foe)["startingKit"])
+	return "ranged" if kit.get("ranged") != null else "melee"
+
+
+## What a run shows its rivals: the style of the build it last fought
+## with, else just its warrior.
+static func shown_by(run: Dictionary) -> Variant:
+	var history: Array = run["history"]
+	for i in range(history.size() - 1, -1, -1):
+		if history[i].get("style") != null:
+			return {"style": history[i]["style"]}
+	return run["warriorId"]
 
 
 ## A bot's value for getting a previewed item (see _value_of).
@@ -268,7 +284,6 @@ static func draft_run(warrior_id: String, rounds: int, seed_value, personality :
 	var rng := Rng.new("%s:brain" % seed_s)
 	var run := Run.create_run(warrior_id, "%s:bot" % seed_s)
 	run["tactics"] = random_tactics(rng)
-	var foe_style := style_of(foe)
 	var rules := GameData.champion_rules()
 	for r in range(1, rounds + 1):
 		if r > 1:
@@ -277,9 +292,19 @@ static func draft_run(warrior_id: String, rounds: int, seed_value, personality :
 				Run.champion_reward(run, null)
 			Run.next_round(run)
 		_shop_round(run, rng, personality)
-		if personality != "smart" or r == rounds:
-			_issue_order(run, Rng.new("%s:order:%d" % [seed_s, r]), personality, foe_style)
+		if personality != "smart":
+			_issue_order(run, Rng.new("%s:order:%d" % [seed_s, r]), personality, "")
+	if personality == "smart":
+		order_for(run, seed_s, foe)
 	return run
+
+
+## A smart bot's battle order for the fight a draft_run ends on, read from
+## foe (style_of). It replaces any order the bot held, so a sim can draft
+## both sides first and then order each for the other's build.
+static func order_for(run: Dictionary, seed_value, foe) -> void:
+	Run.set_order(run, null)
+	_issue_order(run, Rng.new("%s:order:%d" % [Rng.seed_string(seed_value), int(run["round"])]), "smart", style_of(foe))
 
 
 ## A champion met in `round`: a greedy draft lootLead or finalLead rounds
@@ -307,8 +332,8 @@ static func champion_opponent(seed_value, round: int, champ: Dictionary) -> Dict
 
 
 ## The opponent a run faces in a given round, deterministic per (seed,
-## round): a smart bot (BOT_RULES.smartShare) or a random one. foe: the
-## run's warrior, for the smart bot's battle order.
+## round): a smart bot (BOT_RULES.smartShare) or a random one. foe: what
+## it knows of the run (shown_by), for the smart bot's battle order.
 static func opponent_for(seed_value, round: int, foe = null) -> Dictionary:
 	var key := "%s:opp:%d" % [Rng.seed_string(seed_value), round]
 	var rng := Rng.new(key)
@@ -334,5 +359,5 @@ static func opponent_for_run(run: Dictionary) -> Dictionary:
 	if champ != null:
 		return champion_opponent(run["seed"], int(run["round"]), champ)
 	if not run.has("lobby"):
-		return opponent_for(run["seed"], int(run["round"]), run["warriorId"])
-	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]), run["warriorId"])
+		return opponent_for(run["seed"], int(run["round"]), shown_by(run))
+	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]), shown_by(run))

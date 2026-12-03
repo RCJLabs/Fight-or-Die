@@ -381,7 +381,7 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
 **`runs.json`**
 - `meta` holds `rules`, `maxTier[round-1]`, `interest[gold]` and `possibleSynergies` per warrior.
 - Cases by `kind`:
-  - `draft`: `draftRun(warriorId, rounds, seed, personality, foe)`: its `build` (`toBuild`) and `gold`
+  - `draft`: `draftRun(warriorId, rounds, seed, personality, foe)`: its `build` (`toBuild`) and `gold`. `foe` is null, a warrior id or `{style}` (bot.js `styleOf`).
   - `opponent`: `opponentFor(seed, round, foe)`
   - `script`: `{warriorId, seed, initial, steps[{op, result, run}]}`
     - Start from `createRun(warriorId, seed)`, which should equal `initial`.

@@ -651,7 +651,9 @@ static func next_round(run: Dictionary, plunder := 0) -> void:
 ## A champion round adds the champion's id to the entry: see champion_round.
 static func record_result(run: Dictionary, outcome: String, summary := {}) -> void:
 	var champ = champion_round(run)
-	var entry := {"round": run["round"], "outcome": outcome}
+	# style: what the lobby saw you fight with; rival bots read it (Bot.style_of).
+	var entry := {"round": run["round"], "outcome": outcome,
+		"style": "ranged" if run["loadout"].get("ranged") != null else "melee"}
 	if champ != null:
 		entry["champion"] = champ["id"]
 	if run.get("order") != null:
