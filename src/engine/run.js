@@ -9,7 +9,7 @@
 import { GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, itemsForCulture } from '../data/items/index.js';
-import { DEFAULT_TACTICS, TACTIC_OPTIONS } from '../data/tactics.js';
+import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
 import { createRng } from './rng.js';
@@ -183,12 +183,35 @@ export function setTactic(run, key, value) {
   return { ok: true };
 }
 
+/**
+ * The tactics switch (TACTIC_SWITCHES). key 'when' picks its condition, or
+ * null to remove it; a tactic key ('range', 'target', 'tempo') sets what it
+ * switches to, or null to leave that tactic as it is.
+ */
+export function setSwitch(run, key, value) {
+  if (key === 'when') {
+    if (value === null) {
+      delete run.tactics.switch;
+      return { ok: true };
+    }
+    if (!TACTIC_SWITCHES.some((c) => c.id === value)) return { ok: false, error: 'Unknown condition.' };
+    run.tactics.switch = { when: value, then: run.tactics.switch?.then ?? {} };
+    return { ok: true };
+  }
+  if (!TACTIC_OPTIONS[key]) return { ok: false, error: 'Unknown tactic.' };
+  if (!run.tactics.switch) return { ok: false, error: 'Choose when to switch first.' };
+  if (value === null) delete run.tactics.switch.then[key];
+  else if (!TACTIC_OPTIONS[key].some((o) => o.id === value)) return { ok: false, error: 'Unknown tactic.' };
+  else run.tactics.switch.then[key] = value;
+  return { ok: true };
+}
+
 export function toBuild(run) {
   const build = {
     warriorId: run.warriorId,
     loadout: structuredClone(run.loadout),
     perks: [...run.perks],
-    tactics: { ...run.tactics },
+    tactics: structuredClone(run.tactics),
   };
   const loc = carriedWound(run);
   if (loc) build.wounds = { [loc]: EVENTS.wound.level };

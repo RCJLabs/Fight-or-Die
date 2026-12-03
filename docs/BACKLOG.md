@@ -33,8 +33,11 @@ the Godot port (see CLAUDE.md).
   (`src/data/events.js`). Rival bots take the smith, veteran and caravan
   offers. They widen the round-9 spread a little (sd 3.4 → 4.0), which more
   items for the thin pools should address.
-- [ ] **Conditional tactics** (M): "if below 40% health, defend"; "close
-  in once their ammo is gone".
+- [x] **Conditional tactics** (M): Plan B, one tactics switch per build:
+  when badly hurt, well ahead, their missiles are spent or exhausted,
+  change range, target and/or tempo for the rest of the fight. A small
+  lever (under 1 point on average, up to about 2 per warrior), as tactics
+  are; rival bots don't use it.
 - [ ] **Final champion fight** (M): a boss build to end a run.
 - [x] **Fix the leg-targeting trap** (S): leg wounds now cost dodge
   (−6%/level, even in heavy armor) and power (−10%/level). Every target

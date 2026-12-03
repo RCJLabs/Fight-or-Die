@@ -166,7 +166,7 @@ function oracleReport() {
     const best = Object.entries(wp).sort((p, q) => q[1] - p[1])[0][0];
     const ai = aiAct.type === 'attack' ? 'attack' : aiAct.type;
     rows.push({
-      tempo: me.f.tactics.tempo,
+      tempo: me.tactics.tempo,
       band: fight.band,
       ai,
       best,

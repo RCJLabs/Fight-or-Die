@@ -166,7 +166,7 @@ function guardReady(c, opp, band, here) {
  * guard sets up, and stamina below the tempo's reserve.
  */
 function options(me, opp, band, here, pOpp, T) {
-  const tempo = me.f.tactics.tempo;
+  const tempo = me.tactics.tempo;
   const risk = T.risk[tempo] ?? 1;
   const reserve = T.reserve[tempo] ?? 30;
   const ripostingNow = me.prevAction === 'guard';
@@ -244,7 +244,7 @@ export function decide(me, opp, band, rng) {
   const here = F.bestWeapon(me, opp, band);
   const attackNow = attackValue(me, here);
   const oppDir = opponentDirection(
-    bandScores(theirs, mine, opp.f.tactics, T),
+    bandScores(theirs, mine, opp.tactics, T),
     band,
     attackValue(opp, F.bestWeapon(opp, me, band)),
     T,
@@ -259,7 +259,7 @@ export function decide(me, opp, band, rng) {
 function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir }) {
   // 1. Movement, shield up if there is one.
   if (me.stamina >= F.moveCost(me) + 5) {
-    const score = bandScores(mine, theirs, me.f.tactics, T);
+    const score = bandScores(mine, theirs, me.tactics, T);
     let dir = 0;
     let best = T.moveThreshold;
     for (const d of [-1, 1]) {

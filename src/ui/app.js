@@ -7,7 +7,7 @@ import { EVENTS } from '../data/events.js';
 import { BAND_LABELS, GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
 import { SYNERGIES } from '../data/synergies.js';
-import { TACTIC_OPTIONS } from '../data/tactics.js';
+import { TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { arenaForRun } from '../engine/arena.js';
 import { opponentForRun } from '../engine/bot.js';
@@ -79,6 +79,33 @@ const newSeed = () => Date.now().toString(36) + Math.floor(Math.random() * 1e9).
 const synergyName = (id) => SYNERGIES.find((s) => s.id === id)?.name ?? id;
 const initial = (warriorId) => WARRIORS[warriorId].name[0];
 
+/** "When badly hurt: Hold distance · Patient": a tactics switch in words. */
+function switchText(sw) {
+  const when = TACTIC_SWITCHES.find((c) => c.id === sw.when)?.name ?? sw.when;
+  const changes = Object.keys(TACTIC_OPTIONS)
+    .filter((k) => sw.then[k])
+    .map((k) => TACTIC_OPTIONS[k].find((o) => o.id === sw.then[k])?.name);
+  return `When ${when.toLowerCase()}: ${changes.length ? changes.join(' · ') : 'no change set'}`;
+}
+
+/** The Plan B controls: when the switch fires, and what each tactic changes to. */
+function planB(r) {
+  const sw = r.tactics.switch;
+  const opt = (value, text, on) => `<option value="${value}" ${on ? 'selected' : ''}>${esc(text)}</option>`;
+  const when = `<label class="tactic"><span>Plan B: when</span>
+    <select data-switch="when">${opt('', 'Never', !sw)}${TACTIC_SWITCHES.map((c) => opt(c.id, c.name, sw?.when === c.id)).join('')}</select>
+    <small class="muted">${esc(sw ? TACTIC_SWITCHES.find((c) => c.id === sw.when)?.desc ?? '' : 'Change tactics once, mid-fight, when something happens.')}</small></label>`;
+  if (!sw) return when;
+  const thens = Object.entries(TACTIC_OPTIONS)
+    .map(([key, opts]) => {
+      const keep = opts.find((o) => o.id === r.tactics[key])?.name;
+      return `<label class="tactic"><span>then ${esc(key)}</span>
+        <select data-switch="${key}">${opt('', `Keep (${keep})`, !sw.then[key])}${opts.map((o) => opt(o.id, o.name, sw.then[key] === o.id)).join('')}</select></label>`;
+    })
+    .join('');
+  return when + thens;
+}
+
 function gearList(build) {
   const gear = GEAR_SLOTS.map((s) => build.loadout[s])
     .filter(Boolean)
@@ -94,6 +121,7 @@ function gearList(build) {
     perks.length ? `<span class="muted">Training:</span> ${perks.join(', ')}` : '',
     syn.length ? `<span class="muted">Synergies:</span> ${syn.join(', ')}` : '',
     `<span class="muted">Tactics:</span> ${esc(tac)}`,
+    t.switch ? `<span class="muted">Plan B:</span> ${esc(switchText(t.switch))}` : '',
   ]
     .filter(Boolean)
     .join('<br>');
@@ -304,7 +332,7 @@ function shopView() {
     </section>
     <section>
       <h2>Tactics</h2>
-      <div class="tactics">${tactics}</div>
+      <div class="tactics">${tactics}${planB(r)}</div>
     </section>
     <div class="actions">
       <button class="primary" data-act="fight">Fight round ${r.round}${r.lobby ? ` vs the ${esc(WARRIORS[Lobby.rivalFor(r.lobby, r.round).warriorId].name)}` : ''} →</button>
@@ -735,6 +763,9 @@ app.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.tactic) {
     apply(Run.setTactic(state.run, el.dataset.tactic, el.value));
+    render();
+  } else if (el.dataset.switch) {
+    apply(Run.setSwitch(state.run, el.dataset.switch, el.value || null));
     render();
   } else if (el.dataset.lab) {
     const key = el.dataset.lab;

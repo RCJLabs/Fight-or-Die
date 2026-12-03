@@ -173,6 +173,9 @@ export function woundLevel(loc, totalDamage) {
   return level;
 }
 
+/** Shots left across all of a fighter's missile weapons. */
+export const shotsLeft = (c) => Object.values(c.ammo).reduce((s, n) => s + Math.max(0, n), 0);
+
 export const mobility = (c) => c.f.baseMobility - 0.15 * c.wounds.legs - (isExhausted(c) ? 0.15 : 0);
 
 /** Opposite moves: chance the one closing in wins the footwork contest. */
@@ -198,7 +201,7 @@ export const moveCost = (c) => MOVE_COST * c.f.weightMult;
 export function expectedDamage(att, def, w, band, { defAction, defReady = def.ready, riposte = false } = {}) {
   if (!canUse(att, w, band)) return 0;
   const eff = weaponEff(w, band);
-  const entries = locationEntries(att.f.tactics.target);
+  const entries = locationEntries(att.tactics.target);
   const total = entries.reduce((s, [, wt]) => s + wt, 0);
   const defense =
     passiveDefense(def) + actionDefenseFor(def, w, band, defAction, defReady) - (riposte ? RIPOSTE.accuracy : 0);

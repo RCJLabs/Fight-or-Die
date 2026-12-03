@@ -10,6 +10,7 @@
  */
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE } from '../data/constants.js';
+import { TACTIC_SWITCHES } from '../data/tactics.js';
 import { decide } from './ai.js';
 import { deriveFighter } from './fighter.js';
 import * as F from './formulas.js';
@@ -26,6 +27,9 @@ export function createCombatant(fighter, side) {
     f: fighter,
     blood: 100,
     stamina: fighter.staminaMax,
+    /** The tactics in force: the build's, until its switch (if any) fires. */
+    tactics: { range: fighter.tactics.range, target: fighter.tactics.target, tempo: fighter.tactics.tempo },
+    switched: false,
     wounds: { head: 0, torso: 0, arms: 0, legs: 0 }, // level 0–3, derived from `hurt`
     hurt: { head: 0, torso: 0, arms: 0, legs: 0 }, // cumulative damage per location
     ammo: Object.fromEntries(ranged.map((w) => [w.id, w.ammo ?? 0])),
@@ -45,6 +49,32 @@ export function createCombatant(fighter, side) {
     wasExhausted: false,
     stats: { attacks: 0, hits: 0, damage: 0, turned: 0, gaps: 0, blocks: 0, misfires: 0, byWeapon: {} },
   };
+}
+
+/** Has a switch's condition (TACTIC_SWITCHES) come about? */
+function switchHolds(cond, me, opp) {
+  switch (cond.id) {
+    case 'hurt':
+      return me.blood < cond.blood;
+    case 'ahead':
+      return me.blood - opp.blood >= cond.margin;
+    case 'their-ammo':
+      return F.shotsLeft(opp) === 0;
+    case 'tired':
+      return F.isExhausted(me);
+  }
+  return false;
+}
+
+/** Fires the build's tactics switch, once, when its condition first holds. */
+function trySwitch(me, opp, t, events) {
+  const sw = me.f.tactics.switch;
+  if (!sw || me.switched) return;
+  const cond = TACTIC_SWITCHES.find((c) => c.id === sw.when);
+  if (!cond || !switchHolds(cond, me, opp)) return;
+  me.switched = true;
+  me.tactics = { ...me.tactics, ...sw.then };
+  events.push({ t, type: 'switch', who: me.side, when: sw.when, tactics: { ...me.tactics } });
 }
 
 /**
@@ -137,6 +167,13 @@ export function stepFight(fight, force = {}) {
   if (fight.over) return fight;
   const { rng, a, b, events } = fight;
   const t = ++fight.t;
+
+  // 0. Tactics switches whose condition has come about.
+  for (const [me, opp] of [
+    [a, b],
+    [b, a],
+  ])
+    trySwitch(me, opp, t, events);
 
   // 1. Choose actions simultaneously: both decide on the same state, then commit.
   const choices = [
@@ -287,7 +324,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   if (band === CLOSE && w.slot === 'main') att.firstStrikeUsed = true;
   const riposte = att.prevAction === 'guard';
 
-  const loc = rng.weighted(F.locationEntries(att.f.tactics.target));
+  const loc = rng.weighted(F.locationEntries(att.tactics.target));
   ev.loc = loc;
   const acc = F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0) + (riposte ? F.RIPOSTE.accuracy : 0);
   const defense = F.passiveDefense(def) + F.actionDefense(def, w, band);

@@ -66,5 +66,33 @@
   "range": "balanced",
   "target": "any",
   "tempo": "balanced"
- }
+ },
+ "switches": [
+  {
+   "id": "hurt",
+   "name": "Badly hurt",
+   "desc": "Your blood falls below half.",
+   "log": "is badly hurt",
+   "blood": 50
+  },
+  {
+   "id": "ahead",
+   "name": "Well ahead",
+   "desc": "You have 20 more blood than they do.",
+   "log": "is well ahead",
+   "margin": 20
+  },
+  {
+   "id": "their-ammo",
+   "name": "Their missiles are spent",
+   "desc": "They have no shots left, or never had any.",
+   "log": "sees their missiles are spent"
+  },
+  {
+   "id": "tired",
+   "name": "Exhausted",
+   "desc": "Your stamina runs out.",
+   "log": "is exhausted"
+  }
+ ]
 }

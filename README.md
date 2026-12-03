@@ -109,6 +109,9 @@ test/                   node --test
   - range preference: hold / balanced / press
   - target location
   - tempo: patient / balanced / relentless
+  - **Plan B**, an optional switch: once, mid-fight, the first time a condition holds (badly hurt, well ahead, their missiles spent, exhausted), some or all of the tactics change for the rest of the fight (`TACTIC_SWITCHES` in `src/data/tactics.js`). The fight log says when it fires.
+
+    Tactics are a small lever, and a switch is smaller still, because it acts only on the part of the fight after it fires. In paired drafted fights at round 6 (300 per warrior, both seatings), changing tempo from the start moves a warrior's win rate by about 1 point on average and up to about 4. The best switches move it by under 1 on average and up to about 2. Rival bots don't use switches.
 - **Determinism:** `(buildA, buildB, seed)` fully determines a fight. That's what will make replays, share links and server-side validation of async PvP possible.
 
 ## Run rules

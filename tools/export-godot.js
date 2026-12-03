@@ -26,7 +26,7 @@ import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/synergies.js';
-import { DEFAULT_TACTICS, TACTIC_OPTIONS } from '../src/data/tactics.js';
+import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
@@ -77,7 +77,7 @@ function exportData() {
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
-    'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS }),
+    'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS, switches: TACTIC_SWITCHES }),
     'godot/data/constants.json': dataFile({ ...CONSTANTS }),
     'godot/data/synergies.json': dataFile({
       skirmisherMaxWeight: SKIRMISHER_MAX_WEIGHT,
@@ -334,6 +334,8 @@ const sideState = (c) => ({
   couldAttack: !!c.action.couldAttack,
   blood: c.blood,
   stamina: c.stamina,
+  tactics: c.tactics,
+  switched: c.switched,
   hurt: c.hurt,
   wounds: c.wounds,
   ammo: c.ammo,
@@ -375,6 +377,7 @@ function featuresOf(fx) {
     } else if (e.type === 'move') out.add(`move:${e.kind}${e.ok === false ? ':failed' : ''}`);
     else if (e.type === 'reload') out.add(`reload:${e.done ? 'done' : 'partial'}`);
     else if (e.type === 'death') out.add(`death:${e.cause}`);
+    else if (e.type === 'switch') out.add(`switch:${e.when}`);
     else if (e.type !== 'tick' && e.type !== 'end') out.add(e.type);
   }
   for (const s of fx.trace) for (const side of ['a', 'b']) out.add(`act:${s[side].act}`);
@@ -387,6 +390,7 @@ const REQUIRED_FEATURES = [
   'fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot',
   'move:both-close', 'move:both-back', 'move:contest', 'move:advance', 'move:retreat', 'move:escape', 'move:escape:failed',
   'reload:done', 'reload:partial', 'stagger', 'exhausted',
+  ...TACTIC_SWITCHES.map((c) => `switch:${c.id}`),
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
 ];
 
@@ -403,6 +407,15 @@ function specialBuilds() {
   ];
 }
 
+/** What the golden fights' tactics switches change to, in turn. */
+const SWITCH_THENS = [{ range: 'hold', tempo: 'patient' }, { range: 'press' }, { tempo: 'relentless', target: 'head' }, { target: 'legs' }, {}];
+
+/** The build with the n-th condition and change for its tactics switch. */
+const withSwitch = (build, n) => ({
+  ...build,
+  tactics: { ...build.tactics, switch: { when: TACTIC_SWITCHES[n % TACTIC_SWITCHES.length].id, then: SWITCH_THENS[n % SWITCH_THENS.length] } },
+});
+
 function fightCases(pool) {
   const cases = [];
   // Every iconic pairing, mirrors included.
@@ -417,7 +430,11 @@ function fightCases(pool) {
     const B = rng.pick(pool);
     // Some start with a lingering wound from the run (no rng draw either).
     const carried = i % 10 === 3 ? { ...A, wounds: { [['arms', 'legs', 'torso'][Math.floor(i / 10) % 3]]: 1 + (Math.floor(i / 10) % 2) } } : A;
-    cases.push(tracedFight(carried, B, `golden:fight:${i}`, opts));
+    // Some have a tactics switch, on either side (no rng draw).
+    const k = Math.floor(i / 10);
+    cases.push(
+      tracedFight(i % 10 === 1 ? withSwitch(carried, k) : carried, i % 10 === 6 ? withSwitch(B, k + 2) : B, `golden:fight:${i}`, opts),
+    );
   }
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.
   const seen = new Set();
@@ -425,7 +442,8 @@ function fightCases(pool) {
   const specials = specialBuilds();
   // Some outcomes are rare under the current AI (both backing off at once: about 1 in 3,000 fights).
   for (let i = 0; i < 20000 && REQUIRED_FEATURES.some((f) => !seen.has(f)); i++) {
-    const [A, B] = i % 4 ? [rng.pick(pool), rng.pick(pool)] : specials[(i / 4) % specials.length];
+    const [A0, B] = i % 4 ? [rng.pick(pool), rng.pick(pool)] : specials[(i / 4) % specials.length];
+    const A = i % 4 === 2 ? withSwitch(A0, Math.floor(i / 4)) : A0;
     const opts = i % 3 === 0 ? { startBand: 3 } : i % 3 === 1 ? { maxTicks: 6 } : {};
     const fx = tracedFight(A, B, `golden:extra:${i}`, opts);
     const fresh = [...featuresOf(fx)].filter((f) => REQUIRED_FEATURES.includes(f) && !seen.has(f));
@@ -528,10 +546,15 @@ function runScriptCases() {
       } else if (roll < 0.65) {
         op = ['sellPerk', run.perks.length && rng.chance(0.8) ? rng.pick(run.perks) : 'not-a-perk'];
         result = Run.sellPerk(run, op[1]);
-      } else if (roll < 0.72) {
+      } else if (roll < 0.69) {
         const key = rng.pick(Object.keys(TACTIC_OPTIONS));
         op = ['setTactic', key, rng.chance(0.85) ? rng.pick(TACTIC_OPTIONS[key]).id : 'bogus'];
         result = Run.setTactic(run, op[1], op[2]);
+      } else if (roll < 0.72) {
+        const key = rng.pick(['when', 'when', ...Object.keys(TACTIC_OPTIONS), 'bogus']);
+        const values = key === 'when' ? [...TACTIC_SWITCHES.map((c) => c.id), null] : [...(TACTIC_OPTIONS[key] ?? []).map((o) => o.id), null];
+        op = ['setSwitch', key, rng.chance(0.9) ? rng.pick(values) : 'bogus'];
+        result = Run.setSwitch(run, op[1], op[2]);
       } else if (roll < 0.78) {
         op = ['takeEvent'];
         result = Run.takeEvent(run);

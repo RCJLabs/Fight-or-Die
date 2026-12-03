@@ -1,6 +1,7 @@
 /**
  * Tactics are the player's only input during a fight: set before it starts,
- * then the AI follows them. They're free to change between rounds.
+ * then the AI follows them. They're free to change between rounds. A build
+ * may also have one switch (TACTIC_SWITCHES) that changes them mid-fight.
  */
 export const TACTIC_OPTIONS = {
   range: [
@@ -31,3 +32,25 @@ export const TACTIC_OPTIONS = {
 };
 
 export const DEFAULT_TACTICS = { range: 'balanced', target: 'any', tempo: 'balanced' };
+
+/**
+ * A tactics switch, "plan B": build.tactics.switch = { when, then }, where
+ * `then` holds the tactics to change ({ range?, target?, tempo? }). At the
+ * start of each tick, the first time its condition holds, those tactics
+ * replace the current ones for the rest of the fight.
+ *
+ *   log     how the fight log puts it ("Your Viking is badly hurt and switches…")
+ *   blood   hurt: below this much blood (out of 100)
+ *   margin  ahead: at least this much more blood than the opponent
+ */
+export const TACTIC_SWITCHES = [
+  { id: 'hurt', name: 'Badly hurt', desc: 'Your blood falls below half.', log: 'is badly hurt', blood: 50 },
+  { id: 'ahead', name: 'Well ahead', desc: 'You have 20 more blood than they do.', log: 'is well ahead', margin: 20 },
+  {
+    id: 'their-ammo',
+    name: 'Their missiles are spent',
+    desc: 'They have no shots left, or never had any.',
+    log: 'sees their missiles are spent',
+  },
+  { id: 'tired', name: 'Exhausted', desc: 'Your stamina runs out.', log: 'is exhausted' },
+];
