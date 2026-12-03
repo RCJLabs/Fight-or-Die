@@ -21,6 +21,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
+import { EVENTS, EVENT_IDS, EVENT_RULES } from '../src/data/events.js';
 import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
@@ -72,6 +73,7 @@ function exportData() {
   const emptyCtx = { warriorId: '', loadout: {}, perks: [], weight: 0 };
   return {
     'godot/data/arenas.json': dataFile(ARENA_IDS.map((id) => ARENAS[id])),
+    'godot/data/events.json': dataFile({ rules: EVENT_RULES, events: EVENT_IDS.map((id) => EVENTS[id]) }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -411,7 +413,11 @@ function fightCases(pool) {
     const opts = i % 10 === 7 ? { startBand: rng.int(1, 4) } : i % 10 === 9 ? { maxTicks: rng.int(4, 9) } : {};
     // Every arena but the open field, in turn (no rng draw, so other cases don't shift).
     if (i % 10 === 5) opts.arena = ARENA_IDS[1 + (Math.floor(i / 10) % (ARENA_IDS.length - 1))];
-    cases.push(tracedFight(rng.pick(pool), rng.pick(pool), `golden:fight:${i}`, opts));
+    const A = rng.pick(pool);
+    const B = rng.pick(pool);
+    // Some start with a lingering wound from the run (no rng draw either).
+    const carried = i % 10 === 3 ? { ...A, wounds: { [['arms', 'legs', 'torso'][Math.floor(i / 10) % 3]]: 1 + (Math.floor(i / 10) % 2) } } : A;
+    cases.push(tracedFight(carried, B, `golden:fight:${i}`, opts));
   }
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.
   const seen = new Set();
@@ -522,10 +528,13 @@ function runScriptCases() {
       } else if (roll < 0.65) {
         op = ['sellPerk', run.perks.length && rng.chance(0.8) ? rng.pick(run.perks) : 'not-a-perk'];
         result = Run.sellPerk(run, op[1]);
-      } else if (roll < 0.75) {
+      } else if (roll < 0.72) {
         const key = rng.pick(Object.keys(TACTIC_OPTIONS));
         op = ['setTactic', key, rng.chance(0.85) ? rng.pick(TACTIC_OPTIONS[key]).id : 'bogus'];
         result = Run.setTactic(run, op[1], op[2]);
+      } else if (roll < 0.78) {
+        op = ['takeEvent'];
+        result = Run.takeEvent(run);
       } else {
         op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
         Run.recordResult(run, op[1]);

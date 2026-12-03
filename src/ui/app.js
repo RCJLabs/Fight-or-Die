@@ -3,6 +3,7 @@
  * src/engine; this file only renders and dispatches.
  */
 import { ARENAS } from '../data/arenas.js';
+import { EVENTS } from '../data/events.js';
 import { BAND_LABELS, GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
 import { SYNERGIES } from '../data/synergies.js';
@@ -281,6 +282,7 @@ function shopView() {
     ${statusBar(r)}
     ${flash()}
     ${arenaNote(arenaForRun(r))}
+    ${eventNote(r)}
     <section>
       <div class="row"><h2>Shop</h2>
         <button data-act="reroll" ${r.gold < Run.RULES.rerollCost ? 'disabled' : ''}>Reroll (${Run.RULES.rerollCost}g)</button>
@@ -578,6 +580,53 @@ function arenaNote(id) {
     <p class="small muted">${esc(a.note)}</p></section>`;
 }
 
+/** What the round's event offers, in words, and the label of the button that takes it. */
+function eventText(r) {
+  const ev = r.event;
+  const it = ev.item ? ITEMS[ev.item] : null;
+  if (ev.taken) {
+    const q = r.loadout[ev.slot]?.q ?? 1;
+    const done = {
+      smith: () => `Improved your ${it.name} to ${stars(q)}.`,
+      veteran: () => `Taught you ${it.name}.`,
+      caravan: () => `Sold you ${it.name}.`,
+      spoils: () => `Your beaten rival’s purse: +${ev.gold}g.`,
+      wound: () => 'A surgeon treated your wound.',
+    };
+    return { text: done[ev.id](), take: null };
+  }
+  switch (ev.id) {
+    case 'smith': {
+      const q = r.loadout[ev.slot]?.id === ev.item ? r.loadout[ev.slot].q : 1;
+      return { text: `Improves your ${it.name} from ${stars(q)} to ${stars(q + 1)} for ${ev.cost}g (the market charges ${it.cost}g).`, take: `Improve it (${ev.cost}g)` };
+    }
+    case 'veteran':
+      return { text: `Teaches you ${it.name} for ${ev.cost}g (the market charges ${it.cost}g): ${it.effect}`, take: `Learn it (${ev.cost}g)` };
+    case 'caravan':
+      return { text: `Sells ${it.name}, tier ${it.tier}, for ${ev.cost}g: ${describeItem(it, 1)}`, take: `Buy it (${ev.cost}g)` };
+    case 'spoils':
+      return { text: `Your beaten rival’s purse: +${ev.gold}g.`, take: null };
+    case 'wound':
+      return {
+        text: `Your warrior carries a light wound to the ${ev.location} into the next fight, unless a surgeon treats it for ${ev.cost}g.`,
+        take: `Treat it (${ev.cost}g)`,
+      };
+  }
+  return { text: '', take: null };
+}
+
+/** The round's event, shown above the shop. */
+function eventNote(r) {
+  if (!r.event) return '';
+  const ev = EVENTS[r.event.id];
+  const { text, take } = eventText(r);
+  const done = r.event.taken
+    ? ''
+    : `<button data-act="take-event" ${r.gold < r.event.cost ? 'disabled' : ''}>${esc(take)}</button>`;
+  return `<section class="arena"><div class="row"><p><strong>${esc(ev.name)}.</strong> ${esc(text)}</p>${done}</div>
+    <p class="small muted">${esc(ev.note)}</p></section>`;
+}
+
 function doFight() {
   const r = state.run;
   const opponent = opponentForRun(r);
@@ -643,6 +692,7 @@ const actions = {
   sell: ({ slot }) => apply(Run.sellSlot(state.run, slot)),
   'sell-perk': ({ perk }) => apply(Run.sellPerk(state.run, perk)),
   reroll: () => apply(Run.reroll(state.run)),
+  'take-event': () => apply(Run.takeEvent(state.run)),
   fight: doFight,
   'after-fight': () => (state.screen = state.run.status === 'shopping' ? 'shop' : 'end'),
   abandon: () => {

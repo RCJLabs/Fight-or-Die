@@ -28,8 +28,11 @@ the Godot port (see CLAUDE.md).
 
 ## Gameplay depth
 
-- [ ] **Events between rounds** (M): a smith, a lingering wound, a veteran
-  teaching a perk cheaply.
+- [x] **Events between rounds** (M): a travelling smith, an old veteran, a
+  merchant caravan, spoils after a win, a lingering wound after a loss
+  (`src/data/events.js`). Rival bots take the smith, veteran and caravan
+  offers. They widen the round-9 spread a little (sd 3.4 → 4.0), which more
+  items for the thin pools should address.
 - [ ] **Conditional tactics** (M): "if below 40% health, defend"; "close
   in once their ammo is gone".
 - [ ] **Final champion fight** (M): a boss build to end a run.

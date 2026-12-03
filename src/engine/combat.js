@@ -47,6 +47,23 @@ export function createCombatant(fighter, side) {
   };
 }
 
+/**
+ * Wounds a build carries into the fight (a lingering wound from the run),
+ * as levels by location: the damage taken there starts at that level's
+ * threshold. Blood starts full, and like any wound it bleeds once the
+ * fighting starts.
+ */
+function carryWounds(c, wounds) {
+  if (!wounds) return;
+  for (const loc of Object.keys(c.wounds)) {
+    const level = Math.min(3, wounds[loc] ?? 0);
+    if (level > 0) {
+      c.hurt[loc] = F.WOUND_THRESHOLDS[loc][level - 1];
+      c.wounds[loc] = level;
+    }
+  }
+}
+
 function defaultNames(fa, fb) {
   if (fa.name !== fb.name) return { a: fa.name, b: fb.name };
   return { a: `${fa.name} A`, b: `${fb.name} B` };
@@ -74,14 +91,18 @@ export function createFight(buildA, buildB, seed, opts = {}) {
   const arena = opts.arena ?? null;
   const fa = deriveFighter(buildA, arena);
   const fb = deriveFighter(buildB, arena);
+  const a = createCombatant(fa, 'a');
+  const b = createCombatant(fb, 'b');
+  carryWounds(a, buildA.wounds);
+  carryWounds(b, buildB.wounds);
   return {
     seed: String(seed),
     rng: createRng(seed),
     maxTicks: opts.maxTicks ?? DEFAULT_MAX_TICKS,
     builds: { a: buildA, b: buildB },
     names: opts.names ?? defaultNames(fa, fb),
-    a: createCombatant(fa, 'a'),
-    b: createCombatant(fb, 'b'),
+    a,
+    b,
     arena,
     band: opts.startBand ?? (arena ? ARENAS[arena].startBand ?? 0 : 0),
     t: 0,

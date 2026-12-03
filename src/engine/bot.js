@@ -45,7 +45,19 @@ function valueOf(run, i, rng, personality) {
   }
 }
 
+/** Should the bot take the round's event offer? Greedy bots take the good deals; random ones flip a coin. */
+function wantsEvent(run, rng, personality) {
+  const ev = run.event;
+  if (!ev || ev.taken || ev.cost > run.gold) return false;
+  if (personality === 'random') return rng.chance(0.5);
+  if (ev.id !== 'caravan') return true;
+  const p = Run.previewItem(run, ev.item);
+  if (p.action !== 'replace') return true;
+  return p.item.cost > ITEMS[p.replaces.id].cost * p.replaces.q * 0.8;
+}
+
 function shopRound(run, rng, personality) {
+  if (wantsEvent(run, rng, personality)) Run.takeEvent(run);
   let rerollsLeft = 2;
   for (let guard = 0; guard < 30; guard++) {
     let best = -1;

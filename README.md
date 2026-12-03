@@ -131,6 +131,14 @@ From `RULES` in `src/engine/run.js`:
   - Desert heat: −15 max stamina, carried weight costs 30% more stamina.
 
   The fight AI accounts for them, but rival bots don't yet shop for them.
+- **Events between rounds:** from round 2, about 2 rounds in 5 open with an event, drawn from the run seed (`src/data/events.js`). Offers wait in the shop until you take them or the round ends:
+  - Travelling smith: one of your items up a star, at half the market price.
+  - Old veteran: one of your culture's techniques at half price.
+  - Merchant caravan: gear from the next tier up, before your market has it.
+  - Spoils of war (after a win): +3g.
+  - Lingering wound (after a loss): you start the next fight with a light arm or leg wound unless you pay a surgeon 3g. It bleeds like any light wound.
+
+  Rival bots get the smith, the veteran and the caravan too, and take the good deals.
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
@@ -228,6 +236,8 @@ Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Sa
   | Viking | 7.0 | 43.8% |
 
   The Viking and Jaguar pools have no arm or leg armor; the Spartan has no arm armor; the Samurai has no shield. Arms take a quarter of all hits, and arm wounds compound. Removing the Legionary's only arm item cost it 11 points. The fix is pool content (more items for the thin pools), not stat tweaks.
+
+  Events between rounds stretch this a little, because they make gold go further. Over two seeds of 20,000 drafted fights, the spread of warrior scores at round 9 is 4.0 points (standard deviation) with events and 3.4 without. Most of that comes from the veteran's half-price techniques. No warrior moves by more than 3 points; the Legionary, already on top, goes from 56.5% to 58.8%.
 - **The Knight scales steeply:** 43% at round 3, 57% at round 9. It's the only shield warrior with no shield in its starting kit, and its plate arrives at tier 3.
 - **Item outliers past ±6:**
   - Vambraces +11.8 (round 3)

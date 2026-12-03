@@ -3,10 +3,11 @@
  *
  * The run object is plain JSON (safe to save to localStorage or send to a
  * server). Functions here mutate it in place and return { ok, error }.
- * Shop rolls are seeded from (run seed, round, reroll count), so there's
- * no RNG state to serialize.
+ * Shop rolls are seeded from (run seed, round, reroll count), and a round's
+ * event from (run seed, round), so there's no RNG state to serialize.
  */
-import { MAX_QUALITY } from '../data/constants.js';
+import { GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
+import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, itemsForCulture } from '../data/items/index.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
@@ -106,6 +107,11 @@ export function refundFor(entry) {
 export function previewBuy(run, i) {
   const id = run.shop[i];
   if (!id) return null;
+  return previewItem(run, id);
+}
+
+/** What getting item `id` would do: learn, equip, upgrade or replace. */
+export function previewItem(run, id) {
   const item = ITEMS[id];
   if (item.kind === 'perk') {
     return { item, action: run.perks.length >= RULES.maxPerks ? 'perks-full' : 'learn', cost: item.cost };
@@ -120,10 +126,17 @@ export function buy(run, i) {
   const p = previewBuy(run, i);
   if (!p) return { ok: false, error: 'Nothing there.' };
   if (run.gold < p.cost) return { ok: false, error: 'Not enough gold.' };
+  if (p.action === 'perks-full') return { ok: false, error: `Training slots full (${RULES.maxPerks}). Sell one first.` };
+  acquire(run, p);
+  run.gold -= p.cost;
+  run.shop[i] = null;
+  return { ok: true };
+}
+
+/** Puts a previewed item in the run (refunding what it replaces); the caller charges for it. */
+function acquire(run, p) {
   const { item } = p;
   switch (p.action) {
-    case 'perks-full':
-      return { ok: false, error: `Training slots full (${RULES.maxPerks}). Sell one first.` };
     case 'learn':
       run.perks.push(item.id);
       break;
@@ -138,9 +151,6 @@ export function buy(run, i) {
       run.loadout[item.slot] = { id: item.id, q: 1 };
       break;
   }
-  run.gold -= p.cost;
-  run.shop[i] = null;
-  return { ok: true };
 }
 
 export function sellSlot(run, slot) {
@@ -174,12 +184,110 @@ export function setTactic(run, key, value) {
 }
 
 export function toBuild(run) {
-  return {
+  const build = {
     warriorId: run.warriorId,
     loadout: structuredClone(run.loadout),
     perks: [...run.perks],
     tactics: { ...run.tactics },
   };
+  const loc = carriedWound(run);
+  if (loc) build.wounds = { [loc]: EVENTS.wound.level };
+  return build;
+}
+
+/** Where the run's warrior carries an untreated lingering wound into the next fight, or null. */
+export function carriedWound(run) {
+  return run.event?.id === 'wound' && !run.event.taken ? run.event.location : null;
+}
+
+/** What each event could offer the run now, in a fixed order; empty = it can't come up. */
+function eventOptions(run) {
+  const last = run.history.at(-1)?.outcome ?? null;
+  const tier = maxTier(run.round);
+  const culture = itemsForCulture(WARRIORS[run.warriorId].culture);
+  const opts = {
+    // Gear slots holding something that can still improve.
+    smith: GEAR_SLOTS.filter((s) => run.loadout[s] && run.loadout[s].q < MAX_QUALITY),
+    // Techniques of your culture the market could offer, if a training slot is free.
+    veteran:
+      run.perks.length < RULES.maxPerks
+        ? culture.filter((it) => it.kind === 'perk' && it.tier <= tier && !run.perks.includes(it.id)).map((it) => it.id)
+        : [],
+    // Gear from the tier the market hasn't unlocked yet.
+    caravan: culture.filter((it) => it.kind !== 'perk' && it.tier === tier + 1 && stillUseful(run, it)).map((it) => it.id),
+    spoils: ['purse'],
+    wound: ['arms', 'legs'],
+  };
+  for (const id of EVENT_IDS) if (EVENTS[id].after && EVENTS[id].after !== last) opts[id] = [];
+  return opts;
+}
+
+/** Shop price of an event's item, after its discount. */
+const offerCost = (event, itemId) => Math.max(1, Math.ceil(ITEMS[itemId].cost * (event.discount ?? 1)));
+
+/**
+ * Draws the round's event, if any, from (run seed, round). Gifts apply at
+ * once; offers wait in `run.event` until taken or the round ends.
+ */
+export function rollEvent(run) {
+  delete run.event;
+  const rng = createRng(`${run.seed}:event:${run.round}`);
+  if (!rng.chance(EVENT_RULES.chance)) return;
+  const opts = eventOptions(run);
+  const open = EVENT_IDS.filter((id) => opts[id].length).map((id) => [id, EVENTS[id].weight]);
+  if (!open.length) return;
+  const id = rng.weighted(open);
+  const pick = rng.pick(opts[id]);
+  const ev = EVENTS[id];
+  switch (id) {
+    case 'smith': {
+      const cur = run.loadout[pick];
+      run.event = { id, slot: pick, item: cur.id, cost: offerCost(ev, cur.id) };
+      break;
+    }
+    case 'veteran':
+      run.event = { id, item: pick, cost: offerCost(ev, pick) };
+      break;
+    case 'caravan':
+      run.event = { id, item: pick, cost: offerCost(ev, pick) };
+      break;
+    case 'spoils':
+      run.gold += ev.gold;
+      run.event = { id, gold: ev.gold, taken: true };
+      break;
+    case 'wound':
+      run.event = { id, location: pick, cost: ev.cost };
+      break;
+  }
+}
+
+/** Takes the round's offer: pays for it and gets it (an upgrade, a technique, gear, a surgeon). */
+export function takeEvent(run) {
+  const ev = run.event;
+  if (!ev || ev.taken || EVENTS[ev.id].kind !== 'offer') return { ok: false, error: 'Nothing on offer.' };
+  if (run.gold < ev.cost) return { ok: false, error: 'Not enough gold.' };
+  switch (ev.id) {
+    case 'smith': {
+      const cur = run.loadout[ev.slot];
+      if (!cur || cur.id !== ev.item) return { ok: false, error: `The smith came for your ${ITEMS[ev.item].name}.` };
+      if (cur.q >= MAX_QUALITY) return { ok: false, error: 'It can’t be improved further.' };
+      cur.q++;
+      break;
+    }
+    case 'veteran':
+    case 'caravan': {
+      const p = previewItem(run, ev.item);
+      if (p.action === 'perks-full') return { ok: false, error: `Training slots full (${RULES.maxPerks}). Sell one first.` };
+      if (p.action === 'upgrade' && run.loadout[p.item.slot].q >= MAX_QUALITY) return { ok: false, error: 'It can’t be improved further.' };
+      if (p.item.kind === 'perk' && run.perks.includes(ev.item)) return { ok: false, error: 'Already learned.' };
+      acquire(run, p);
+      break;
+    }
+    // wound: the surgeon treats it, so it stays out of the next fight.
+  }
+  run.gold -= ev.cost;
+  ev.taken = true;
+  return { ok: true };
 }
 
 export function interestFor(gold) {
@@ -193,6 +301,7 @@ export function nextRound(run) {
   run.gold += RULES.goldPerRound + interest;
   run.rerolls = 0;
   rollShop(run);
+  rollEvent(run);
 }
 
 /** @param {'win'|'loss'|'draw'} outcome */

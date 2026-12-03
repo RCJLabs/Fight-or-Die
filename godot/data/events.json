@@ -1,0 +1,54 @@
+{
+ "rules": {
+  "chance": 0.4
+ },
+ "events": [
+  {
+   "id": "smith",
+   "name": "Travelling smith",
+   "desc": "Improves one of your items by a star, for half the market price.",
+   "kind": "offer",
+   "weight": 2,
+   "discount": 0.5,
+   "note": "Armies on campaign brought smiths and armourers to mend and refit their gear. Roman legionary fortresses had their own workshops (fabricae)."
+  },
+  {
+   "id": "veteran",
+   "name": "Old veteran",
+   "desc": "Teaches you one of your culture’s techniques, for half the market price.",
+   "kind": "offer",
+   "weight": 1.5,
+   "discount": 0.5,
+   "note": "Fighting skill passed from old soldiers to young ones. Vegetius, writing around 400 AD, wanted recruits drilled every day by experienced instructors."
+  },
+  {
+   "id": "caravan",
+   "name": "Merchant caravan",
+   "desc": "Sells a piece of gear from the next tier up, before your market has it.",
+   "kind": "offer",
+   "weight": 1.5,
+   "note": "Arms travelled with trade. Frankish blades reached Scandinavia and beyond in numbers, though Carolingian edicts banned selling swords and mail to outsiders. Getting gear early is the game’s liberty."
+  },
+  {
+   "id": "spoils",
+   "name": "Spoils of war",
+   "desc": "Your beaten rival’s purse.",
+   "kind": "gift",
+   "weight": 2,
+   "after": "win",
+   "gold": 3,
+   "note": "Victors stripped the field and ransomed their noble captives. After Poitiers (1356) the English held King John II of France, ransomed for three million gold écus."
+  },
+  {
+   "id": "wound",
+   "name": "Lingering wound",
+   "desc": "A light wound from your last fight, carried into the next one unless a surgeon treats it.",
+   "kind": "offer",
+   "weight": 2,
+   "after": "loss",
+   "cost": 3,
+   "level": 1,
+   "note": "Wounds that did not kill often festered. Army surgeons worked on campaign: in 1537 Ambroise Paré found that soldiers whose gunshot wounds he dressed with a mild salve, instead of boiling oil, did better."
+  }
+ ]
+}
