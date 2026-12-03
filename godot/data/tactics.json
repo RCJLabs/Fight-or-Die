@@ -41,7 +41,7 @@
    {
     "id": "legs",
     "name": "Legs",
-    "desc": "Wounded legs lose footwork contests and can’t escape a clinch."
+    "desc": "Wounded legs dodge worse, hit weaker and lose footwork contests. Disabled ones can’t escape a clinch."
    }
   ],
   "tempo": [

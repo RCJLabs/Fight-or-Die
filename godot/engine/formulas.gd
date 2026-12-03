@@ -99,7 +99,7 @@ static func accuracy(att: Combatant, w: Dictionary, band: int, loc) -> float:
 
 ## Dodge from being light on your feet. Heavy armor and leg wounds erode it.
 static func passive_defense(def_c: Combatant) -> float:
-	var d := maxf(0, 0.12 - def_c.f.weight / 250 - def_c.wounds["legs"] * 0.04) + float(def_c.f.mods["defense"])
+	var d := maxf(0, 0.12 - def_c.f.weight / 250) - float(def_c.wounds["legs"]) * 0.06 + float(def_c.f.mods["defense"])
 	if is_exhausted(def_c):
 		d -= 0.08
 	return d
@@ -160,7 +160,7 @@ static func action_defense_for(def_c: Combatant, w: Dictionary, band: int, type,
 
 
 static func power_mult(att: Combatant) -> float:
-	return (1 + float(att.f.mods["power"])) * (1 - 0.12 * att.wounds["arms"]) * (0.8 if is_exhausted(att) else 1.0)
+	return (1 + float(att.f.mods["power"])) * (1 - 0.12 * att.wounds["arms"]) * (1 - 0.1 * float(att.wounds["legs"])) * (0.8 if is_exhausted(att) else 1.0)
 
 
 ## Obsidian and other brittle edges lose sharpness on metal armor (1 = pristine).

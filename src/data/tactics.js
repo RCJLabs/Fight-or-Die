@@ -13,7 +13,7 @@ export const TACTIC_OPTIONS = {
     { id: 'head', name: 'Head', desc: 'Harder to hit. Serious head wounds stagger, and stacked ones kill.' },
     { id: 'torso', name: 'Torso', desc: 'Biggest target. Kills when wounds stack up.' },
     { id: 'arms', name: 'Arms', desc: 'Wounded arms hit weaker and miss more.' },
-    { id: 'legs', name: 'Legs', desc: 'Wounded legs lose footwork contests and can’t escape a clinch.' },
+    { id: 'legs', name: 'Legs', desc: 'Wounded legs dodge worse, hit weaker and lose footwork contests. Disabled ones can’t escape a clinch.' },
   ],
   tempo: [
     {

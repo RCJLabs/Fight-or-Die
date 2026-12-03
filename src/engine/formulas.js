@@ -38,9 +38,12 @@ export function accuracy(att, w, band, loc) {
   return acc;
 }
 
-/** Dodge from being light on your feet. Heavy armor and leg wounds erode it. */
+/**
+ * Dodge from being light on your feet. Heavy armor erodes it; leg wounds cut
+ * it even for those in heavy armor (below zero: easier to hit than standing).
+ */
 export function passiveDefense(def) {
-  let d = Math.max(0, 0.12 - def.f.weight / 250 - def.wounds.legs * 0.04) + def.f.mods.defense;
+  let d = Math.max(0, 0.12 - def.f.weight / 250) - def.wounds.legs * 0.06 + def.f.mods.defense;
   if (isExhausted(def)) d -= 0.08;
   return d;
 }
@@ -104,8 +107,9 @@ export function actionDefenseFor(def, w, band, type, ready = def.ready) {
   }
 }
 
+/** Wounded arms hit weaker; so do wounded legs, which can't put weight behind a blow. */
 export const powerMult = (att) =>
-  (1 + att.f.mods.power) * (1 - 0.12 * att.wounds.arms) * (isExhausted(att) ? 0.8 : 1);
+  (1 + att.f.mods.power) * (1 - 0.12 * att.wounds.arms) * (1 - 0.1 * att.wounds.legs) * (isExhausted(att) ? 0.8 : 1);
 
 /** Obsidian and other brittle edges lose sharpness on metal armor (1 = pristine). */
 export const edgeOf = (c, w) => c.edge?.[w.id] ?? 1;
