@@ -6,10 +6,12 @@ import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
-import { championOpponent, draftBot, opponentForRun, rivalOpponent } from '../src/engine/bot.js';
+import { championOpponent, draftBot, opponentForRun, playRun, rivalOpponent } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { UNLOCK_RULES } from '../src/data/unlocks.js';
+import { ACHIEVEMENT_IDS, ACHIEVEMENT_RULES } from '../src/data/achievements.js';
+import * as Achievements from '../src/engine/achievements.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { cloneFight, createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { decide } from '../src/engine/ai.js';
@@ -767,4 +769,61 @@ test('unlocks: a draft always leaves you a warrior you have recruited', () => {
   assert.ok(swapped > 0 && swapped < 400, `swapped ${swapped}`);
   assert.equal(Lobby.createDraft('x', WARRIOR_IDS).locked, undefined);
   assert.deepEqual(Lobby.createDraft('x', WARRIOR_IDS), Lobby.createDraft('x'), 'everyone recruited: the draft as before');
+});
+
+test('achievements: earned once, in the run where they happen, and kept in the profile', () => {
+  const p = Unlocks.createProfile();
+  assert.deepEqual([p.achievements, p.finishedWith], [{}, []]);
+  const run = Run.createRun('viking', 'ach');
+  assert.deepEqual(Achievements.checkAchievements(p, run), [], 'nothing yet');
+  // A market rush: the top tier by round 3.
+  for (let i = 0; i < 3; i++) {
+    assert.ok(Run.upgradeMarket(run).ok);
+    Run.recordResult(run, 'win');
+  }
+  assert.deepEqual(Achievements.checkAchievements(p, run), ['rare-goods']);
+  assert.equal(p.achievements['rare-goods'], 'ach');
+  // A quick win, and the streak it extends (champion rounds don't count).
+  while (run.streak < ACHIEVEMENT_RULES.streak - 1) Run.recordResult(run, 'win');
+  const fight = { outcome: 'win', blood: 60, ticks: ACHIEVEMENT_RULES.swiftTicks };
+  Run.recordResult(run, 'win');
+  run.gold = 0;
+  assert.deepEqual(Achievements.checkAchievements(p, run, fight), ['first-blood', 'swift', 'on-a-roll']);
+  assert.deepEqual(Achievements.checkAchievements(p, run, fight), [], 'each is earned once');
+  // The run ends: the warrior counts towards Five banners.
+  run.status = 'won';
+  run.daily = '2026-12-03';
+  assert.deepEqual(Achievements.checkAchievements(p, run), ['ten-wins', 'flawless', 'days-work']);
+  assert.deepEqual(p.finishedWith, ['viking']);
+  assert.deepEqual(Achievements.achievementProgress(p, 'five-banners'), { have: 1, need: ACHIEVEMENT_RULES.warriors });
+  // Recruiting shows up at the next check.
+  Unlocks.recordFight(p, 'gladiator', 'win');
+  Unlocks.recordFight(p, 'gladiator', 'win');
+  assert.deepEqual(Achievements.checkAchievements(p, Run.createRun('knight', 'ach2')), ['new-blood']);
+  // Saved and loaded: known achievements stay, unknown ones go.
+  const saved = JSON.parse(JSON.stringify({ ...p, achievements: { ...p.achievements, bogus: 'x' }, finishedWith: ['viking', 'nobody'] }));
+  const back = Unlocks.migrateProfile(saved);
+  assert.deepEqual(Object.keys(back.achievements), ACHIEVEMENT_IDS.filter((id) => id in p.achievements), 'in list order');
+  assert.deepEqual(back.finishedWith, ['viking']);
+});
+
+test('achievements: champions, close calls and a whole run played by a bot', () => {
+  const p = Unlocks.createProfile();
+  const earned = [];
+  const run = playRun('ach:bot', 'smart', null, {
+    onShop: (r) => earned.push(...Achievements.checkAchievements(p, r)),
+    onFight: (r, f) => earned.push(...Achievements.checkAchievements(p, r, f)),
+  });
+  assert.notEqual(run.status, 'shopping', 'the run ended');
+  assert.ok(earned.includes('first-blood'));
+  assert.equal(new Set(earned).size, earned.length, 'nothing twice');
+  for (const id of earned) assert.equal(p.achievements[id], run.seed);
+  // Champions: a win in a champion's round.
+  const c = Run.createRun('samurai', 'ach:champ');
+  c.round = CHAMPION_RULES.lootRounds[0];
+  Run.recordResult(c, 'win');
+  const q = Unlocks.createProfile();
+  assert.deepEqual(Achievements.checkAchievements(q, c, { outcome: 'win', blood: 100, ticks: 9 }), ['first-blood', 'champions-bane', 'unscathed']);
+  assert.deepEqual(Achievements.checkAchievements(Unlocks.createProfile(), c, { outcome: 'win', blood: 4, ticks: 9 }),
+    ['first-blood', 'by-a-hair', 'champions-bane']);
 });

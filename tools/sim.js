@@ -8,11 +8,13 @@
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
  *   node tools/sim.js bots     [--a smart] [--b greedy] [--rounds 3,6,9,12] [-n 2000] [--seed S]
+ *   node tools/sim.js achievements [--players 40] [--runs 50] [--seed S] [--tune '{"streak":4}']
  *   any command: [--bots '{"bank":0.67}'] overrides BOT_RULES (src/data/bots.js) for the run
  *
  * Without --round, fight/matchup use each warrior's iconic historical kit.
  * With --round, they use bot-drafted builds from that point in a run.
  */
+import { ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../src/data/achievements.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { ITEMS } from '../src/data/items/index.js';
@@ -20,7 +22,8 @@ import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
-import { championOpponent, draftBot, draftRun, orderFor } from '../src/engine/bot.js';
+import { checkAchievements } from '../src/engine/achievements.js';
+import { championOpponent, draftBot, draftRun, orderFor, playRun } from '../src/engine/bot.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
@@ -29,6 +32,7 @@ import { buildValue, runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { createRng } from '../src/engine/rng.js';
 import { toBuild } from '../src/engine/run.js';
+import { createProfile, recordFight } from '../src/engine/unlocks.js';
 
 function parseArgs(argv) {
   const [cmd = 'help', ...rest] = argv;
@@ -389,11 +393,65 @@ function cmdBots(o) {
   }
 }
 
+/**
+ * How hard each achievement is: bot players (smart, in your seat) each
+ * play a career of runs from a fresh profile, recruiting as they go.
+ * "runs" is the share of single runs that meet it; "careers" the share of
+ * players who earned it, and at which run (median).
+ */
+function cmdAchievements(o) {
+  if (o.tune) Object.assign(ACHIEVEMENT_RULES, JSON.parse(o.tune));
+  const players = Number(o.players ?? 40);
+  const runs = Number(o.runs ?? 50);
+  const seed = o.seed ?? 'achievements';
+  const inRuns = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0]));
+  const firstAt = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, []]));
+  const ends = { won: 0, crowned: 0 };
+  for (let p = 0; p < players; p++) {
+    const profile = createProfile();
+    for (let k = 1; k <= runs; k++) {
+      // This run alone, against a profile with nothing earned.
+      const alone = { ...createProfile(), unlocked: profile.unlocked, finishedWith: [...profile.finishedWith] };
+      const seen = new Set();
+      const note = (run, fight) => {
+        for (const id of checkAchievements(alone, run, fight)) seen.add(id);
+        for (const id of checkAchievements(profile, run, fight)) firstAt[id].push(k);
+      };
+      const run = playRun(`${seed}:${p}:${k}`, 'smart', profile.unlocked, {
+        onShop: (r) => note(r, null),
+        onFight: (r, f) => {
+          recordFight(profile, f.opponent, f.outcome, r.seed);
+          note(r, f);
+        },
+      });
+      for (const id of seen) inRuns[id]++;
+      if (run.status === 'won') ends.won++;
+      if (run.crowned) ends.crowned++;
+    }
+  }
+  const total = players * runs;
+  console.log(`${players} players x ${runs} runs: ${pct(ends.won, total)} of runs finished, ${pct(ends.crowned, total)} crowned`);
+  console.log(`${'achievement'.padEnd(18)} ${'runs'.padStart(6)} ${'careers'.padStart(8)}  median run`);
+  for (const a of ACHIEVEMENTS) {
+    const at = firstAt[a.id].sort((x, y) => x - y);
+    const med = at.length ? at[Math.floor((at.length - 1) / 2)] : '-';
+    console.log(`${a.name.padEnd(18)} ${pct(inRuns[a.id], total).padStart(6)} ${pct(at.length, players).padStart(8)}  ${med}`);
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
-const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts, champions: cmdChampions, orders: cmdOrders, bots: cmdBots };
+const commands = {
+  fight: cmdFight,
+  matchup: cmdMatchup,
+  drafts: cmdDrafts,
+  champions: cmdChampions,
+  orders: cmdOrders,
+  bots: cmdBots,
+  achievements: cmdAchievements,
+};
 if (!commands[cmd]) {
-  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders|bots> [options]  (see header of tools/sim.js)');
+  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders|bots|achievements> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);
 }
 commands[cmd](opts);

@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { UNLOCK_RULES } from '../src/data/unlocks.js';
+import { ACHIEVEMENT_GROUPS, ACHIEVEMENT_IDS, ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../src/data/achievements.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../src/data/events.js';
 import * as CONSTANTS from '../src/data/constants.js';
@@ -37,6 +38,8 @@ import { arenaFor } from '../src/engine/arena.js';
 import { championOpponent, draftBot, draftRun, opponentFor, opponentForRun } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
+import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
+import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { buildSynergies, deriveFighter, totalWeight } from '../src/engine/fighter.js';
@@ -83,6 +86,7 @@ function exportData() {
     'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
     'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES }),
+    'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -635,6 +639,71 @@ function unlockCases() {
 }
 
 /**
+ * Achievements: checkAchievements on a profile and a run as it stands,
+ * after a fight or after shopping, with what it earned and the profile
+ * after. From bot careers (playRun, recruiting as they go: every check
+ * that earned something, and a sample of those that didn't), then runs
+ * set up for what bots never do (a daily, a market rush, a flawless
+ * crowned finish). Every achievement must be earned in some case.
+ */
+function achievementCases() {
+  const cases = [];
+  let n = 0;
+  const check = (profile, run, fight) => {
+    const before = structuredClone(profile);
+    const runBefore = structuredClone(run);
+    const earned = checkAchievements(profile, run, fight);
+    if (earned.length || n++ % 13 === 0) {
+      cases.push({
+        profile: before,
+        run: runBefore,
+        fight,
+        earned,
+        after: structuredClone(profile),
+        progress: Object.fromEntries(['five-banners', 'full-muster', 'first-blood'].map((id) => [id, achievementProgress(profile, id)])),
+      });
+    }
+  };
+  const profile = Unlocks.createProfile();
+  for (let k = 0; k < 10; k++) {
+    playRun(`golden:ach:${k}`, 'smart', profile.unlocked, {
+      onShop: (r) => check(profile, r, null),
+      onFight: (r, f) => {
+        Unlocks.recordFight(profile, f.opponent, f.outcome, r.seed);
+        check(profile, r, { outcome: f.outcome, blood: f.blood, ticks: f.ticks });
+      },
+    });
+  }
+  // A market rush: the top tier by round 3.
+  const rush = Run.createRun('viking', 'golden:ach:rush');
+  for (let i = 0; i < 3; i++) {
+    Run.upgradeMarket(rush);
+    Run.recordResult(rush, 'win');
+  }
+  check(Unlocks.createProfile(), rush, null);
+  // A daily finished without a loss, both loot champions beaten, the
+  // final champion beaten untouched in two ticks; a fifth warrior finished
+  // and the whole roster recruited.
+  const done = Run.createRun('knight', 'golden:ach:done');
+  const champs = Run.championsForRun(done);
+  done.history = [
+    { round: 4, outcome: 'win', champion: champs.loot[0] },
+    { round: 8, outcome: 'win', champion: champs.loot[1] },
+    { round: 13, outcome: 'win', champion: champs.final },
+  ];
+  Object.assign(done, { wins: 10, status: 'won', crowned: true, daily: '2026-12-03', gold: 31 });
+  const veteran = { ...Unlocks.createProfile(), unlocked: [...WARRIOR_IDS], finishedWith: ['samurai', 'viking', 'roman', 'mongol'] };
+  check(veteran, done, { outcome: 'win', blood: 100, ticks: 2 });
+  // Finished on the last life, after a close call.
+  const close = Run.createRun('zulu', 'golden:ach:close');
+  Object.assign(close, { wins: 10, losses: 4, lives: 1, status: 'won' });
+  check(Unlocks.createProfile(), close, { outcome: 'win', blood: 3, ticks: 14 });
+  const missing = ACHIEVEMENT_IDS.filter((id) => !cases.some((c) => c.earned.includes(id)));
+  if (missing.length) throw new Error(`achievement cases never earn: ${missing.join(', ')}`);
+  return cases;
+}
+
+/**
  * Scripted runs: a seeded sequence of player operations, with the result and
  * the whole run object after each. The port replays `ops` and compares.
  */
@@ -920,6 +989,7 @@ function runCases() {
     opponents: opponentCases(),
     lobbies: lobbyCases(),
     unlocks: unlockCases(),
+    achievements: achievementCases(),
     scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), ...relicScripts(), ...championScripts()]),
   };
 }
@@ -987,7 +1057,7 @@ export function exportAll() {
   const fights = fightCases(pool);
   if (fights.missing.length) throw new Error(`Golden fights miss rules: ${fights.missing.join(', ')}`);
   const runs = runCases();
-  const { drafts, opponents, lobbies, unlocks, scripts, champions, ...runMeta } = runs;
+  const { drafts, opponents, lobbies, unlocks, achievements, scripts, champions, ...runMeta } = runs;
   const g = (name) => `godot/tests/golden/${name}.json`;
   return {
     ...exportData(),
@@ -1005,6 +1075,7 @@ export function exportAll() {
       ...unlocks.drafts.map((u) => ({ kind: 'unlockDraft', ...u })),
       { kind: 'profile', ...unlocks.profile },
       ...unlocks.migrations.map((m) => ({ kind: 'profileMigration', ...m })),
+      ...achievements.map((a) => ({ kind: 'achievements', ...a })),
       ...scripts.map((s) => ({ kind: 'script', ...s })),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),

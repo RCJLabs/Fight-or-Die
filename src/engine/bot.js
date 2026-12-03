@@ -10,8 +10,10 @@ import { ITEMS, RELIC_IDS } from '../data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
+import { arenaForRun } from './arena.js';
 import { kitToLoadout } from './builds.js';
-import { rivalFor } from './lobby.js';
+import { simulateFight } from './combat.js';
+import { createDraft, pick, pickable, rivalFor, startRun } from './lobby.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
 
@@ -327,6 +329,33 @@ export function rivalOpponent(seed, rival, round, foe = null) {
   const key = `${seed}:rival:${rival.seat}`;
   const personality = createRng(key).chance(BOT_RULES.smartShare) ? 'smart' : 'random';
   return { seat: rival.seat, ...draftBot(rival.warriorId, round, key, personality, foe) };
+}
+
+/**
+ * A whole run with a bot in your seat, for sims and fixtures (tools/sim.js
+ * achievements, export-godot.js). It drafts from `unlocked` (null: any
+ * warrior), then shops and fights each round the way the UI does, until
+ * the run ends. hooks:
+ *   onShop(run)          after each round's shopping
+ *   onFight(run, fight)  after each result: { outcome, blood, ticks, opponent }
+ */
+export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
+  const draft = createDraft(seed, unlocked);
+  const brain = createRng(`${seed}:player`);
+  pick(draft, brain.pick(pickable(draft)));
+  const run = startRun(draft);
+  run.tactics = randomTactics(brain);
+  for (let guard = 0; run.status === 'shopping' && guard < 60; guard++) {
+    shopRound(run, brain, personality);
+    const opp = opponentForRun(run);
+    if (personality === 'smart') orderFor(run, `${seed}:player`, { style: opp.build.loadout.ranged ? 'ranged' : 'melee' });
+    hooks.onShop?.(run);
+    const result = simulateFight(Run.toBuild(run), opp.build, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
+    const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
+    Run.recordResult(run, outcome, { opponent: opp.warriorId, method: result.method, ticks: result.ticks });
+    hooks.onFight?.(run, { outcome, blood: result.final.a.blood, ticks: result.ticks, opponent: opp.warriorId });
+  }
+  return run;
 }
 
 /** The opponent for a run's current round: a champion, its lobby rival, or a random bot for runs without a lobby. */

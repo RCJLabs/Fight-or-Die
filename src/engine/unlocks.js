@@ -8,12 +8,21 @@
  *   wins         wins over each warrior not yet recruited
  *   recruitedIn  for each warrior you recruited, the seed of the run
  *                where you did (an end screen lists them)
+ *   achievements, finishedWith  see src/engine/achievements.js
  */
+import { ACHIEVEMENT_IDS } from '../data/achievements.js';
 import { UNLOCK_RULES } from '../data/unlocks.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 
 export function createProfile() {
-  return { version: 1, unlocked: WARRIOR_IDS.filter((w) => UNLOCK_RULES.starting.includes(w)), wins: {}, recruitedIn: {} };
+  return {
+    version: 1,
+    unlocked: WARRIOR_IDS.filter((w) => UNLOCK_RULES.starting.includes(w)),
+    wins: {},
+    recruitedIn: {},
+    achievements: {},
+    finishedWith: [],
+  };
 }
 
 /** A saved profile made safe to use: unknown warriors dropped, the starting roster always in. Anything unreadable starts over. */
@@ -24,11 +33,18 @@ export function migrateProfile(p) {
   for (const w of WARRIOR_IDS) if (!had.has(w) && Number(p.wins?.[w]) > 0) wins[w] = Math.floor(Number(p.wins[w]));
   const recruitedIn = {};
   for (const w of WARRIOR_IDS) if (had.has(w) && p.recruitedIn?.[w] != null) recruitedIn[w] = String(p.recruitedIn[w]);
+  // Older profiles have neither: nothing earned yet.
+  const achievements = {};
+  const a = p.achievements && typeof p.achievements === 'object' ? p.achievements : {};
+  for (const id of ACHIEVEMENT_IDS) if (id in a) achievements[id] = a[id] == null ? null : String(a[id]);
+  const finished = new Set(Array.isArray(p.finishedWith) ? p.finishedWith : []);
   return {
     version: 1,
     unlocked: WARRIOR_IDS.filter((w) => had.has(w) || UNLOCK_RULES.starting.includes(w)),
     wins,
     recruitedIn,
+    achievements,
+    finishedWith: WARRIOR_IDS.filter((w) => finished.has(w)),
   };
 }
 
