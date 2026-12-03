@@ -35,9 +35,15 @@ func build() -> void:
 		var b := Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
 		b.tooltip_text = "C"
 	var lab := Ui.card(left, "Card", 6)
-	Ui.label(lab, "Matchup lab", "H3")
-	Ui.label(lab, "Pit any two warriors against each other up to 5,000 times.", "SmallMuted")
-	Ui.button(lab, "Open lab", main.open_lab).tooltip_text = "L"
+	Ui.label(lab, "Lab and armory", "H3")
+	Ui.label(lab, "Pit any two warriors against each other up to 5,000 times, or browse every item and its history.", "SmallMuted")
+	var lab_row := Ui.hbox(lab, 8)
+	var lb := Ui.button(lab_row, "Matchup lab", main.open_lab)
+	lb.tooltip_text = "L"
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ab := Ui.button(lab_row, "Armory", main.open_armory)
+	ab.tooltip_text = "A"
+	ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var how := Ui.vbox(left, 4)
 	Ui.label(how, "How a run works", "Tag")
 	for line in [
@@ -208,6 +214,8 @@ func on_key(k: Key) -> bool:
 				return false
 		KEY_L:
 			main.open_lab()
+		KEY_A:
+			main.open_armory()
 		_:
 			return false
 	return true

@@ -221,6 +221,8 @@ var _punch := 0.0
 var _slow := 1.0
 var _slow_left := 0.0
 var _flakes: Array = []
+## One fighter standing alone (show_one), for previews: no rival, no range.
+var _solo := false
 
 
 func _ready() -> void:
@@ -257,6 +259,32 @@ func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String, scene
 		_stamina_max[side] = float(stamina_max[side])
 		b.weapon = _default_weapon(b, 0)
 		_apply_pose(b, _pose_for(b), 0.0)
+
+
+## A preview: one warrior in the given gear, facing right, holding
+## weapon_id (or what they would draw first).
+func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
+	_solo = true
+	_bodies.clear()
+	_flakes.clear()
+	_cx = -1.0
+	for sc in SCENES:
+		if sc["name"] == scene:
+			_scene = sc
+	var b := Body.new()
+	b.side = "a"
+	b.facing = 1.0
+	b.warrior = build["warriorId"]
+	for slot in build["loadout"]:
+		var e = build["loadout"][slot]
+		if e != null:
+			b.gear[slot] = e["id"]
+	b.weapon = weapon_id if weapon_id != "" else _default_weapon(b, 2)
+	if b.weapon == "":
+		b.weapon = _default_weapon(b, 0)
+	_bodies["a"] = b
+	_apply_pose(b, _pose_for(b), 0.0)
+	queue_redraw()
 
 
 func set_speed(v: float) -> void:
@@ -885,6 +913,11 @@ func _update_camera(dt: float) -> void:
 		return
 	var s := _s()
 	var w := size.x
+	if _solo:
+		_zoom = 2.1
+		_cx = w * 0.5 + 10.0 * s
+		_cam = _cam_for(_zoom, _cx)
+		return
 	var xa := w * 0.5 - _half(_bodies["a"].band) * s
 	var xb := w * 0.5 + _half(_bodies["b"].band) * s
 	var span := absf(xb - xa) + 240.0 * s
@@ -931,6 +964,8 @@ func _half(band: float) -> float:
 func _xform(b: Body) -> Transform2D:
 	var s := _s()
 	var x := size.x * 0.5 - b.facing * (_half(b.band) - b.lunge + b.recoil) * s
+	if _solo:
+		x = size.x * 0.5
 	var base := Vector2(x, size.y * GROUND)
 	return Transform2D(-b.facing * b.fall * 1.45, Vector2(b.facing * s, s), 0.0, base)
 
@@ -1006,7 +1041,9 @@ func _draw() -> void:
 	if _bodies.is_empty():
 		return
 	var order: Array = ["a", "b"]
-	if _bodies["b"].dead and not _bodies["a"].dead:
+	if _solo:
+		order = ["a"]
+	elif _bodies["b"].dead and not _bodies["a"].dead:
 		order = ["b", "a"]
 	for side in order:
 		_draw_trail(_bodies[side], cam)
@@ -1017,7 +1054,8 @@ func _draw() -> void:
 	for p in _parts:
 		_draw_part(p)
 	draw_set_transform(Vector2.ZERO)
-	_draw_range(w, h)
+	if not _solo:
+		_draw_range(w, h)
 	if _scene.get("rain", false):
 		for f in _flakes:
 			var p := Vector2(fposmod(f.x, 1.0) * w, f.y * h)

@@ -64,12 +64,12 @@ func _init(m: Main) -> void:
 		Sfx.play("click", -6.0))
 	_sound_text.call_deferred(sound)
 	row.add_child(sound)
-	for key in ["title", "lab"]:
+	for key in ["title", "armory", "lab"]:
 		var b := Button.new()
-		b.text = {"title": "Home", "lab": "Lab"}[key]
+		b.text = {"title": "Home", "armory": "Armory", "lab": "Lab"}[key]
 		b.theme_type_variation = "NavButton"
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): main.home() if key == "title" else main.open_lab())
+		b.pressed.connect(_go.bind(key))
 		row.add_child(b)
 		_nav[key] = b
 
@@ -136,3 +136,13 @@ func _float_delta(delta: int) -> void:
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
 	tw.tween_callback(l.queue_free)
 	Ui.pulse(_gold)
+
+
+func _go(key: String) -> void:
+	match key:
+		"title":
+			main.home()
+		"armory":
+			main.open_armory()
+		_:
+			main.open_lab()

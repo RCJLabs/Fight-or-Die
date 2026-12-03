@@ -18,6 +18,7 @@ const SCREENS := {
 	"fight": preload("res://ui/screens/fight.tscn"),
 	"end": preload("res://ui/screens/end.tscn"),
 	"lab": preload("res://ui/screens/lab.tscn"),
+	"armory": preload("res://ui/screens/armory.tscn"),
 }
 
 var run = null ## the run Dictionary, or null
@@ -38,6 +39,8 @@ var screen: Screen
 
 # UI state that survives rebuilds.
 var title_pick := ""
+## The armory's culture and selected item.
+var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id} | null
 var shop_sel = null
 var shop_tab := "item"
@@ -210,7 +213,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "lab":
+		"title", "lab", "armory":
 			return "menu"
 	return name
 
@@ -293,7 +296,7 @@ func go_back() -> void:
 				screen.finish()
 			else:
 				after_fight()
-		"shop", "lab", "end", "draft":
+		"shop", "lab", "armory", "end", "draft":
 			home()
 
 
@@ -545,3 +548,7 @@ func home() -> void:
 
 func open_lab() -> void:
 	show_screen("lab")
+
+
+func open_armory() -> void:
+	show_screen("armory")

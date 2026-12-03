@@ -11,8 +11,8 @@ the Godot port (see CLAUDE.md).
   and desert heat, drawn from the run seed from round 2 and shown in the
   shop. At round 6 they move warriors by up to about 9 points.
   - [ ] Follow-up: rival bots shop for the battlefield (they don't yet).
-- [ ] **Armory / codex screen** (S): browse every item by culture with its
-  historical note and a fighter preview.
+- [x] **Armory / codex screen** (S): every item by culture, with stats,
+  historical note, kit and synergy membership, drawn on its warrior (Godot).
 - [ ] **Music that rises with the fight** (S): switch to the tracks'
   Intensity 1 and 2 versions as health drops.
 - [ ] **Daily challenge** (S–M): one shared draft seed per day; leaderboard
@@ -55,6 +55,6 @@ the Godot port (see CLAUDE.md).
 ## Housekeeping and release
 
 - [ ] **README refresh** (S): sound is in, the Knight notes are stale.
-- [ ] **Web version parity** (M): music for the browser build.
+- [ ] **Web version parity** (M): music and the armory for the browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.
