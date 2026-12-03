@@ -84,10 +84,11 @@
   "blurb": "Spear, shield and axe. Lightly armored and flexible at every range, at its best behind a shield.",
   "passive": {
    "name": "Seafarer",
-   "desc": "+10 max stamina, better footwork.",
+   "desc": "+10 max stamina, better footwork, +4% damage.",
    "mods": {
     "staminaMax": 10,
-    "mobility": 0.05
+    "mobility": 0.05,
+    "power": 0.04
    }
   },
   "startingKit": {
@@ -129,7 +130,8 @@
   "startingKit": {
    "main": "gladius",
    "dagger": "pugio",
-   "shield": "scutum"
+   "shield": "scutum",
+   "torso": "lorica-hamata"
   },
   "iconicKit": {
    "ranged": "pilum",

@@ -1303,7 +1303,7 @@
   "culture": "roman",
   "kind": "armor",
   "slot": "arms",
-  "tier": 2,
+  "tier": 1,
   "cost": 3,
   "material": "plate",
   "coverage": 0.45,
@@ -1332,9 +1332,10 @@
   "tier": 1,
   "cost": 3,
   "mods": {
-   "block": 0.05
+   "block": 0.05,
+   "accuracy": 0.03
   },
-  "effect": "+5% shield block.",
+  "effect": "+5% shield block, +3% accuracy.",
   "note": "Vegetius describes recruits practicing against a wooden post with weighted wooden swords and wicker shields."
  },
  {
@@ -2304,11 +2305,11 @@
   "attacks": [
    {
     "type": "blunt",
-    "power": 26
+    "power": 28
    }
   ],
-  "accuracy": 0.75,
-  "speed": 8,
+  "accuracy": 0.77,
+  "speed": 9,
   "stamina": 6,
   "note": "Knobkerrie: a hardwood club with a heavy knob, carried by almost every man and sometimes thrown."
  },
@@ -2330,15 +2331,15 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 30
+    "power": 32
    },
    {
     "type": "blunt",
-    "power": 20
+    "power": 22
    }
   ],
-  "accuracy": 0.74,
-  "speed": 7,
+  "accuracy": 0.77,
+  "speed": 8,
   "stamina": 7,
   "note": "Crescent-bladed war axe. Less common than the spear, and often a mark of status."
  },
@@ -2405,10 +2406,10 @@
   "cost": 5,
   "mods": {
    "power": 0.1,
-   "defense": 0.06,
+   "defense": 0.09,
    "staminaMax": 5
   },
-  "effect": "+10% damage, +6% defense, +5 max stamina.",
+  "effect": "+10% damage, +9% defense, +5 max stamina.",
   "note": "Men served in age-set regiments, amabutho, bound to the king."
  },
  {
@@ -2420,10 +2421,10 @@
   "tier": 3,
   "cost": 5,
   "mods": {
-   "defense": 0.11,
+   "defense": 0.13,
    "block": 0.05
   },
-  "effect": "+11% defense, +5% shield block.",
+  "effect": "+13% defense, +5% shield block.",
   "note": "Shaka is credited with drilling regiments to fight shield to shield at close quarters. Much of his story comes from later, partisan sources."
  },
  {

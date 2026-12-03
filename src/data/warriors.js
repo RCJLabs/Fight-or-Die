@@ -45,7 +45,7 @@ export const WARRIORS = {
     culture: 'viking',
     era: 'Scandinavia, c. 793–1066',
     blurb: 'Spear, shield and axe. Lightly armored and flexible at every range, at its best behind a shield.',
-    passive: { name: 'Seafarer', desc: '+10 max stamina, better footwork.', mods: { staminaMax: 10, mobility: 0.05 } },
+    passive: { name: 'Seafarer', desc: '+10 max stamina, better footwork, +4% damage.', mods: { staminaMax: 10, mobility: 0.05, power: 0.04 } },
     startingKit: { long: 'viking-spear', main: 'bearded-axe', shield: 'round-shield' },
     iconicKit: {
       ranged: 'viking-javelins', long: 'viking-spear', main: 'viking-sword', dagger: 'seax',
@@ -61,7 +61,7 @@ export const WARRIORS = {
     era: 'Rome, c. 100 BC–AD 200',
     blurb: 'A pilum volley, then shield and short sword up close. A drilled professional built for formation fighting.',
     passive: { name: 'Professional soldier', desc: 'Carried weight costs 10% less stamina.', mods: { weightPenalty: -0.1 } },
-    startingKit: { main: 'gladius', dagger: 'pugio', shield: 'scutum' },
+    startingKit: { main: 'gladius', dagger: 'pugio', shield: 'scutum', torso: 'lorica-hamata' },
     iconicKit: {
       ranged: 'pilum', main: 'gladius', dagger: 'pugio', shield: 'scutum',
       head: 'galea', torso: 'lorica-segmentata', arms: 'manica',

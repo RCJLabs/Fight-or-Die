@@ -150,10 +150,10 @@ export const SYNERGIES = [
     id: 'shield-and-iklwa',
     name: 'Shield and iklwa',
     warriors: ['zulu'],
-    req: 'Iklwa and an isihlangu or white war shield.',
+    req: 'An iklwa or isizenze, and an isihlangu or white war shield.',
     effect: 'Hook the shield aside: +4% accuracy, +3% defense.',
     mods: { accuracy: 0.04, defense: 0.03 },
-    parts: { main: ['iklwa'], shield: ['isihlangu', 'white-shield'] },
+    parts: { main: ['iklwa', 'isizenze'], shield: ['isihlangu', 'white-shield'] },
   },
   {
     id: 'noble-war-gear',

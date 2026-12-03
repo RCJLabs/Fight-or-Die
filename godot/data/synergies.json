@@ -190,7 +190,7 @@
    "warriors": [
     "zulu"
    ],
-   "req": "Iklwa and an isihlangu or white war shield.",
+   "req": "An iklwa or isizenze, and an isihlangu or white war shield.",
    "effect": "Hook the shield aside: +4% accuracy, +3% defense.",
    "mods": {
     "accuracy": 0.04,
@@ -199,7 +199,8 @@
    "need": 2,
    "parts": {
     "main": [
-     "iklwa"
+     "iklwa",
+     "isizenze"
     ],
     "shield": [
      "isihlangu",

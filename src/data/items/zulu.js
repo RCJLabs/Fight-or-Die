@@ -34,13 +34,13 @@ export const ZULU_ITEMS = [
   {
     id: 'iwisa', name: 'Iwisa', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1, bands: { reach: 0.1, close: 1, grapple: 0.4 },
-    attacks: [{ type: 'blunt', power: 26 }], accuracy: 0.75, speed: 8, stamina: 6,
+    attacks: [{ type: 'blunt', power: 28 }], accuracy: 0.77, speed: 9, stamina: 6,
     note: 'Knobkerrie: a hardwood club with a heavy knob, carried by almost every man and sometimes thrown.',
   },
   {
     id: 'isizenze', name: 'Isizenze', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.3, bands: { reach: 0.2, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 30 }, { type: 'blunt', power: 20 }], accuracy: 0.74, speed: 7, stamina: 7,
+    attacks: [{ type: 'cut', power: 32 }, { type: 'blunt', power: 22 }], accuracy: 0.77, speed: 8, stamina: 7,
     note: 'Crescent-bladed war axe. Less common than the spear, and often a mark of status.',
   },
 
@@ -70,12 +70,12 @@ export const ZULU_ITEMS = [
   },
   {
     id: 'ibutho-veteran', name: 'Ibutho veteran', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { power: 0.1, defense: 0.06, staminaMax: 5 }, effect: '+10% damage, +6% defense, +5 max stamina.',
+    mods: { power: 0.1, defense: 0.09, staminaMax: 5 }, effect: '+10% damage, +9% defense, +5 max stamina.',
     note: 'Men served in age-set regiments, amabutho, bound to the king.',
   },
   {
     id: 'close-order-drill', name: 'Close-order drill', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { defense: 0.11, block: 0.05 }, effect: '+11% defense, +5% shield block.',
+    mods: { defense: 0.13, block: 0.05 }, effect: '+13% defense, +5% shield block.',
     note: 'Shaka is credited with drilling regiments to fight shield to shield at close quarters. Much of his story comes from later, partisan sources.',
   },
 ];

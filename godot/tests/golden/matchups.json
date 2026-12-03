@@ -1,6 +1,6 @@
 {"meta":{"about":"Aggregated matchups (end to end)."},
 "cases":[
-{"kind":"drafted","a":"roman","b":"spartan","opts":{"n":40,"round":6,"seed":"golden:m1"},"result":{"n":40,"wins":{"a":20,"b":20},"draws":0,"methods":{"killed":31,"bled out":9},"avgTicks":11.95,"killers":{"a":{"hasta":12,"pugio":1,"pilum":1},"b":{"kopis":1,"dory":14,"xiphos":1,"akontia":1}}}},
+{"kind":"drafted","a":"roman","b":"spartan","opts":{"n":40,"round":6,"seed":"golden:m1"},"result":{"n":40,"wins":{"a":27,"b":13},"draws":0,"methods":{"bled out":13,"killed":27},"avgTicks":11.675,"killers":{"a":{"hasta":16,"pugio":1,"pilum":1,"gladius":1},"b":{"dory":7,"xiphos":1}}}},
 {"kind":"drafted","a":"samurai","b":"aztec","opts":{"n":40,"round":3,"seed":"golden:m2"},"result":{"n":40,"wins":{"a":25,"b":15},"draws":0,"methods":{"killed":32,"bled out":8},"avgTicks":10.1,"killers":{"a":{"yari":12,"yumi":2,"katana":2,"naginata":3,"tanto":2,"kanabo":1},"b":{"atlatl":3,"tepoztopilli":7}}}},
-{"kind":"iconic","a":"knight","b":"viking","opts":{"n":60,"seed":"golden:m3"},"result":{"n":60,"wins":{"a":48,"b":11},"draws":1,"methods":{"killed":42,"bled out":17,"mutual":1},"avgTicks":14.8166666666667,"killers":{"a":{"poleaxe":27,"longsword":5},"b":{"viking-spear":8,"viking-sword":2}}}}
+{"kind":"iconic","a":"knight","b":"viking","opts":{"n":60,"seed":"golden:m3"},"result":{"n":60,"wins":{"a":49,"b":11},"draws":0,"methods":{"killed":39,"bled out":21},"avgTicks":14.55,"killers":{"a":{"poleaxe":27,"longsword":6},"b":{"viking-spear":5,"viking-sword":1}}}}
 ]}
