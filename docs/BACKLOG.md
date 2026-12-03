@@ -70,8 +70,20 @@ the Godot port (see CLAUDE.md).
   Each is worth 2–3 points in a typical fight, and 4–12 where it fits the
   matchup. Rival bots issue them when they have gold left. The spread is
   unchanged. `npm run sim -- orders` measures each one.
-  - [ ] Follow-up: rival bots could save gold for orders and pick them for
-    the matchup; today they only spend what's left over.
+  - [x] ~~Follow-up: rival bots could save gold for orders and pick them
+    for the matchup.~~ Done with smart bots, below.
+- [x] **Smart rival bots** (M), after a TFT player's economy
+  (`src/data/bots.js`): spend freely through round 3, bank the interest
+  cap, break it only for a strong buy, spend it down from round 9. They
+  buy the most value per gold and order for the matchup, in the fight
+  that's played. Against the old greedy bot: 50% at round 3, 46–48% at
+  round 7 while banking, 54–56% at round 9 (`npm run sim -- bots`).
+  - [ ] Follow-up: the Legionary scores 60.4% at round 9 with smart bots
+    (57.3% before), the highest of any warrior. Look at the Legionary kit
+    synergy if players find it strong too.
+  - [ ] Follow-up: bots read your warrior by its iconic kit. Most drafted
+    builds carry a ranged weapon by round 6 whatever the warrior, so they
+    could read the build you showed them last time instead.
 - [x] **Top bar fits the window** (S): on a 1280-wide desktop, long names
   (Persian Immortal) pushed every screen off its right edge, and on phones
   the bar was 14 px too wide for every warrior. It now gives up the name,

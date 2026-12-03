@@ -21,18 +21,19 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
+import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../src/data/events.js';
 import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
-import { ORDER_IDS, ORDER_RULES, ORDERS } from '../src/data/orders.js';
+import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/synergies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
-import { championOpponent, draftBot, opponentFor, opponentForRun } from '../src/engine/bot.js';
+import { championOpponent, draftBot, draftRun, opponentFor, opponentForRun } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
@@ -77,7 +78,8 @@ function exportData() {
     'godot/data/arenas.json': dataFile(ARENA_IDS.map((id) => ARENAS[id])),
     'godot/data/events.json': dataFile({ rules: EVENT_RULES, events: EVENT_IDS.map((id) => EVENTS[id]) }),
     'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
-    'godot/data/orders.json': dataFile({ rules: ORDER_RULES, orders: ORDER_IDS.map((id) => ORDERS[id]) }),
+    'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
+    'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -501,20 +503,47 @@ function summaryCases(pool) {
 
 function draftCases() {
   const out = [];
-  for (const warriorId of WARRIOR_IDS) {
-    for (const rounds of [1, 2, 3, 5, 6, 9]) {
-      for (const personality of ['greedy', 'random']) {
+  WARRIOR_IDS.forEach((warriorId, w) => {
+    for (const rounds of [1, 2, 3, 5, 6, 9, 11]) {
+      for (const personality of ['smart', 'greedy', 'random']) {
         const seed = `golden:bot:${warriorId}:${rounds}:${personality}`;
-        out.push({ warriorId, rounds, seed, personality, build: draftBot(warriorId, rounds, seed, personality).build });
+        // Smart bots know their foe (half the cases), for the battle order.
+        const foe = personality === 'smart' && rounds % 2 ? WARRIOR_IDS[(w + rounds) % WARRIOR_IDS.length] : null;
+        const run = draftRun(warriorId, rounds, seed, personality, foe);
+        out.push({ warriorId, rounds, seed, personality, foe, build: Run.toBuild(run), gold: run.gold });
       }
     }
+  });
+  // Melee builds that meet a ranged foe are rare once bots have shopped a
+  // while: find a few that lay an ambush.
+  let ambushes = 0;
+  for (let k = 0; k < 400 && ambushes < 3; k++) {
+    const warriorId = ['landsknecht', 'knight', 'spartan'][k % 3];
+    const rounds = 2 + (k % 5);
+    const seed = `golden:bot:ambush:${k}`;
+    const run = draftRun(warriorId, rounds, seed, 'smart', 'mongol');
+    if (run.order !== 'ambush') continue;
+    ambushes++;
+    out.push({ warriorId, rounds, seed, personality: 'smart', foe: 'mongol', build: Run.toBuild(run), gold: run.gold });
   }
+  const smart = out.filter((c) => c.personality === 'smart');
+  const need = {
+    'a smart bot banks gold': smart.some((c) => c.gold >= 10),
+    'a smart bot orders for a ranged foe': smart.some((c) => c.build.order && ORDERS[c.build.order].bot.foe === 'ranged'),
+    'a smart bot orders for a melee foe': smart.some((c) => c.build.order && ORDERS[c.build.order].bot.foe === 'melee'),
+    'a smart bot issues a general order': smart.some((c) => c.build.order && ORDERS[c.build.order].bot.foe === 'any'),
+  };
+  for (const [what, ok] of Object.entries(need)) if (!ok) throw new Error(`draft cases: no case where ${what}`);
   return out;
 }
 
 function opponentCases() {
   const out = [];
-  for (let k = 0; k < 5; k++) for (const round of [1, 3, 6, 9]) out.push({ seed: `golden:opp:${k}`, round, ...opponentFor(`golden:opp:${k}`, round) });
+  for (let k = 0; k < 5; k++)
+    for (const round of [1, 3, 6, 9]) {
+      const foe = k % 2 ? WARRIOR_IDS[k + round] : null;
+      out.push({ seed: `golden:opp:${k}`, round, foe, ...opponentFor(`golden:opp:${k}`, round, foe) });
+    }
   return out;
 }
 

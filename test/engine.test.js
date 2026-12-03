@@ -362,7 +362,7 @@ test('run: loot rounds put a champion in the rival’s place; a win earns a reli
 
 test('bot drafts produce valid, affordable builds', () => {
   for (let i = 0; i < 50; i++) {
-    const { build } = draftBot(WARRIOR_IDS[i % 2], 1 + (i % 10), `bot${i}`, i % 3 ? 'greedy' : 'random');
+    const { build } = draftBot(WARRIOR_IDS[i % 2], 1 + (i % 10), `bot${i}`, ['smart', 'greedy', 'random'][i % 3], WARRIOR_IDS[i % 5]);
     for (const [slot, e] of Object.entries(build.loadout)) {
       if (!e) continue;
       assert.equal(ITEMS[e.id].slot, slot);
@@ -674,14 +674,40 @@ test('battle orders change the fight: opening range, the foe, the battlefield, t
 
 test('rival bots issue fitting battle orders when they have the gold', async () => {
   const { ORDERS } = await import('../src/data/orders.js');
-  let issued = 0;
+  const { styleOf } = await import('../src/engine/bot.js');
+  const issued = { greedy: 0, smart: 0 };
   for (let i = 0; i < 300; i++) {
-    const { build } = draftBot(WARRIOR_IDS[i % WARRIOR_IDS.length], 3, `bot-orders-${i}`);
-    if (!build.order) continue;
-    issued++;
-    const o = ORDERS[build.order];
-    assert.ok(o.bot, `${build.order} isn't for bots`);
-    if (o.bot !== 'any') assert.equal(o.bot, build.loadout.ranged ? 'ranged' : 'melee');
+    const foe = WARRIOR_IDS[(i * 7) % WARRIOR_IDS.length];
+    for (const personality of ['greedy', 'smart']) {
+      const { build } = draftBot(WARRIOR_IDS[i % WARRIOR_IDS.length], 3 + (i % 8), `bot-orders-${i}`, personality, foe);
+      if (!build.order) continue;
+      issued[personality]++;
+      const { bot } = ORDERS[build.order];
+      assert.ok(bot, `${build.order} isn't for bots`);
+      if (bot.mine !== 'any') assert.equal(bot.mine, build.loadout.ranged ? 'ranged' : 'melee');
+      if (personality === 'smart' && bot.foe !== 'any') assert.equal(bot.foe, styleOf(foe), 'smart bots order for the matchup');
+    }
   }
-  assert.ok(issued > 10, `bots issued ${issued} orders`);
+  assert.ok(issued.greedy > 30 && issued.smart > issued.greedy, `orders issued: ${JSON.stringify(issued)}`);
+});
+
+test('smart bots bank gold for interest, then spend it down', async () => {
+  const { BOT_RULES } = await import('../src/data/bots.js');
+  const { bankTarget, draftRun } = await import('../src/engine/bot.js');
+  const avg = (personality, rounds) => {
+    let gold = 0;
+    for (let i = 0; i < 60; i++) gold += draftRun(WARRIOR_IDS[i % WARRIOR_IDS.length], rounds, `bank-${i}`, personality).gold;
+    return gold / 60;
+  };
+  const banking = BOT_RULES.spendFrom - 1;
+  assert.ok(avg('smart', banking) > 8, `smart bots bank (${avg('smart', banking)}g)`);
+  assert.ok(avg('greedy', banking) < 3, 'greedy bots spend it all');
+  assert.ok(avg('smart', BOT_RULES.spendFrom) < avg('smart', banking) / 2, 'and smart bots spend the bank down');
+  const run = draftRun('viking', BOT_RULES.openRounds, 'bank-open', 'smart');
+  assert.equal(bankTarget(run), 0, 'no bank in the opening rounds');
+  // A bot's build doesn't depend on whether its last round is played out:
+  // the same rival met later has grown from the build you saw.
+  const early = draftBot('roman', 6, 'grow', 'smart', 'mongol').build;
+  const later = draftBot('roman', 9, 'grow', 'smart', 'mongol').build;
+  assert.ok(Object.values(early.loadout).filter(Boolean).length <= Object.values(later.loadout).filter(Boolean).length);
 });

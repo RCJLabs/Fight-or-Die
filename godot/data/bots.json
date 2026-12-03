@@ -1,0 +1,16 @@
+{
+ "rules": {
+  "smartShare": 0.75,
+  "openRounds": 3,
+  "bank": 1,
+  "strongBuy": 2.5,
+  "spendFrom": 9,
+  "rerolls": 2,
+  "marketMark": {
+   "2": 3,
+   "3": 6,
+   "4": 5
+  },
+  "orderChance": 0.5
+ }
+}

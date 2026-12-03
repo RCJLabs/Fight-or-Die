@@ -4,11 +4,13 @@
  * Phase 1 uses these as opponents. Later they seed the pool of opponent
  * snapshots before there are enough real players.
  */
+import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { ITEMS, RELIC_IDS } from '../data/items/index.js';
-import { ORDER_IDS, ORDER_RULES, ORDERS } from '../data/orders.js';
+import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
+import { iconicBuild } from './builds.js';
 import { rivalFor } from './lobby.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -26,17 +28,42 @@ function valueOf(run, i, rng, personality) {
   const p = Run.previewBuy(run, i);
   if (!p || p.cost > run.gold || p.action === 'perks-full' || p.action === 'relics-full') return 0;
   if (personality === 'random') return rng.next() * 3;
-  return worth(run, p, rng);
+  return worth(run, p, rng, personality);
 }
 
-/** A greedy bot's value for getting a previewed item (see valueOf). */
-function worth(run, p, rng) {
+/**
+ * Gold a smart bot keeps banked for interest (BOT_RULES): none in the
+ * opening or the spend-down, else its share of the interest cap.
+ */
+export function bankTarget(run) {
+  if (run.round <= BOT_RULES.openRounds) return 0;
+  if (BOT_RULES.spendFrom && run.round >= BOT_RULES.spendFrom) return 0;
+  return Math.floor(BOT_RULES.bank * Run.interestMax(run) * Run.RULES.interestPer);
+}
+
+/** May a bot spend `cost` on something worth `v`? Smart bots keep their bank, unless it's a strong buy. */
+function canSpend(run, personality, cost, v) {
+  if (personality !== 'smart') return true;
+  return run.gold - cost >= bankTarget(run) || v >= BOT_RULES.strongBuy;
+}
+
+/**
+ * How a bot reads its opponent: 'ranged' or 'melee' by the warrior's
+ * iconic kit (all a player knows of a rival, too), or null if unknown.
+ */
+export function styleOf(warriorId) {
+  if (!warriorId) return null;
+  return iconicBuild(warriorId).loadout.ranged ? 'ranged' : 'melee';
+}
+
+/** A bot's value for getting a previewed item (see valueOf). */
+function worth(run, p, rng, personality = 'greedy') {
   const { item } = p;
   switch (p.action) {
     case 'learn':
       return 2 + rng.next();
     case 'take':
-      return relicWorth(run, item) + rng.next();
+      return relicWorth(run, item, personality) + rng.next();
     case 'equip':
       // Shields are dead weight if every weapon is two-handed.
       if (item.kind === 'shield' && !Object.values(run.loadout).some((e) => e && ITEMS[e.id].hands === 1 && ITEMS[e.id].slot !== 'dagger'))
@@ -55,11 +82,18 @@ function worth(run, p, rng) {
 }
 
 /**
- * Bots shop one round at a time, so a relic that pays over many fights
- * (econ) is worth little to them, and missiles only to a build with a
- * missile weapon.
+ * Greedy bots shop one round at a time, so a relic that pays over many
+ * fights (econ) is worth little to them, and missiles only to a build with
+ * a missile weapon. Smart bots bank, so a war chest pays them while they
+ * do, and they reroll, so a quartermaster does too. Bots never earn
+ * plunder: their fights aren't played out.
  */
-function relicWorth(run, item) {
+function relicWorth(run, item, personality) {
+  if (item.econ && personality === 'smart') {
+    if (item.econ.interestMax) return bankTarget(run) > 0 ? 2.6 : 1.2;
+    if (item.econ.freeRerolls) return 1.6;
+    return 0.3;
+  }
   if (item.econ) return 1.2;
   if (item.mods?.ammo && !run.loadout.ranged) return 0.5;
   return 2.5;
@@ -75,13 +109,6 @@ function wantsEvent(run, rng, personality) {
   if (p.action !== 'replace') return true;
   return p.item.cost > ITEMS[p.replaces.id].cost * p.replaces.q * 0.8;
 }
-
-/**
- * The price at which greedy bots buy the next market tier: the old unlock
- * pace for tiers 2 and 3 (rounds 3 and 5). They also buy it when nothing
- * in the shop is worth their gold, since a new tier restocks the market.
- */
-const MARKET_MARK = { 2: 3, 3: 6, 4: 5 };
 
 /**
  * Takes the best of each pending discovery (a masterwork's free offers).
@@ -100,7 +127,7 @@ function resolveDiscoveries(run, rng, personality) {
     else {
       let bestV = -1;
       for (const [i, p] of ok) {
-        const v = worth(run, p, rng);
+        const v = worth(run, p, rng, personality);
         if (v > bestV) {
           best = i;
           bestV = v;
@@ -115,22 +142,28 @@ function wantsMarket(run, rng, personality) {
   const price = Run.marketPrice(run);
   if (price == null || price > run.gold) return false;
   if (personality === 'random') return rng.chance(0.3);
-  return price <= MARKET_MARK[run.market + 1];
+  return price <= BOT_RULES.marketMark[run.market + 1];
 }
 
 function shopRound(run, rng, personality) {
   if (wantsMarket(run, rng, personality)) Run.upgradeMarket(run);
   if (wantsEvent(run, rng, personality)) Run.takeEvent(run);
   resolveDiscoveries(run, rng, personality);
-  let rerollsLeft = 2;
+  const smart = personality === 'smart';
+  let rerollsLeft = smart ? BOT_RULES.rerolls : 2;
   for (let guard = 0; guard < 30; guard++) {
     let best = -1;
     let bestV = 1;
     for (let i = 0; i < run.shop.length; i++) {
       const v = valueOf(run, i, rng, personality);
-      if (v > bestV) {
+      if (v <= 1) continue;
+      const cost = Run.previewBuy(run, i).cost;
+      if (!canSpend(run, personality, cost, v)) continue;
+      // Smart bots buy the most value for their gold, not the most value.
+      const score = smart ? 1 + (v - 1) / Math.max(1, cost) : v;
+      if (score > bestV) {
         best = i;
-        bestV = v;
+        bestV = score;
       }
     }
     if (best >= 0) {
@@ -140,13 +173,16 @@ function shopRound(run, rng, personality) {
     }
     // Nothing worth buying: a new market tier restocks the shop.
     const price = Run.marketPrice(run);
-    if (personality !== 'random' && price != null && price <= run.gold) {
+    if (personality !== 'random' && price != null && price <= run.gold && canSpend(run, personality, price, 0)) {
       Run.upgradeMarket(run);
       continue;
     }
-    if (rerollsLeft > 0 && run.gold >= Run.rerollCost(run) + 3) {
+    // Rerolls, keeping 3g to buy with: smart bots pay from above their
+    // bank, and a free one (quartermaster) doesn't count.
+    const cost = Run.rerollCost(run);
+    if ((smart && cost === 0) || (rerollsLeft > 0 && run.gold - cost >= (smart ? bankTarget(run) : 0) + 3)) {
       Run.reroll(run);
-      rerollsLeft--;
+      if (cost > 0 || !smart) rerollsLeft--;
       continue;
     }
     break;
@@ -154,30 +190,62 @@ function shopRound(run, rng, personality) {
 }
 
 /**
- * A battle order for the coming fight, if the bot has gold left and the
- * dice say so (ORDER_RULES.botChance): one that suits its build, by the
- * order's `bot` rule. Its own rng, so orders leave the rest of a draft's
- * draws alone.
+ * A battle order for the coming fight. Its own rng, so orders leave the
+ * rest of a draft's draws alone.
+ *   greedy, random  BOT_RULES.orderChance of the time, any affordable order
+ *           their build suits (the order's bot.mine)
+ *   smart   the order that suits the matchup best: one whose `bot` rule
+ *           names both sides beats one naming one, beats a general one.
+ *           A general order only comes from gold above its bank. foe: the
+ *           opponent's style (styleOf), or null if unknown.
  */
-function issueOrder(run, rng) {
-  if (!rng.chance(ORDER_RULES.botChance)) return;
-  const ranged = !!run.loadout.ranged;
-  const fits = ORDER_IDS.filter((id) => {
-    const o = ORDERS[id];
-    if (o.cost > run.gold || !o.bot) return false;
-    return o.bot === 'any' || o.bot === (ranged ? 'ranged' : 'melee');
+function issueOrder(run, rng, personality, foe) {
+  const mine = run.loadout.ranged ? 'ranged' : 'melee';
+  const usable = ORDER_IDS.filter((id) => {
+    const b = ORDERS[id].bot;
+    return b && ORDERS[id].cost <= run.gold && (b.mine === 'any' || b.mine === mine);
   });
-  if (fits.length) Run.setOrder(run, rng.pick(fits));
+  if (personality !== 'smart') {
+    if (!rng.chance(BOT_RULES.orderChance)) return;
+    if (usable.length) Run.setOrder(run, rng.pick(usable));
+    return;
+  }
+  let best = [];
+  let bestFit = -1;
+  for (const id of usable) {
+    const b = ORDERS[id].bot;
+    if (b.foe !== 'any' && b.foe !== foe) continue;
+    const fit = (b.mine !== 'any') + (b.foe !== 'any');
+    if (fit > bestFit) [best, bestFit] = [[id], fit];
+    else if (fit === bestFit) best.push(id);
+  }
+  if (!best.length) return;
+  const id = rng.pick(best);
+  if (bestFit === 0 && run.gold - ORDERS[id].cost < bankTarget(run)) return;
+  Run.setOrder(run, id);
 }
 
 /**
  * Draft a build by shopping for `rounds` rounds.
- * @param {'greedy'|'random'} personality
+ * @param {'smart'|'greedy'|'random'} personality
+ * @param {string|null} [foe] the warrior it fights in the last round.
+ *   Smart bots issue a battle order only for that fight, the one played
+ *   out, and pick it for the matchup (styleOf). The rounds before are
+ *   notional fights (bots' fights aren't simulated), so the gold stays
+ *   in the bank; the build is the same either way, as orders end with
+ *   the fight, so a rival met again has still grown from the build you
+ *   saw before.
  */
-export function draftBot(warriorId, rounds, seed, personality = 'greedy') {
+export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null) {
+  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe)) };
+}
+
+/** The run behind draftBot, as it stands after its last round's shopping. */
+export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null) {
   const rng = createRng(`${seed}:brain`);
   const run = Run.createRun(warriorId, `${seed}:bot`);
   run.tactics = randomTactics(rng);
+  const foeStyle = styleOf(foe);
   for (let r = 1; r <= rounds; r++) {
     if (r > 1) {
       // Rival bots meet the loot champions too, and sometimes win a relic.
@@ -185,9 +253,9 @@ export function draftBot(warriorId, rounds, seed, personality = 'greedy') {
       Run.nextRound(run);
     }
     shopRound(run, rng, personality);
-    issueOrder(run, createRng(`${seed}:order:${r}`));
+    if (personality !== 'smart' || r === rounds) issueOrder(run, createRng(`${seed}:order:${r}`), personality, foeStyle);
   }
-  return { warriorId, personality, build: Run.toBuild(run) };
+  return run;
 }
 
 /**
@@ -215,13 +283,17 @@ export function championOpponent(seed, round, champ) {
   return { warriorId: c.warriorId, personality: 'champion', champion: { ...champ, name: c.name }, build };
 }
 
-/** The opponent a run faces in a given round. Deterministic per (seed, round). */
-export function opponentFor(seed, round) {
+/**
+ * The opponent a run faces in a given round, deterministic per (seed,
+ * round): a smart bot (BOT_RULES.smartShare) or a random one. foe: the
+ * run's warrior, for the smart bot's battle order.
+ */
+export function opponentFor(seed, round, foe = null) {
   const key = `${seed}:opp:${round}`;
   const rng = createRng(key);
   const warriorId = rng.pick(WARRIOR_IDS);
-  const personality = rng.chance(0.75) ? 'greedy' : 'random';
-  return draftBot(warriorId, round, key, personality);
+  const personality = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
+  return draftBot(warriorId, round, key, personality, foe);
 }
 
 /**
@@ -229,16 +301,16 @@ export function opponentFor(seed, round) {
  * round (one seed per rival), so a rival met again later has grown from
  * the build you saw before.
  */
-export function rivalOpponent(seed, rival, round) {
+export function rivalOpponent(seed, rival, round, foe = null) {
   const key = `${seed}:rival:${rival.seat}`;
-  const personality = createRng(key).chance(0.75) ? 'greedy' : 'random';
-  return { seat: rival.seat, ...draftBot(rival.warriorId, round, key, personality) };
+  const personality = createRng(key).chance(BOT_RULES.smartShare) ? 'smart' : 'random';
+  return { seat: rival.seat, ...draftBot(rival.warriorId, round, key, personality, foe) };
 }
 
 /** The opponent for a run's current round: a champion, its lobby rival, or a random bot for runs without a lobby. */
 export function opponentForRun(run) {
   const champ = Run.championRound(run);
   if (champ) return championOpponent(run.seed, run.round, champ);
-  if (!run.lobby) return opponentFor(run.seed, run.round);
-  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round);
+  if (!run.lobby) return opponentFor(run.seed, run.round, run.warriorId);
+  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, run.warriorId);
 }

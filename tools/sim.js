@@ -7,24 +7,27 @@
  *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
+ *   node tools/sim.js bots     [--a smart] [--b greedy] [--rounds 3,6,9,12] [-n 2000] [--seed S] [--tune '{"bank":0.67}']
  *
  * Without --round, fight/matchup use each warrior's iconic historical kit.
  * With --round, they use bot-drafted builds from that point in a run.
  */
+import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { ITEMS } from '../src/data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
-import { championOpponent, draftBot } from '../src/engine/bot.js';
+import { championOpponent, draftBot, draftRun } from '../src/engine/bot.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { buildSynergies } from '../src/engine/fighter.js';
-import { runMatchup } from '../src/engine/matchup.js';
+import { buildValue, runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { createRng } from '../src/engine/rng.js';
+import { toBuild } from '../src/engine/run.js';
 
 function parseArgs(argv) {
   const [cmd = 'help', ...rest] = argv;
@@ -115,10 +118,10 @@ function cmdDrafts(o) {
     for (let i = 0; i < n; i++) {
       const wa = rng.pick(WARRIOR_IDS);
       const wb = rng.pick(WARRIOR_IDS);
-      const pa = rng.chance(0.75) ? 'greedy' : 'random';
-      const pb = rng.chance(0.75) ? 'greedy' : 'random';
-      const A = draftBot(wa, round, `${seed}:${round}:${i}:A`, pa).build;
-      const B = draftBot(wb, round, `${seed}:${round}:${i}:B`, pb).build;
+      const pa = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
+      const pb = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
+      const A = draftBot(wa, round, `${seed}:${round}:${i}:A`, pa, wb).build;
+      const B = draftBot(wb, round, `${seed}:${round}:${i}:B`, pb, wa).build;
       const r = simulateFight(A, B, `${seed}:${round}:${i}`, o.arena ? { arena: o.arena } : {});
       ticks += r.ticks;
       methods[r.method] = (methods[r.method] ?? 0) + 1;
@@ -245,7 +248,7 @@ function cmdChampions(o) {
       const w = rng.pick(WARRIOR_IDS);
       const id = rng.pick(CHAMPION_IDS.filter((c) => CHAMPIONS[c].warriorId !== w));
       const key = `${seed}:${round}:${i}`;
-      const A = draftBot(w, round, key, rng.chance(0.75) ? 'greedy' : 'random').build;
+      const A = draftBot(w, round, key, rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random', CHAMPIONS[id].warriorId).build;
       const B = championOpponent(key, round, { id, kind }).build;
       const r = simulateFight(A, B, `${key}:fight`);
       const s = r.winner === 'a' ? 1 : r.winner === 'b' ? 0 : 0.5;
@@ -327,10 +330,52 @@ function cmdOrders(o) {
   }
 }
 
+/**
+ * Bot personalities head to head: one warrior drafted by each (own seeds,
+ * each knowing it fights that warrior), fighting in both seatings. Prints
+ * --a's score, both sides' kit value and how often each had an order.
+ * --tune overrides BOT_RULES for this run.
+ */
+function cmdBots(o) {
+  if (o.tune) Object.assign(BOT_RULES, JSON.parse(o.tune));
+  const [pa, pb] = [o.a ?? 'smart', o.b ?? 'greedy'];
+  const seed = o.seed ?? 'bots';
+  const n = Number(o.n ?? 1000);
+  const rounds = String(o.rounds ?? '3,6,9,12')
+    .split(',')
+    .map(Number);
+  console.log(`${pa} vs ${pb}${o.tune ? ` (tune ${o.tune})` : ''}`);
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${round}`);
+    let score = 0;
+    const kit = { a: 0, b: 0 };
+    const orders = { a: 0, b: 0 };
+    const gold = { a: 0, b: 0 };
+    for (let i = 0; i < n; i++) {
+      const w = rng.pick(WARRIOR_IDS);
+      const key = `${seed}:${round}:${i}`;
+      const ra = draftRun(w, round, `${key}:A`, pa, w);
+      const rb = draftRun(w, round, `${key}:B`, pb, w);
+      const [A, B] = [toBuild(ra), toBuild(rb)];
+      gold.a += ra.gold;
+      gold.b += rb.gold;
+      const s = (r, side) => (r.winner === side ? 1 : r.winner ? 0 : 0.5);
+      score += s(simulateFight(A, B, `${key}:1`), 'a') + s(simulateFight(B, A, `${key}:2`), 'b');
+      kit.a += buildValue(A);
+      kit.b += buildValue(B);
+      orders.a += A.order ? 1 : 0;
+      orders.b += B.order ? 1 : 0;
+    }
+    console.log(
+      `  round ${String(round).padStart(2)}: ${pa} scores ${pct(score, 2 * n)} · kit ${(kit.a / n).toFixed(1)}g vs ${(kit.b / n).toFixed(1)}g · banked ${(gold.a / n).toFixed(1)}g vs ${(gold.b / n).toFixed(1)}g · orders ${pct(orders.a, n)} vs ${pct(orders.b, n)}`,
+    );
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
-const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts, champions: cmdChampions, orders: cmdOrders };
+const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts, champions: cmdChampions, orders: cmdOrders, bots: cmdBots };
 if (!commands[cmd]) {
-  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders> [options]  (see header of tools/sim.js)');
+  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders|bots> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);
 }
 commands[cmd](opts);

@@ -16,6 +16,7 @@ npm run sim -- matchup --a roman --b spartan       # 1000 fights, iconic kits
 npm run sim -- matchup --a roman --b spartan --round 6   # bot-drafted builds from round 6
 npm run sim -- drafts --rounds 3,6,9 -n 4000       # balance report from random bot drafts
 npm run sim -- champions --rounds 4,8,15 -n 4000   # drafted builds against the champions
+npm run sim -- bots --a smart --b greedy           # bot personalities head to head
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -62,6 +63,7 @@ src/data/               everything you tune
   items/relics.js       relics: rare items open to every warrior
   champions.js          the champions met at the loot rounds and at the end
   orders.js             battle orders: one-fight orders issued for gold
+  bots.js               how rival bots shop: their gold, bank and orders
   synergies.js          set bonuses (data-driven: progress, effect, breakpoints)
   warriors.js           passives, starting/iconic kits
   materials.js, tactics.js, constants.js
@@ -126,7 +128,7 @@ test/                   node --test
 
     What each is worth (`npm run sim -- orders`, 1,500 drafted pairs × 4 fights per round, the same seeds with and without): most fights are ranged against ranged, where scouts, stakes and a night raid each add 2–3 points. Orders pay more where they fit. An ambush adds 6–12 points for a build without a ranged weapon against one that has one, and battle fury and a night raid add 4–6 against an opponent without one. Choosing the ground adds 1–3 points only when the battlefield hurts you.
 
-    Rival bots issue a fitting order half the time they have the gold left. That's 10–15% of their fights, since bots spend most of their gold. Over two seeds of 20,000 drafted fights, no warrior moves more than 1.8 points, and the spread of warrior scores stays at 3.1, 2.7 and 2.8 at rounds 3, 6 and 9.
+    Rival bots order for the matchup (see [Opponents](#run-rules)): an ambush when their build has no ranged weapon and your warrior's iconic kit does, battle fury or a night raid against one without, stakes behind their own bow. They issue one in 57–100% of fights from round 5, against 15–39% for the old greedy bot, which spent its gold first.
 - **Determinism:** `(buildA, buildB, seed)` fully determines a fight. That's what will make replays, share links and server-side validation of async PvP possible.
 
 ## Run rules
@@ -135,7 +137,7 @@ From `RULES` in `src/engine/run.js`:
 
 - **Gold:** start with 10. Each round pays +8, plus interest of +1 per 5 banked (max +3), plus a streak bonus as in TFT: +1 for 2–3 wins or losses in a row, +2 from 4. A draw ends a streak.
 - **Shop:** 5 items, plus a relic from market tier 4. Reroll 1g.
-  - **Market tier:** the market starts at tier 1, and you buy the next tier, as in Battlegrounds. Tier 2 costs 5g, tier 3 costs 8g once you reach tier 2, and tier 4 (rare goods: relics) costs 9g once you reach tier 3. Each price drops 1g every round you wait, down to 1g. Buying a tier restocks the market from it for free (a frozen shop keeps its offers). Rival bots buy at 3g and 6g, which is the old fixed pace of tier 2 at round 3 and tier 3 at round 5, and tier 4 at 5g. They also buy a tier when nothing in the shop is worth their gold.
+  - **Market tier:** the market starts at tier 1, and you buy the next tier, as in Battlegrounds. Tier 2 costs 5g, tier 3 costs 8g once you reach tier 2, and tier 4 (rare goods: relics) costs 9g once you reach tier 3. Each price drops 1g every round you wait, down to 1g. Buying a tier restocks the market from it for free (a frozen shop keeps its offers). Rival bots buy at 3g and 6g, which is the old fixed pace of tier 2 at round 3 and tier 3 at round 5, and tier 4 at 5g. They also buy a tier when nothing in the shop is worth their gold, from gold above their bank.
 
     Every warrior pays the same for tiers, so warriors with a lot to buy give up real gear, while thin pools pay with gold they couldn't spend. Over two seeds of 20,000 drafted fights at round 9, the spread of warrior scores narrows from 4.1 to 2.8 (standard deviation). The Zulu goes from 42.9% to 46.0%, the Māori from 44.6% to 48.3%, and the Legionary from 59.2% to 56.7%. Rounds 3 and 6 barely change.
   - **Freeze:** the offers you leave stay for next round, and the empty places refill. Rerolling unfreezes.
@@ -178,6 +180,14 @@ From `RULES` in `src/engine/run.js`:
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
+- **Rival bots** (`src/engine/bot.js`, numbers in `src/data/bots.js`): three in four are smart, the rest buy at random. A smart bot runs an economy, as a TFT player does:
+  - Through round 3 it spends freely, filling its kit. Then it banks the interest cap (15g; 25g with a war chest) and breaks the bank only for a strong buy: a weapon or armor for an empty slot, a perk, a relic. Upgrades, swaps, rerolls and market tiers wait for gold above the bank. From round 9 it spends the bank down.
+  - It buys the most value for its gold, not the most value.
+  - It issues a battle order only for the fight that's played (bots' other fights aren't simulated), picked for the matchup by your warrior's iconic kit.
+
+  Against the old greedy bot, which spends everything every round (`npm run sim -- bots`, 3,000 mirror pairs per round, both seatings, two seeds): 50% at round 3, 52% at round 5, 46–48% at round 7 while it holds 12g in the bank, then 54–56% at round 9 and 53–54% at rounds 11–13. Champions are still greedy drafts.
+
+  Over two seeds of 20,000 drafted fights, the spread of warrior scores is 3.0, 2.5 and 3.2 at rounds 3, 6 and 9 (2.9, 2.6 and 2.7 with greedy bots). The banking rounds favor warriors whose strength isn't in the shop: the Knight gains 5.3 points at round 6, and the Māori and Comanche lose about 4. At round 9 the Legionary rises from 57.3% to 60.4%.
 
 The result is recorded when the fight starts, so closing the tab mid-playback doesn't undo a loss. The header keeps the pre-fight numbers until the result is revealed.
 
@@ -257,7 +267,7 @@ Iconic kit value: Knight 35g, Legionary 30g, Spartan 28g, Jaguar Warrior 28g, Sa
 
 ## Known gaps
 
-- **Balance numbers reflect bot drafting**, which is naive (greedy heuristics + random). Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
+- **Balance numbers reflect bot drafting**, which is naive (simple shopping heuristics plus an interest bank, and a quarter random). Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
 - **Warriors from cultures that wore little armor run out of things to buy.** By round 9, bots have maxed every item their pool offers. Their build is then worth 51g for the Zulu and 62–71g for the Comanche, Māori, Apache and Inca, against 78–89g for full pools. They trail at round 9: Zulu 43%, Māori 45%, Comanche 45%, Inca 46%, against 59.5% for the Legionary (two seeds × 20,000 drafted fights). These cultures didn't wear limb armor, so the fix is gold sinks open to every warrior, not invented armor.
 
   In December 2026 three pools gained limb armor with a historical basis:
