@@ -139,7 +139,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	_stage_view = FightStage.new()
 	holder.add_child(_stage_view)
 	Ui.fill(_stage_view)
-	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]))
+	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), int(f["round"]) - 1)
 	_stage_view.set_speed(main.fight_speed)
 	# Blood and stamina over the top corners, fighting-game style.
 	var hud := HBoxContainer.new()

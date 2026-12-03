@@ -61,6 +61,22 @@ const LENGTH := {
 	"ulfberht": 46, "gladius": 32, "spatha": 46, "xiphos": 32, "kopis": 36, "bearded-axe": 36, "kanabo": 46,
 	"mace": 34, "quauhololli": 36, "macuahuitl": 42, "great-macuahuitl": 56,
 }
+## One setting per round, cycling: sky, sun or moon, hills, ground, extras.
+const SCENES := [
+	{"name": "dawn", "sky_top": "#3b4a78", "sky_low": "#f0a77a", "sun": "#ffe3a8", "sun_at": [0.18, 0.5], "sun_r": 0.08,
+		"hills": ["#6a5a7a", "#4a4458"], "ground": "#6b5638", "edge": "#86704c", "streak": "#5a472e"},
+	{"name": "noon", "sky_top": "#4f86c6", "sky_low": "#cfe3f2", "sun": "#fff6d8", "sun_at": [0.62, 0.16], "sun_r": 0.07,
+		"hills": ["#7d9a6a", "#5f7a50"], "ground": "#7a6a45", "edge": "#94845a", "streak": "#665838"},
+	{"name": "dusk", "sky_top": "#2b3550", "sky_low": "#d98a5a", "sun": "#f6d28a", "sun_at": [0.72, 0.52], "sun_r": 0.09,
+		"hills": ["#5a4a5c", "#3e3a44"], "ground": "#5d4a35", "edge": "#7a6346", "streak": "#4a3a2a"},
+	{"name": "night", "sky_top": "#0b1024", "sky_low": "#2c3558", "sun": "#e8eef8", "sun_at": [0.58, 0.24], "sun_r": 0.06,
+		"hills": ["#222741", "#161a2c"], "ground": "#2f2b29", "edge": "#433d38", "streak": "#25221f", "stars": true, "moon": true},
+	{"name": "snow", "sky_top": "#8391a3", "sky_low": "#dde2e8", "sun": "#ffffff", "sun_at": [0.3, 0.3], "sun_r": 0.07,
+		"hills": ["#b4bdc9", "#949eac"], "ground": "#e8ebef", "edge": "#ccd2da", "streak": "#d3d8df", "snow": true},
+]
+## Camera: how far it may zoom in, and how quickly it follows.
+const MAX_ZOOM := 1.5
+const CAM_RATE := 3.0
 const RANGED := ["bow", "crossbow", "gun", "javelin"]
 ## Weapons that swing with a heavier whoosh.
 const HEAVY := ["longaxe", "poleaxe", "glaive", "club", "mace", "axe"]
@@ -103,6 +119,9 @@ class Body extends RefCounted:
 	var low := false
 	var tw: Tween
 	var rtw: Tween
+	## Swing trail: recent [hand, tip] pairs in world space.
+	var trail: Array = []
+	var trailing := false
 
 
 var _bodies := {}
@@ -122,6 +141,16 @@ var _font: Font
 var _flash_now := 0.0
 var _flash_col := Color.WHITE
 var _band_labels: Array = []
+var _scene: Dictionary = SCENES[2]
+## Camera: world (the unzoomed stage) to screen.
+var _cam := Transform2D.IDENTITY
+var _zoom := 1.0
+var _cx := -1.0
+var _punch := 0.0
+## Slow motion on the killing blow: time scale and real seconds left.
+var _slow := 1.0
+var _slow_left := 0.0
+var _flakes: Array = []
 
 
 func _ready() -> void:
@@ -133,8 +162,13 @@ func _ready() -> void:
 
 
 ## builds: {"a": build, "b": build}, as Run.to_build and Bot builds give them.
-func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String) -> void:
+## scene: which setting (see SCENES); the fight screen passes the round.
+func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String, scene := 2) -> void:
 	_rng.seed = hash(seed_text)
+	_scene = SCENES[posmod(scene, SCENES.size())]
+	if _scene.get("snow", false):
+		for i in 70:
+			_flakes.append(Vector3(_rng.randf(), _rng.randf(), _rng.randf_range(0.6, 1.4)))
 	_band_labels = GameData.const_value("BAND_LABELS")
 	for side in ["a", "b"]:
 		var b := Body.new()
@@ -154,9 +188,21 @@ func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String) -> vo
 
 func set_speed(v: float) -> void:
 	_speed = v
+	_apply_time_scale()
+
+
+func _apply_time_scale() -> void:
 	for tw in _tweens:
 		if tw.is_valid():
-			tw.set_speed_scale(_speed)
+			tw.set_speed_scale(_speed * _slow)
+
+
+## The killing blow: a moment of slow motion and a push in.
+func _slow_motion() -> void:
+	_slow = 0.25
+	_slow_left = 0.75
+	_punch = 0.18
+	_apply_time_scale()
 
 
 func set_paused(p: bool) -> void:
@@ -236,6 +282,12 @@ func snap_to(final: Dictionary, result: Dictionary) -> void:
 			tw.kill()
 	_tweens.clear()
 	_shots.clear()
+	_slow = 1.0
+	_slow_left = 0.0
+	_punch = 0.0
+	for b in _bodies.values():
+		b.trail.clear()
+		b.trailing = false
 	_texts.clear()
 	_parts = _parts.filter(func(p): return p["kind"] == "smoke")
 	_band = int(final["band"])
@@ -268,13 +320,14 @@ func snap_to(final: Dictionary, result: Dictionary) -> void:
 
 ## A big line across the top of the stage (fight over).
 func show_banner(text: String, sub: String, color: Color) -> void:
-	_banner = {"text": text, "sub": sub, "color": color, "t": 0.0}
+	# Wait for slow motion to play out.
+	_banner = {"text": text, "sub": sub, "color": color, "t": -(_slow_left + 0.15) if _slow_left > 0.0 else 0.0}
 
 
 # --- Animation pieces ---------------------------------------------------
 
 func _tween() -> Tween:
-	var tw := create_tween().set_speed_scale(_speed)
+	var tw := create_tween().set_speed_scale(_speed * _slow)
 	_tweens.append(tw)
 	return tw
 
@@ -418,9 +471,13 @@ func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
 			strike = {"arm": 0.45, "tilt": 0.55, "extend": 0.4, "lunge": lunge, "lean": 0.28}
 		_parallel(tw, att, wind, 0.1)
 		var heavy := k in HEAVY or wid in ["nodachi", "great-macuahuitl", "kanabo"]
-		tw.tween_callback(func(): Sfx.play("swing_heavy" if heavy else "swing", -6.0))
+		tw.tween_callback(func():
+			att.trailing = true
+			Sfx.play("swing_heavy" if heavy else "swing", -6.0))
 		_parallel(tw, att, strike, 0.07, Tween.TRANS_QUAD, Tween.EASE_IN)
-		tw.tween_callback(func(): _impact(att, def, e, death))
+		tw.tween_callback(func():
+			att.trailing = false
+			_impact(att, def, e, death))
 		tw.tween_interval(0.04)
 		_parallel(tw, att, _pose_for_weapon(att), 0.18)
 	_set_body_tween(att, tw)
@@ -551,6 +608,7 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 				def.stunned = 1.8
 				_say(def, "Stunned", Color("#f2d16b"), 14, 40.0)
 	if death != null:
+		_slow_motion()
 		_kill(def, "")
 
 
@@ -660,11 +718,36 @@ func _float_num(at: Vector2, text: String, color: Color, size: int) -> void:
 
 
 func _process(delta: float) -> void:
-	var dt := delta * _speed
+	if _slow_left > 0.0:
+		_slow_left -= delta
+		if _slow_left <= 0.0:
+			_slow = 1.0
+			_apply_time_scale()
+	var dt := delta * _speed * _slow
 	_time += dt
 	var s := _s()
 	var ground := size.y * GROUND
+	_punch = maxf(0.0, _punch - delta * 0.12)
+	_update_camera(delta * _speed)
+	for i in _flakes.size():
+		var f: Vector3 = _flakes[i]
+		f.y += delta * 0.09 * f.z
+		f.x += sin(_time * 1.3 + f.z * 9.0) * delta * 0.01
+		if f.y > 1.0:
+			f.y -= 1.0
+			f.x = fposmod(f.x + 0.37, 1.0)
+		_flakes[i] = f
 	for b in _bodies.values():
+		if b.trailing and b.weapon != "":
+			var sk := _skeleton(b)
+			var k := _kind(b.weapon)
+			var reach := 84.0 if k in LONG else _reach_of(b.weapon, k)
+			var tip: Vector2 = sk["hand"] + sk["wdir"] * reach
+			b.trail.append([_to_screen(b, sk["hand"]), _to_screen(b, tip)])
+			if b.trail.size() > 7:
+				b.trail.pop_front()
+		elif not b.trail.is_empty():
+			b.trail.pop_front()
 		if b.stride > 0.0:
 			b.walk += dt * 16.0
 		if b.stunned > 0.0:
@@ -714,8 +797,40 @@ func _process(delta: float) -> void:
 			p["r"] = minf(p["grow"], p["r"] + dt * 20.0)
 	_shake = maxf(0.0, _shake - dt * 30.0)
 	if not _banner.is_empty():
-		_banner["t"] += dt
+		_banner["t"] += delta
 	queue_redraw()
+
+
+## Frames both fighters: zooms in as they close, centers between them.
+func _update_camera(dt: float) -> void:
+	if _bodies.is_empty() or size.x < 10:
+		return
+	var s := _s()
+	var w := size.x
+	var xa := w * 0.5 - _half(_bodies["a"].band) * s
+	var xb := w * 0.5 + _half(_bodies["b"].band) * s
+	var span := absf(xb - xa) + 240.0 * s
+	var z_t := clampf(w * 0.92 / span, 1.0, MAX_ZOOM) * (1.0 + _punch)
+	var cx_t := (xa + xb) * 0.5
+	if _cx < 0.0:
+		_zoom = z_t
+		_cx = cx_t
+	else:
+		var k := 1.0 - exp(-dt * CAM_RATE)
+		_zoom = lerpf(_zoom, z_t, k)
+		_cx = lerpf(_cx, cx_t, k)
+	var half_view := w * 0.5 / _zoom
+	_cx = clampf(_cx, half_view, w - half_view)
+	_cam = _cam_for(_zoom, _cx)
+
+
+## World to screen at zoom z centered on world x cx. The ground line drops
+## a little as it zooms so heads stay clear of the bars at the top.
+func _cam_for(z: float, cx: float) -> Transform2D:
+	var s := _s()
+	var gy := size.y * GROUND
+	var anchor := Vector2(size.x * 0.5, gy + 16.0 * s * (z - 1.0) / (MAX_ZOOM - 1.0))
+	return Transform2D(0, Vector2(z, z), 0, anchor - Vector2(cx, gy) * z)
 
 
 # --- Geometry ---------------------------------------------------------------
@@ -751,6 +866,10 @@ func _skeleton(b: Body) -> Dictionary:
 	var cr := b.crouch
 	var sw := sin(b.walk) * b.stride
 	var hip := Vector2(-2, -50 + cr * 12)
+	if not b.dead:
+		# Breathing at rest, a bob in the stride.
+		hip.y += sin(_time * (3.4 if b.tired else 2.2) + (0.0 if b.side == "a" else 1.7)) * (1.4 if b.tired else 0.7) * (1.0 - b.stride)
+		hip.y -= absf(sin(b.walk)) * 2.5 * b.stride
 	var up := Vector2(0, -1).rotated(b.lean + b.dodge + (sin(_time * 18.0) * 0.08 if b.stunned > 0 else 0.0))
 	var side := up.rotated(PI / 2)
 	var shoulder := hip + up * 33
@@ -799,48 +918,70 @@ func _draw() -> void:
 	if w < 10 or h < 10:
 		return
 	var shake := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
-	draw_set_transform(shake)
-	_draw_backdrop(w, h)
-	draw_set_transform(shake)
+	if _cx < 0.0:
+		_update_camera(0.0)
+	var cam := Transform2D(0, shake) * _cam
+	_draw_backdrop(w, h, cam)
+	draw_set_transform_matrix(cam)
 	for p in _pools:
 		_draw_pool(p)
 	if _bodies.is_empty():
 		return
-	_draw_range(w, h)
 	var order: Array = ["a", "b"]
 	if _bodies["b"].dead and not _bodies["a"].dead:
 		order = ["b", "a"]
 	for side in order:
-		_draw_body(_bodies[side], shake)
-	draw_set_transform(shake)
+		_draw_trail(_bodies[side], cam)
+		_draw_body(_bodies[side], cam)
+	draw_set_transform_matrix(cam)
 	for sh in _shots:
 		_draw_shot(sh)
 	for p in _parts:
 		_draw_part(p)
 	draw_set_transform(Vector2.ZERO)
+	_draw_range(w, h)
+	for f in _flakes:
+		draw_circle(Vector2(f.x * w, f.y * h), 1.2 * f.z * _s(), Color(1, 1, 1, 0.8))
 	for t in _texts:
 		_draw_text(t)
 	if not _banner.is_empty():
 		_draw_banner(w, h)
 
 
-func _draw_backdrop(w: float, h: float) -> void:
+func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
+	var sc := _scene
 	var gy := h * GROUND
-	var sky_top := Color("#2b3550")
-	var sky_low := Color("#d98a5a")
-	draw_polygon(PackedVector2Array([Vector2(-20, -20), Vector2(w + 20, -20), Vector2(w + 20, gy), Vector2(-20, gy)]),
+	var s := _s()
+	# Sky, sun or moon and stars stay put; the hills move a little with the
+	# camera (parallax); the ground moves with it.
+	draw_set_transform(Vector2.ZERO)
+	var sky_top := Color(sc["sky_top"])
+	var sky_low := Color(sc["sky_low"])
+	draw_polygon(PackedVector2Array([Vector2(-20, -20), Vector2(w + 20, -20), Vector2(w + 20, h + 20), Vector2(-20, h + 20)]),
 		PackedColorArray([sky_top, sky_top, sky_low, sky_low]))
-	draw_circle(Vector2(w * 0.72, gy - h * 0.34), h * 0.09, Color("#f6d28a", 0.9))
-	draw_circle(Vector2(w * 0.72, gy - h * 0.34), h * 0.14, Color("#f6d28a", 0.12))
-	_hills(w, h, gy, 0.42, 1.3, Color("#5a4a5c"), 0.0)
-	_hills(w, h, gy, 0.26, 2.1, Color("#3e3a44"), 2.0)
-	draw_rect(Rect2(-20, gy, w + 40, h - gy + 20), Color("#5d4a35"))
-	draw_rect(Rect2(-20, gy, w + 40, 4.0 * _s()), Color("#7a6346"))
+	if sc.get("stars", false):
+		for i in 60:
+			var p := Vector2(fposmod(i * 97.31, w), fposmod(i * 53.77, gy * 0.75))
+			draw_circle(p, 1.1 * s, Color(1, 1, 1, 0.35 + 0.35 * sin(_time * 1.7 + i)))
+	var sun_c := Color(sc["sun"])
+	var sun_at := Vector2(sc["sun_at"][0] * w, sc["sun_at"][1] * h)
+	draw_circle(sun_at, h * sc["sun_r"] * 1.6, Color(sun_c, 0.12))
+	draw_circle(sun_at, h * sc["sun_r"], Color(sun_c, 0.92))
+	if sc.get("moon", false):
+		draw_circle(sun_at + Vector2(h * 0.025, -h * 0.012), h * sc["sun_r"] * 0.85, sky_top.lerp(sky_low, 0.15))
+	var zp := 1.0 + (_zoom - 1.0) * 0.35
+	var par := _cam_for(zp, lerpf(w * 0.5, _cx, 0.35))
+	draw_set_transform_matrix(Transform2D(0, cam.origin - _cam.origin) * par)
+	_hills(w, h, gy, 0.42, 1.3, Color(sc["hills"][0]), 0.0)
+	_hills(w, h, gy, 0.26, 2.1, Color(sc["hills"][1]), 2.0)
+	draw_set_transform_matrix(cam)
+	draw_rect(Rect2(-w, gy, w * 3, h), Color(sc["ground"]))
+	draw_rect(Rect2(-w, gy, w * 3, 4.0 * s), Color(sc["edge"]))
 	# Trampled earth: a few darker streaks.
-	for i in 9:
-		var x := fmod(i * 173.0, w)
-		draw_line(Vector2(x, gy + h * 0.05 + (i % 3) * h * 0.025), Vector2(x + 60 * _s(), gy + h * 0.05 + (i % 3) * h * 0.025),
-			Color("#4a3a2a"), 2.0)
+	for i in 14:
+		var x := fmod(i * 173.0, w * 1.4) - w * 0.2
+		var y := gy + h * 0.05 + (i % 3) * h * 0.025
+		draw_line(Vector2(x, y), Vector2(x + 60 * s, y), Color(sc["streak"]), 2.0)
 
 
 func _hills(w: float, h: float, gy: float, height: float, freq: float, color: Color, phase: float) -> void:
@@ -851,7 +992,8 @@ func _hills(w: float, h: float, gy: float, height: float, freq: float, color: Co
 		var x := -20 + (w + 40) * i / float(n)
 		var y := gy - h * height * (0.55 + 0.25 * sin(i * freq * 0.35 + phase) + 0.12 * sin(i * freq * 0.9 + phase * 2.0))
 		pts.append(Vector2(x, y))
-	pts.append(Vector2(w + 20, gy + 1))
+	pts.append(Vector2(w + 20, gy + h * 0.3))
+	pts[0] = Vector2(-20, gy + h * 0.3)
 	draw_colored_polygon(pts, color)
 
 
@@ -878,9 +1020,9 @@ func _ellipse(c: Vector2, rx: float, ry: float, color: Color) -> void:
 
 func _draw_range(w: float, h: float) -> void:
 	var s := _s()
-	var gy := h * GROUND + 16 * s
-	var xa := _to_screen(_bodies["a"], Vector2.ZERO).x
-	var xb := _to_screen(_bodies["b"], Vector2.ZERO).x
+	var gy := h - 26 * s
+	var xa := (_cam * _to_screen(_bodies["a"], Vector2.ZERO)).x
+	var xb := (_cam * _to_screen(_bodies["b"], Vector2.ZERO)).x
 	if _bodies["a"].fall > 0.0 or _bodies["b"].fall > 0.0:
 		return
 	var col := Color(1, 1, 1, 0.35)
@@ -890,7 +1032,9 @@ func _draw_range(w: float, h: float) -> void:
 	var label: String = String(_band_labels[clampi(_band, 0, 3)]).to_upper() if not _band_labels.is_empty() else ""
 	var fs := int(11 * s + 2)
 	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var mid := Vector2((xa + xb) * 0.5 - tw * 0.5, gy + fs + 4 * s)
+	var mid := Vector2((xa + xb) * 0.5 - tw * 0.5, gy + fs + 3 * s)
+	draw_style_box(UiTheme.box(Color(0, 0, 0, 0.38), Color.TRANSPARENT, int(fs * 0.6), 0, 0, 0),
+		Rect2(mid + Vector2(-8 * s, -fs * 0.95), Vector2(tw + 16 * s, fs * 1.3)))
 	draw_string_outline(_font, mid, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.5))
 	draw_string(_font, mid, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.8))
 
@@ -918,8 +1062,23 @@ func _quad(a: Vector2, b: Vector2, half_a: float, half_b: float) -> PackedVector
 	return PackedVector2Array([a + n * half_a, b + n * half_b, b - n * half_b, a - n * half_a])
 
 
-func _draw_body(b: Body, shake: Vector2) -> void:
-	var xf := Transform2D(0, shake) * _xform(b)
+## A pale ribbon behind a swing: triangles, which never fail to draw.
+func _draw_trail(b: Body, cam: Transform2D) -> void:
+	var n := b.trail.size()
+	if n < 2:
+		return
+	draw_set_transform_matrix(cam)
+	for i in range(1, n):
+		var a: Array = b.trail[i - 1]
+		var c: Array = b.trail[i]
+		var col := Color(1, 1, 1, 0.32 * i / float(n))
+		var cols := PackedColorArray([col, col, col])
+		draw_primitive(PackedVector2Array([a[0], a[1], c[1]]), cols, PackedVector2Array())
+		draw_primitive(PackedVector2Array([a[0], c[1], c[0]]), cols, PackedVector2Array())
+
+
+func _draw_body(b: Body, cam: Transform2D) -> void:
+	var xf := cam * _xform(b)
 	draw_set_transform_matrix(xf)
 	_flash_now = b.flash
 	_flash_col = b.flash_color
@@ -1394,7 +1553,7 @@ func _draw_text(t: Dictionary) -> void:
 	var size_px := int(t["size"] * maxf(0.8, _s()))
 	if t.get("pop", false) and f < 0.12:
 		size_px = int(size_px * (1.0 + (0.12 - f) * 4.0))
-	var pos: Vector2 = t["pos"] + Vector2(0, -t["rise"] * f * _s())
+	var pos: Vector2 = _cam * t["pos"] + Vector2(0, -t["rise"] * f * _s())
 	var tw := _font.get_string_size(t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 	pos.x = clampf(pos.x - tw * 0.5, 4, size.x - tw - 4)
 	var a := 1.0 if f < 0.7 else (1.0 - f) / 0.3
@@ -1406,6 +1565,8 @@ func _draw_text(t: Dictionary) -> void:
 
 func _draw_banner(w: float, h: float) -> void:
 	var t: float = _banner["t"]
+	if t < 0.0:
+		return
 	var a := clampf(t / 0.25, 0.0, 1.0)
 	var band_h := h * 0.22
 	var y := h * 0.18
