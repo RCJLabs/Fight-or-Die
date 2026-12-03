@@ -365,7 +365,23 @@ static func gear_list(build: Dictionary) -> String:
 	for key in GameData.tactic_options():
 		tac.append(tactic_name(key, build["tactics"].get(key)))
 	lines.append(muted("Tactics:") + " " + esc(" · ".join(tac)))
+	var sw = build["tactics"].get("switch")
+	if sw is Dictionary:
+		lines.append(muted("Plan B:") + " " + esc(switch_text(sw)))
 	return "\n".join(lines)
+
+
+## "When badly hurt: Hold distance · Patient": a tactics switch in words.
+static func switch_text(sw: Dictionary) -> String:
+	var when := str(sw["when"])
+	for c in GameData.tactic_switches():
+		if c["id"] == sw["when"]:
+			when = c["name"]
+	var changes: Array = []
+	for key in GameData.tactic_options():
+		if sw["then"].has(key):
+			changes.append(tactic_name(key, sw["then"][key]))
+	return "When %s: %s" % [when.to_lower(), " · ".join(changes) if not changes.is_empty() else "no change set"]
 
 
 

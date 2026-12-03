@@ -433,6 +433,32 @@ func _tactics(box: VBoxContainer) -> void:
 		for o in options[key]:
 			if o["id"] == _r["tactics"][key]:
 				Ui.label(box, o["desc"], "SmallMuted")
+	_plan_b(box)
+
+
+## The tactics switch (Run.set_switch): when it fires, and what it changes.
+func _plan_b(box: VBoxContainer) -> void:
+	Ui.label(box, "Plan B", "H3")
+	Ui.label(box, "Change tactics once, mid-fight, when something happens.", "SmallMuted")
+	var sw = _r["tactics"].get("switch")
+	var whens: Array = [["Never", null]]
+	for c in GameData.tactic_switches():
+		whens.append([c["name"], c["id"]])
+	var row := Ui.hbox(box, 8)
+	Ui.label(row, "When", "Small", false).custom_minimum_size.x = 64
+	Ui.option(row, whens, sw["when"] if sw is Dictionary else null, func(v): main.set_switch("when", v)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not (sw is Dictionary):
+		return
+	for c in GameData.tactic_switches():
+		if c["id"] == sw["when"]:
+			Ui.label(box, c["desc"], "SmallMuted")
+	for key in GameData.tactic_options():
+		var items: Array = [["Keep (%s)" % Ui.tactic_name(key, _r["tactics"][key]), null]]
+		for o in GameData.tactic_options()[key]:
+			items.append([o["name"], o["id"]])
+		var r := Ui.hbox(box, 8)
+		Ui.label(r, key.capitalize(), "Small", false).custom_minimum_size.x = 64
+		Ui.option(r, items, sw["then"].get(key), func(v): main.set_switch(key, v)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func on_key(k: Key) -> bool:

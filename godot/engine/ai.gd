@@ -197,7 +197,7 @@ static func _guard_ready(c: Combatant, neutral: PackedFloat64Array, here) -> Var
 ## opp_best: Formulas.best_weapon(opp, me, band).
 static func _options(me: Combatant, opp: Combatant, band: int, here, p_opp: Dictionary, T: Dictionary,
 		me_neutral: PackedFloat64Array, opp_neutral: PackedFloat64Array, opp_best) -> Array:
-	var tempo = me.f.tactics["tempo"]
+	var tempo = me.tactics["tempo"]
 	var risk: float = T["risk"].get(tempo, 1.0)
 	var reserve: float = T["reserve"].get(tempo, 30.0)
 	var riposting_now: bool = me.prev_action == "guard"
@@ -286,7 +286,7 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 	var here = me_best[band]
 	var attack_now := _attack_value(me, here)
 	var opp_dir := _opponent_direction(
-		_band_scores(theirs, mine, opp.f.tactics, T),
+		_band_scores(theirs, mine, opp.tactics, T),
 		band,
 		_attack_value(opp, opp_best[band]),
 		T,
@@ -312,7 +312,7 @@ static func _choose(me: Combatant, opp: Combatant, band: int, rng: Rng, T: Dicti
 		me_neutral: PackedFloat64Array, opp_neutral: PackedFloat64Array, opp_best_here) -> Dictionary:
 	# 1. Movement, shield up if there is one.
 	if me.stamina >= Formulas.move_cost(me) + 5:
-		var score := _band_scores(mine, theirs, me.f.tactics, T)
+		var score := _band_scores(mine, theirs, me.tactics, T)
 		var dir := 0
 		var best: float = T["moveThreshold"]
 		for d in [-1, 1]:

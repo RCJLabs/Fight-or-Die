@@ -761,6 +761,11 @@ func set_tactic(key: String, value: String) -> void:
 	_after(Run.set_tactic(run, key, value), "", "")
 
 
+## Sets the tactics switch ("Plan B"); value null clears it or keeps a tactic.
+func set_switch(key: String, value) -> void:
+	_after(Run.set_switch(run, key, value), "", "")
+
+
 func select_in_shop(sel) -> void:
 	shop_sel = sel
 	shop_tab = "item"

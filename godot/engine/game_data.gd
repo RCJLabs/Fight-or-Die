@@ -199,6 +199,12 @@ static func tactic_options() -> Dictionary:
 	return _tactics["options"]
 
 
+## TACTIC_SWITCHES: the conditions a tactics switch can wait for, in order.
+static func tactic_switches() -> Array:
+	ensure_loaded()
+	return _tactics.get("switches", [])
+
+
 static func default_tactics() -> Dictionary:
 	ensure_loaded()
 	return _tactics["defaults"]

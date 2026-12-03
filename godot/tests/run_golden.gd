@@ -443,6 +443,8 @@ func _side_state(c: Combatant) -> Dictionary:
 		"couldAttack": bool(c.action.get("couldAttack", false)),
 		"blood": c.blood,
 		"stamina": c.stamina,
+		"tactics": c.tactics.duplicate(),
+		"switched": c.switched,
 		"hurt": c.hurt.duplicate(true),
 		"wounds": c.wounds.duplicate(true),
 		"ammo": c.ammo.duplicate(true),
@@ -558,6 +560,8 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.set_tactic(run, op[1], op[2])
 			"takeEvent":
 				result = Run.take_event(run)
+			"setSwitch":
+				result = Run.set_switch(run, op[1], op[2])
 			"recordResult":
 				Run.record_result(run, op[1])
 			_:

@@ -63,6 +63,40 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	return fight
 
 
+## JS switchHolds: has a switch's condition (TACTIC_SWITCHES) come about?
+static func _switch_holds(cond: Dictionary, me: Combatant, opp: Combatant) -> bool:
+	match cond["id"]:
+		"hurt":
+			return me.blood < float(cond["blood"])
+		"ahead":
+			return me.blood - opp.blood >= float(cond["margin"])
+		"their-ammo":
+			return Formulas.shots_left(opp) == 0
+		"tired":
+			return Formulas.is_exhausted(me)
+	return false
+
+
+## JS trySwitch: fires the build's tactics switch, once, when its condition
+## first holds.
+static func _try_switch(me: Combatant, opp: Combatant, t: int, events: Array) -> void:
+	var sw = me.f.tactics.get("switch")
+	if not (sw is Dictionary) or me.switched:
+		return
+	var cond = null
+	for c in GameData.tactic_switches():
+		if c["id"] == sw["when"]:
+			cond = c
+	if cond == null or not _switch_holds(cond, me, opp):
+		return
+	me.switched = true
+	var then: Dictionary = sw.get("then", {})
+	for k in ["range", "target", "tempo"]:
+		if then.has(k):
+			me.tactics[k] = then[k]
+	events.append({"t": t, "type": "switch", "who": me.side, "when": sw["when"], "tactics": me.tactics.duplicate()})
+
+
 ## JS carryWounds: wounds a build carries into the fight (a lingering wound
 ## from the run), as levels by location. The damage taken there starts at
 ## that level's threshold. Blood starts full, and like any wound it bleeds
@@ -109,6 +143,10 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	var events := fight.events
 	fight.t += 1
 	var t := fight.t
+
+	# 0. Tactics switches whose condition has come about.
+	_try_switch(a, b, t, events)
+	_try_switch(b, a, t, events)
 
 	# 1. Choose actions simultaneously: both decide on the same state, then commit.
 	var choices: Array = []
@@ -295,7 +333,7 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 		att.first_strike_used = true
 	var riposte: bool = att.prev_action == "guard"
 
-	var loc: String = rng.weighted(Formulas.location_entries(att.f.tactics["target"]))
+	var loc: String = rng.weighted(Formulas.location_entries(att.tactics["target"]))
 	ev["loc"] = loc
 	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0)
 	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band)

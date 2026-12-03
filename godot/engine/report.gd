@@ -43,6 +43,12 @@ static func format_event(e: Dictionary, names: Dictionary) -> Variant:
 			return "%s is staggered and can’t act." % A
 		"exhausted":
 			return "%s is exhausted." % A
+		"switch":
+			var how := "changes plan"
+			for c in GameData.tactic_switches():
+				if c["id"] == e["when"]:
+					how = c["log"]
+			return "%s %s and switches tactics: %s." % [A, how, tactics_words(e["tactics"])]
 		"death":
 			return ("%s bleeds out." if e["cause"] == "bled out" else "%s falls.") % A
 		"end":
@@ -130,6 +136,17 @@ static func _format_move(e: Dictionary, names: Dictionary) -> Variant:
 
 
 ## [{t, text, type}, ...] for the events that have a line.
+## "Hold distance, aim anywhere, patient": a set of tactics in words.
+static func tactics_words(tactics: Dictionary) -> String:
+	var name := func(key: String) -> String:
+		for o in GameData.tactic_options()[key]:
+			if o["id"] == tactics[key]:
+				return o["name"]
+		return str(tactics[key])
+	var aim: String = "anywhere" if tactics["target"] == "any" else "at the %s" % name.call("target").to_lower()
+	return "%s, aim %s, %s" % [name.call("range"), aim, name.call("tempo").to_lower()]
+
+
 static func log_lines(result: Dictionary) -> Array:
 	var lines: Array = []
 	for e in result["events"]:

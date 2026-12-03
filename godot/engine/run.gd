@@ -200,12 +200,40 @@ static func set_tactic(run: Dictionary, key: String, value: String) -> Dictionar
 	return _ok()
 
 
+## The tactics switch (TACTIC_SWITCHES). key "when" picks its condition, or
+## null to remove it; a tactic key ("range", "target", "tempo") sets what it
+## switches to, or null to leave that tactic as it is.
+static func set_switch(run: Dictionary, key: String, value) -> Dictionary:
+	var tactics: Dictionary = run["tactics"]
+	if key == "when":
+		if value == null:
+			tactics.erase("switch")
+			return _ok()
+		if not GameData.tactic_switches().any(func(c): return c["id"] == value):
+			return _err("Unknown condition.")
+		var then = tactics["switch"]["then"] if tactics.get("switch") is Dictionary else {}
+		tactics["switch"] = {"when": value, "then": then}
+		return _ok()
+	var options = GameData.tactic_options().get(key)
+	if options == null:
+		return _err("Unknown tactic.")
+	if not (tactics.get("switch") is Dictionary):
+		return _err("Choose when to switch first.")
+	if value == null:
+		tactics["switch"]["then"].erase(key)
+	elif not options.any(func(o): return o["id"] == value):
+		return _err("Unknown tactic.")
+	else:
+		tactics["switch"]["then"][key] = value
+	return _ok()
+
+
 static func to_build(run: Dictionary) -> Dictionary:
 	var build := {
 		"warriorId": run["warriorId"],
 		"loadout": run["loadout"].duplicate(true),
 		"perks": run["perks"].duplicate(),
-		"tactics": run["tactics"].duplicate(),
+		"tactics": run["tactics"].duplicate(true),
 	}
 	var loc = carried_wound(run)
 	if loc != null:

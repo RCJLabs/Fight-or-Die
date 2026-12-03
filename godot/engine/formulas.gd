@@ -60,6 +60,14 @@ static func clamp_js(x: float, lo: float, hi: float) -> float:
 	return maxf(lo, minf(hi, x))
 
 
+## Shots left across all of a fighter's missile weapons.
+static func shots_left(c: Combatant) -> int:
+	var n := 0
+	for k in c.ammo:
+		n += maxi(0, int(c.ammo[k]))
+	return n
+
+
 static func is_exhausted(c: Combatant) -> bool:
 	return c.stamina < EXHAUSTED_BELOW
 
@@ -317,7 +325,7 @@ static func expected_damage(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	if not can_use(att, w, band):
 		return 0.0
 	var eff := weapon_eff(w, band)
-	var et := _entries_for(att.f.tactics["target"])
+	var et := _entries_for(att.tactics["target"])
 	var total: float = et[1]
 	var weights: PackedFloat64Array = et[2]
 	var defense := passive_defense(def_c) + action_defense_for(def_c, w, band, def_action, def_ready) - (RIPOSTE["accuracy"] if riposte else 0.0)

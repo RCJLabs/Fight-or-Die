@@ -14,6 +14,9 @@ var side: String
 var f: Fighter
 var blood: float = 100.0
 var stamina: float
+## The tactics in force: the build's, until its switch (if any) fires.
+var tactics := {}
+var switched := false
 var wounds := {"head": 0, "torso": 0, "arms": 0, "legs": 0} ## level 0-3, derived from `hurt`
 var hurt := {"head": 0, "torso": 0, "arms": 0, "legs": 0} ## cumulative damage per location
 var ammo := {} ## ranged weapon id -> rounds left
@@ -44,6 +47,7 @@ static func create(fighter: Fighter, side_id: String) -> Combatant:
 	c.side = side_id
 	c.f = fighter
 	c.stamina = fighter.stamina_max
+	c.tactics = {"range": fighter.tactics["range"], "target": fighter.tactics["target"], "tempo": fighter.tactics["tempo"]}
 	for w in fighter.weapons:
 		if Formulas.is_ranged(w):
 			c.ammo[w["id"]] = int(w.get("ammo", 0))
@@ -74,6 +78,8 @@ func clone() -> Combatant:
 	c.f = f
 	c.blood = blood
 	c.stamina = stamina
+	c.tactics = tactics.duplicate()
+	c.switched = switched
 	c.wounds = wounds.duplicate(true)
 	c.hurt = hurt.duplicate(true)
 	c.ammo = ammo.duplicate(true)
