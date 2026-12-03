@@ -19,8 +19,8 @@ the Godot port (see CLAUDE.md).
 - [x] **Daily challenge** (S–M): one draft seed per local date, one try a
   day, a streak, and a copyable result (Godot).
   - [ ] Follow-up: a leaderboard (needs a backend).
-- [ ] **Fighter portraits** (S–M): replace the colored-initial tokens with
-  fighters drawn by the fight-stage renderer.
+- [x] **Fighter portraits** (S–M): tokens 28 px and up show the warrior in
+  their historical kit, drawn once by the fight-stage renderer (Godot).
 
 ## Gameplay depth
 
@@ -57,7 +57,7 @@ the Godot port (see CLAUDE.md).
 ## Housekeeping and release
 
 - [ ] **README refresh** (S): sound is in, the Knight notes are stale.
-- [ ] **Web version parity** (M): music, the armory and the daily challenge
-  for the browser build.
+- [ ] **Web version parity** (M): music, the armory, the daily challenge and
+  portraits for the browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.

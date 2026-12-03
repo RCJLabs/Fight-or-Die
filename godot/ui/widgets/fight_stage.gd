@@ -223,6 +223,9 @@ var _slow_left := 0.0
 var _flakes: Array = []
 ## One fighter standing alone (show_one), for previews: no rival, no range.
 var _solo := false
+## Head and shoulders only, drawn once (show_portrait): no backdrop, no
+## animation.
+var _portrait := false
 
 
 func _ready() -> void:
@@ -231,6 +234,8 @@ func _ready() -> void:
 		_font = ThemeDB.fallback_font
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _portrait:
+		set_process(false)
 
 
 ## builds: {"a": build, "b": build}, as Run.to_build and Bot builds give them.
@@ -285,6 +290,23 @@ func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
 	_bodies["a"] = b
 	_apply_pose(b, _pose_for(b), 0.0)
 	queue_redraw()
+
+
+## A portrait: the warrior in their historical kit, head and shoulders,
+## drawn once over whatever is behind (Ui.token's circle).
+func show_portrait(warrior_id: String) -> void:
+	var w := GameData.warrior(warrior_id)
+	var loadout := {}
+	for slot in w["iconicKit"]:
+		loadout[slot] = {"id": w["iconicKit"][slot], "q": 1}
+	show_one({"warriorId": warrior_id, "loadout": loadout}, "", "noon")
+	var b: Body = _bodies["a"]
+	b.weapon = _default_weapon(b, 2)
+	_apply_pose(b, _pose_for(b), 0.0)
+	_portrait = true
+	clip_contents = false
+	set_process(false)
+	resized.connect(queue_redraw)
 
 
 func set_speed(v: float) -> void:
@@ -963,6 +985,10 @@ func _half(band: float) -> float:
 
 func _xform(b: Body) -> Transform2D:
 	var s := _s()
+	if _portrait:
+		# Frames the head (body-local y -97) down to the chest.
+		var k := size.y / 56.0
+		return Transform2D(0, Vector2(k, k), 0, Vector2(size.x * 0.5 + 1.0 * k, size.y * 0.5 + 90.0 * k))
 	var x := size.x * 0.5 - b.facing * (_half(b.band) - b.lunge + b.recoil) * s
 	if _solo:
 		x = size.x * 0.5
@@ -1029,6 +1055,10 @@ func _draw() -> void:
 	var w := size.x
 	var h := size.y
 	if w < 10 or h < 10:
+		return
+	if _portrait:
+		if not _bodies.is_empty():
+			_draw_body(_bodies["a"], Transform2D.IDENTITY)
 		return
 	var shake := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
 	if _cx < 0.0:
