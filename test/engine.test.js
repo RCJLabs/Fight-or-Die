@@ -5,7 +5,8 @@ import { GEAR_SLOTS } from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
-import { draftBot, opponentForRun, rivalOpponent } from '../src/engine/bot.js';
+import { CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
+import { championOpponent, draftBot, opponentForRun, rivalOpponent } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { cloneFight, createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
@@ -265,12 +266,18 @@ test('run: win and loss streaks pay gold, and old saves migrate', () => {
   Run.recordResult(run, 'win');
   assert.equal(income(), 1);
   Run.recordResult(run, 'win');
+  assert.equal(run.round, CHAMPION_RULES.lootRounds[0]);
+  Run.recordResult(run, 'loss');
+  assert.equal(run.streak, 3, 'a champion round leaves the streak alone');
   Run.recordResult(run, 'win');
   assert.equal(income(), 2);
   Run.recordResult(run, 'loss');
   assert.equal(run.streak, -1);
   Run.recordResult(run, 'loss');
   assert.equal(income(), 1, 'loss streaks pay too');
+  assert.equal(run.round, CHAMPION_RULES.lootRounds[1]);
+  Run.recordResult(run, 'win');
+  assert.equal(run.streak, -2);
   Run.recordResult(run, 'draw');
   assert.equal(income(), 0);
 
@@ -285,15 +292,72 @@ test('run: win and loss streaks pay gold, and old saves migrate', () => {
   assert.equal(old.streak, -1);
 });
 
-test('run: wins finish the run, lives end it', () => {
+test('run: lives end it; ten wins bring the final champion, who decides the crown', () => {
   const run = Run.createRun('knight', 'life');
-  for (let i = 0; i < Run.RULES.lives; i++) Run.recordResult(run, 'loss');
+  while (run.status === 'shopping') Run.recordResult(run, 'loss');
   assert.equal(run.status, 'lost');
+  assert.equal(run.losses, Run.RULES.lives);
 
-  const run2 = Run.createRun('knight', 'win');
-  for (let i = 0; i < Run.RULES.winsToFinish; i++) Run.recordResult(run2, 'win');
-  assert.equal(run2.status, 'won');
-  assert.equal(run2.round, Run.RULES.winsToFinish);
+  for (const final of ['win', 'loss']) {
+    const r = Run.createRun('knight', `crown:${final}`);
+    while (r.wins < Run.RULES.winsToFinish) Run.recordResult(r, 'win');
+    assert.equal(r.status, 'shopping', 'one more shop before the final');
+    assert.equal(r.round, Run.RULES.winsToFinish + CHAMPION_RULES.lootRounds.length + 1);
+    const champ = Run.championRound(r);
+    assert.equal(champ.kind, 'final');
+    assert.equal(champ.id, Run.championsForRun(r).final);
+    Run.recordResult(r, final);
+    assert.equal(r.status, 'won', 'a 10-win finish either way');
+    assert.equal(r.crowned, final === 'win');
+    assert.equal(r.lives, Run.RULES.lives);
+    assert.equal(r.history.at(-1).champion, champ.id);
+    assert.equal(Run.championRound(r), null);
+  }
+});
+
+test('run: loot rounds put a champion in the rival’s place; a win earns a relic, a loss costs nothing', () => {
+  for (const warriorId of WARRIOR_IDS) {
+    const c = Run.championsForRun(Run.createRun(warriorId, 'champs'));
+    const all = [...c.loot, c.final];
+    assert.equal(new Set(all).size, all.length, 'three different champions');
+    assert.ok(all.every((id) => CHAMPIONS[id] && CHAMPIONS[id].warriorId !== warriorId), 'never your own warrior');
+  }
+  for (const c of Object.values(CHAMPIONS)) {
+    assert.ok(WARRIORS[c.warriorId], c.id);
+    assert.ok(c.note.length > 40, `${c.id} has a historical note`);
+    assert.ok(c.relics.every((id) => ITEMS[id]?.kind === 'relic' && !ITEMS[id].econ), `${c.id}'s relic helps in a fight`);
+  }
+
+  const run = Run.createRun('viking', 'loot');
+  for (let i = 1; i < CHAMPION_RULES.lootRounds[0]; i++) {
+    assert.equal(Run.championRound(run), null);
+    Run.recordResult(run, 'win');
+  }
+  const champ = Run.championRound(run);
+  assert.deepEqual(champ, { id: Run.championsForRun(run).loot[0], kind: 'loot' });
+  const o = opponentForRun(run);
+  assert.equal(o.warriorId, CHAMPIONS[champ.id].warriorId);
+  assert.equal(o.champion.name, CHAMPIONS[champ.id].name);
+  assert.deepEqual(o.build.relics, CHAMPIONS[champ.id].relics);
+  const before = structuredClone(run);
+  Run.recordResult(run, 'loss');
+  assert.equal(run.round, before.round + 1);
+  assert.deepEqual([run.wins, run.losses, run.draws, run.lives, run.streak], [before.wins, before.losses, before.draws, before.lives, before.streak]);
+  assert.equal(run.discoveries.length, 0);
+  assert.ok(!['spoils', 'wound'].includes(run.event?.id), 'no spoils or wound after a champion');
+
+  // The second loot round, won: a relic to choose.
+  while (run.round < CHAMPION_RULES.lootRounds[1]) Run.recordResult(run, 'win');
+  const champ2 = Run.championRound(run);
+  Run.recordResult(run, 'win');
+  assert.deepEqual(run.discoveries.map((d) => [d.reason, d.from]), [['champion', champ2.id]]);
+  assert.ok(run.discoveries[0].options.every((id) => ITEMS[id].kind === 'relic'));
+  assert.equal(run.wins, CHAMPION_RULES.lootRounds[1] - 2, 'champion wins are not run wins');
+
+  // The final champion is a stronger draft with a war prize.
+  const fin = championOpponent('x', 13, { id: 'musashi', kind: 'final' });
+  assert.equal(fin.build.relics.length, CHAMPION_RULES.finalRelics);
+  assert.equal(fin.build.relics[0], 'fight-book');
 });
 
 test('bot drafts produce valid, affordable builds', () => {
@@ -511,11 +575,12 @@ test("lobby run: rivals cycle in pick order, never the player's warrior, and gro
   const run = Lobby.startRun(d);
   assert.equal(run.lobby.rivals.length, 5);
   const met = [];
-  for (let round = 1; round <= 10; round++) {
+  for (let round = 1; met.length < 10; round++) {
     run.round = round;
     const o = opponentForRun(run);
     assert.notEqual(o.warriorId, run.warriorId);
-    met.push(o.seat);
+    if (CHAMPION_RULES.lootRounds.includes(round)) assert.ok(o.champion, 'a champion at the loot rounds');
+    else met.push(o.seat);
   }
   assert.deepEqual(met.slice(0, 5), run.lobby.rivals.map((r) => r.seat));
   assert.deepEqual(met.slice(5), met.slice(0, 5));

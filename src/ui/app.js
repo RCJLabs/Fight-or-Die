@@ -3,6 +3,7 @@
  * src/engine; this file only renders and dispatches.
  */
 import { ARENAS } from '../data/arenas.js';
+import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { EVENTS } from '../data/events.js';
 import { BAND_LABELS, GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
@@ -234,6 +235,13 @@ function draftView() {
     <p><button class="ghost" data-act="home">Back</button></p>`;
 }
 
+/** " vs Musashi" or " vs the Viking" for the fight button. */
+function fightTarget(r) {
+  const champ = Run.championRound(r);
+  if (champ) return ` vs ${esc(CHAMPIONS[champ.id].name)}`;
+  return r.lobby ? ` vs the ${esc(WARRIORS[Lobby.rivalFor(r.lobby, r.round).warriorId].name)}` : '';
+}
+
 function shopView() {
   const r = state.run;
   const w = WARRIORS[r.warriorId];
@@ -326,6 +334,7 @@ function shopView() {
     ${statusBar(r)}
     ${flash()}
     ${arenaNote(arenaForRun(r))}
+    ${championNote(r)}
     ${eventNote(r)}
     <section>
       <div class="row"><h2>Shop</h2>
@@ -355,13 +364,13 @@ function shopView() {
       <div class="tactics">${tactics}${planB(r)}</div>
     </section>
     <div class="actions">
-      <button class="primary" data-act="fight">Fight round ${r.round}${r.lobby ? ` vs the ${esc(WARRIORS[Lobby.rivalFor(r.lobby, r.round).warriorId].name)}` : ''} →</button>
+      <button class="primary" data-act="fight">Fight round ${r.round}${fightTarget(r)} →</button>
       <button class="ghost" data-act="home">Menu</button>
       <button class="ghost" data-act="abandon">Abandon run</button>
     </div>`;
 }
 
-/** A ★★★ masterwork's discovery (Run.pickDiscovery): its offers, free, and a skip. */
+/** A pending discovery (Run.pickDiscovery), from a ★★★ masterwork or a champion: its offers, free, and a skip. */
 function discoveryView(r) {
   const d = r.discoveries[0];
   if (!d) return '';
@@ -380,7 +389,7 @@ function discoveryView(r) {
     })
     .join('');
   return `<div class="discovery">
-    <div class="row"><h3>Masterwork! Your ${esc(ITEMS[d.from].name)} ${stars(3)} earns a relic. Take one, free.</h3>
+    <div class="row"><h3>${d.reason === 'champion' ? `You beat ${esc(CHAMPIONS[d.from].name)}: their spoils include a relic.` : `Masterwork! Your ${esc(ITEMS[d.from].name)} ${stars(3)} earns a relic.`} Take one, free.</h3>
       <button class="ghost small" data-act="skip-discovery">Skip</button></div>
     <div class="grid">${options}</div>
   </div>`;
@@ -436,9 +445,9 @@ function fightView() {
   return `
     ${statusBar(state.fight.revealed ? run : state.fight.before)}
     <section>
-      <div class="row"><h2>Round ${round}: you vs. a rival ${esc(WARRIORS[opponent.warriorId].name)}</h2>
+      <div class="row"><h2>Round ${round}: you vs. ${opponentTitle(opponent)}</h2>
         <button class="small" data-act="skip" id="skip">Skip to result</button></div>
-      <p class="small"><span class="muted">Rival build:</span> ${gearList(opponent.build)}</p>
+      <p class="small"><span class="muted">Their build:</span> ${gearList(opponent.build)}</p>
       ${result.arena && result.arena !== 'open-field' ? `<p class="small"><span class="muted">Battlefield:</span> ${esc(ARENAS[result.arena].name)}. ${esc(ARENAS[result.arena].desc)}</p>` : ''}
       ${stageView(result, run.warriorId, opponent.warriorId)}
       <ol class="log" id="log" aria-live="polite">${lines}</ol>
@@ -448,6 +457,7 @@ function fightView() {
         <h2>${title}</h2>
         <p>${esc(b.headline)}</p>
         ${b.decisive ? `<p class="small">Decisive blow: ${esc(b.decisive)}</p>` : ''}
+        ${opponent.champion ? `<p><strong>${esc(championOutcome(opponent.champion, outcome))}</strong></p>` : ''}
         ${income}
       </section>
       <section>
@@ -459,17 +469,23 @@ function fightView() {
     </div>`;
 }
 
+/** What a champion fight's result means for the run. */
+function championOutcome(champ, outcome) {
+  if (champ.kind === 'final') return outcome === 'win' ? 'You are crowned Champion!' : `No crown, but your ${Run.RULES.winsToFinish} wins stand.`;
+  return outcome === 'win' ? 'Champion beaten: choose a relic in the shop.' : 'A champion round: no life lost.';
+}
+
 function endView() {
   const r = state.run;
   const won = r.status === 'won';
   const rows = r.history
     .map(
       (h) =>
-        `<tr><th>Round ${h.round}</th><td>${esc(h.outcome)}</td><td>vs ${esc(WARRIORS[h.opponent]?.name ?? '?')}</td><td class="muted">${esc(h.method)}, ${h.ticks} ticks</td></tr>`,
+        `<tr><th>Round ${h.round}</th><td>${esc(h.outcome)}</td><td>vs ${h.champion ? `${esc(CHAMPIONS[h.champion].name)}, champion` : esc(WARRIORS[h.opponent]?.name ?? '?')}</td><td class="muted">${esc(h.method)}, ${h.ticks} ticks</td></tr>`,
     )
     .join('');
   return `
-    <header class="top"><h1>${won ? 'Run complete' : 'Run over'}</h1>
+    <header class="top"><h1>${r.crowned ? 'Crowned Champion' : won ? 'Run complete' : 'Run over'}</h1>
       <p>${esc(WARRIORS[r.warriorId].name)}: ${r.wins} wins, ${r.losses} losses, ${r.draws} draws.</p></header>
     <section><h2>Final build</h2><p class="small">${gearList(Run.toBuild(r))}</p></section>
     <section><h2>History</h2><table class="loadout">${rows}</table></section>
@@ -689,6 +705,35 @@ function eventText(r) {
 }
 
 /** The round's event, shown above the shop. */
+/**
+ * This round's champion: who, and what's at stake. Other rounds list the
+ * champions still to come, so a build can be aimed at them.
+ */
+function championNote(r) {
+  const champ = Run.championRound(r);
+  if (champ) {
+    const c = CHAMPIONS[champ.id];
+    const who = `${esc(c.name)} (${esc(WARRIORS[c.warriorId].name)})`;
+    const stake =
+      champ.kind === 'final'
+        ? `<strong>The final champion.</strong> ${who} stands between you and the crown. Win to be crowned Champion; your ${Run.RULES.winsToFinish} wins stand either way.`
+        : `<strong>Champion round.</strong> Instead of a rival you face ${who}. Win and you choose a relic; lose and it costs no life.`;
+    return `<section class="arena champion"><p>${stake}</p><p class="small muted">${esc(c.note)}</p></section>`;
+  }
+  const picks = Run.championsForRun(r);
+  const ahead = CHAMPION_RULES.lootRounds
+    .map((round, i) => (round > r.round ? `round ${round}, ${esc(CHAMPIONS[picks.loot[i]].name)}` : null))
+    .filter(Boolean);
+  ahead.push(`after ${Run.RULES.winsToFinish} wins, ${esc(CHAMPIONS[picks.final].name)}`);
+  return `<p class="small muted">Champions ahead: ${ahead.join('; ')}.</p>`;
+}
+
+/** "Musashi, the final champion" or "a rival Viking", for headings. */
+function opponentTitle(o) {
+  if (!o.champion) return `a rival ${esc(WARRIORS[o.warriorId].name)}`;
+  return `${esc(o.champion.name)}, ${o.champion.kind === 'final' ? 'the final champion' : 'a champion'} (${esc(WARRIORS[o.warriorId].name)})`;
+}
+
 function eventNote(r) {
   if (!r.event) return '';
   const ev = EVENTS[r.event.id];
@@ -706,7 +751,7 @@ function doFight() {
   const you = WARRIORS[r.warriorId].name;
   const them = WARRIORS[opponent.warriorId].name;
   const result = simulateFight(Run.toBuild(r), opponent.build, `${r.seed}:fight:${r.round}`, {
-    names: { a: `Your ${you}`, b: `Rival ${them}` },
+    names: { a: `Your ${you}`, b: opponent.champion ? opponent.champion.name : `Rival ${them}` },
     arena: arenaForRun(r),
   });
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';

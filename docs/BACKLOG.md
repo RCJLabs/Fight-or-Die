@@ -41,7 +41,8 @@ the Godot port (see CLAUDE.md).
   rerolls), in two relic slots. From market tier 4 every shop offers one,
   and a ★★★ masterwork of tier-2+ gear discovers one free. The round-9
   spread stays at 2.7; the Zulu, Māori and Comanche gain 2–3 points.
-  - [ ] Follow-up: the Hussite lost 3.6 points at round 9. Find out why.
+  - [x] Follow-up: the Hussite lost 3.6 points at round 9. It's back to
+    48.9% now that rival bots win champion relics too.
 - [x] **Events between rounds** (M): a travelling smith, an old veteran, a
   merchant caravan, spoils after a win, a lingering wound after a loss
   (`src/data/events.js`). Rival bots take the smith, veteran and caravan
@@ -52,7 +53,13 @@ the Godot port (see CLAUDE.md).
   change range, target and/or tempo for the rest of the fight. A small
   lever (under 1 point on average, up to about 2 per warrior), as tactics
   are; rival bots don't use it.
-- [ ] **Final champion fight** (M): a boss build to end a run.
+- [x] **Champions** (M): famous fighters at loot rounds 4 and 8 (win: a
+  relic; lose: nothing) and a final champion after 10 wins, who decides
+  the crown. Drafted builds score 42%, 45% and 33–35% against them.
+  Rival bots win loot relics 40% of the time; the round-9 spread is
+  unchanged (2.7 → 2.8).
+  - [ ] Follow-up: the final ranges from 19% to 48% by champion. Narrow it
+    if players find it unfair (e.g. fewer relics for the strongest).
 - [x] **Fix the leg-targeting trap** (S): leg wounds now cost dodge
   (−6%/level, even in heavy armor) and power (−10%/level). Every target
   choice is now within 48–52% (legs had been 45%).

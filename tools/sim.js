@@ -5,15 +5,17 @@
  *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S]
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
  *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
+ *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
  *
  * Without --round, fight/matchup use each warrior's iconic historical kit.
  * With --round, they use bot-drafted builds from that point in a run.
  */
+import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { ITEMS } from '../src/data/items/index.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
-import { draftBot } from '../src/engine/bot.js';
+import { championOpponent, draftBot } from '../src/engine/bot.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { runMatchup } from '../src/engine/matchup.js';
@@ -199,8 +201,57 @@ function cmdDrafts(o) {
   }
 }
 
+/**
+ * How a drafted build does against the champion of a round: the loot
+ * rounds' champions, or the final one at any other round.
+ */
+function cmdChampions(o) {
+  const seed = o.seed ?? 'champions';
+  const n = Number(o.n ?? 2000);
+  // --tune overrides CHAMPION_RULES for this run, to try values before setting them.
+  if (o.tune) Object.assign(CHAMPION_RULES, JSON.parse(o.tune));
+  const rounds = String(o.rounds ?? '4,8,15')
+    .split(',')
+    .map(Number);
+  for (const round of rounds) {
+    const kind = CHAMPION_RULES.lootRounds.includes(round) ? 'loot' : 'final';
+    const rng = createRng(`${seed}:${round}`);
+    const byChampion = {};
+    const byWarrior = {};
+    let score = 0;
+    for (let i = 0; i < n; i++) {
+      const w = rng.pick(WARRIOR_IDS);
+      const id = rng.pick(CHAMPION_IDS.filter((c) => CHAMPIONS[c].warriorId !== w));
+      const key = `${seed}:${round}:${i}`;
+      const A = draftBot(w, round, key, rng.chance(0.75) ? 'greedy' : 'random').build;
+      const B = championOpponent(key, round, { id, kind }).build;
+      const r = simulateFight(A, B, `${key}:fight`);
+      const s = r.winner === 'a' ? 1 : r.winner === 'b' ? 0 : 0.5;
+      score += s;
+      for (const [k, store] of [
+        [id, byChampion],
+        [w, byWarrior],
+      ]) {
+        const e = (store[k] ??= { seen: 0, score: 0 });
+        e.seen++;
+        e.score += s;
+      }
+    }
+    console.log(`
+══ Round ${round} · ${kind} champion · ${n} fights · drafted build's score ${pct(score, n)} ══`);
+    console.log('By champion (your score against them)');
+    for (const [id, e] of Object.entries(byChampion).sort((x, y) => x[1].score / x[1].seen - y[1].score / y[1].seen)) {
+      console.log(`  ${pad(CHAMPIONS[id].name, 22)}${pad(WARRIORS[CHAMPIONS[id].warriorId].name, 18)}${lpad(e.seen, 6)}${lpad(pct(e.score, e.seen), 8)}`);
+    }
+    console.log('By your warrior');
+    for (const [w, e] of Object.entries(byWarrior).sort((x, y) => x[1].score / x[1].seen - y[1].score / y[1].seen)) {
+      console.log(`  ${pad(WARRIORS[w].name, 22)}${lpad(e.seen, 24)}${lpad(pct(e.score, e.seen), 8)}`);
+    }
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
-const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts };
+const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts, champions: cmdChampions };
 if (!commands[cmd]) {
   console.log('Usage: node tools/sim.js <fight|matchup|drafts> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);

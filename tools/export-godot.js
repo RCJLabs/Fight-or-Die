@@ -21,6 +21,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ARENAS, ARENA_IDS } from '../src/data/arenas.js';
+import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../src/data/events.js';
 import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
@@ -30,7 +31,7 @@ import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/ta
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
-import { draftBot, opponentFor, opponentForRun } from '../src/engine/bot.js';
+import { championOpponent, draftBot, opponentFor, opponentForRun } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
@@ -74,6 +75,7 @@ function exportData() {
   return {
     'godot/data/arenas.json': dataFile(ARENA_IDS.map((id) => ARENAS[id])),
     'godot/data/events.json': dataFile({ rules: EVENT_RULES, events: EVENT_IDS.map((id) => EVENTS[id]) }),
+    'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -509,9 +511,11 @@ function lobbyCases() {
     ops.push({ pick: choice, result: Lobby.pick(draft, choice) });
     const run = Lobby.startRun(draft);
     const startRun = structuredClone(run);
-    const opponents = [1, 2, 5, 6, 10].map((round) => {
+    // Rounds 4 and 8 bring the loot champions; 10 wins, the final one.
+    const opponents = [[1], [2], [4], [5], [6], [8], [10], [13, Run.RULES.winsToFinish]].map(([round, wins = 0]) => {
       run.round = round;
-      return { round, ...opponentForRun(run) };
+      run.wins = wins;
+      return { round, wins, ...opponentForRun(run) };
     });
     const arenas = Array.from({ length: 10 }, (_, r) => arenaFor(seed, r + 1));
     out.push({ seed, created, available, ops, draft: structuredClone(draft), lobby: Lobby.lobbyOf(draft), run: startRun, opponents, arenas });
@@ -700,6 +704,63 @@ function relicScripts() {
   return scripts;
 }
 
+/** Every champion's build as a loot champion at round 4 and as the final one at round 13. */
+function championCases() {
+  return CHAMPION_IDS.flatMap((id) =>
+    [
+      ['loot', 4],
+      ['final', 13],
+    ].map(([kind, round]) => {
+      const seed = `golden:champion:${id}`;
+      return { seed, round, champ: { id, kind }, opponent: championOpponent(seed, round, { id, kind }) };
+    }),
+  );
+}
+
+/**
+ * Runs to the final champion: loot champions beaten (a relic chosen) or
+ * lost to, then the final won (crowned) or lost. Checked to cover every
+ * champion rule the port must match.
+ */
+function championScripts() {
+  const scripts = [];
+  const seen = new Set();
+  for (const [warriorId, seed, loot, final] of [
+    ['viking', 'golden:run:crown', ['win', 'loss'], 'win'],
+    ['zulu', 'golden:run:crown:2', ['loss', 'win'], 'loss'],
+    ['celt', 'golden:run:crown:3', ['draw', 'win'], 'draw'],
+  ]) {
+    const run = Run.createRun(warriorId, seed);
+    const initial = structuredClone(run);
+    const steps = [];
+    const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+    let k = 0;
+    for (let i = 0; i < 60 && run.status === 'shopping'; i++) {
+      if (run.discoveries.length) {
+        step(['pickDiscovery', i % Run.RULES.discoverChoices], Run.pickDiscovery(run, i % Run.RULES.discoverChoices));
+        continue;
+      }
+      const slot = run.shop.findIndex((id) => id && ITEMS[id].cost <= run.gold && Run.previewItem(run, id).action !== 'perks-full');
+      if (slot >= 0 && i % 2) {
+        step(['buy', slot], Run.buy(run, slot));
+        continue;
+      }
+      const champ = Run.championRound(run);
+      const outcome = champ?.kind === 'final' ? final : champ ? loot[k++] : i % 5 === 4 ? 'loss' : 'win';
+      Run.recordResult(run, outcome);
+      step(['recordResult', outcome], null);
+      if (champ?.kind === 'loot') seen.add(`loot-${outcome}`);
+      if (champ?.kind === 'final') seen.add(`final-${outcome}`);
+      if (champ && run.discoveries.at(-1)?.reason === 'champion') seen.add('reward');
+    }
+    if (run.status !== 'won') throw new Error(`Champion script ${seed} ended ${run.status}`);
+    scripts.push({ warriorId, seed, initial, steps });
+  }
+  const missing = ['loot-win', 'loot-loss', 'loot-draw', 'final-win', 'final-loss', 'final-draw', 'reward'].filter((k) => !seen.has(k));
+  if (missing.length) throw new Error(`Champion scripts miss: ${missing.join(', ')}`);
+  return scripts;
+}
+
 function runCases() {
   return {
     rules: Run.RULES,
@@ -708,10 +769,13 @@ function runCases() {
     migrations: migrationCases(),
     interest: Array.from({ length: 25 }, (_, g) => Run.interestFor(g)),
     possibleSynergies: Object.fromEntries(WARRIOR_IDS.map((w) => [w, synergiesFor(w, WARRIORS[w].culture).map((s) => s.id)])),
+    championPicks: Object.fromEntries(WARRIOR_IDS.map((w) => [w, Run.championsForRun({ seed: `golden:champs:${w}`, warriorId: w })])),
+    rivalFights: Array.from({ length: 16 }, (_, r) => Lobby.rivalFights(r + 1)),
     drafts: draftCases(),
+    champions: championCases(),
     opponents: opponentCases(),
     lobbies: lobbyCases(),
-    scripts: [...runScriptCases(), perkHunterScript(), ...relicScripts()],
+    scripts: [...runScriptCases(), perkHunterScript(), ...relicScripts(), ...championScripts()],
   };
 }
 
@@ -754,7 +818,7 @@ export function exportAll() {
   const fights = fightCases(pool);
   if (fights.missing.length) throw new Error(`Golden fights miss rules: ${fights.missing.join(', ')}`);
   const runs = runCases();
-  const { drafts, opponents, lobbies, scripts, ...runMeta } = runs;
+  const { drafts, opponents, lobbies, scripts, champions, ...runMeta } = runs;
   const g = (name) => `godot/tests/golden/${name}.json`;
   return {
     ...exportData(),
@@ -767,6 +831,7 @@ export function exportAll() {
     [g('runs')]: fixtureFile({ about: 'Run economy, bot drafting and the warrior draft.', ...runMeta }, [
       ...drafts.map((d) => ({ kind: 'draft', ...d })),
       ...opponents.map((o) => ({ kind: 'opponent', ...o })),
+      ...champions.map((c) => ({ kind: 'champion', ...c })),
       ...lobbies.map((l) => ({ kind: 'lobby', ...l })),
       ...scripts.map((s) => ({ kind: 'script', ...s })),
     ]),

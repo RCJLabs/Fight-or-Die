@@ -15,6 +15,7 @@ npm run sim -- fight --a viking --b aztec          # one fight, iconic kits, ful
 npm run sim -- matchup --a roman --b spartan       # 1000 fights, iconic kits
 npm run sim -- matchup --a roman --b spartan --round 6   # bot-drafted builds from round 6
 npm run sim -- drafts --rounds 3,6,9 -n 4000       # balance report from random bot drafts
+npm run sim -- champions --rounds 4,8,15 -n 4000   # drafted builds against the champions
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -59,6 +60,7 @@ index.html              entry point
 src/data/               everything you tune
   items/<culture>.js    item pools, one file per warrior
   items/relics.js       relics: rare items open to every warrior
+  champions.js          the champions met at the loot rounds and at the end
   synergies.js          set bonuses (data-driven: progress + effect)
   warriors.js           passives, starting/iconic kits
   materials.js, tactics.js, constants.js
@@ -152,6 +154,11 @@ From `RULES` in `src/engine/run.js`:
 
   Rival bots get the smith, the veteran and the caravan too, and take the good deals.
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
+- **Champions** (`src/data/champions.js`), after TFT's PvE rounds and a final boss: famous fighters such as Miyamoto Musashi, William Marshal, Harald Hardrada and Jan Žižka, each with a historical note. A run draws three from its seed, never of your own warrior, and the shop shows who's ahead.
+  - **Loot rounds** (4 and 8): a champion takes the rival's place. Win and you choose one of three relics, free; lose or draw and nothing happens: no life, no loss, no change to your streak, no spoils or wound. Rivals keep their turn order around these rounds, and rival bots beat a loot champion 40% of the time and take a relic too.
+  - **The final champion:** your 10th win brings one more shop, then the final champion. Win and you're crowned Champion; lose and the run still ends as a 10-win finish.
+  - **Strength:** a champion is a greedy bot draft a round ahead of you (the final one, four), carrying their signature relic. The final champion also carries every other fight relic, since late builds max out their pools. Drafted builds score 42% against the round-4 champion, 45% at round 8 and 33–35% against the final one (two seeds of 6,000 fights). By champion, the final ranges from 19% (Cassius Scaeva's Legionary) to 48% (Quanah Parker's Comanche), following the warriors' own strength.
+
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).

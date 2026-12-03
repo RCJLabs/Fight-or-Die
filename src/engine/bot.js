@@ -4,7 +4,8 @@
  * Phase 1 uses these as opponents. Later they seed the pool of opponent
  * snapshots before there are enough real players.
  */
-import { ITEMS } from '../data/items/index.js';
+import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
+import { ITEMS, RELIC_IDS } from '../data/items/index.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { rivalFor } from './lobby.js';
@@ -160,10 +161,39 @@ export function draftBot(warriorId, rounds, seed, personality = 'greedy') {
   const run = Run.createRun(warriorId, `${seed}:bot`);
   run.tactics = randomTactics(rng);
   for (let r = 1; r <= rounds; r++) {
-    if (r > 1) Run.nextRound(run);
+    if (r > 1) {
+      // Rival bots meet the loot champions too, and sometimes win a relic.
+      if (CHAMPION_RULES.lootRounds.includes(r - 1) && rng.chance(CHAMPION_RULES.botWinChance)) Run.championReward(run, null);
+      Run.nextRound(run);
+    }
     shopRound(run, rng, personality);
   }
   return { warriorId, personality, build: Run.toBuild(run) };
+}
+
+/**
+ * A champion met in `round`: a greedy draft lootLead or finalLead rounds
+ * ahead, carrying the champion's relic instead of whatever the draft held;
+ * the final champion also carries war prizes, fight relics drawn from the
+ * seed, up to finalRelics.
+ */
+export function championOpponent(seed, round, champ) {
+  const c = CHAMPIONS[champ.id];
+  const final = champ.kind === 'final';
+  const key = `${seed}:champion:${champ.id}`;
+  const { build } = draftBot(c.warriorId, round + (final ? CHAMPION_RULES.finalLead : CHAMPION_RULES.lootLead), key, 'greedy');
+  const relics = [...c.relics];
+  if (final) {
+    const rng = createRng(`${key}:prize`);
+    let prizes = RELIC_IDS.filter((id) => !ITEMS[id].econ && !relics.includes(id));
+    while (relics.length < CHAMPION_RULES.finalRelics && prizes.length) {
+      const id = rng.pick(prizes);
+      relics.push(id);
+      prizes = prizes.filter((x) => x !== id);
+    }
+  }
+  build.relics = relics;
+  return { warriorId: c.warriorId, personality: 'champion', champion: { ...champ, name: c.name }, build };
 }
 
 /** The opponent a run faces in a given round. Deterministic per (seed, round). */
@@ -186,8 +216,10 @@ export function rivalOpponent(seed, rival, round) {
   return { seat: rival.seat, ...draftBot(rival.warriorId, round, key, personality) };
 }
 
-/** The opponent for a run's current round: its lobby rival, or a random bot for runs without a lobby. */
+/** The opponent for a run's current round: a champion, its lobby rival, or a random bot for runs without a lobby. */
 export function opponentForRun(run) {
+  const champ = Run.championRound(run);
+  if (champ) return championOpponent(run.seed, run.round, champ);
   if (!run.lobby) return opponentFor(run.seed, run.round);
   return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round);
 }

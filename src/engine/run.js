@@ -6,6 +6,7 @@
  * Shop rolls are seeded from (run seed, round, reroll count), and a round's
  * event from (run seed, round), so there's no RNG state to serialize.
  */
+import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
@@ -70,12 +71,13 @@ export function migrate(run) {
     run.marketSince = run.round;
   }
   run.frozen ??= false;
+  run.crowned ??= false;
   run.relics ??= [];
   run.discoveries ??= [];
   run.discovered ??= 0;
   if (run.streak == null) {
     let streak = 0;
-    for (const h of run.history) streak = nextStreak(streak, h.outcome);
+    for (const h of run.history) if (!h.champion) streak = nextStreak(streak, h.outcome);
     run.streak = streak;
   }
   return run;
@@ -147,6 +149,8 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     marketSince: 1,
     frozen: false,
     streak: 0,
+    /** Beat the final champion (src/data/champions.js). */
+    crowned: false,
     relics: [],
     /** Pending choices, oldest first: { reason, from?, options: [itemId] }. */
     discoveries: [],
@@ -286,6 +290,16 @@ export function sellSlot(run, slot) {
  */
 function masterwork(run, fromId) {
   if (ITEMS[fromId].tier < RULES.masterworkMinTier) return;
+  discover(run, 'masterwork', fromId);
+}
+
+/** A loot champion beaten: discover one of a few relics. from: the champion's id, or null (a rival bot). */
+export function championReward(run, from) {
+  discover(run, 'champion', from);
+}
+
+/** Queues a choice of discoverChoices relics the run doesn't hold. */
+function discover(run, reason, from) {
   const rng = createRng(`${run.seed}:discover:${run.discovered}`);
   run.discovered++;
   let pool = RELIC_IDS.filter((id) => stillUseful(run, ITEMS[id]));
@@ -295,7 +309,32 @@ function masterwork(run, fromId) {
     options.push(id);
     pool = pool.filter((x) => x !== id);
   }
-  if (options.length) run.discoveries.push({ reason: 'masterwork', from: fromId, options });
+  if (options.length) run.discoveries.push({ reason, from, options });
+}
+
+/**
+ * The run's champions, drawn from its seed: one for each loot round, then
+ * the final one. Never a champion of your own warrior.
+ */
+export function championsForRun(run) {
+  const rng = createRng(`${run.seed}:champions`);
+  let pool = CHAMPION_IDS.filter((id) => CHAMPIONS[id].warriorId !== run.warriorId);
+  const picks = [];
+  for (let i = 0; i <= CHAMPION_RULES.lootRounds.length; i++) {
+    const id = rng.pick(pool);
+    picks.push(id);
+    pool = pool.filter((x) => x !== id);
+  }
+  return { loot: picks.slice(0, -1), final: picks.at(-1) };
+}
+
+/** This round's champion, or null: { id, kind: 'loot' | 'final' }. The final comes once you have winsToFinish wins. */
+export function championRound(run) {
+  if (run.status !== 'shopping') return null;
+  const c = championsForRun(run);
+  if (run.wins >= RULES.winsToFinish) return { id: c.final, kind: 'final' };
+  const i = CHAMPION_RULES.lootRounds.indexOf(run.round);
+  return i >= 0 ? { id: c.loot[i], kind: 'loot' } : null;
 }
 
 /** Takes option `i` of the oldest pending discovery, for free. */
@@ -400,7 +439,9 @@ export function carriedWound(run) {
 
 /** What each event could offer the run now, in a fixed order; empty = it can't come up. */
 function eventOptions(run) {
-  const last = run.history.at(-1)?.outcome ?? null;
+  // Champion rounds leave no spoils and no wound.
+  const prev = run.history.at(-1);
+  const last = prev && !prev.champion ? prev.outcome : null;
   const tier = run.market;
   const culture = itemsForCulture(WARRIORS[run.warriorId].culture);
   const opts = {
@@ -514,16 +555,27 @@ export function nextRound(run, plunder = 0) {
 
 /** @param {'win'|'loss'|'draw'} outcome */
 export function recordResult(run, outcome, summary = {}) {
-  run.history.push({ round: run.round, outcome, ...summary });
-  run.streak = nextStreak(run.streak, outcome);
-  if (outcome === 'win') run.wins++;
-  else if (outcome === 'loss') {
-    run.losses++;
-    run.lives--;
-  } else run.draws++;
+  const champ = championRound(run);
+  run.history.push({ round: run.round, outcome, ...(champ ? { champion: champ.id } : {}), ...summary });
+  if (champ?.kind === 'final') {
+    // The run is complete either way; the final decides the crown.
+    run.crowned = outcome === 'win';
+    run.status = 'won';
+    return;
+  }
+  if (champ) {
+    // A loot round: a win earns a relic, and nothing else changes.
+    if (outcome === 'win') championReward(run, champ.id);
+  } else {
+    run.streak = nextStreak(run.streak, outcome);
+    if (outcome === 'win') run.wins++;
+    else if (outcome === 'loss') {
+      run.losses++;
+      run.lives--;
+    } else run.draws++;
+  }
 
-  if (run.wins >= RULES.winsToFinish) run.status = 'won';
-  else if (run.lives <= 0) run.status = 'lost';
+  if (run.lives <= 0) run.status = 'lost';
   else {
     run.status = 'shopping';
     nextRound(run, outcome === 'win' ? relicEcon(run).winGold : 0);

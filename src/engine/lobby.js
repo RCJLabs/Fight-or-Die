@@ -12,6 +12,7 @@
  * The draft is plain JSON like the run, and everything in it follows from
  * the seed and the player's pick.
  */
+import { CHAMPION_RULES } from '../data/champions.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -94,7 +95,16 @@ export function startRun(draft) {
   return Run.createRun(draft.picks[PLAYER], draft.seed, lobbyOf(draft));
 }
 
-/** The rival a run meets in a round: the lobby's rivals in pick order, cycling. */
+/**
+ * The rival a run meets in a round: the lobby's rivals in pick order,
+ * cycling. Loot rounds, where a champion takes the rival's place, don't
+ * count, so every rival is met before any is met again.
+ */
 export function rivalFor(lobby, round) {
-  return lobby.rivals[(round - 1) % lobby.rivals.length];
+  return lobby.rivals[rivalFights(round) % lobby.rivals.length];
+}
+
+/** How many rival fights come before `round`. */
+export function rivalFights(round) {
+  return round - 1 - CHAMPION_RULES.lootRounds.filter((r) => r < round).length;
 }
