@@ -396,6 +396,7 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
   - `unlockDraft`: `createDraft(seed, unlocked)` for a part-recruited roster: the draft as created, `pickable`, then each `pick` (some refused as not recruited) and the draft after.
   - `profile`: a fresh `createProfile()` through a series of `recordFight(profile, opponent, outcome, seed)`: each result, the profile after it and `recruitProgress`. Unknown warriors and draws count for nothing.
   - `profileMigration`: `migrateProfile` of saved profiles, broken ones included.
+  - `achievements`: one `checkAchievements(profile, run, fight)`: the profile and run before, `fight` (`{outcome, blood, ticks}`, or null after shopping), what it earned, the profile after and `achievementProgress` for a few ids. From bot careers (`playRun`) and set-up runs; together they earn every achievement.
 
 **`matchups.json`**
 - `runDraftedMatchup` and `runMatchup` aggregates: `{n, wins, draws, methods, avgTicks, killers}`.

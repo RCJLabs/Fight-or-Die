@@ -19,6 +19,7 @@ const SCREENS := {
 	"end": preload("res://ui/screens/end.tscn"),
 	"lab": preload("res://ui/screens/lab.tscn"),
 	"armory": preload("res://ui/screens/armory.tscn"),
+	"achievements": preload("res://ui/screens/achievements.tscn"),
 }
 
 var run = null ## the run Dictionary, or null
@@ -267,7 +268,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "lab", "armory":
+		"title", "lab", "armory", "achievements":
 			return "menu"
 	return name
 
@@ -297,13 +298,14 @@ func _build_toast() -> void:
 	_toast.add_child(_toast_label)
 
 
-## A short message near the bottom of the window. kind: "info" or "error".
+## A short message near the bottom of the window. kind: "info", "error" or
+## "achievement" (gold, and it stays a little longer).
 func toast(text: String, kind := "info") -> void:
 	_toast_label.text = text
 	var sb: StyleBoxFlat = _toast.get_theme_stylebox("panel").duplicate()
-	sb.bg_color = Ui.c("loss") if kind == "error" else Ui.c("fg")
+	sb.bg_color = {"error": Ui.c("loss"), "achievement": Ui.c("gold")}.get(kind, Ui.c("fg"))
 	_toast.add_theme_stylebox_override("panel", sb)
-	_toast_label.add_theme_color_override("font_color", Color.WHITE if kind == "error" else Ui.c("bg"))
+	_toast_label.add_theme_color_override("font_color", Color.WHITE if kind in ["error", "achievement"] else Ui.c("bg"))
 	_toast.reset_size()
 	var place := func():
 		# On a phone the bottom edge holds the main buttons; use the top.
@@ -314,7 +316,7 @@ func toast(text: String, kind := "info") -> void:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
 	_toast_tween.tween_property(_toast, "modulate:a", 1.0, 0.12)
-	_toast_tween.tween_interval(2.2 if kind == "error" else 1.6)
+	_toast_tween.tween_interval({"error": 2.2, "achievement": 2.8}.get(kind, 1.6))
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)
 
 
@@ -442,6 +444,8 @@ func catch_up() -> Array:
 		lines.append("Round %d: %s %s." % [f["round"], {"win": "beat", "loss": "lost to"}.get(f["outcome"], "drew with"), them])
 		if f["recruit"].get("recruited", false):
 			lines.append("The %s joined your roster." % GameData.warrior(f["recruit"]["id"])["name"])
+		for id in f["earned"]:
+			lines.append("Achievement: %s." % achievement_name(id))
 		if run["status"] == "shopping":
 			run["deadline"] = at + RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"]))
 			save_run()
@@ -568,7 +572,7 @@ func go_back() -> void:
 				screen.finish()
 			else:
 				after_fight()
-		"shop", "lab", "armory", "end", "draft":
+		"shop", "lab", "armory", "end", "draft", "achievements":
 			home()
 
 
@@ -813,7 +817,11 @@ func _after(res: Dictionary, ok_text := "", sound := "coin") -> bool:
 		save_run()
 		if sound != "":
 			Sfx.play(sound, -4.0, 0.0)
-		if ok_text != "":
+		# What the build now earns (Achievements), said along with the action.
+		var earned := check_achievements()
+		if not earned.is_empty():
+			toast(("%s  " % ok_text if ok_text != "" else "") + achievements_text(earned), "achievement")
+		elif ok_text != "":
 			toast(ok_text)
 	else:
 		Sfx.play("error", -6.0, 0.0)
@@ -1006,8 +1014,33 @@ func _resolve_round() -> Dictionary:
 			save_profile()
 		var prog := Unlocks.recruit_progress(profile, them_id)
 		recruit = {"id": them_id, "recruited": got != null, "wins": prog["wins"], "need": prog["need"]}
+	# What the fight earned, the run's end and a recruit included.
+	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]})
 	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
-		"recruit": recruit}
+		"recruit": recruit, "earned": earned}
+
+
+## Checks the run for achievements (Achievements.check) and saves any
+## earned. fight: after a fight, {outcome, blood, ticks}.
+func check_achievements(fight = null) -> Array:
+	if run == null:
+		return []
+	var earned := Achievements.check(profile, run, fight)
+	if not earned.is_empty():
+		save_profile()
+	return earned
+
+
+func achievement_name(id: String) -> String:
+	for a in GameData.achievements():
+		if a["id"] == id:
+			return a["name"]
+	return id
+
+
+## "Achievement: Masterwork", or "Achievements: A, B".
+func achievements_text(ids: Array) -> String:
+	return "Achievement%s: %s" % ["" if ids.size() == 1 else "s", ", ".join(ids.map(achievement_name))]
 
 
 func after_fight() -> void:
@@ -1042,3 +1075,7 @@ func open_lab() -> void:
 
 func open_armory() -> void:
 	show_screen("armory")
+
+
+func open_achievements() -> void:
+	show_screen("achievements")

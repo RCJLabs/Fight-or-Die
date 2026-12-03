@@ -37,16 +37,31 @@ func build() -> void:
 		var l := Ui.label(v, part[0].to_upper(), "Tag", false)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	# Warriors this run recruited to your roster (Unlocks).
-	var recruited: Array = GameData.warrior_ids().filter(func(id): return main.profile["recruitedIn"].get(id) == str(r["seed"]))
-	if not recruited.is_empty():
-		var rc := Ui.card(page, "Card", 6)
-		Ui.label(rc, "Recruited this run", "H3")
-		var line := Ui.hbox(rc, 14)
-		for id in recruited:
-			var it := Ui.hbox(line, 6)
-			it.add_child(Ui.token(id, 26))
-			Ui.label(it, GameData.warrior(id)["name"], "Small", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# What this run added across runs: recruits (Unlocks) and achievements.
+	var seed := str(r["seed"])
+	var recruited: Array = GameData.warrior_ids().filter(func(id): return main.profile["recruitedIn"].get(id) == seed)
+	var earned: Array = GameData.achievements().filter(func(a): return main.profile["achievements"].get(a["id"], "") == seed)
+	if not recruited.is_empty() or not earned.is_empty():
+		var rc := Ui.hbox(Ui.card(page, "Card", 6), 32)
+		if not recruited.is_empty():
+			var col := Ui.vbox(rc, 6)
+			Ui.label(col, "Recruited this run", "H3")
+			var line := Ui.hbox(col, 14)
+			for id in recruited:
+				var it := Ui.hbox(line, 6)
+				it.add_child(Ui.token(id, 26))
+				Ui.label(it, GameData.warrior(id)["name"], "Small", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if not earned.is_empty():
+			var col := Ui.expand(Ui.vbox(rc, 6))
+			var h := Ui.hbox(col, 10)
+			Ui.label(h, "Achievements this run", "H3", false)
+			Ui.button(h, "See all", main.open_achievements, "SmallButton")
+			var flow := HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", 6)
+			flow.add_theme_constant_override("v_separation", 6)
+			col.add_child(flow)
+			for a in earned:
+				Ui.chip(flow, a["name"], Ui.c("gold")).tooltip_text = a["desc"]
 
 	Ui.label(page, "Round by round", "H2")
 	var rounds := HFlowContainer.new()

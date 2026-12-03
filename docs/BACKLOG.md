@@ -106,7 +106,9 @@ the Godot port (see CLAUDE.md).
   of the others twice (as a rival or a champion's warrior) to recruit it.
   Drafts always offer six you can pick; the daily offers everyone (Godot).
   The web version keeps every warrior open.
-- [ ] **Achievements** (S–M).
+- [x] **Achievements** (S–M): 20 goals across runs in four groups (fights,
+  runs, builds, roster), set from bot careers (`sim achievements`); a list
+  screen, toasts, and the run's on the end screen (Godot).
 - [ ] **Replays and share codes** (M): fights are deterministic.
 - [ ] **Async PvP ghosts** (L): needs a backend.
 
@@ -142,7 +144,7 @@ the Godot port (see CLAUDE.md).
 
 - [ ] **README refresh** (S): sound is in, the Knight notes are stale.
 - [ ] **Web version parity** (M): music, the armory, the daily challenge,
-  portraits, turn timers, unlocks, the tips and the art pass for the
+  portraits, turn timers, unlocks, the tips, achievements and the art pass for the
   browser build.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.

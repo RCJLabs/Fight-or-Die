@@ -1,7 +1,8 @@
 extends Screen
 ## Title: continue the saved run, browse the warriors (your roster and the
-## ones still to recruit) and draft a new run, or open the Lab. Arrow keys
-## browse, Enter drafts, C continues, L opens the Lab.
+## ones still to recruit) and draft a new run, or open the Lab, the armory
+## or the achievements. Arrow keys browse, Enter drafts, C continues, L
+## opens the Lab, A the armory, V the achievements.
 
 var _ids: Array[String] = []
 
@@ -39,6 +40,7 @@ func build() -> void:
 		var b := Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
 		b.tooltip_text = "C"
 	_daily_card(left, false)
+	_achievements_card(left)
 	var lab := Ui.card(left, "Card", 6)
 	Ui.label(lab, "Lab and armory", "H3")
 	Ui.label(lab, "Pit any two warriors against each other up to 5,000 times, or browse every item and its history.", "SmallMuted")
@@ -108,6 +110,10 @@ func _build_compact() -> void:
 	Ui.label(heading, "The warriors", "H2", false)
 	_roster_count(heading)
 	pulse_targets["tip:roster"] = heading
+	Ui.spacer(heading)
+	var got: int = GameData.achievements().filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
+	var ach := Ui.button(heading, "Achievements  %d/%d" % [got, GameData.achievements().size()], main.open_achievements, "SmallButton")
+	pulse_targets["tip:achievements"] = ach
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -243,11 +249,33 @@ func _daily_card(parent: Node, compact: bool) -> void:
 const _LOCKED_EXTRA := "The daily challenge lets anyone play any warrior."
 
 
+## Achievements earned so far, and the way to the list.
+func _achievements_card(parent: Node) -> void:
+	var all: Array = GameData.achievements()
+	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
+	var card := Ui.card(parent, "Card", 6)
+	var head := Ui.hbox(card, 8)
+	Ui.label(head, "Achievements", "H3", false)
+	Ui.spacer(head)
+	var n := Ui.label(head, "%d of %d" % [got, all.size()], "Gold", false)
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bar := ProgressBar.new()
+	bar.max_value = all.size()
+	bar.value = got
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 6
+	card.add_child(bar)
+	var b := Ui.button(card, "See them all", main.open_achievements)
+	b.tooltip_text = "V"
+	pulse_targets["tip:achievements"] = card
+
+
 ## Shows the tutorial's tips again (Main.replay_tips).
-func _tips_button(parent: Node) -> void:
+func _tips_button(parent: Node) -> HBoxContainer:
 	var row := Ui.hbox(parent, 8)
 	var b := Ui.button(row, "Show the tips again" if main.tips_on else "Turn the tips back on", main.replay_tips, "SmallButton")
 	b.tooltip_text = "The short tips that explain each screen"
+	return row
 
 
 ## "12 of 22 recruited", beside the warriors' heading.
@@ -306,6 +334,8 @@ func on_key(k: Key) -> bool:
 			main.open_lab()
 		KEY_A:
 			main.open_armory()
+		KEY_V:
+			main.open_achievements()
 		KEY_D:
 			main.request_daily()
 		_:

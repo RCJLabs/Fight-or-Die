@@ -187,6 +187,19 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	err = _expect(main.screen.get_child_count() > 0, "end screen with a recruit did not build")
 	if err != "":
 		return _done(main, err)
+	# Achievements: the run's wins earned First blood, the end screen and
+	# the list show them, and they're saved with the roster.
+	err = _expect(int(main.run["wins"]) == 0 or Achievements.is_earned(main.profile, "first-blood"), "a win did not earn First blood")
+	if err != "":
+		return _done(main, err)
+	main.open_achievements()
+	err = _expect(main.screen_name == "achievements" and main.screen.get_child_count() > 0, "the achievements screen did not build")
+	if err != "":
+		return _done(main, err)
+	main.save_profile()
+	err = GoldenCompare.compare(main.profile, main._load_profile(), "saved profile with achievements")
+	if err != "":
+		return _done(main, err)
 	main.show_screen("title")
 	var status: String = main.run["status"]
 	var record := "%d-%d-%d" % [main.run["wins"], main.run["losses"], main.run["draws"]]

@@ -17,6 +17,7 @@ npm run sim -- matchup --a roman --b spartan --round 6   # bot-drafted builds fr
 npm run sim -- drafts --rounds 3,6,9 -n 4000       # balance report from random bot drafts
 npm run sim -- champions --rounds 4,8,15 -n 4000   # drafted builds against the champions
 npm run sim -- bots --a smart --b greedy           # bot personalities head to head (--bots '{…}' tries BOT_RULES)
+npm run sim -- achievements                        # how often bot players earn each achievement
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -184,6 +185,15 @@ From `RULES` in `src/engine/run.js`:
   - The daily challenge offers every warrior, recruited or not, so everyone plays the same draft.
   - The title screen fades the warriors still to recruit and shows your progress; the fight result says how close you are; the end screen lists who the run recruited. The roster is saved apart from runs (`user://profile.json`).
 - **Tips** (Godot): a short tutorial. The first time you see each screen, tips point at its controls one at a time: the draft, gold and interest, the market, tactics, the fight button, the fight controls and the result. Others wait for their first appearance: market tiers, events, champions, relics, recruiting. The turn clock stops while a tip is open. Skip tips turns them off, and the title screen can show them again (`godot/ui/tips.gd`).
+- **Achievements** (Godot; `src/data/achievements.js`, checked in `src/engine/achievements.js`): 20 goals across runs, the daily included, in four groups.
+  - Fights: First blood, By a hair (win with 10 blood or less), Swift (win in 2 ticks or fewer), On a roll (5 wins in a row), Champion's bane, Unscathed (beat a champion without losing blood), Twice the spoils (both loot champions in one run).
+  - Runs: Ten victories, Crowned, Flawless (no losses), Last life, A day's work (finish a daily), Five banners (finish as 5 different warriors).
+  - Builds: Masterwork (a ★★★ item), Matched set (4 synergies at once, which only some warriors can reach), Relic hunter (both relic slots), Rare goods (the top market tier by round 5), Treasury (30 gold).
+  - Roster: New blood (recruit a warrior), Full muster (recruit them all).
+
+  They're checked after each fight and each shop action, and saved with the roster. A gold toast and the fight result announce them; the end screen lists the run's; the title screen opens the full list.
+
+  `npm run sim -- achievements` plays bot careers (smart bots in your seat, recruiting as they go; `playRun` in `src/engine/bot.js`) to show how hard each one is. Over 40 careers of 50 runs, the share of single runs that earn each: First blood 98%, Masterwork 95%, Relic hunter 81%, Champion's bane 63%, By a hair 21%, Swift 20%, Twice the spoils 17%, On a roll 15%, Matched set 15%, Treasury 12%, Ten victories 12%, Unscathed 9%, Last life 6%, Crowned 5%, Flawless 0.5%. Bots never rush the market, so Rare goods is a strategy goal they don't meet; reaching tier 4 at all happens in 89% of runs. Five banners took bots a median of 36 runs and Full muster 21.
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 - **Rival bots** (`src/engine/bot.js`, numbers in `src/data/bots.js`): three in four are smart, the rest buy at random. A smart bot runs an economy, as a TFT player does:
   - Through round 3 it spends freely, filling its kit. Then it banks the interest cap (15g; 25g with a war chest) and breaks the bank only for a strong buy: a weapon or armor for an empty slot, a perk, a relic. Upgrades, swaps, rerolls and market tiers wait for gold above the bank. From round 9 it spends the bank down.

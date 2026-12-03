@@ -56,6 +56,8 @@ static func all(main: Main) -> Array:
 			"text": "A win fills a pip in the top bar; a loss costs a life. Streaks of wins, or of losses, pay extra gold. The shop opens again by itself."},
 		{"id": "fight-recruit", "screen": "fight", "anchor": "tip:recruit", "title": "Recruiting",
 			"text": "Beat a warrior you haven't recruited %s and they join your roster for good." % times},
+		{"id": "fight-achievement", "screen": "fight", "anchor": "tip:achievement", "title": "Achievements",
+			"text": "Goals across runs, from your first win to a flawless crown. The title screen lists them all, with what's left to earn."},
 	]
 
 

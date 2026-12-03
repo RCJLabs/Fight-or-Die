@@ -348,8 +348,15 @@ func _finish(snap: bool) -> void:
 	var first_look: bool = not f["revealed"]
 	f["revealed"] = true
 	main.update_bar()
-	if first_look and f.get("recruit", {}).get("recruited", false):
-		main.toast("Recruited: the %s joins your roster." % GameData.warrior(f["recruit"]["id"])["name"])
+	if first_look:
+		var news: Array = []
+		if f.get("recruit", {}).get("recruited", false):
+			news.append("Recruited: the %s joins your roster." % GameData.warrior(f["recruit"]["id"])["name"])
+		var earned: Array = f.get("earned", [])
+		if not earned.is_empty():
+			news.append(main.achievements_text(earned))
+		if not news.is_empty():
+			main.toast("  ".join(news), "achievement" if not earned.is_empty() else "info")
 	# Like the shop, the result doesn't wait: back to the shop by itself.
 	if main.run["status"] == "shopping":
 		_auto_at = RunClock.now() + RunClock.RESULT_SEC
@@ -427,6 +434,10 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		if rec["recruited"]:
 			rl.add_theme_color_override("font_color", Ui.c("gold"))
 		pulse_targets["tip:recruit"] = rl
+	for id in f.get("earned", []):
+		var a: Dictionary = GameData.achievements().filter(func(x): return x["id"] == id)[0]
+		var al := Ui.rich(rb, "[color=%s][b]Achievement: %s.[/b][/color] %s" % [Ui.hex("gold"), Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))], 14)
+		pulse_targets["tip:achievement"] = al
 	var run: Dictionary = main.run
 	if run["status"] == "shopping" and run.has("lastIncome"):
 		var inc: Dictionary = run["lastIncome"]
