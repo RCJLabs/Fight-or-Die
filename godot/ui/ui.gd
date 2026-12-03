@@ -192,6 +192,10 @@ static func scroll_page(parent: Node, sep := 16) -> VBoxContainer:
 
 
 ## A placeholder warrior token: a colored circle with the warrior's initial.
+## Tokens at least this wide show a portrait; smaller ones the initial.
+const PORTRAIT_MIN := 28
+
+
 static func token(warrior_id: String, diameter := 38) -> PanelContainer:
 	var p := panel()
 	var sb := StyleBoxFlat.new()
@@ -206,6 +210,14 @@ static func token(warrior_id: String, diameter := 38) -> PanelContainer:
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.pivot_offset = Vector2(diameter, diameter) / 2
+	if diameter >= PORTRAIT_MIN:
+		# The warrior drawn in their kit, clipped to the circle.
+		sb.bg_color = sb.bg_color.lerp(Color.WHITE, 0.55)
+		p.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		var art := FightStage.new()
+		art.show_portrait(warrior_id)
+		p.add_child(art)
+		return p
 	var l := Label.new()
 	l.text = GameData.warrior(warrior_id)["name"].substr(0, 1)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

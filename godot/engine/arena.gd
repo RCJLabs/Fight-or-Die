@@ -1,0 +1,20 @@
+class_name Arena
+extends RefCounted
+## Port of src/engine/arena.js: which battlefield a round is fought on.
+## Drawn from its own rng stream (the run seed and the round), so arenas
+## never shift any other random draw. Round 1 is always the open field.
+
+
+static func arena_for(seed_value, round: int) -> String:
+	if round <= 1:
+		return "open-field"
+	var rng := Rng.new("%s:arena:%d" % [Rng.seed_string(seed_value), round])
+	var entries: Array = []
+	for id in GameData.arena_ids():
+		entries.append([id, float(GameData.arenas()[id]["weight"])])
+	return rng.weighted(entries)
+
+
+## The arena of a run's current round.
+static func arena_for_run(run: Dictionary) -> String:
+	return arena_for(run["seed"], int(run["round"]))

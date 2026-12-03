@@ -108,7 +108,8 @@ const LENGTH := {
 ## Curve of a sword blade at mid-length (negative: forward-curving).
 const CURVE := {"katana": 3.0, "nodachi": 3.0, "mongol-saber": 3.5, "kilij": 4.0, "yatagan": -2.5, "talwar": 4.0,
 	"dao": 3.0, "changdao": 3.0, "kopis-persian": -3.0, "mamluk-sword": 1.5, "sica": 4.0, "tesak": 1.5, "captured-saber": 2.5}
-## One setting per round, cycling: sky, sun or moon, hills, ground, extras.
+## Settings: sky, sun or moon, hills, ground, extras. The battlefield picks
+## one (scene_for); the open field cycles through the first ones by round.
 const SCENES := [
 	{"name": "dawn", "sky_top": "#3b4a78", "sky_low": "#f0a77a", "sun": "#ffe3a8", "sun_at": [0.18, 0.5], "sun_r": 0.08,
 		"hills": ["#6a5a7a", "#4a4458"], "ground": "#6b5638", "edge": "#86704c", "streak": "#5a472e"},
@@ -120,7 +121,25 @@ const SCENES := [
 		"hills": ["#222741", "#161a2c"], "ground": "#2f2b29", "edge": "#433d38", "streak": "#25221f", "stars": true, "moon": true},
 	{"name": "snow", "sky_top": "#8391a3", "sky_low": "#dde2e8", "sun": "#ffffff", "sun_at": [0.3, 0.3], "sun_r": 0.07,
 		"hills": ["#b4bdc9", "#949eac"], "ground": "#e8ebef", "edge": "#ccd2da", "streak": "#d3d8df", "snow": true},
+	{"name": "rain", "sky_top": "#4a5260", "sky_low": "#8a929c", "sun": "#c8ccd2", "sun_at": [0.3, 0.2], "sun_r": 0.0,
+		"hills": ["#5c6670", "#46505a"], "ground": "#5a5040", "edge": "#6e6450", "streak": "#4a4234", "rain": true},
+	{"name": "mud", "sky_top": "#5a5e66", "sky_low": "#a8a49a", "sun": "#e8e2d0", "sun_at": [0.7, 0.22], "sun_r": 0.05,
+		"hills": ["#6a6658", "#545044"], "ground": "#4a3a28", "edge": "#5e4a32", "streak": "#382a1c", "puddles": true},
+	{"name": "forest", "sky_top": "#3e5a5a", "sky_low": "#a8c0a0", "sun": "#f4f0c8", "sun_at": [0.22, 0.2], "sun_r": 0.05,
+		"hills": ["#3a5a3e", "#24402a"], "ground": "#4e4a30", "edge": "#5e6a38", "streak": "#3c3a24", "trees": true},
+	{"name": "heat", "sky_top": "#d8a860", "sky_low": "#f6e6b8", "sun": "#fffbe8", "sun_at": [0.5, 0.18], "sun_r": 0.11,
+		"hills": ["#d8b478", "#c49a5c"], "ground": "#d8b87e", "edge": "#e6c890", "streak": "#c4a26a", "haze": true},
 ]
+## The open field's settings, one per round in turn.
+const OPEN_SCENES := ["dawn", "noon", "dusk", "snow"]
+
+
+## The setting for a battlefield (data/arenas.js) in a given round.
+static func scene_for(arena: String, round: int) -> String:
+	match arena:
+		"rain", "mud", "forest", "night", "heat":
+			return arena
+	return OPEN_SCENES[posmod(round - 1, OPEN_SCENES.size())]
 ## Camera: how far it may zoom in, and how quickly it follows.
 const MAX_ZOOM := 1.5
 const CAM_RATE := 3.0
@@ -202,6 +221,11 @@ var _punch := 0.0
 var _slow := 1.0
 var _slow_left := 0.0
 var _flakes: Array = []
+## One fighter standing alone (show_one), for previews: no rival, no range.
+var _solo := false
+## Head and shoulders only, drawn once (show_portrait): no backdrop, no
+## animation.
+var _portrait := false
 
 
 func _ready() -> void:
@@ -210,15 +234,20 @@ func _ready() -> void:
 		_font = ThemeDB.fallback_font
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _portrait:
+		set_process(false)
 
 
 ## builds: {"a": build, "b": build}, as Run.to_build and Bot builds give them.
-## scene: which setting (see SCENES); the fight screen passes the round.
-func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String, scene := 2) -> void:
+## scene: a setting's name (see SCENES and scene_for).
+func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String, scene := "dusk") -> void:
 	_rng.seed = hash(seed_text)
-	_scene = SCENES[posmod(scene, SCENES.size())]
-	if _scene.get("snow", false):
-		for i in 70:
+	_scene = SCENES[2]
+	for sc in SCENES:
+		if sc["name"] == scene:
+			_scene = sc
+	if _scene.get("snow", false) or _scene.get("rain", false):
+		for i in (110 if _scene.get("rain", false) else 70):
 			_flakes.append(Vector3(_rng.randf(), _rng.randf(), _rng.randf_range(0.6, 1.4)))
 	_band_labels = GameData.const_value("BAND_LABELS")
 	for side in ["a", "b"]:
@@ -235,6 +264,49 @@ func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String, scene
 		_stamina_max[side] = float(stamina_max[side])
 		b.weapon = _default_weapon(b, 0)
 		_apply_pose(b, _pose_for(b), 0.0)
+
+
+## A preview: one warrior in the given gear, facing right, holding
+## weapon_id (or what they would draw first).
+func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
+	_solo = true
+	_bodies.clear()
+	_flakes.clear()
+	_cx = -1.0
+	for sc in SCENES:
+		if sc["name"] == scene:
+			_scene = sc
+	var b := Body.new()
+	b.side = "a"
+	b.facing = 1.0
+	b.warrior = build["warriorId"]
+	for slot in build["loadout"]:
+		var e = build["loadout"][slot]
+		if e != null:
+			b.gear[slot] = e["id"]
+	b.weapon = weapon_id if weapon_id != "" else _default_weapon(b, 2)
+	if b.weapon == "":
+		b.weapon = _default_weapon(b, 0)
+	_bodies["a"] = b
+	_apply_pose(b, _pose_for(b), 0.0)
+	queue_redraw()
+
+
+## A portrait: the warrior in their historical kit, head and shoulders,
+## drawn once over whatever is behind (Ui.token's circle).
+func show_portrait(warrior_id: String) -> void:
+	var w := GameData.warrior(warrior_id)
+	var loadout := {}
+	for slot in w["iconicKit"]:
+		loadout[slot] = {"id": w["iconicKit"][slot], "q": 1}
+	show_one({"warriorId": warrior_id, "loadout": loadout}, "", "noon")
+	var b: Body = _bodies["a"]
+	b.weapon = _default_weapon(b, 2)
+	_apply_pose(b, _pose_for(b), 0.0)
+	_portrait = true
+	clip_contents = false
+	set_process(false)
+	resized.connect(queue_redraw)
 
 
 func set_speed(v: float) -> void:
@@ -780,10 +852,15 @@ func _process(delta: float) -> void:
 	var ground := size.y * GROUND
 	_punch = maxf(0.0, _punch - delta * 0.12)
 	_update_camera(delta * _speed)
+	var raining: bool = _scene.get("rain", false)
 	for i in _flakes.size():
 		var f: Vector3 = _flakes[i]
-		f.y += delta * 0.09 * f.z
-		f.x += sin(_time * 1.3 + f.z * 9.0) * delta * 0.01
+		if raining:
+			f.y += delta * 1.1 * f.z
+			f.x -= delta * 0.12 * f.z
+		else:
+			f.y += delta * 0.09 * f.z
+			f.x += sin(_time * 1.3 + f.z * 9.0) * delta * 0.01
 		if f.y > 1.0:
 			f.y -= 1.0
 			f.x = fposmod(f.x + 0.37, 1.0)
@@ -858,6 +935,11 @@ func _update_camera(dt: float) -> void:
 		return
 	var s := _s()
 	var w := size.x
+	if _solo:
+		_zoom = 2.1
+		_cx = w * 0.5 + 10.0 * s
+		_cam = _cam_for(_zoom, _cx)
+		return
 	var xa := w * 0.5 - _half(_bodies["a"].band) * s
 	var xb := w * 0.5 + _half(_bodies["b"].band) * s
 	var span := absf(xb - xa) + 240.0 * s
@@ -903,7 +985,13 @@ func _half(band: float) -> float:
 
 func _xform(b: Body) -> Transform2D:
 	var s := _s()
+	if _portrait:
+		# Frames the head (body-local y -97) down to the chest.
+		var k := size.y / 56.0
+		return Transform2D(0, Vector2(k, k), 0, Vector2(size.x * 0.5 + 1.0 * k, size.y * 0.5 + 90.0 * k))
 	var x := size.x * 0.5 - b.facing * (_half(b.band) - b.lunge + b.recoil) * s
+	if _solo:
+		x = size.x * 0.5
 	var base := Vector2(x, size.y * GROUND)
 	return Transform2D(-b.facing * b.fall * 1.45, Vector2(b.facing * s, s), 0.0, base)
 
@@ -968,6 +1056,10 @@ func _draw() -> void:
 	var h := size.y
 	if w < 10 or h < 10:
 		return
+	if _portrait:
+		if not _bodies.is_empty():
+			_draw_body(_bodies["a"], Transform2D.IDENTITY)
+		return
 	var shake := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
 	if _cx < 0.0:
 		_update_camera(0.0)
@@ -979,7 +1071,9 @@ func _draw() -> void:
 	if _bodies.is_empty():
 		return
 	var order: Array = ["a", "b"]
-	if _bodies["b"].dead and not _bodies["a"].dead:
+	if _solo:
+		order = ["a"]
+	elif _bodies["b"].dead and not _bodies["a"].dead:
 		order = ["b", "a"]
 	for side in order:
 		_draw_trail(_bodies[side], cam)
@@ -990,9 +1084,15 @@ func _draw() -> void:
 	for p in _parts:
 		_draw_part(p)
 	draw_set_transform(Vector2.ZERO)
-	_draw_range(w, h)
-	for f in _flakes:
-		draw_circle(Vector2(f.x * w, f.y * h), 1.2 * f.z * _s(), Color(1, 1, 1, 0.8))
+	if not _solo:
+		_draw_range(w, h)
+	if _scene.get("rain", false):
+		for f in _flakes:
+			var p := Vector2(fposmod(f.x, 1.0) * w, f.y * h)
+			draw_line(p, p + Vector2(3.0, -14.0) * f.z * _s(), Color(0.85, 0.9, 1.0, 0.35), 1.0)
+	else:
+		for f in _flakes:
+			draw_circle(Vector2(f.x * w, f.y * h), 1.2 * f.z * _s(), Color(1, 1, 1, 0.8))
 	for t in _texts:
 		_draw_text(t)
 	if not _banner.is_empty():
@@ -1016,23 +1116,51 @@ func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
 			draw_circle(p, 1.1 * s, Color(1, 1, 1, 0.35 + 0.35 * sin(_time * 1.7 + i)))
 	var sun_c := Color(sc["sun"])
 	var sun_at := Vector2(sc["sun_at"][0] * w, sc["sun_at"][1] * h)
-	draw_circle(sun_at, h * sc["sun_r"] * 1.6, Color(sun_c, 0.12))
-	draw_circle(sun_at, h * sc["sun_r"], Color(sun_c, 0.92))
+	if sc["sun_r"] > 0.0:
+		draw_circle(sun_at, h * sc["sun_r"] * 1.6, Color(sun_c, 0.12))
+		draw_circle(sun_at, h * sc["sun_r"], Color(sun_c, 0.92))
 	if sc.get("moon", false):
 		draw_circle(sun_at + Vector2(h * 0.025, -h * 0.012), h * sc["sun_r"] * 0.85, sky_top.lerp(sky_low, 0.15))
 	var zp := 1.0 + (_zoom - 1.0) * 0.35
 	var par := _cam_for(zp, lerpf(w * 0.5, _cx, 0.35))
 	draw_set_transform_matrix(Transform2D(0, cam.origin - _cam.origin) * par)
-	_hills(w, h, gy, 0.42, 1.3, Color(sc["hills"][0]), 0.0)
-	_hills(w, h, gy, 0.26, 2.1, Color(sc["hills"][1]), 2.0)
+	if sc.get("trees", false):
+		_trees(w, h, gy, 0.42, Color(sc["hills"][0]), 0.0)
+		_trees(w, h, gy, 0.3, Color(sc["hills"][1]), 1.7)
+	else:
+		_hills(w, h, gy, 0.42, 1.3, Color(sc["hills"][0]), 0.0)
+		_hills(w, h, gy, 0.26, 2.1, Color(sc["hills"][1]), 2.0)
+	if sc.get("haze", false):
+		# Heat shimmer over the horizon.
+		for i in 6:
+			var y := gy - h * (0.02 + i * 0.018)
+			var a := 0.06 + 0.05 * sin(_time * 2.3 + i * 1.7)
+			draw_line(Vector2(-20, y + sin(_time * 3.0 + i) * 2.0), Vector2(w + 20, y), Color(1, 0.97, 0.85, a), 3.0 * s)
 	draw_set_transform_matrix(cam)
 	draw_rect(Rect2(-w, gy, w * 3, h), Color(sc["ground"]))
 	draw_rect(Rect2(-w, gy, w * 3, 4.0 * s), Color(sc["edge"]))
+	if sc.get("puddles", false):
+		for i in 7:
+			var px := fmod(i * 211.0, w * 1.4) - w * 0.2
+			var py := gy + h * (0.06 + (i % 3) * 0.03)
+			_ellipse(Vector2(px, py), 46.0 * s, 5.0 * s, Color(Color(sc["sky_low"]), 0.45))
 	# Trampled earth: a few darker streaks.
 	for i in 14:
 		var x := fmod(i * 173.0, w * 1.4) - w * 0.2
 		var y := gy + h * 0.05 + (i % 3) * h * 0.025
 		draw_line(Vector2(x, y), Vector2(x + 60 * s, y), Color(sc["streak"]), 2.0)
+
+
+## A row of pine silhouettes standing on a low ridge, for the forest.
+func _trees(w: float, h: float, gy: float, height: float, color: Color, phase: float) -> void:
+	_hills(w, h, gy, height * 0.35, 1.0, color, phase)
+	var n := 22
+	for i in n:
+		var x := -20 + (w + 40) * (i + 0.5 * fposmod(phase, 1.0)) / float(n)
+		var th := h * height * (0.7 + 0.3 * sin(i * 2.7 + phase * 3.0))
+		var base := gy - h * height * 0.2
+		var tw := th * 0.28
+		draw_colored_polygon(PackedVector2Array([Vector2(x - tw, base), Vector2(x, base - th), Vector2(x + tw, base)]), color)
 
 
 func _hills(w: float, h: float, gy: float, height: float, freq: float, color: Color, phase: float) -> void:

@@ -18,6 +18,7 @@ const SCREENS := {
 	"fight": preload("res://ui/screens/fight.tscn"),
 	"end": preload("res://ui/screens/end.tscn"),
 	"lab": preload("res://ui/screens/lab.tscn"),
+	"armory": preload("res://ui/screens/armory.tscn"),
 }
 
 var run = null ## the run Dictionary, or null
@@ -38,6 +39,11 @@ var screen: Screen
 
 # UI state that survives rebuilds.
 var title_pick := ""
+## Daily challenge records (Daily), saved at daily_path.
+var daily := {"days": {}}
+var daily_path := "user://daily.json"
+## The armory's culture and selected item.
+var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id} | null
 var shop_sel = null
 var shop_tab := "item"
@@ -92,7 +98,16 @@ func _ready() -> void:
 	draft = _load_draft()
 	if draft != null:
 		draft_seen = int(draft["turn"])
+	daily = Daily.load_from(daily_path)
 	show_screen("title")
+
+
+## Copies a day's challenge result to the clipboard, to share.
+func copy_daily(date: String) -> void:
+	var rec = daily["days"].get(date)
+	if rec is Dictionary and rec.has("warriorId"):
+		DisplayServer.clipboard_set(Daily.share_text(date, rec))
+		toast("Result copied. Paste it anywhere.")
 
 
 ## On phones and tablets, scale so one layout unit is about one Android dp
@@ -210,7 +225,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "lab":
+		"title", "lab", "armory":
 			return "menu"
 	return name
 
@@ -293,7 +308,7 @@ func go_back() -> void:
 				screen.finish()
 			else:
 				after_fight()
-		"shop", "lab", "end", "draft":
+		"shop", "lab", "armory", "end", "draft":
 			home()
 
 
@@ -372,7 +387,65 @@ func request_draft() -> void:
 		start_draft()
 
 
+## Today's daily challenge: back to it if it's under way, otherwise a new
+## daily draft (after confirming, if it would abandon a run or draft).
+func request_daily() -> void:
+	var date := Daily.today()
+	if draft != null and draft.get("daily") == date:
+		show_screen("draft")
+		return
+	if run != null and run.get("daily") == date:
+		show_screen("shop" if run["status"] == "shopping" else "end")
+		return
+	if daily["days"].has(date) and not Daily.finished(daily["days"][date]):
+		# Started, but its save is gone: that was today's try.
+		daily["days"][date]["status"] = "abandoned"
+		save_daily()
+	if Daily.finished(daily["days"].get(date)):
+		toast("You've played today's challenge. A new one comes tomorrow.")
+		refresh()
+		return
+	if run != null and run["status"] == "shopping":
+		Ui.confirm(self, "Abandon your current run (%s, round %d) for today's challenge?" % [
+			GameData.warrior(run["warriorId"])["name"], int(run["round"])], start_daily)
+	elif draft != null:
+		Ui.confirm(self, "Leave your unfinished draft for today's challenge?", start_daily)
+	else:
+		start_daily()
+
+
+func start_daily() -> void:
+	var date := Daily.today()
+	start_draft(Daily.seed_for(date))
+	draft["daily"] = date
+	save_draft()
+	daily["days"][date] = {"status": "drafting"}
+	save_daily()
+	refresh()
+
+
+func save_daily() -> void:
+	Daily.save_to(daily_path, daily)
+
+
+## A daily run or draft being thrown away (a new run, Home after the end,
+## Abandon) counts as that day's attempt.
+func _drop_daily() -> void:
+	var date = null
+	if run != null and run.get("daily") != null:
+		date = run["daily"]
+	elif draft != null and draft.get("daily") != null:
+		date = draft["daily"]
+	if date == null or Daily.finished(daily["days"].get(date)):
+		return
+	var rec: Dictionary = Daily.record_of(run) if run != null and run.get("daily") == date else {"status": "drafting"}
+	rec["status"] = "abandoned"
+	daily["days"][date] = rec
+	save_daily()
+
+
 func start_draft(seed_value = null) -> void:
+	_drop_daily()
 	run = null
 	save_run()
 	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value)
@@ -396,7 +469,12 @@ func draft_pick(warrior_id: String) -> void:
 
 
 func start_drafted_run() -> void:
+	var date = draft.get("daily")
 	run = Lobby.start_run(draft)
+	if date != null:
+		run["daily"] = date
+		daily["days"][date] = Daily.record_of(run)
+		save_daily()
 	draft = null
 	save_draft()
 	title_pick = run["warriorId"]
@@ -419,6 +497,9 @@ func request_new_run(warrior_id: String) -> void:
 
 
 func new_run(warrior_id: String, seed_value = null) -> void:
+	_drop_daily()
+	draft = null
+	save_draft()
 	run = Run.create_run(warrior_id, new_seed() if seed_value == null else seed_value)
 	title_pick = warrior_id
 	shop_sel = null
@@ -514,12 +595,15 @@ func start_fight() -> void:
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var them: String = GameData.warrior(opponent["warriorId"])["name"]
 	var result := Combat.simulate_fight(Run.to_build(r), opponent["build"], "%s:fight:%d" % [r["seed"], int(r["round"])],
-		{"names": {"a": "Your %s" % you, "b": "Rival %s" % them}})
+		{"names": {"a": "Your %s" % you, "b": "Rival %s" % them}, "arena": Arena.arena_for_run(r)})
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
 	Run.record_result(r, outcome, {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"]})
 	save_run()
+	if r.get("daily") != null:
+		daily["days"][r["daily"]] = Daily.record_of(r)
+		save_daily()
 	fight = {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false}
 	shop_sel = null
 	show_screen("fight")
@@ -534,6 +618,7 @@ func request_abandon() -> void:
 
 
 func clear_run() -> void:
+	_drop_daily()
 	run = null
 	save_run()
 	show_screen("title")
@@ -545,3 +630,7 @@ func home() -> void:
 
 func open_lab() -> void:
 	show_screen("lab")
+
+
+func open_armory() -> void:
+	show_screen("armory")

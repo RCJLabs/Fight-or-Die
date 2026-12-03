@@ -33,7 +33,7 @@ func build() -> void:
 
 	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
 	var head := Ui.hbox(page, 10)
-	Ui.label(head, "Warrior draft", "H2" if compact else "H1", false)
+	Ui.label(head, "Daily draft" if main.draft.get("daily") != null else "Warrior draft", "H2" if compact else "H1", false)
 	var status := "Your pick." if my_turn else ("Draft complete. You meet the rivals in pick order." if done else "Rivals are picking…")
 	var st := Ui.label(head, status, "Muted", false)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER

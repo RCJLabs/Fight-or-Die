@@ -4,6 +4,10 @@ extends Node
 ## crossfaded, looped. The fight mood rotates through its tracks, a new one
 ## each fight.
 ##
+## A layered track (manifest "layers") plays its calmer versions in sync with
+## the main one, and set_intensity crossfades between them: 0 the calmest,
+## 2 the full track. The fight screen raises it as the fight heats up.
+##
 ## The tracks come from res://audio/music/ (licensed, not in git; see
 ## tools/import_audio.gd). Without them, or with music switched off
 ## (Sfx.music_on), this stays silent. Like Sfx, presentation only.
@@ -12,6 +16,8 @@ const DIR := "res://audio/music/"
 const VOLUME_DB := -14.0
 const SILENT_DB := -50.0
 const FADE_SEC := 1.2
+## How long a change of intensity takes.
+const LAYER_FADE_SEC := 2.5
 
 static var _inst: Music = null
 
@@ -24,7 +30,11 @@ var _fades: Array = [null, null]
 var _cur := 0
 var _mood := ""
 var _loop := true
-var _pending := ""  ## a track loading in the background
+var _pending: Array = []  ## paths loading in the background: main, then layers
+var _level := 0  ## intensity, 0-2
+var _layered: AudioStreamSynchronized = null  ## the playing layered track
+var _layer_db: Array = [0.0, SILENT_DB, SILENT_DB]
+var _layer_fade: Tween = null
 
 
 func _ready() -> void:
@@ -68,7 +78,7 @@ func _set_mood(mood: String, force: bool) -> void:
 	_mood = mood
 	var list: Array = _tracks.get(mood, [])
 	if not Sfx.music_on() or list.is_empty():
-		_pending = ""
+		_pending = []
 		_fade_out(_cur)
 		return
 	# Music switched back on while this mood's track still plays: keep it.
@@ -77,26 +87,87 @@ func _set_mood(mood: String, force: bool) -> void:
 	var i: int = _turn.get(mood, 0)
 	_turn[mood] = (i + 1) % list.size()
 	_loop = bool(list[i].get("loop", true))
-	_pending = DIR + str(list[i]["file"])
-	ResourceLoader.load_threaded_request(_pending)
+	_pending = [DIR + str(list[i]["file"])]
+	for f in list[i].get("layers", []):
+		_pending.append(DIR + str(f))
+	for p in _pending:
+		ResourceLoader.load_threaded_request(p)
 	set_process(true)
 
 
+## Sets how intense the music is, 0 (calmest) to 2 (the full track), for
+## layered tracks; others ignore it. Starts calm on each new track.
+static func set_intensity(level: int) -> void:
+	if _inst != null:
+		_inst._set_level(clampi(level, 0, 2))
+
+
+func _set_level(level: int) -> void:
+	if level == _level:
+		return
+	_level = level
+	if _layered != null:
+		_fade_layers(LAYER_FADE_SEC)
+
+
 func _process(_delta: float) -> void:
-	if _pending == "":
+	if _pending.is_empty():
 		set_process(false)
 		return
-	var status := ResourceLoader.load_threaded_get_status(_pending)
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		return
-	var path := _pending
-	_pending = ""
+	for p in _pending:
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+	var paths := _pending
+	_pending = []
 	set_process(false)
-	if status != ResourceLoader.THREAD_LOAD_LOADED:
+	var streams: Array = []
+	for p in paths:
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_LOADED:
+			return
+		streams.append(ResourceLoader.load_threaded_get(p) as AudioStream)
+	if streams.has(null):
 		return
-	var stream := ResourceLoader.load_threaded_get(path) as AudioStream
-	if stream != null:
-		_crossfade(stream)
+	if streams.size() == 3:
+		# Calmest first: Intensity 1, Intensity 2, then the main version.
+		var sync := AudioStreamSynchronized.new()
+		sync.stream_count = 3
+		for i in 3:
+			sync.set_sync_stream(i, streams[[1, 2, 0][i]])
+		_layered = sync
+		_fade_layers(0.0)
+		_crossfade(sync)
+	else:
+		_layered = null
+		_crossfade(streams[0])
+
+
+## Brings the current intensity's version up and the others down.
+func _fade_layers(sec: float) -> void:
+	if _layer_fade != null and _layer_fade.is_valid():
+		_layer_fade.kill()
+	var sync := _layered
+	var target: Array = []
+	for i in 3:
+		target.append(0.0 if i == _level else SILENT_DB)
+	if sec <= 0.0:
+		for i in 3:
+			_layer_db[i] = target[i]
+			sync.set_sync_stream_volume(i, target[i])
+		return
+	_layer_fade = create_tween()
+	_layer_fade.tween_method(_layer_step.bind(_layer_db.duplicate(), target, sync), 0.0, 1.0, sec)
+
+
+## One step of a change of intensity, k from 0 to 1. Works in amplitude: the
+## incoming version is up by k = 0.6 and the outgoing one only starts down
+## at k = 0.3, so the music never dips in between.
+func _layer_step(k: float, from: Array, target: Array, sync: AudioStreamSynchronized) -> void:
+	for i in 3:
+		var rising: bool = target[i] > from[i]
+		var t := minf(1.0, k / 0.6) if rising else clampf((k - 0.3) / 0.7, 0.0, 1.0)
+		var amp := lerpf(db_to_linear(from[i]), db_to_linear(target[i]), t)
+		_layer_db[i] = maxf(SILENT_DB, linear_to_db(maxf(amp, 0.00001)))
+		sync.set_sync_stream_volume(i, _layer_db[i])
 
 
 func _crossfade(stream: AudioStream) -> void:

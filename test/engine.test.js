@@ -389,3 +389,25 @@ test('runs without a lobby keep random opponents', () => {
   assert.equal(run.lobby, undefined);
   assert.ok(WARRIOR_IDS.includes(opponentForRun(run).warriorId));
 });
+
+test('arenas: round 1 is the open field, later rounds follow the seed', async () => {
+  const { arenaFor } = await import('../src/engine/arena.js');
+  const { ARENA_IDS } = await import('../src/data/arenas.js');
+  assert.equal(arenaFor('any', 1), 'open-field');
+  const picks = Array.from({ length: 40 }, (_, r) => arenaFor('arena-seed', r + 2));
+  assert.deepEqual(picks, Array.from({ length: 40 }, (_, r) => arenaFor('arena-seed', r + 2)), 'deterministic');
+  for (const id of ARENA_IDS.filter((a) => a !== 'open-field')) assert.ok(picks.includes(id), `${id} comes up`);
+});
+
+test('arenas change the fighters and are recorded in the result', () => {
+  const janissary = build('janissary', { ranged: 'tufek', main: 'kilij' });
+  const dry = deriveFighter(janissary).weapons.find((w) => w.id === 'tufek');
+  const wet = deriveFighter(janissary, 'rain').weapons.find((w) => w.id === 'tufek');
+  assert.ok(wet.misfire > dry.misfire, 'rain raises misfire');
+  assert.ok(deriveFighter(janissary, 'mud').weightMult > deriveFighter(janissary).weightMult, 'mud makes weight cost more');
+  assert.ok(deriveFighter(janissary, 'heat').staminaMax < deriveFighter(janissary).staminaMax, 'heat lowers stamina');
+  const r = simulateFight(janissary, janissary, 'arena-result', { arena: 'night' });
+  assert.equal(r.arena, 'night');
+  assert.equal(simulateFight(janissary, janissary, 'arena-result').arena, undefined, 'no arena, no field');
+  assert.throws(() => deriveFighter(janissary, 'swamp'));
+});

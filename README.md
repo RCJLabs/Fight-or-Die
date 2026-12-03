@@ -121,7 +121,17 @@ From `RULES` in `src/engine/run.js`:
   - Buying into an occupied slot sells the old item for half.
   - 3 training slots.
 - **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on (+) or off (−).
+- **Battlefields:** from round 2, each fight is on a battlefield drawn from the run seed, shown in the shop before you buy (`src/data/arenas.js`). Its effects apply to both fighters:
+  - Open field: none (the most common).
+  - Rain: firearms misfire 20% more, −5% ranged accuracy.
+  - Mud: carried weight costs 40% more stamina, worse footwork.
+  - Forest: −7% ranged accuracy, −8% accuracy with polearms.
+  - Night: −12% ranged accuracy, −2% accuracy.
+  - Desert heat: −15 max stamina, carried weight costs 30% more stamina.
+
+  The fight AI accounts for them, but rival bots don't yet shop for them.
 - **Winning and losing:** 10 wins completes a run; 5 losses ends it.
+- **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 

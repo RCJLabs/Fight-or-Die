@@ -44,8 +44,15 @@ func _market(col: VBoxContainer) -> void:
 			break
 	Ui.rich(col, Ui.muted("Next round: +%dg income and " % Run.RULES["goldPerRound"]) + "[b]+%dg interest[/b]" % Run.interest_for(int(_r["gold"]))
 		+ Ui.muted(" on what you bank (1 per %dg, max %d).%s" % [Run.RULES["interestPer"], Run.RULES["interestMax"], next_unlock]), 13)
+	_arena_line(col)
 
 	_market_grid(col, 2)
+
+
+## The coming fight's battlefield, so the build can answer it.
+func _arena_line(parent: Control) -> void:
+	var a: Dictionary = GameData.arenas()[Arena.arena_for_run(_r)]
+	Ui.rich(parent, "[b]Battlefield: %s.[/b] %s" % [Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))], 13)
 
 
 func _market_grid(col: Control, columns: int) -> void:
@@ -255,6 +262,7 @@ func _build_compact() -> void:
 	var card := Ui.card(right, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_item_details(Ui.scroll(card, 8))
+	_arena_line(right)
 	var row := Ui.hbox(right, 8)
 	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
 	fight.tooltip_text = _fight_tip()
@@ -274,12 +282,16 @@ func _fight_label() -> String:
 
 
 func _fight_tip() -> String:
+	var a: Dictionary = GameData.arenas()[Arena.arena_for_run(_r)]
+	var where := "
+%s: %s
+%s" % [a["name"], a["desc"], a["note"]]
 	if not _r.has("lobby"):
-		return "Round %d" % int(_r["round"])
+		return "Round %d%s" % [int(_r["round"]), where]
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
 	var met: bool = int(_r["round"]) > _r["lobby"]["rivals"].size()
-	return "Round %d: Rival %s, the %s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),
-		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else ""]
+	return "Round %d: Rival %s, the %s%s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),
+		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else "", where]
 
 
 func _inspector(col: VBoxContainer) -> void:

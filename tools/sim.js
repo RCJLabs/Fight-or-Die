@@ -4,7 +4,7 @@
  *
  *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S]
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
- *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40]
+ *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
  *
  * Without --round, fight/matchup use each warrior's iconic historical kit.
  * With --round, they use bot-drafted builds from that point in a run.
@@ -56,7 +56,7 @@ function cmdFight(o) {
   console.log(describeBuild(A));
   console.log(describeBuild(B));
   console.log('');
-  const r = simulateFight(A, B, seed);
+  const r = simulateFight(A, B, seed, o.arena ? { arena: o.arena } : {});
   for (const line of formatLog(r)) console.log(line);
   console.log('');
   for (const line of breakdownLines(r)) console.log(line);
@@ -111,7 +111,7 @@ function cmdDrafts(o) {
       const pb = rng.chance(0.75) ? 'greedy' : 'random';
       const A = draftBot(wa, round, `${seed}:${round}:${i}:A`, pa).build;
       const B = draftBot(wb, round, `${seed}:${round}:${i}:B`, pb).build;
-      const r = simulateFight(A, B, `${seed}:${round}:${i}`);
+      const r = simulateFight(A, B, `${seed}:${round}:${i}`, o.arena ? { arena: o.arena } : {});
       ticks += r.ticks;
       methods[r.method] = (methods[r.method] ?? 0) + 1;
 

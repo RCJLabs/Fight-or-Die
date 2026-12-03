@@ -8,6 +8,7 @@
  *   3. Movement resolves. Opposite moves become a footwork contest.
  *   4. Bleeding, stamina regeneration, exhaustion.
  */
+import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE } from '../data/constants.js';
 import { decide } from './ai.js';
 import { deriveFighter } from './fighter.js';
@@ -70,8 +71,9 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
 
 /** Fight state that can be advanced one tick at a time (and cloned for AI analysis). */
 export function createFight(buildA, buildB, seed, opts = {}) {
-  const fa = deriveFighter(buildA);
-  const fb = deriveFighter(buildB);
+  const arena = opts.arena ?? null;
+  const fa = deriveFighter(buildA, arena);
+  const fb = deriveFighter(buildB, arena);
   return {
     seed: String(seed),
     rng: createRng(seed),
@@ -80,7 +82,8 @@ export function createFight(buildA, buildB, seed, opts = {}) {
     names: opts.names ?? defaultNames(fa, fb),
     a: createCombatant(fa, 'a'),
     b: createCombatant(fb, 'b'),
-    band: opts.startBand ?? 0,
+    arena,
+    band: opts.startBand ?? (arena ? ARENAS[arena].startBand ?? 0 : 0),
     t: 0,
     ticksAt: [0, 0, 0, 0],
     events: [],
@@ -202,6 +205,7 @@ export function fightResult(fight) {
 
   return {
     seed: fight.seed,
+    ...(fight.arena ? { arena: fight.arena } : {}),
     winner,
     method,
     ticks: t,

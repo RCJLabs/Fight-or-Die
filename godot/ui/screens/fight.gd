@@ -16,6 +16,8 @@ var _ticks: Array = []
 var _events_at := {}
 var _lines: Array = []
 var _k := 0
+## How intense the music is (Music.set_intensity); only rises.
+var _music_level := 0
 var _shown := 0
 var _done := false
 var _timer: Timer
@@ -44,6 +46,8 @@ func build() -> void:
 	_lines = Report.log_lines(_result)
 	_k = 0
 	_shown = 0
+	_music_level = 0
+	Music.set_intensity(0)
 	_done = false
 	main.update_bar(main.run if f["revealed"] else f["before"])
 
@@ -54,6 +58,12 @@ func build() -> void:
 	var vs := Ui.rich(head, "[color=%s]%s[/color]  %s  [color=%s]%s[/color]" % [Ui.hex("side_a"), Ui.esc(_result["names"]["a"]),
 		Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 14 if compact else 16)
 	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var arena_id := str(_result.get("arena", "open-field"))
+	if arena_id != "open-field":
+		var a: Dictionary = GameData.arenas()[arena_id]
+		var chip := Ui.chip(head, str(a["name"]).to_upper(), Ui.c("muted"))
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chip.tooltip_text = a["desc"]
 	# On a phone the result card's button is below the fold: this one shows
 	# in the header once the fight is over.
 	_head_continue = Ui.button(head, "Continue  →", main.after_fight, "PrimaryButton")
@@ -139,7 +149,8 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	_stage_view = FightStage.new()
 	holder.add_child(_stage_view)
 	Ui.fill(_stage_view)
-	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), int(f["round"]) - 1)
+	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]),
+		FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"])))
 	_stage_view.set_speed(main.fight_speed)
 	# Blood and stamina over the top corners, fighting-game style.
 	var hud := HBoxContainer.new()
@@ -229,8 +240,23 @@ func _on_tick() -> void:
 	_reveal_lines(int(tick["t"]))
 	_apply_tick(tick)
 	_stage_view.play_tick(tick, _events_at.get(tick["t"], []))
+	_raise_music(tick)
 	_k += 1
 	_update_tick_label()
+
+
+## The music rises with the fight and never falls back: calm at long range,
+## tense once they close in or someone is hurt, full when someone is close
+## to dying.
+func _raise_music(tick: Dictionary) -> void:
+	var low := mini(int(tick["a"]["blood"]), int(tick["b"]["blood"]))
+	var level := 0
+	if low < 40:
+		level = 2
+	elif low < 75 or int(tick["band"]) >= 2:
+		level = 1
+	_music_level = maxi(_music_level, level)
+	Music.set_intensity(_music_level)
 
 
 func _update_tick_label() -> void:

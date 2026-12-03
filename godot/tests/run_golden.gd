@@ -530,8 +530,12 @@ func _replay_lobby(c: Dictionary) -> Dictionary:
 		var opp := {"round": o["round"]}
 		opp.merge(Bot.opponent_for_run(run))
 		opponents.append(opp)
+	var arenas: Array = []
+	for r in 10:
+		arenas.append(Arena.arena_for(c["seed"], r + 1))
 	return {"kind": "lobby", "seed": c["seed"], "created": created, "available": available, "ops": ops,
-		"draft": draft.duplicate(true), "lobby": Lobby.lobby_of(draft), "run": start, "opponents": opponents}
+		"draft": draft.duplicate(true), "lobby": Lobby.lobby_of(draft), "run": start, "opponents": opponents,
+		"arenas": arenas}
 
 
 func _replay_script(c: Dictionary) -> Dictionary:
