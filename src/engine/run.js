@@ -10,6 +10,7 @@ import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
+import { ORDERS } from '../data/orders.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
@@ -75,6 +76,7 @@ export function migrate(run) {
   run.relics ??= [];
   run.discoveries ??= [];
   run.discovered ??= 0;
+  run.order ??= null;
   if (run.streak == null) {
     let streak = 0;
     for (const h of run.history) if (!h.champion) streak = nextStreak(streak, h.outcome);
@@ -152,6 +154,8 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     /** Beat the final champion (src/data/champions.js). */
     crowned: false,
     relics: [],
+    /** The battle order issued for the next fight (src/data/orders.js), or null. */
+    order: null,
     /** Pending choices, oldest first: { reason, from?, options: [itemId] }. */
     discoveries: [],
     discovered: 0,
@@ -419,6 +423,24 @@ export function setSwitch(run, key, value) {
   return { ok: true };
 }
 
+/**
+ * Issues a battle order for the next fight (null withdraws it). It's paid
+ * now; changing or withdrawing it refunds the old one, as it isn't spent
+ * until the fight.
+ */
+export function setOrder(run, id) {
+  if (run.status !== 'shopping') return { ok: false, error: 'The run is over.' };
+  const next = id == null ? null : ORDERS[id];
+  if (id != null && !next) return { ok: false, error: 'Unknown order.' };
+  if ((id ?? null) === run.order) return { ok: true };
+  const refund = run.order ? ORDERS[run.order].cost : 0;
+  if (next?.needs === 'ranged' && !run.loadout.ranged) return { ok: false, error: 'It needs a ranged weapon.' };
+  if (next && run.gold + refund < next.cost) return { ok: false, error: 'Not enough gold.' };
+  run.gold += refund - (next?.cost ?? 0);
+  run.order = next ? next.id : null;
+  return { ok: true };
+}
+
 export function toBuild(run) {
   const build = {
     warriorId: run.warriorId,
@@ -427,6 +449,7 @@ export function toBuild(run) {
     relics: [...run.relics],
     tactics: structuredClone(run.tactics),
   };
+  if (run.order) build.order = run.order;
   const loc = carriedWound(run);
   if (loc) build.wounds = { [loc]: EVENTS.wound.level };
   return build;
@@ -547,6 +570,7 @@ export function nextRound(run, plunder = 0) {
   run.round++;
   run.gold += RULES.goldPerRound + interest + streak + plunder;
   run.rerolls = 0;
+  run.order = null;
   const keep = run.frozen ? frozenOffers(run) : [];
   run.frozen = false;
   rollShop(run, keep);
@@ -556,7 +580,15 @@ export function nextRound(run, plunder = 0) {
 /** @param {'win'|'loss'|'draw'} outcome */
 export function recordResult(run, outcome, summary = {}) {
   const champ = championRound(run);
-  run.history.push({ round: run.round, outcome, ...(champ ? { champion: champ.id } : {}), ...summary });
+  run.history.push({
+    round: run.round,
+    outcome,
+    ...(champ ? { champion: champ.id } : {}),
+    ...(run.order ? { order: run.order } : {}),
+    ...summary,
+  });
+  // The fight spent the battle order.
+  run.order = null;
   if (champ?.kind === 'final') {
     // The run is complete either way; the final decides the crown.
     run.crowned = outcome === 'win';

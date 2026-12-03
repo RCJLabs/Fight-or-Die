@@ -64,6 +64,14 @@ the Godot port (see CLAUDE.md).
   signature sets pay part of their bonus before they're complete (two of
   three jaguar regalia: +3% damage). No warrior moves more than 0.7
   points; the spread is unchanged. The shop shows each breakpoint.
+- [x] **Battle orders** (M), after Battlegrounds' tavern spells: one
+  order per fight, for gold, refunded if changed: ambush, night raid,
+  battle fury, stakes, scouts, choose the ground (`src/data/orders.js`).
+  Each is worth 2–3 points in a typical fight, and 4–12 where it fits the
+  matchup. Rival bots issue them when they have gold left. The spread is
+  unchanged. `npm run sim -- orders` measures each one.
+  - [ ] Follow-up: rival bots could save gold for orders and pick them for
+    the matchup; today they only spend what's left over.
 - [x] **Top bar fits the window** (S): on a 1280-wide desktop, long names
   (Persian Immortal) pushed every screen off its right edge, and on phones
   the bar was 14 px too wide for every warrior. It now gives up the name,

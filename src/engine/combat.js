@@ -10,6 +10,7 @@
  */
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE } from '../data/constants.js';
+import { ORDERS } from '../data/orders.js';
 import { TACTIC_SWITCHES } from '../data/tactics.js';
 import { decide } from './ai.js';
 import { deriveFighter } from './fighter.js';
@@ -118,13 +119,25 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
 
 /** Fight state that can be advanced one tick at a time (and cloned for AI analysis). */
 export function createFight(buildA, buildB, seed, opts = {}) {
-  const arena = opts.arena ?? null;
-  const fa = deriveFighter(buildA, arena);
-  const fb = deriveFighter(buildB, arena);
+  // Battle orders (data/orders.js): either side's field replaces a drawn
+  // battlefield, and either side's band opens the fight (the closer, if both).
+  const oa = buildA.order ? ORDERS[buildA.order] : null;
+  const ob = buildB.order ? ORDERS[buildB.order] : null;
+  const field = oa?.field ?? ob?.field;
+  const arena = opts.arena && field ? field : opts.arena ?? null;
+  const bands = [oa?.band, ob?.band].filter((x) => x != null);
+  const fa = deriveFighter(buildA, arena, ob?.foe);
+  const fb = deriveFighter(buildB, arena, oa?.foe);
   const a = createCombatant(fa, 'a');
   const b = createCombatant(fb, 'b');
   carryWounds(a, buildA.wounds);
   carryWounds(b, buildB.wounds);
+  const events = [];
+  for (const [side, o] of [
+    ['a', oa],
+    ['b', ob],
+  ])
+    if (o) events.push({ t: 0, type: 'order', who: side, order: o.id });
   return {
     seed: String(seed),
     rng: createRng(seed),
@@ -134,10 +147,10 @@ export function createFight(buildA, buildB, seed, opts = {}) {
     a,
     b,
     arena,
-    band: opts.startBand ?? (arena ? ARENAS[arena].startBand ?? 0 : 0),
+    band: opts.startBand ?? (bands.length ? Math.max(...bands) : arena ? ARENAS[arena].startBand ?? 0 : 0),
     t: 0,
     ticksAt: [0, 0, 0, 0],
-    events: [],
+    events,
     over: false,
   };
 }

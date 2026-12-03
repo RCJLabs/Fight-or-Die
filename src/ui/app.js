@@ -7,6 +7,7 @@ import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { EVENTS } from '../data/events.js';
 import { BAND_LABELS, GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
+import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { SYNERGIES } from '../data/synergies.js';
 import { TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
@@ -107,6 +108,21 @@ function planB(r) {
   return when + thens;
 }
 
+/** The battle order picker: one fight only, paid now, refunded if changed. */
+function orderPicker(r) {
+  const held = r.order ? ORDERS[r.order] : null;
+  const refund = held?.cost ?? 0;
+  const options = ORDER_IDS.map((id) => {
+    const o = ORDERS[id];
+    const why =
+      o.needs === 'ranged' && !r.loadout.ranged ? 'needs a ranged weapon' : id !== r.order && o.cost > r.gold + refund ? 'not enough gold' : '';
+    return `<option value="${id}" ${id === r.order ? 'selected' : ''} ${why ? 'disabled' : ''} title="${esc(o.effect)}">${esc(o.name)} · ${o.cost}g${why ? ` (${why})` : ''}</option>`;
+  });
+  return `<label class="tactic"><span>Battle order</span>
+    <select data-order="1"><option value="" ${held ? '' : 'selected'}>None</option>${options.join('')}</select>
+    <small class="muted">${held ? `${esc(held.effect)} <em>${esc(held.note)}</em>` : 'For the next fight only. Paid now; changing it refunds the old one.'}</small></label>`;
+}
+
 function gearList(build) {
   const gear = GEAR_SLOTS.map((s) => build.loadout[s])
     .filter(Boolean)
@@ -125,6 +141,7 @@ function gearList(build) {
     syn.length ? `<span class="muted">Synergies:</span> ${syn.join(', ')}` : '',
     `<span class="muted">Tactics:</span> ${esc(tac)}`,
     t.switch ? `<span class="muted">Plan B:</span> ${esc(switchText(t.switch))}` : '',
+    build.order ? `<span class="muted">Battle order:</span> ${esc(ORDERS[build.order].name)}: ${esc(ORDERS[build.order].effect)}` : '',
   ]
     .filter(Boolean)
     .join('<br>');
@@ -376,7 +393,7 @@ function shopView() {
     </section>
     <section>
       <h2>Tactics</h2>
-      <div class="tactics">${tactics}${planB(r)}</div>
+      <div class="tactics">${tactics}${planB(r)}${orderPicker(r)}</div>
     </section>
     <div class="actions">
       <button class="primary" data-act="fight">Fight round ${r.round}${fightTarget(r)} →</button>
@@ -876,6 +893,9 @@ app.addEventListener('change', (e) => {
     render();
   } else if (el.dataset.switch) {
     apply(Run.setSwitch(state.run, el.dataset.switch, el.value || null));
+    render();
+  } else if (el.dataset.order) {
+    apply(Run.setOrder(state.run, el.value || null));
     render();
   } else if (el.dataset.lab) {
     const key = el.dataset.lab;

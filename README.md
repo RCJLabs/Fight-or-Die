@@ -61,6 +61,7 @@ src/data/               everything you tune
   items/<culture>.js    item pools, one file per warrior
   items/relics.js       relics: rare items open to every warrior
   champions.js          the champions met at the loot rounds and at the end
+  orders.js             battle orders: one-fight orders issued for gold
   synergies.js          set bonuses (data-driven: progress, effect, breakpoints)
   warriors.js           passives, starting/iconic kits
   materials.js, tactics.js, constants.js
@@ -115,6 +116,17 @@ test/                   node --test
   - **Plan B**, an optional switch: once, mid-fight, the first time a condition holds (badly hurt, well ahead, their missiles spent, exhausted), some or all of the tactics change for the rest of the fight (`TACTIC_SWITCHES` in `src/data/tactics.js`). The fight log says when it fires.
 
     Tactics are a small lever, and a switch is smaller still, because it acts only on the part of the fight after it fires. In paired drafted fights at round 6 (300 per warrior, both seatings), changing tempo from the start moves a warrior's win rate by about 1 point on average and up to about 4. The best switches move it by under 1 on average and up to about 2. Rival bots don't use switches.
+  - **Battle orders** (`src/data/orders.js`), after Battlegrounds' tavern spells: before each fight you may issue one order, for gold, and it holds for that fight only. Changing it refunds the old one, and the fight log says what it did. You know your next rival's warrior, so you can choose for the matchup:
+    - Ambush (3g): the fight opens at sword range, with no volleys first (Teutoburg, AD 9).
+    - Night raid (3g): they fight with 20 less max stamina (Târgoviște, 1462).
+    - Battle fury (2g): +10% damage, −4% defense (the Gaesatae at Telamon, 225 BC).
+    - Stakes (2g, ranged weapons only): +6% ranged accuracy (Agincourt, 1415).
+    - Scouts (2g): +3% accuracy (Mongol scouting screens).
+    - Choose the ground (1g): the fight is on open field, whatever the battlefield.
+
+    What each is worth (`npm run sim -- orders`, 1,500 drafted pairs × 4 fights per round, the same seeds with and without): most fights are ranged against ranged, where scouts, stakes and a night raid each add 2–3 points. Orders pay more where they fit. An ambush adds 6–12 points for a build without a ranged weapon against one that has one, and battle fury and a night raid add 4–6 against an opponent without one. Choosing the ground adds 1–3 points only when the battlefield hurts you.
+
+    Rival bots issue a fitting order half the time they have the gold left. That's 10–15% of their fights, since bots spend most of their gold. Over two seeds of 20,000 drafted fights, no warrior moves more than 1.8 points, and the spread of warrior scores stays at 3.1, 2.7 and 2.8 at rounds 3, 6 and 9.
 - **Determinism:** `(buildA, buildB, seed)` fully determines a fight. That's what will make replays, share links and server-side validation of async PvP possible.
 
 ## Run rules

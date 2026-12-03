@@ -2,6 +2,7 @@ import { GEAR_SLOTS, QUALITY_BONUS } from '../data/constants.js';
 import { ARENAS } from '../data/arenas.js';
 import { ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
+import { ORDERS } from '../data/orders.js';
 import { synergyStatus } from '../data/synergies.js';
 import { DEFAULT_TACTICS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
@@ -57,9 +58,10 @@ export function buildSynergies(build) {
 /**
  * Turn a Build (plain JSON) into the derived stats combat works with.
  * Pure: no fight state lives here. arenaId: the battlefield (data/arenas.js),
- * whose effects apply on top of the build.
+ * whose effects apply on top of the build. foeMods: what the opponent's
+ * battle order does to this fighter (data/orders.js `foe`).
  */
-export function deriveFighter(build, arenaId = null) {
+export function deriveFighter(build, arenaId = null, foeMods = null) {
   const warrior = WARRIORS[build.warriorId];
   if (!warrior) throw new Error(`Unknown warrior: ${build.warriorId}`);
 
@@ -69,9 +71,12 @@ export function deriveFighter(build, arenaId = null) {
   for (const perkId of build.perks ?? []) addMods(mods, ITEMS[perkId]?.mods);
   for (const relicId of build.relics ?? []) addMods(mods, ITEMS[relicId]?.mods);
   for (const s of synergies) addMods(mods, s.mods);
+  if (build.order && !ORDERS[build.order]) throw new Error(`Unknown order: ${build.order}`);
+  if (build.order) addMods(mods, ORDERS[build.order].mods);
   const arena = arenaId ? ARENAS[arenaId] : null;
   if (arenaId && !arena) throw new Error(`Unknown arena: ${arenaId}`);
   if (arena) addMods(mods, arena.mods);
+  if (foeMods) addMods(mods, foeMods);
 
   const weapons = [];
   const armor = {};

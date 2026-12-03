@@ -6,16 +6,19 @@
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
  *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
+ *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
  *
  * Without --round, fight/matchup use each warrior's iconic historical kit.
  * With --round, they use bot-drafted builds from that point in a run.
  */
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { ITEMS } from '../src/data/items/index.js';
+import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { championOpponent, draftBot } from '../src/engine/bot.js';
+import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { buildSynergies } from '../src/engine/fighter.js';
@@ -100,6 +103,7 @@ function cmdDrafts(o) {
     let ticks = 0;
     const itemStats = {}; // id → { seen, score }
     const relicStats = {}; // "relicId@warriorId" → { seen, score }
+    const orderStats = {}; // "orderId@warriorId" → { seen, score }; "none" for no order
     const tacticStats = {}; // "range:hold" → { seen, score }
     const warriorStats = {}; // warriorId → { seen, score }, baseline for item deltas
     const note = (key, store, score) => {
@@ -128,6 +132,7 @@ function cmdDrafts(o) {
         for (const e of Object.values(build.loadout)) if (e) note(e.id, itemStats, score);
         for (const p of build.perks) note(p, itemStats, score);
         for (const id of build.relics ?? []) note(`${id}@${build.warriorId}`, relicStats, score);
+        note(`${build.order ?? 'none'}@${build.warriorId}`, orderStats, score);
         for (const [k, v] of Object.entries(build.tactics)) note(`${k}:${v}`, tacticStats, score);
       }
       // Tiered synergies count each breakpoint apart: "id@need".
@@ -175,21 +180,29 @@ function cmdDrafts(o) {
       });
 
     // Relics belong to no culture: each holder's score is set against that warrior's average.
-    const relics = {};
-    for (const [key, s] of Object.entries(relicStats)) {
-      const [id, w] = key.split('@');
-      const r = (relics[id] ??= { seen: 0, score: 0, delta: 0 });
-      r.seen += s.seen;
-      r.score += s.score;
-      r.delta += s.score - base(w) * s.seen;
-    }
-    if (Object.keys(relics).length) {
-      console.log("\nRelics: score when held, and Δ vs the holder's average");
-      for (const [id, r] of Object.entries(relics).sort((x, y) => y[1].delta / y[1].seen - x[1].delta / x[1].seen)) {
-        const d = r.delta / r.seen;
-        console.log(`  ${pad(ITEMS[id].name, 24)}${lpad(r.seen, 15)}${lpad(pct(r.score, r.seen), 8)}${lpad(`${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}`, 8)}`);
+    const byHolder = (stats) => {
+      const out = {};
+      for (const [key, s] of Object.entries(stats)) {
+        const [id, w] = key.split('@');
+        const r = (out[id] ??= { seen: 0, score: 0, delta: 0 });
+        r.seen += s.seen;
+        r.score += s.score;
+        r.delta += s.score - base(w) * s.seen;
       }
+      return Object.entries(out).sort((x, y) => y[1].delta / y[1].seen - x[1].delta / x[1].seen);
+    };
+    const holderRow = (name, r) => {
+      const d = r.delta / r.seen;
+      return `  ${pad(name, 24)}${lpad(r.seen, 15)}${lpad(pct(r.score, r.seen), 8)}${lpad(`${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}`, 8)}`;
+    };
+    const relics = byHolder(relicStats);
+    if (relics.length) {
+      console.log("\nRelics: score when held, and Δ vs the holder's average");
+      for (const [id, r] of relics) console.log(holderRow(ITEMS[id].name, r));
     }
+    // Orders too: each issuer against that warrior's average.
+    console.log("\nBattle orders: score when issued, and Δ vs the issuer's average");
+    for (const [id, r] of byHolder(orderStats)) console.log(holderRow(ORDERS[id]?.name ?? 'No order', r));
 
     console.log('\nSynergies (score while active)');
     for (const [key, st] of Object.entries(synergyStats).sort((x, y) => y[1].seen - x[1].seen)) {
@@ -259,10 +272,65 @@ function cmdChampions(o) {
   }
 }
 
+/**
+ * What each battle order is worth: drafted pairs fight on a battlefield
+ * drawn as in a run, without orders and then with one side's order, on the
+ * same seeds. Split by whether the opponent carries a ranged weapon, since
+ * that's what the shop shows you about them (their warrior).
+ *   npm run sim -- orders --rounds 3,6,9 -n 3000 [--k 4]
+ */
+function cmdOrders(o) {
+  const seed = o.seed ?? 'orders';
+  const n = Number(o.n ?? 2000);
+  const k = Number(o.k ?? 4);
+  const rounds = String(o.rounds ?? '3,6,9')
+    .split(',')
+    .map(Number);
+  const strip = ({ order, ...b }) => b;
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${round}`);
+    const stats = {}; // "orderId:vs-ranged|vs-melee" → { seen, delta }
+    for (let i = 0; i < n; i++) {
+      const key = `${seed}:${round}:${i}`;
+      const A = strip(draftBot(rng.pick(WARRIOR_IDS), round, `${key}:A`, 'greedy').build);
+      const B = strip(draftBot(rng.pick(WARRIOR_IDS), round, `${key}:B`, 'greedy').build);
+      const arena = arenaFor(key, round);
+      const score = (a) => {
+        let s = 0;
+        for (let j = 0; j < k; j++) {
+          const r = simulateFight(a, B, `${key}:${j}`, { arena });
+          s += r.winner === 'a' ? 1 : r.winner === 'b' ? 0 : 0.5;
+        }
+        return s / k;
+      };
+      const base = score(A);
+      const vs = `${A.loadout.ranged ? 'R' : 'M'}-vs-${B.loadout.ranged ? 'R' : 'M'}`;
+      for (const id of ORDER_IDS) {
+        if (ORDERS[id].needs === 'ranged' && !A.loadout.ranged) continue;
+        const e = (stats[`${id}:${vs}`] ??= { seen: 0, delta: 0 });
+        e.seen++;
+        e.delta += score({ ...A, order: id }) - base;
+      }
+    }
+    console.log(`\n══ Round ${round} · ${n} pairs × ${k} fights: Δ score from issuing the order ══`);
+    const cells = ['R-vs-R', 'R-vs-M', 'M-vs-R', 'M-vs-M'];
+    console.log(`  ${pad('(R ranged, M melee)', 22)}${cells.map((c) => lpad(c, 15)).join('')}`);
+    for (const id of ORDER_IDS) {
+      const cell = (vs) => {
+        const e = stats[`${id}:${vs}`];
+        if (!e) return lpad('—', 15);
+        const d = (100 * e.delta) / e.seen;
+        return lpad(`${d >= 0 ? '+' : ''}${d.toFixed(1)} (${e.seen})`, 15);
+      };
+      console.log(`  ${pad(`${ORDERS[id].name} ${ORDERS[id].cost}g`, 22)}${cells.map(cell).join('')}`);
+    }
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
-const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts, champions: cmdChampions };
+const commands = { fight: cmdFight, matchup: cmdMatchup, drafts: cmdDrafts, champions: cmdChampions, orders: cmdOrders };
 if (!commands[cmd]) {
-  console.log('Usage: node tools/sim.js <fight|matchup|drafts> [options]  (see header of tools/sim.js)');
+  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);
 }
 commands[cmd](opts);

@@ -619,3 +619,69 @@ test('arenas change the fighters and are recorded in the result', () => {
   assert.equal(simulateFight(janissary, janissary, 'arena-result').arena, undefined, 'no arena, no field');
   assert.throws(() => deriveFighter(janissary, 'swamp'));
 });
+
+test('battle orders: paid when issued, refunded when changed, spent by the fight', async () => {
+  const { ORDERS } = await import('../src/data/orders.js');
+  const run = Run.createRun('mongol', 'orders');
+  run.gold = 10;
+  assert.equal(Run.setOrder(run, 'night-raid').ok, true);
+  assert.equal(run.gold, 10 - ORDERS['night-raid'].cost);
+  assert.equal(Run.toBuild(run).order, 'night-raid');
+  // Changing it refunds the old one; withdrawing refunds it too.
+  assert.equal(Run.setOrder(run, 'scouts').ok, true);
+  assert.equal(run.gold, 10 - ORDERS.scouts.cost);
+  assert.equal(Run.setOrder(run, null).ok, true);
+  assert.equal(run.gold, 10);
+  assert.equal(Run.toBuild(run).order, undefined);
+  assert.equal(Run.setOrder(run, 'nonsense').ok, false);
+  run.gold = 2;
+  assert.equal(Run.setOrder(run, 'ambush').ok, false, 'not enough gold');
+  // Stakes need a ranged weapon.
+  const melee = Run.createRun('mongol', 'orders-melee');
+  melee.loadout.ranged = null;
+  assert.match(Run.setOrder(melee, 'stakes').error, /ranged/);
+  // The fight spends it, and the round's history records it.
+  run.gold = 10;
+  Run.setOrder(run, 'scouts');
+  Run.recordResult(run, 'win');
+  assert.equal(run.order, null);
+  assert.equal(run.history.at(-1).order, 'scouts');
+  assert.equal(Run.migrate({ ...structuredClone(run), order: undefined }).order, null);
+});
+
+test('battle orders change the fight: opening range, the foe, the battlefield, the log', () => {
+  const a = iconicBuild('mongol');
+  const b = iconicBuild('knight');
+  const opening = (fa, fb) => createFight(fa, fb, 's', { arena: 'rain' });
+  assert.equal(opening(a, b).band, 0);
+  assert.equal(opening({ ...a, order: 'ambush' }, b).band, 2, 'an ambush opens at sword range');
+  assert.equal(opening(a, { ...b, order: 'ambush' }).band, 2, 'either side may lay it');
+  const raid = opening({ ...a, order: 'night-raid' }, b);
+  assert.equal(raid.b.f.staminaMax, opening(a, b).b.f.staminaMax - 20, 'a night raid tires the foe');
+  assert.equal(raid.a.f.staminaMax, opening(a, b).a.f.staminaMax);
+  const ground = opening(a, { ...b, order: 'choose-ground' });
+  assert.equal(ground.arena, 'open-field', 'choosing the ground replaces the battlefield');
+  assert.equal(ground.a.f.mods.rangedAccuracy, deriveFighter(a, 'open-field').mods.rangedAccuracy);
+  assert.equal(createFight(a, { ...b, order: 'choose-ground' }, 's').arena, null, 'no battlefield to replace in round 1');
+  const fury = deriveFighter({ ...a, order: 'battle-fury' });
+  assert.ok(Math.abs(fury.mods.power - deriveFighter(a).mods.power - 0.1) < 1e-9);
+  assert.throws(() => deriveFighter({ ...a, order: 'nonsense' }), /Unknown order/);
+  const r = simulateFight({ ...a, order: 'scouts' }, b, 'log');
+  assert.deepEqual(r.events[0], { t: 0, type: 'order', who: 'a', order: 'scouts' });
+  assert.match(formatLog(r)[0], /sent scouts ahead/);
+  assert.deepEqual(simulateFight({ ...a, order: 'scouts' }, b, 'log'), r, 'still deterministic');
+});
+
+test('rival bots issue fitting battle orders when they have the gold', async () => {
+  const { ORDERS } = await import('../src/data/orders.js');
+  let issued = 0;
+  for (let i = 0; i < 300; i++) {
+    const { build } = draftBot(WARRIOR_IDS[i % WARRIOR_IDS.length], 3, `bot-orders-${i}`);
+    if (!build.order) continue;
+    issued++;
+    const o = ORDERS[build.order];
+    assert.ok(o.bot, `${build.order} isn't for bots`);
+    if (o.bot !== 'any') assert.equal(o.bot, build.loadout.ranged ? 'ranged' : 'melee');
+  }
+  assert.ok(issued > 10, `bots issued ${issued} orders`);
+});

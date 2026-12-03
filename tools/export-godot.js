@@ -26,6 +26,7 @@ import { EVENTS, EVENT_IDS, EVENT_RULES } from '../src/data/events.js';
 import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
+import { ORDER_IDS, ORDER_RULES, ORDERS } from '../src/data/orders.js';
 import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/synergies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
@@ -76,6 +77,7 @@ function exportData() {
     'godot/data/arenas.json': dataFile(ARENA_IDS.map((id) => ARENAS[id])),
     'godot/data/events.json': dataFile({ rules: EVENT_RULES, events: EVENT_IDS.map((id) => EVENTS[id]) }),
     'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
+    'godot/data/orders.json': dataFile({ rules: ORDER_RULES, orders: ORDER_IDS.map((id) => ORDERS[id]) }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
@@ -393,6 +395,7 @@ function featuresOf(fx) {
     else if (e.type === 'reload') out.add(`reload:${e.done ? 'done' : 'partial'}`);
     else if (e.type === 'death') out.add(`death:${e.cause}`);
     else if (e.type === 'switch') out.add(`switch:${e.when}`);
+    else if (e.type === 'order') out.add(`order:${e.order}`);
     else if (e.type !== 'tick' && e.type !== 'end') out.add(e.type);
   }
   for (const s of fx.trace) for (const side of ['a', 'b']) out.add(`act:${s[side].act}`);
@@ -406,6 +409,7 @@ const REQUIRED_FEATURES = [
   'move:both-close', 'move:both-back', 'move:contest', 'move:advance', 'move:retreat', 'move:escape', 'move:escape:failed',
   'reload:done', 'reload:partial', 'stagger', 'exhausted',
   ...TACTIC_SWITCHES.map((c) => `switch:${c.id}`),
+  ...ORDER_IDS.map((id) => `order:${id}`),
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
 ];
 
@@ -451,6 +455,17 @@ function fightCases(pool) {
       tracedFight(i % 10 === 1 ? withSwitch(carried, k) : carried, i % 10 === 6 ? withSwitch(B, k + 2) : B, `golden:fight:${i}`, opts),
     );
   }
+  // Every battle order on a battlefield, on alternate sides (no draws from
+  // the cases' rng), and an ambush laid by both.
+  const orng = createRng('golden:orders');
+  const ranged = pool.filter((b) => b.loadout.ranged);
+  ORDER_IDS.forEach((id, j) => {
+    const A = { ...orng.pick(ORDERS[id].needs === 'ranged' ? ranged : pool), order: id };
+    const B = orng.pick(pool);
+    const arena = ARENA_IDS[1 + (j % (ARENA_IDS.length - 1))];
+    cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:order:${id}`, { arena }));
+  });
+  cases.push(tracedFight({ ...orng.pick(pool), order: 'ambush' }, { ...orng.pick(pool), order: 'ambush' }, 'golden:order:both', {}));
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.
   const seen = new Set();
   for (const c of cases) for (const f of featuresOf(c)) seen.add(f);
@@ -586,6 +601,9 @@ function runScriptCases() {
       } else if (roll < 0.85) {
         op = ['toggleFreeze'];
         result = Run.toggleFreeze(run);
+      } else if (roll < 0.89) {
+        op = ['setOrder', rng.pick([...ORDER_IDS, null, 'bogus'])];
+        result = Run.setOrder(run, op[1]);
       } else {
         op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
         Run.recordResult(run, op[1]);
@@ -619,6 +637,36 @@ function perkHunterScript() {
       step(['recordResult', 'draw'], null);
     }
   }
+  return { warriorId, seed, initial, steps };
+}
+
+/**
+ * Battle orders: issue one, change it, withdraw it, an unknown one, stakes
+ * without a ranged weapon, an order you can't afford, then one spent in a
+ * fight.
+ */
+function orderScript() {
+  const warriorId = 'mongol';
+  const seed = 'golden:run:orders';
+  const run = Run.createRun(warriorId, seed);
+  const initial = structuredClone(run);
+  const steps = [];
+  const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+  for (const id of ['night-raid', 'scouts', null, 'bogus']) step(['setOrder', id], Run.setOrder(run, id));
+  step(['sellSlot', 'ranged'], Run.sellSlot(run, 'ranged'));
+  step(['setOrder', 'stakes'], Run.setOrder(run, 'stakes'));
+  for (let i = 0; i < 40 && run.gold >= ORDERS.ambush.cost; i++) {
+    const slot = run.shop.findIndex((id) => id && ITEMS[id].cost <= run.gold);
+    const bought = slot >= 0 ? Run.buy(run, slot) : { ok: false };
+    if (bought.ok) step(['buy', slot], bought);
+    else step(['reroll'], Run.reroll(run));
+  }
+  step(['setOrder', 'ambush'], Run.setOrder(run, 'ambush'));
+  Run.recordResult(run, 'win');
+  step(['recordResult', 'win'], null);
+  step(['setOrder', 'battle-fury'], Run.setOrder(run, 'battle-fury'));
+  Run.recordResult(run, 'loss');
+  step(['recordResult', 'loss'], null);
   return { warriorId, seed, initial, steps };
 }
 
@@ -788,8 +836,32 @@ function runCases() {
     champions: championCases(),
     opponents: opponentCases(),
     lobbies: lobbyCases(),
-    scripts: [...runScriptCases(), perkHunterScript(), ...relicScripts(), ...championScripts()],
+    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), ...relicScripts(), ...championScripts()]),
   };
+}
+
+/**
+ * The run scripts must issue, change and withdraw battle orders, hit each
+ * refusal, and spend one in a fight.
+ */
+function orderCoverage(scripts) {
+  const seen = new Set();
+  for (const s of scripts) {
+    let held = s.initial.order ?? null;
+    for (const st of s.steps) {
+      if (st.op[0] === 'setOrder') {
+        if (!st.result.ok) seen.add(`refused:${st.result.error}`);
+        else if (st.op[1] == null) seen.add(held ? 'withdrawn' : 'none');
+        else seen.add(held && held !== st.op[1] ? 'changed' : 'issued');
+      }
+      if (st.op[0] === 'recordResult' && held) seen.add('spent');
+      held = st.run.order ?? null;
+    }
+  }
+  const need = ['issued', 'changed', 'withdrawn', 'spent', 'refused:Unknown order.', 'refused:Not enough gold.', 'refused:It needs a ranged weapon.'];
+  const missing = need.filter((k) => !seen.has(k));
+  if (missing.length) throw new Error(`Run scripts miss battle order cases: ${missing.join(', ')}`);
+  return scripts;
 }
 
 // ── matchups.json ─────────────────────────────────────────

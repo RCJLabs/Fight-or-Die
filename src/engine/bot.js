@@ -6,6 +6,7 @@
  */
 import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { ITEMS, RELIC_IDS } from '../data/items/index.js';
+import { ORDER_IDS, ORDER_RULES, ORDERS } from '../data/orders.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { rivalFor } from './lobby.js';
@@ -153,6 +154,23 @@ function shopRound(run, rng, personality) {
 }
 
 /**
+ * A battle order for the coming fight, if the bot has gold left and the
+ * dice say so (ORDER_RULES.botChance): one that suits its build, by the
+ * order's `bot` rule. Its own rng, so orders leave the rest of a draft's
+ * draws alone.
+ */
+function issueOrder(run, rng) {
+  if (!rng.chance(ORDER_RULES.botChance)) return;
+  const ranged = !!run.loadout.ranged;
+  const fits = ORDER_IDS.filter((id) => {
+    const o = ORDERS[id];
+    if (o.cost > run.gold || !o.bot) return false;
+    return o.bot === 'any' || o.bot === (ranged ? 'ranged' : 'melee');
+  });
+  if (fits.length) Run.setOrder(run, rng.pick(fits));
+}
+
+/**
  * Draft a build by shopping for `rounds` rounds.
  * @param {'greedy'|'random'} personality
  */
@@ -167,6 +185,7 @@ export function draftBot(warriorId, rounds, seed, personality = 'greedy') {
       Run.nextRound(run);
     }
     shopRound(run, rng, personality);
+    issueOrder(run, createRng(`${seed}:order:${r}`));
   }
   return { warriorId, personality, build: Run.toBuild(run) };
 }
