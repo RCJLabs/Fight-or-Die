@@ -23,6 +23,18 @@ node tools/ai-lab.js oracle                         # counterfactual check of si
 
 The game is plain ES modules, so GitHub Pages can serve it straight from the repo root.
 
+### Play it from a file (OneDrive, Dropbox, a USB stick)
+
+```sh
+npm run build:single   # → dist/fight-or-die.html
+```
+
+Browsers won't load ES modules from `file://`, so this bundles everything into one self-contained HTML file: one inline script, inlined CSS, no network requests. The footer shows the commit and date it was built from. The bundler is `tools/build-single.js`, about 100 lines with no dependencies. It handles only the import/export forms this codebase uses and fails the build on anything else. A test checks that the bundled engine plays fights identically to the modules.
+
+- Verified in Chromium from `file://` with the network off: full run, Lab, and saves surviving a reload.
+- Not verified in Safari, Firefox or any phone browser.
+- OneDrive's web viewer and the iOS Files/OneDrive previews show HTML rather than running it, so the file has to be opened in a real browser. Saves live in that browser only.
+
 ## Warriors
 
 | Warrior | Passive | Starting kit | Signature synergy |

@@ -137,6 +137,7 @@ table.loadout { width: 100%; border-collapse: collapse; }
 .bar .d { background: #777; }
 
 details > summary { cursor: pointer; margin: 8px 0; }
+footer.build { max-width: 980px; margin: -40px auto 0; padding: 0 16px 24px; }
 
 /* ── Warrior tokens (placeholder art) ───────────────────── */
 .token {
