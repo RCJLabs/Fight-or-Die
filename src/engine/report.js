@@ -44,10 +44,13 @@ function formatAttack(e, A, B) {
   const ammo = e.lastShot ? ' (last shot)' : '';
   if (e.outcome === 'misfire') return `${A}’s ${wn} misfires!${ammo}`;
   if (e.outcome === 'miss') return `${lead}: misses.${ammo}`;
-  if (e.outcome === 'blocked') return `${lead}: blocked by ${B}’s shield.${ammo}`;
+  if (e.outcome === 'blocked') {
+    if (e.fouled) return `${lead}: it sticks in ${B}’s shield, and ${B} has to drop it.${ammo}`;
+    return `${lead}: blocked by ${B}’s shield.${ammo}`;
+  }
 
   const how = ranged ? 'shot' : e.attackType;
-  const draw = e.firstStrike ? ' Draw-cut!' : '';
+  const draw = e.firstStrike ? 'Draw-cut!' : e.riposte ? 'Riposte!' : '';
   const head = `${A}’s ${wn} ${how} hits ${B}’s ${e.loc}${ammo}`;
   const armor = e.armor ? itemName(e.armor) : null;
   const sev = SEV_WORDS[e.sev];
@@ -69,8 +72,9 @@ function formatAttack(e, A, B) {
     if (e.loc === 'arms') line += ' Arm disabled.';
     if (e.loc === 'legs') line += ' Leg crippled.';
   }
+  if (e.chipped) line += ' The obsidian edge chips.';
   if (e.stunned) line += ' Staggered!';
-  return draw + (draw ? ' ' : '') + line;
+  return draw ? `${draw} ${line}` : line;
 }
 
 function formatMove(e, names) {

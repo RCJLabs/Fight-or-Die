@@ -20,6 +20,8 @@ export function describeItem(item, q = 1) {
       if (item.misfire) extra.push(`misfire ${pct(item.misfire)}`);
       if (item.gapFinding) extra.push(`gap +${pct(item.gapFinding)}`);
       if (item.penetration) extra.push(`pierce ${pct(item.penetration)}`);
+      if (item.brittle) extra.push(`chips on metal −${pct(item.brittle)}`);
+      if (item.foulsShield) extra.push('fouls shields');
       return [
         bands,
         atk,

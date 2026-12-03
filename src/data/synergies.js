@@ -1,0 +1,160 @@
+/**
+ * Synergies reward committing to a style instead of just filling slots.
+ * Each one reports progress (have/need) so the shop can show what's close.
+ *
+ *   warriors   null = any warrior (if their item pool can satisfy it), else a list
+ *   progress   (ctx) → { have, need }   ctx = { warriorId, loadout, perks, weight }
+ *   possible   (pool) → bool           whether a warrior's item pool can ever satisfy it
+ *   mods       added to the fighter while active (same keys as perk mods)
+ */
+import { ARMOR_SLOTS } from './constants.js';
+import { ITEMS } from './items/index.js';
+
+const item = (ctx, slot) => (ctx.loadout[slot] ? ITEMS[ctx.loadout[slot].id] : null);
+const isOneOf = (ctx, slot, ids) => ids.includes(ctx.loadout[slot]?.id);
+const n = (...conds) => conds.filter(Boolean).length;
+const poolHas = (pool, pred) => pool.some(pred);
+const grapplePerk = (it) => it.kind === 'perk' && (it.mods?.grapple ?? 0) > 0;
+
+export const SKIRMISHER_MAX_WEIGHT = 12;
+
+export const SYNERGIES = [
+  // ── Any warrior ─────────────────────────────────────────
+  {
+    id: 'full-harness',
+    name: 'Full harness',
+    warriors: null,
+    req: 'Armor on all four locations.',
+    effect: '+4% armor coverage everywhere.',
+    mods: { coverage: 0.04 },
+    progress: (ctx) => ({ have: ARMOR_SLOTS.filter((s) => ctx.loadout[s]).length, need: 4 }),
+    possible: (pool) => ARMOR_SLOTS.every((s) => poolHas(pool, (it) => it.kind === 'armor' && it.slot === s)),
+  },
+  {
+    id: 'sword-and-board',
+    name: 'Sword and board',
+    warriors: null,
+    req: 'One-handed main weapon and a shield.',
+    effect: '+5% shield block, +2% defense.',
+    mods: { block: 0.05, defense: 0.02 },
+    progress: (ctx) => ({ have: n(item(ctx, 'main')?.hands === 1, item(ctx, 'shield')), need: 2 }),
+    possible: (pool) =>
+      poolHas(pool, (it) => it.slot === 'main' && it.hands === 1) && poolHas(pool, (it) => it.kind === 'shield'),
+  },
+  {
+    id: 'skirmisher',
+    name: 'Skirmisher',
+    warriors: null,
+    req: `A ranged weapon and ${SKIRMISHER_MAX_WEIGHT} kg or less carried.`,
+    effect: 'Better footwork, +2 ammunition.',
+    mods: { mobility: 0.1, ammo: 2 },
+    progress: (ctx) => ({ have: n(item(ctx, 'ranged'), ctx.weight <= SKIRMISHER_MAX_WEIGHT), need: 2 }),
+    possible: (pool) => poolHas(pool, (it) => it.slot === 'ranged'),
+  },
+  {
+    id: 'clinch-fighter',
+    name: 'Clinch fighter',
+    warriors: null,
+    req: 'A dagger and grappling training.',
+    effect: '+6% accuracy in the clinch.',
+    mods: { grapple: 0.06 },
+    progress: (ctx) => ({ have: n(item(ctx, 'dagger'), ctx.perks.some((p) => grapplePerk(ITEMS[p]))), need: 2 }),
+    possible: (pool) => poolHas(pool, (it) => it.slot === 'dagger') && poolHas(pool, grapplePerk),
+  },
+
+  // ── Signatures ──────────────────────────────────────────
+  {
+    id: 'bushi-arsenal',
+    name: 'Bow, spear and sword',
+    warriors: ['samurai'],
+    req: 'Ranged weapon, polearm and main weapon all equipped.',
+    effect: '+4% accuracy with everything.',
+    mods: { accuracy: 0.04 },
+    progress: (ctx) => ({ have: n(item(ctx, 'ranged'), item(ctx, 'long'), item(ctx, 'main')), need: 3 }),
+  },
+  {
+    id: 'white-harness',
+    name: 'White harness',
+    warriors: ['knight'],
+    req: 'Plate on all four locations.',
+    effect: 'Fitted plate: carried weight costs 20% less stamina, +2% coverage.',
+    mods: { weightPenalty: -0.2, coverage: 0.02 },
+    progress: (ctx) => ({ have: ARMOR_SLOTS.filter((s) => item(ctx, s)?.material === 'plate').length, need: 4 }),
+  },
+  {
+    id: 'shield-and-spear',
+    name: 'Shield and spear',
+    warriors: ['viking'],
+    req: 'Spear and round shield.',
+    effect: '+5% shield block, +3% accuracy, +3% defense.',
+    mods: { block: 0.05, accuracy: 0.03, defense: 0.03 },
+    progress: (ctx) => ({ have: n(isOneOf(ctx, 'long', ['viking-spear']), isOneOf(ctx, 'shield', ['round-shield'])), need: 2 }),
+  },
+  {
+    id: 'legionary-kit',
+    name: 'Legionary kit',
+    warriors: ['roman'],
+    req: 'Pilum, gladius or spatha, and scutum.',
+    effect: '+3% accuracy, +3% shield block.',
+    mods: { accuracy: 0.03, block: 0.03 },
+    progress: (ctx) => ({
+      have: n(isOneOf(ctx, 'ranged', ['pilum']), isOneOf(ctx, 'main', ['gladius', 'spatha']), isOneOf(ctx, 'shield', ['scutum'])),
+      need: 3,
+    }),
+  },
+  {
+    id: 'hoplite-panoply',
+    name: 'Hoplite panoply',
+    warriors: ['spartan'],
+    req: 'Dory, aspis, a cuirass and a Corinthian helmet.',
+    effect: '+3% defense, +2% shield block.',
+    mods: { defense: 0.03, block: 0.02 },
+    progress: (ctx) => ({
+      have: n(
+        isOneOf(ctx, 'long', ['dory']),
+        isOneOf(ctx, 'shield', ['aspis']),
+        isOneOf(ctx, 'torso', ['linothorax', 'bronze-cuirass']),
+        isOneOf(ctx, 'head', ['corinthian-helm']),
+      ),
+      need: 4,
+    }),
+  },
+  {
+    id: 'jaguar-regalia',
+    name: 'Jaguar regalia',
+    warriors: ['aztec'],
+    req: 'A macuahuitl, chimalli and jaguar helmet.',
+    effect: '+6% damage, +3% defense.',
+    mods: { power: 0.06, defense: 0.03 },
+    progress: (ctx) => ({
+      have: n(
+        isOneOf(ctx, 'main', ['macuahuitl', 'great-macuahuitl']),
+        isOneOf(ctx, 'shield', ['chimalli']),
+        isOneOf(ctx, 'head', ['jaguar-helm']),
+      ),
+      need: 3,
+    }),
+  },
+];
+
+const possibleCache = new Map();
+
+/** Synergies a warrior could ever activate. */
+export function synergiesFor(warriorId, culture) {
+  if (!possibleCache.has(warriorId)) {
+    const pool = Object.values(ITEMS).filter((it) => it.culture === culture);
+    possibleCache.set(
+      warriorId,
+      SYNERGIES.filter((s) => (s.warriors ? s.warriors.includes(warriorId) : s.possible(pool))),
+    );
+  }
+  return possibleCache.get(warriorId);
+}
+
+/** Every relevant synergy with progress and whether it's active. */
+export function synergyStatus(ctx, culture) {
+  return synergiesFor(ctx.warriorId, culture).map((s) => {
+    const { have, need } = s.progress(ctx);
+    return { id: s.id, name: s.name, req: s.req, effect: s.effect, mods: s.mods, have, need, active: have >= need };
+  });
+}

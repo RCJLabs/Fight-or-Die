@@ -1,11 +1,14 @@
 import { GEAR_SLOTS, QUALITY_BONUS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
+import { synergyStatus } from '../data/synergies.js';
 import { DEFAULT_TACTICS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 
 const ZERO_MODS = {
+  accuracy: 0, // all attacks
   rangedAccuracy: 0,
+  power: 0, // damage multiplier, additive (+0.1 = +10%)
   firstStrike: 0,
   grapple: 0,
   gapFinding: 0,
@@ -13,6 +16,9 @@ const ZERO_MODS = {
   weightPenalty: 0,
   defense: 0,
   mobility: 0,
+  coverage: 0, // added to every armor piece
+  block: 0, // added to the shield
+  ammo: 0, // added to every ranged weapon
 };
 
 function addMods(target, mods = {}) {
@@ -29,6 +35,24 @@ function scaleWeapon(item, q) {
   };
 }
 
+export function totalWeight(build) {
+  let w = 0;
+  for (const slot of GEAR_SLOTS) {
+    const e = build.loadout[slot];
+    if (e) w += ITEMS[e.id].weight;
+  }
+  return w;
+}
+
+/** Synergy progress for a build (used by the shop UI and by deriveFighter). */
+export function buildSynergies(build) {
+  const warrior = WARRIORS[build.warriorId];
+  return synergyStatus(
+    { warriorId: build.warriorId, loadout: build.loadout, perks: build.perks ?? [], weight: totalWeight(build) },
+    warrior.culture,
+  );
+}
+
 /**
  * Turn a Build (plain JSON) into the derived stats combat works with.
  * Pure: no fight state lives here.
@@ -37,9 +61,11 @@ export function deriveFighter(build) {
   const warrior = WARRIORS[build.warriorId];
   if (!warrior) throw new Error(`Unknown warrior: ${build.warriorId}`);
 
+  const synergies = buildSynergies(build).filter((s) => s.active);
   const mods = { ...ZERO_MODS };
   addMods(mods, warrior.passive.mods);
   for (const perkId of build.perks ?? []) addMods(mods, ITEMS[perkId]?.mods);
+  for (const s of synergies) addMods(mods, s.mods);
 
   const weapons = [];
   const armor = {};
@@ -54,16 +80,18 @@ export function deriveFighter(build) {
     const q = entry.q ?? 1;
     weight += item.weight;
     if (item.kind === 'weapon') {
-      weapons.push(scaleWeapon(item, q));
+      const w = scaleWeapon(item, q);
+      if (w.slot === 'ranged') w.ammo = (w.ammo ?? 0) + mods.ammo;
+      weapons.push(w);
     } else if (item.kind === 'armor') {
       armor[item.slot] = {
         item,
         q,
         material: MATERIALS[item.material],
-        coverage: Math.min(0.98, item.coverage + QUALITY_BONUS.coverage * (q - 1)),
+        coverage: Math.min(0.98, item.coverage + QUALITY_BONUS.coverage * (q - 1) + mods.coverage),
       };
     } else if (item.kind === 'shield') {
-      shield = { item, q, block: item.block + QUALITY_BONUS.block * (q - 1) };
+      shield = { item, q, block: item.block + QUALITY_BONUS.block * (q - 1) + mods.block };
     }
   }
 
@@ -75,6 +103,7 @@ export function deriveFighter(build) {
     shield,
     weight,
     mods,
+    synergies: synergies.map((s) => s.id),
     tactics: { ...DEFAULT_TACTICS, ...build.tactics },
     staminaMax: 100 + mods.staminaMax,
     // Stamina cost multiplier from carried weight. 25 kg ≈ 1.5× before perks.

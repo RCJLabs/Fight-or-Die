@@ -30,8 +30,11 @@ export function createCombatant(fighter, side) {
     ammo: Object.fromEntries(ranged.map((w) => [w.id, w.ammo ?? 0])),
     loaded: Object.fromEntries(ranged.map((w) => [w.id, true])),
     reloadLeft: Object.fromEntries(ranged.map((w) => [w.id, 0])),
+    edge: Object.fromEntries(fighter.weapons.filter((w) => w.brittle).map((w) => [w.id, 1])),
     ready: null,
     action: null,
+    prevAction: null,
+    shieldFouled: false,
     firstStrikeUsed: false,
     stunNext: false,
     dead: false,
@@ -73,14 +76,17 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
   while (t < maxTicks) {
     t++;
 
-    // 1. Choose actions simultaneously. Neither sees the other's choice.
-    for (const [me, opp] of [[a, b], [b, a]]) {
-      if (me.stunNext) {
+    // 1. Choose actions simultaneously: both decide on the same state, then commit.
+    const choices = [
+      [a, b],
+      [b, a],
+    ].map(([me, opp]) => (me.stunNext ? { type: 'stagger', ready: me.ready } : decide(me, opp, band, rng)));
+    for (const [i, me] of [a, b].entries()) {
+      me.action = choices[i];
+      me.ready = choices[i].ready;
+      if (me.action.type === 'stagger') {
         me.stunNext = false;
-        me.action = { type: 'stagger' };
         events.push({ t, type: 'stagger', who: me.side });
-      } else {
-        me.action = decide(me, opp, band, rng);
       }
       payCost(me);
     }
@@ -102,7 +108,10 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
     for (const c of [a, b]) {
       if (!c.dead && c.action.type === 'reload') doReload(c, t, events);
     }
-    if (a.dead || b.dead) break;
+    if (a.dead || b.dead) {
+      events.push(snapshotTick(t, band, a, b));
+      break;
+    }
 
     // 3. Movement.
     band = resolveMovement(a, b, band, rng, t, events);
@@ -111,6 +120,9 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
     // 4. Bleeding, regen.
     endOfTick(a, t, events);
     endOfTick(b, t, events);
+    events.push(snapshotTick(t, band, a, b));
+    a.prevAction = a.action.type;
+    b.prevAction = b.action.type;
     if (a.dead || b.dead) break;
   }
 
@@ -145,10 +157,17 @@ export function simulateFight(buildA, buildB, seed, opts = {}) {
     ticks: t,
     names,
     builds: { a: buildA, b: buildB },
+    staminaMax: { a: fa.staminaMax, b: fb.staminaMax },
+    synergies: { a: fa.synergies, b: fb.synergies },
     final: { a: snapshot(a), b: snapshot(b) },
     ticksAt,
     events,
   };
+}
+
+function snapshotTick(t, band, a, b) {
+  const s = (c) => ({ blood: Math.max(0, Math.round(c.blood)), stamina: Math.round(c.stamina), dead: c.dead });
+  return { t, type: 'tick', band, a: s(a), b: s(b) };
 }
 
 function payCost(c) {
@@ -186,17 +205,25 @@ function resolveAttack(att, def, w, band, rng, t, events) {
 
   const firstStrike = firstStrikeReady(att, w, band);
   if (band === CLOSE && w.slot === 'main') att.firstStrikeUsed = true;
+  const riposte = att.prevAction === 'guard';
 
   const loc = rng.weighted(F.locationEntries(att.f.tactics.target));
   ev.loc = loc;
-  const acc = F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0);
-  const defense = F.passiveDefense(def) + F.actionDefense(def, w);
+  const acc = F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0) + (riposte ? F.RIPOSTE.accuracy : 0);
+  const defense = F.passiveDefense(def) + F.actionDefense(def, w, band);
   const pHit = F.clamp(acc - defense, 0.05, 0.95);
 
   if (!rng.chance(pHit)) {
-    const blocked = F.shieldUsable(def) && def.action.type === 'guard' && rng.chance(0.6);
+    // Attribute some misses to the shield (always in play against missiles).
+    const blocked = F.shieldInPlay(def, band) && (def.action.type === 'guard' || F.isRanged(w)) && rng.chance(0.6);
     ev.outcome = blocked ? 'blocked' : 'miss';
-    if (blocked) def.stats.blocks++;
+    if (blocked) {
+      def.stats.blocks++;
+      if (w.foulsShield) {
+        def.shieldFouled = true;
+        ev.fouled = true;
+      }
+    }
     return;
   }
 
@@ -209,7 +236,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
     gap = true;
   }
   const red = covered ? F.reduction(w, attack.type, armor) : 0;
-  const mult = F.powerMult(att) * (firstStrike ? 1.3 : 1);
+  const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstStrike ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
   const dmg = Math.round(attack.power * F.weaponEff(w, band) * mult * rng.range(0.8, 1.2) * (1 - red));
 
   s.hits++;
@@ -219,10 +246,17 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   if (gap) s.gaps++;
   if (covered && dmg < 6) s.turned++;
 
+  // Brittle edges (obsidian) chip when they hit metal.
+  if (covered && w.brittle && armor.material.metal) {
+    att.edge[w.id] = Math.max(F.MIN_EDGE, att.edge[w.id] - w.brittle);
+    ev.chipped = true;
+  }
+
   Object.assign(ev, {
     attackType: attack.type,
     armor: armor?.item.id ?? null,
     firstStrike,
+    riposte,
     dmg,
     outcome: covered ? (dmg < 6 ? 'deflected' : 'through') : gap ? 'gap' : 'hit',
   });

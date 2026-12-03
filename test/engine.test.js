@@ -11,6 +11,10 @@ import { simulateFight } from '../src/engine/combat.js';
 import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
+import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
+import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
+import * as F from '../src/engine/formulas.js';
+import { createCombatant } from '../src/engine/combat.js';
 
 test('rng is deterministic per seed', () => {
   const a = createRng('x');
@@ -157,4 +161,93 @@ test('bot drafts produce valid, affordable builds', () => {
     }
     assert.ok(build.perks.length <= Run.RULES.maxPerks);
   }
+});
+
+const build = (warriorId, kit, perks = [], tactics = {}) => ({ warriorId, loadout: kitToLoadout(kit), perks, tactics });
+
+test('every warrior has at least three reachable synergies, including a signature', () => {
+  for (const id of WARRIOR_IDS) {
+    const list = synergiesFor(id, WARRIORS[id].culture);
+    assert.ok(list.length >= 3, `${id} has ${list.length}`);
+    assert.ok(list.some((s) => s.warriors?.includes(id)), `${id} has no signature synergy`);
+  }
+  for (const s of SYNERGIES) if (s.warriors) for (const w of s.warriors) assert.ok(WARRIORS[w], s.id);
+});
+
+test('synergies activate from gear and apply their mods', () => {
+  const plain = build('viking', { long: 'viking-spear' });
+  const withShield = build('viking', { long: 'viking-spear', shield: 'round-shield' });
+  assert.ok(!buildSynergies(plain).find((s) => s.id === 'shield-and-spear').active);
+  assert.ok(buildSynergies(withShield).find((s) => s.id === 'shield-and-spear').active);
+  const f = deriveFighter(withShield);
+  assert.ok(f.synergies.includes('shield-and-spear'));
+  assert.ok(f.shield.block > ITEMS['round-shield'].block, 'block bonus applied');
+
+  const full = build('knight', { head: 'bascinet', torso: 'plate-cuirass', arms: 'vambraces', legs: 'greaves' });
+  const kf = deriveFighter(full);
+  assert.ok(kf.synergies.includes('full-harness') && kf.synergies.includes('white-harness'));
+  assert.ok(kf.armor.torso.coverage > ITEMS['plate-cuirass'].coverage);
+});
+
+test('skirmisher depends on carried weight', () => {
+  const light = build('aztec', { ranged: 'atlatl', torso: 'ichcahuipilli' });
+  const heavy = build('knight', { ranged: 'crossbow', torso: 'plate-cuirass' });
+  assert.ok(deriveFighter(light).synergies.includes('skirmisher'));
+  assert.ok(!deriveFighter(heavy).synergies.includes('skirmisher'));
+  assert.equal(deriveFighter(light).weapons.find((w) => w.id === 'atlatl').ammo, ITEMS.atlatl.ammo + 2);
+});
+
+test('shields do nothing in the clinch', () => {
+  const c = createCombatant(deriveFighter(build('roman', { main: 'gladius', shield: 'scutum' })), 'a');
+  c.action = { type: 'guard' };
+  const sword = ITEMS['arming-sword'];
+  assert.ok(F.actionDefense(c, sword, 2) > F.actionDefense(c, sword, 3));
+  assert.equal(F.shieldInPlay(c, 3), false);
+});
+
+test('pilum blocked by a shield fouls it', () => {
+  const roman = build('roman', { ranged: 'pilum' }, [], { range: 'hold' });
+  const viking = build('viking', { long: 'viking-spear', shield: 'round-shield' }, [], { tempo: 'patient' });
+  let fouled = 0;
+  for (let i = 0; i < 300; i++) {
+    const r = simulateFight(roman, viking, `foul-${i}`, { maxTicks: 4 });
+    const ev = r.events.find((e) => e.fouled);
+    if (ev) {
+      fouled++;
+      assert.equal(ev.outcome, 'blocked');
+      assert.ok(!r.events.some((e) => e.type === 'attack' && e.who === 'b' && e.t > ev.t && e.outcome === 'blocked'));
+    }
+  }
+  assert.ok(fouled > 0, 'expected some fouled shields');
+});
+
+test('obsidian chips on metal and loses damage', () => {
+  const aztec = build('aztec', { main: 'macuahuitl' }, [], { tempo: 'relentless', range: 'press' });
+  const knight = build('knight', { torso: 'plate-cuirass', head: 'bascinet', arms: 'vambraces', legs: 'greaves' });
+  const r = simulateFight(aztec, knight, 'chip', { startBand: 2 });
+  assert.ok(r.events.some((e) => e.chipped), 'expected chipping');
+  const vsCloth = build('samurai', { torso: 'do-maru' });
+  assert.equal(MATERIALS.padded.metal, false);
+  assert.equal(MATERIALS.plate.metal, true);
+  const r2 = simulateFight(aztec, build('aztec', { torso: 'ichcahuipilli' }), 'nochip', { startBand: 2 });
+  assert.ok(!r2.events.some((e) => e.chipped), 'cloth should not chip obsidian');
+  assert.ok(vsCloth);
+});
+
+test('interest rewards banking gold, capped', () => {
+  assert.equal(Run.interestFor(4), 0);
+  assert.equal(Run.interestFor(10), 2);
+  assert.equal(Run.interestFor(99), Run.RULES.interestMax);
+  const run = Run.createRun('spartan', 'interest');
+  run.gold = 12;
+  Run.nextRound(run);
+  assert.equal(run.gold, 12 + Run.RULES.goldPerRound + 2);
+  assert.deepEqual(run.lastIncome, { base: Run.RULES.goldPerRound, interest: 2 });
+});
+
+test('fights emit one tick snapshot per tick for the HUD', () => {
+  const r = simulateFight(iconicBuild('viking'), iconicBuild('aztec'), 'hud');
+  const ticks = r.events.filter((e) => e.type === 'tick');
+  assert.equal(ticks.length, r.ticks);
+  for (const tk of ticks) assert.ok(tk.band >= 0 && tk.band <= 3 && tk.a.blood >= 0 && tk.b.blood >= 0);
 });

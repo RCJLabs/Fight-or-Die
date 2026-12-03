@@ -10,7 +10,7 @@ export const KNIGHT_ITEMS = [
   {
     id: 'crossbow', name: 'Crossbow', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 5,
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.5 },
-    attacks: [{ type: 'thrust', power: 36 }], accuracy: 0.6, speed: 3, stamina: 4,
+    attacks: [{ type: 'thrust', power: 38 }], accuracy: 0.62, speed: 3, stamina: 4,
     ammo: 8, reload: 1, penetration: 0.3,
     note: 'Knights mostly left crossbows to hired troops. Included so the knight has a ranged option. Cut it if you want strict accuracy.',
   },
@@ -26,7 +26,7 @@ export const KNIGHT_ITEMS = [
     id: 'poleaxe', name: 'Poleaxe', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 6,
     hands: 2, weight: 2.5, bands: { reach: 1, close: 0.8, grapple: 0.2 },
     attacks: [{ type: 'blunt', power: 27 }, { type: 'cut', power: 24 }, { type: 'thrust', power: 21 }],
-    accuracy: 0.66, speed: 5, stamina: 10, gapFinding: 0.1,
+    accuracy: 0.68, speed: 6, stamina: 10, gapFinding: 0.1,
     note: 'The 15th-century knight’s favorite foot-combat weapon: hammer, axe and spike on a roughly 1.8 m shaft.',
   },
 
@@ -126,7 +126,7 @@ export const KNIGHT_ITEMS = [
   },
   {
     id: 'ringen', name: 'Armored wrestling', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.15 }, effect: '+15% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
     note: 'Ringen im Harnisch: throws and locks to set up the dagger, from the same fight books.',
   },
 ];

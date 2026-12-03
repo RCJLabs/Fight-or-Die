@@ -50,13 +50,13 @@ export const SAMURAI_ITEMS = [
   {
     id: 'katana', name: 'Katana', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
     hands: 2, weight: 1.2, bands: { reach: 0.3, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 26 }, { type: 'thrust', power: 18 }], accuracy: 0.75, speed: 8, stamina: 7,
+    attacks: [{ type: 'cut', power: 27 }, { type: 'thrust', power: 18 }], accuracy: 0.76, speed: 8, stamina: 7,
     note: 'Superb cutting sword. Against lamellar and plate, cuts struggle. Aim for the gaps.',
   },
   {
     id: 'kanabo', name: 'Kanabō', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 5,
     hands: 2, weight: 4, bands: { reach: 0.4, close: 1, grapple: 0.2 },
-    attacks: [{ type: 'blunt', power: 34 }], accuracy: 0.64, speed: 5, stamina: 9,
+    attacks: [{ type: 'blunt', power: 34 }], accuracy: 0.66, speed: 5, stamina: 8,
     note: 'Iron-studded war club. It appears in medieval war tales and art; how widely it was actually used is debated.',
   },
   {
@@ -123,7 +123,7 @@ export const SAMURAI_ITEMS = [
   },
   {
     id: 'yoroi-kumiuchi', name: 'Yoroi kumiuchi', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.15 }, effect: '+15% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
     note: 'Grappling in armor on the battlefield, one root of later jūjutsu.',
   },
 ];

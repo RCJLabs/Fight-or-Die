@@ -10,6 +10,7 @@
  * With --round, they use bot-drafted builds from that point in a run.
  */
 import { ITEMS } from '../src/data/items/index.js';
+import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { draftBot } from '../src/engine/bot.js';
@@ -89,7 +90,9 @@ function cmdDrafts(o) {
 
   for (const round of rounds) {
     const rng = createRng(`${seed}:${round}`);
-    const cross = { samurai: 0, knight: 0, draw: 0, n: 0 };
+    // matrix[x][y] = { score, n }: x's results against y (draws count half)
+    const matrix = Object.fromEntries(WARRIOR_IDS.map((x) => [x, Object.fromEntries(WARRIOR_IDS.map((y) => [y, { score: 0, n: 0 }]))]));
+    const synergyStats = {};
     const methods = {};
     let ticks = 0;
     const itemStats = {}; // id → { seen, score }
@@ -122,19 +125,30 @@ function cmdDrafts(o) {
         for (const p of build.perks) note(p, itemStats, score);
         for (const [k, v] of Object.entries(build.tactics)) note(`${k}:${v}`, tacticStats, score);
       }
+      for (const s of r.synergies.a) note(s, synergyStats, scoreA);
+      for (const s of r.synergies.b) note(s, synergyStats, 1 - scoreA);
 
-      if (wa !== wb) {
-        cross.n++;
-        if (!r.winner) cross.draw++;
-        else cross[r.winner === 'a' ? wa : wb]++;
-      }
+      matrix[wa][wb].score += scoreA;
+      matrix[wa][wb].n++;
+      matrix[wb][wa].score += 1 - scoreA;
+      matrix[wb][wa].n++;
     }
 
     console.log(`\n══ Round ${round} · ${n} drafted fights · seed ${seed} ══`);
-    console.log(
-      `Samurai vs Knight (${cross.n} fights): Samurai ${pct(cross.samurai, cross.n)} · Knight ${pct(cross.knight, cross.n)} · draw ${pct(cross.draw, cross.n)}`,
-    );
-    console.log(`Avg length ${(ticks / n).toFixed(1)} ticks · ${Object.entries(methods).map(([m, c]) => `${m} ${pct(c, n)}`).join(' · ')}`);
+    const short = (id) => WARRIORS[id].name.slice(0, 8);
+    console.log('\nWarrior score vs other warriors (mirrors excluded), then row-vs-column matrix');
+    for (const x of WARRIOR_IDS) {
+      let sc = 0;
+      let cnt = 0;
+      for (const y of WARRIOR_IDS) if (y !== x) (sc += matrix[x][y].score), (cnt += matrix[x][y].n);
+      console.log(`  ${pad(WARRIORS[x].name, 16)}${lpad(pct(sc, cnt), 7)}  (${cnt} fights)`);
+    }
+    console.log(`  ${pad('', 10)}${WARRIOR_IDS.map((y) => lpad(short(y), 9)).join('')}`);
+    for (const x of WARRIOR_IDS) {
+      const cells = WARRIOR_IDS.map((y) => (x === y ? lpad('·', 9) : lpad(pct(matrix[x][y].score, matrix[x][y].n), 9)));
+      console.log(`  ${pad(short(x), 10)}${cells.join('')}`);
+    }
+    console.log(`\nAvg length ${(ticks / n).toFixed(1)} ticks · ${Object.entries(methods).map(([m, c]) => `${m} ${pct(c, n)}`).join(' · ')}`);
 
     const base = (w) => warriorStats[w].score / warriorStats[w].seen;
     console.log(`\nItems: score when equipped, and Δ vs that warrior's average (min ${minSeen} appearances)`);
@@ -147,6 +161,13 @@ function cmdDrafts(o) {
         const d = `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(1)}`;
         console.log(`  ${pad(ITEMS[id].name, 24)}${pad(ITEMS[id].culture, 9)}${lpad(s.seen, 6)}${lpad(pct(s.score, s.seen), 8)}${lpad(d, 8)}`);
       });
+
+    console.log('\nSynergies (score while active)');
+    for (const [id, st] of Object.entries(synergyStats).sort((x, y) => y[1].seen - x[1].seen)) {
+      const syn = SYNERGIES.find((s) => s.id === id);
+      const owners = syn.warriors ?? ['any'];
+      console.log(`  ${pad(syn.name, 24)}${pad(owners.join(','), 9)}${lpad(st.seen, 6)}${lpad(pct(st.score, st.seen), 8)}`);
+    }
 
     console.log('\nTactics');
     for (const key of Object.keys(TACTIC_OPTIONS)) {

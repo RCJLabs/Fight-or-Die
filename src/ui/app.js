@@ -1,30 +1,31 @@
 /**
- * Phase 1 text UI. Deliberately plain: the goal is to find out whether
- * drafting produces interesting choices before spending anything on art.
- * All game logic lives in src/engine; this file only renders and dispatches.
+ * Text-first UI with a minimal fight HUD. All game logic lives in
+ * src/engine; this file only renders and dispatches.
  */
-import { GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
+import { BAND_LABELS, GEAR_SLOTS, SLOT_LABELS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
+import { SYNERGIES } from '../data/synergies.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { opponentFor } from '../engine/bot.js';
 import { iconicBuild } from '../engine/builds.js';
 import { simulateFight } from '../engine/combat.js';
 import { describeItem, stars } from '../engine/describe.js';
-import { deriveFighter } from '../engine/fighter.js';
-import { runMatchup } from '../engine/matchup.js';
+import { buildSynergies, deriveFighter } from '../engine/fighter.js';
+import { buildValue, runDraftedMatchup, runMatchup } from '../engine/matchup.js';
 import { breakdown, logLines } from '../engine/report.js';
 import * as Run from '../engine/run.js';
 
 const SAVE_KEY = 'fight-or-die.run.v1';
-const TICK_MS = 380;
+const TICK_MS = 420;
+const LAB_ROUND = 6;
 const app = document.getElementById('app');
 
 const state = {
   screen: 'title',
   run: loadRun(),
   fight: null, // { result, opponent, outcome, round }
-  lab: { a: 'samurai', b: 'knight', n: 1000, result: null, sample: null },
+  lab: { a: 'samurai', b: 'knight', n: 1000, mode: 'iconic', result: null, running: false },
   flash: null,
 };
 let playback = null;
@@ -33,7 +34,7 @@ let playback = null;
 function loadRun() {
   try {
     const run = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
-    return run?.version === 1 ? run : null;
+    return run?.version === 1 && WARRIORS[run.warriorId] ? run : null;
   } catch {
     return null;
   }
@@ -43,7 +44,7 @@ function saveRun() {
     if (state.run) localStorage.setItem(SAVE_KEY, JSON.stringify(state.run));
     else localStorage.removeItem(SAVE_KEY);
   } catch {
-    /* storage unavailable: run just won't survive a reload */
+    /* storage unavailable: the run just won't survive a reload */
   }
 }
 
@@ -52,6 +53,8 @@ const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pct = (x, n) => (n ? Math.round((100 * x) / n) : 0);
 const newSeed = () => Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36);
+const synergyName = (id) => SYNERGIES.find((s) => s.id === id)?.name ?? id;
+const initial = (warriorId) => WARRIORS[warriorId].name[0];
 
 function gearList(build) {
   const gear = GEAR_SLOTS.map((s) => build.loadout[s])
@@ -62,7 +65,15 @@ function gearList(build) {
   const tac = Object.keys(TACTIC_OPTIONS)
     .map((k) => TACTIC_OPTIONS[k].find((o) => o.id === t[k])?.name)
     .join(' · ');
-  return `${gear.join(', ')}${perks.length ? `<br><span class="muted">Training:</span> ${perks.join(', ')}` : ''}<br><span class="muted">Tactics:</span> ${esc(tac)}`;
+  const syn = buildSynergies(build).filter((s) => s.active).map((s) => esc(s.name));
+  return [
+    gear.join(', '),
+    perks.length ? `<span class="muted">Training:</span> ${perks.join(', ')}` : '',
+    syn.length ? `<span class="muted">Synergies:</span> ${syn.join(', ')}` : '',
+    `<span class="muted">Tactics:</span> ${esc(tac)}`,
+  ]
+    .filter(Boolean)
+    .join('<br>');
 }
 
 function statusBar(r) {
@@ -78,6 +89,19 @@ function statusBar(r) {
 
 const flash = () => (state.flash ? `<p class="flash" role="alert">${esc(state.flash)}</p>` : '');
 
+/** Which synergies buying shop slot i would switch on or off. */
+function synergyDelta(run, i) {
+  const before = new Set(buildSynergies(Run.toBuild(run)).filter((s) => s.active).map((s) => s.id));
+  const trial = structuredClone(run);
+  trial.gold = Infinity;
+  if (!Run.buy(trial, i).ok) return { on: [], off: [] };
+  const after = new Set(buildSynergies(Run.toBuild(trial)).filter((s) => s.active).map((s) => s.id));
+  return {
+    on: [...after].filter((id) => !before.has(id)),
+    off: [...before].filter((id) => !after.has(id)),
+  };
+}
+
 // ── Views ────────────────────────────────────────────────
 function titleView() {
   const r = state.run;
@@ -89,7 +113,7 @@ function titleView() {
     const w = WARRIORS[id];
     const kit = Object.values(w.startingKit).map((i) => esc(ITEMS[i].name)).join(', ');
     return `<article class="card">
-      <h3>${esc(w.name)}</h3>
+      <div class="row"><h3>${esc(w.name)}</h3><span class="token sm" data-w="${id}">${initial(id)}</span></div>
       <p class="tag">${esc(w.era)}</p>
       <p>${esc(w.blurb)}</p>
       <p class="small muted">Passive: ${esc(w.passive.name)}. ${esc(w.passive.desc)}</p>
@@ -100,18 +124,19 @@ function titleView() {
   return `
     <header class="top">
       <h1>Fight or Die</h1>
-      <p class="muted">Phase 1 prototype: a text-only loadout auto-battler.</p>
+      <p class="muted">Prototype: a loadout auto-battler with historical warriors.</p>
     </header>
     ${cont}
     <section>
       <h2>New run</h2>
       <div class="grid">${cards}</div>
       <p class="small muted">Buy gear between fights and set your tactics. Your warrior then fights a drafted rival on their own.
-      ${Run.RULES.winsToFinish} wins completes a run. Losing ${Run.RULES.lives} times ends it. Buying an item you already own upgrades it.</p>
+      ${Run.RULES.winsToFinish} wins completes a run. Losing ${Run.RULES.lives} times ends it. Buying an item you already own upgrades it.
+      Unspent gold earns interest.</p>
     </section>
     <section>
       <h2>Matchup lab</h2>
-      <p>Run a matchup with historical loadouts 1,000 times and see who wins.</p>
+      <p>Pick any two warriors and run the fight 1,000 times.</p>
       <button data-act="open-lab">Open lab</button>
     </section>`;
 }
@@ -119,7 +144,8 @@ function titleView() {
 function shopView() {
   const r = state.run;
   const w = WARRIORS[r.warriorId];
-  const fighter = deriveFighter(Run.toBuild(r));
+  const build = Run.toBuild(r);
+  const fighter = deriveFighter(build);
 
   const shop = r.shop
     .map((id, i) => {
@@ -132,9 +158,15 @@ function shopView() {
       if (p.action === 'replace') label = `Replace ${ITEMS[p.replaces.id].name} (+${p.refund}g back)`;
       if (p.action === 'perks-full') label = 'Training slots full';
       const disabled = r.gold < p.cost || p.action === 'perks-full';
+      const d = synergyDelta(r, i);
+      const syn = [
+        ...d.on.map((s) => `<span class="pill on">+ ${esc(synergyName(s))}</span>`),
+        ...d.off.map((s) => `<span class="pill off">− ${esc(synergyName(s))}</span>`),
+      ].join(' ');
       return `<article class="card">
         <div class="row"><h3>${esc(it.name)}</h3><span class="cost">${p.cost}g</span></div>
         <p class="tag">${esc(SLOT_LABELS[it.slot])} · tier ${it.tier}</p>
+        ${syn ? `<p>${syn}</p>` : ''}
         <p class="stats">${esc(describeItem(it))}</p>
         <p class="note">${esc(it.note)}</p>
         <button data-act="buy" data-i="${i}" ${disabled ? 'disabled' : ''}>${esc(label)}</button>
@@ -153,15 +185,23 @@ function shopView() {
     </tr>`;
   }).join('');
 
-  const perks = r.perks.length
-    ? r.perks
-        .map((id) => {
-          const it = ITEMS[id];
-          return `<tr><th>Training</th><td><strong>${esc(it.name)}</strong><div class="stats">${esc(it.effect)}</div></td>
-          <td><button class="small" data-act="sell-perk" data-perk="${id}">Sell +${Math.floor(it.cost * Run.RULES.sellRefund)}g</button></td></tr>`;
-        })
-        .join('')
-    : '';
+  const perks = r.perks
+    .map((id) => {
+      const it = ITEMS[id];
+      return `<tr><th>Training</th><td><strong>${esc(it.name)}</strong><div class="stats">${esc(it.effect)}</div></td>
+        <td><button class="small" data-act="sell-perk" data-perk="${id}">Sell +${Math.floor(it.cost * Run.RULES.sellRefund)}g</button></td></tr>`;
+    })
+    .join('');
+
+  const synergies = buildSynergies(build)
+    .map(
+      (s) => `<div class="syn ${s.active ? 'on' : ''}">
+        <div class="row"><strong>${esc(s.name)}</strong><span class="count">${Math.min(s.have, s.need)}/${s.need}</span></div>
+        <div class="small muted">${esc(s.req)}</div>
+        <div class="small">${esc(s.effect)}</div>
+      </div>`,
+    )
+    .join('');
 
   const tactics = Object.entries(TACTIC_OPTIONS)
     .map(([key, opts]) => {
@@ -174,6 +214,7 @@ function shopView() {
     })
     .join('');
 
+  const interest = Run.interestFor(r.gold);
   return `
     ${statusBar(r)}
     ${flash()}
@@ -181,7 +222,9 @@ function shopView() {
       <div class="row"><h2>Shop</h2>
         <button data-act="reroll" ${r.gold < Run.RULES.rerollCost ? 'disabled' : ''}>Reroll (${Run.RULES.rerollCost}g)</button>
       </div>
-      <p class="small muted">Tier ${Run.maxTier(r.round)} unlocked. Higher tiers open at rounds ${Run.RULES.tierUnlocks.slice(1).map(([rd]) => rd).join(' and ')}.</p>
+      <p class="small muted">Tier ${Run.maxTier(r.round)} unlocked (more at rounds ${Run.RULES.tierUnlocks.slice(1).map(([rd]) => rd).join(' and ')}).
+      Next round: +${Run.RULES.goldPerRound}g income, <strong>+${interest}g interest</strong> if you bank what you have
+      (1 per ${Run.RULES.interestPer} banked, max ${Run.RULES.interestMax}).</p>
       <div class="grid">${shop}</div>
     </section>
     <section>
@@ -189,6 +232,10 @@ function shopView() {
       <p class="small muted">Carrying ${fighter.weight.toFixed(1)} kg, so actions cost ×${fighter.weightMult.toFixed(2)} stamina.
       ${esc(w.passive.name)}: ${esc(w.passive.desc)} Training ${r.perks.length}/${Run.RULES.maxPerks}.</p>
       <table class="loadout">${gear}${perks}</table>
+    </section>
+    <section>
+      <h2>Synergies</h2>
+      <div class="synergies">${synergies}</div>
     </section>
     <section>
       <h2>Tactics</h2>
@@ -201,30 +248,59 @@ function shopView() {
     </div>`;
 }
 
-function fighterCard(f) {
+function fighterCard(f, result) {
+  const syn = result.synergies[f.side].map(synergyName);
   return `<article class="card">
     <h3>${esc(f.name)}</h3>
     <p class="small">${f.blood} blood left · wounds: ${esc(f.wounds)}</p>
     <p class="small">${f.attacks} attacks, ${f.hits} hits (${f.hitPct}%), ${f.damage} damage dealt</p>
     <p class="small muted">Blows turned by armor ${f.turned} · gaps found ${f.gaps} · shield blocks ${f.blocks}${f.misfires ? ` · misfires ${f.misfires}` : ''}</p>
+    ${syn.length ? `<p class="small muted">Synergies: ${esc(syn.join(', '))}</p>` : ''}
     ${f.weapons.length ? `<ul class="small">${f.weapons.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
   </article>`;
+}
+
+/** Placeholder fight stage: two tokens on a range track, blood and stamina bars. */
+function stageView(result, aId, bId) {
+  const hud = (side, wid) => `
+    <div class="hud ${side}">
+      <div class="hud-name">${esc(result.names[side])}</div>
+      <div class="meter blood" title="Blood"><i data-bar="${side}-blood" style="width:100%"></i><span data-num="${side}-blood">100</span></div>
+      <div class="meter stamina" title="Stamina"><i data-bar="${side}-stamina" style="width:100%"></i></div>
+    </div>`;
+  return `<div class="stage" aria-hidden="true">
+    ${hud('a', aId)}
+    <div class="track">
+      <div class="lane">
+        <span class="token" data-w="${aId}" data-token="a">${initial(aId)}</span>
+        <span class="token" data-w="${bId}" data-token="b">${initial(bId)}</span>
+      </div>
+      <div class="bands">${BAND_LABELS.map((l, i) => `<span data-band="${i}">${esc(l)}</span>`).join('')}</div>
+    </div>
+    ${hud('b', bId)}
+  </div>`;
 }
 
 function fightView() {
   const { result, opponent, outcome, round } = state.fight;
   const b = breakdown(result);
   const title = outcome === 'win' ? 'Victory' : outcome === 'loss' ? 'Defeat' : 'Draw';
-  const next = state.run.status === 'shopping' ? 'Back to the shop →' : 'See how the run ended →';
+  const run = state.run;
+  const next = run.status === 'shopping' ? 'Back to the shop →' : 'See how the run ended →';
+  const income =
+    run.status === 'shopping' && run.lastIncome
+      ? `<p class="small muted">Next round: +${run.lastIncome.base}g income, +${run.lastIncome.interest}g interest.</p>`
+      : '';
   const lines = logLines(result)
     .map((l) => `<li class="ev-${l.type}" data-t="${l.t}" hidden><span class="t">${l.t}</span> ${esc(l.text)}</li>`)
     .join('');
   return `
-    ${statusBar(state.run)}
+    ${statusBar(state.fight.revealed ? run : state.fight.before)}
     <section>
       <div class="row"><h2>Round ${round}: you vs. a rival ${esc(WARRIORS[opponent.warriorId].name)}</h2>
         <button class="small" data-act="skip" id="skip">Skip to result</button></div>
       <p class="small"><span class="muted">Rival build:</span> ${gearList(opponent.build)}</p>
+      ${stageView(result, run.warriorId, opponent.warriorId)}
       <ol class="log" id="log" aria-live="polite">${lines}</ol>
     </section>
     <div id="after" hidden>
@@ -232,11 +308,12 @@ function fightView() {
         <h2>${title}</h2>
         <p>${esc(b.headline)}</p>
         ${b.decisive ? `<p class="small">Decisive blow: ${esc(b.decisive)}</p>` : ''}
+        ${income}
       </section>
       <section>
         <h2>Breakdown</h2>
         <p class="small muted">Ticks spent at each range: ${esc(b.range)}</p>
-        <div class="grid">${b.fighters.map(fighterCard).join('')}</div>
+        <div class="grid">${b.fighters.map((f) => fighterCard(f, result)).join('')}</div>
       </section>
       <div class="actions"><button class="primary" data-act="after-fight">${next}</button></div>
     </div>`;
@@ -265,34 +342,51 @@ function labView() {
     `<select data-lab="${key}">${WARRIOR_IDS.map(
       (id) => `<option value="${id}" ${L[key] === id ? 'selected' : ''}>${esc(WARRIORS[id].name)}</option>`,
     ).join('')}</select>`;
-  const nSel = `<select data-lab="n">${[100, 1000, 5000]
+  const counts = L.mode === 'drafted' ? [100, 1000] : [100, 1000, 5000];
+  const nSel = `<select data-lab="n">${counts
     .map((n) => `<option value="${n}" ${L.n === n ? 'selected' : ''}>${n.toLocaleString()} fights</option>`)
     .join('')}</select>`;
+  const modeSel = `<select data-lab="mode">
+    <option value="iconic" ${L.mode === 'iconic' ? 'selected' : ''}>Historical kits</option>
+    <option value="drafted" ${L.mode === 'drafted' ? 'selected' : ''}>Equal budget (random round-${LAB_ROUND} drafts)</option>
+  </select>`;
+  const side = (key) => {
+    if (L.mode === 'drafted') {
+      return `<p class="small muted">A fresh bot-drafted build for every fight, with the same gold as round ${LAB_ROUND} of a run. Measures the warrior, not one kit.</p>`;
+    }
+    const build = iconicBuild(L[key]);
+    return `<p class="small">${gearList(build)}</p><p class="small muted">Kit value: ${buildValue(build)}g</p>`;
+  };
 
   let results = '';
-  if (L.result) {
+  if (L.running) {
+    results = `<section><p class="muted">Running…</p></section>`;
+  } else if (L.result) {
     const R = L.result;
-    const nameA = WARRIORS[L.a].name + (L.a === L.b ? ' A' : '');
-    const nameB = WARRIORS[L.b].name + (L.a === L.b ? ' B' : '');
+    const nameA = WARRIORS[R.a].name + (R.a === R.b ? ' A' : '');
+    const nameB = WARRIORS[R.b].name + (R.a === R.b ? ' B' : '');
     const pa = pct(R.wins.a, R.n);
     const pb = pct(R.wins.b, R.n);
     const pd = Math.max(0, 100 - pa - pb);
-    const killers = (side) =>
-      Object.entries(R.killers[side])
+    const killers = (s) =>
+      Object.entries(R.killers[s])
         .sort((x, y) => y[1] - x[1])
         .map(([id, c]) => `${esc(ITEMS[id].name)} ${c}`)
         .join(' · ') || 'none';
     results = `
       <section>
         <h2>${esc(nameA)} ${pa}%, ${esc(nameB)} ${pb}%</h2>
+        <p class="small muted">${R.mode === 'drafted' ? 'Equal budget, random drafts' : 'Historical kits'} · ${R.n.toLocaleString()} fights</p>
         <div class="bar"><div class="a" style="width:${pa}%">${pa}%</div><div class="d" style="width:${pd}%"></div><div class="b" style="width:${pb}%">${pb}%</div></div>
         <p class="small">Average fight: ${R.avgTicks.toFixed(1)} ticks. Endings: ${Object.entries(R.methods)
           .map(([m, c]) => `${esc(m)} ${pct(c, R.n)}%`)
           .join(' · ')}</p>
         <p class="small"><span class="muted">${esc(nameA)} kills with:</span> ${killers('a')}</p>
         <p class="small"><span class="muted">${esc(nameB)} kills with:</span> ${killers('b')}</p>
-        <details><summary>One sample fight (seed ${esc(L.sample.seed)})</summary>
-          <ol class="log">${logLines(L.sample)
+        <details><summary>One sample fight (seed ${esc(R.sample.seed)})</summary>
+          <p class="small">${esc(nameA)}: ${gearList(R.sample.builds.a)}</p>
+          <p class="small">${esc(nameB)}: ${gearList(R.sample.builds.b)}</p>
+          <ol class="log">${logLines(R.sample)
             .map((l) => `<li class="ev-${l.type}"><span class="t">${l.t}</span> ${esc(l.text)}</li>`)
             .join('')}</ol>
         </details>
@@ -301,17 +395,47 @@ function labView() {
 
   return `
     <header class="top"><h1>Matchup lab</h1>
-      <p class="muted">Each side uses its warrior’s historical loadout. Results come from the same engine as the game.</p></header>
+      <p class="muted">Same engine as the game. Historical kits answer “who wins in their standard gear”. Their gold values differ, so plate-heavy kits have an edge.
+      Equal budget answers “which warrior is stronger for the same money”.</p></header>
+    <div class="actions">${modeSel}</div>
     <section class="grid">
-      <article class="card"><label>A ${select('a')}</label><p class="small">${gearList(iconicBuild(L.a))}</p></article>
-      <article class="card"><label>B ${select('b')}</label><p class="small">${gearList(iconicBuild(L.b))}</p></article>
+      <article class="card"><label>A ${select('a')}</label>${side('a')}</article>
+      <article class="card"><label>B ${select('b')}</label>${side('b')}</article>
     </section>
-    <div class="actions">${nSel}<button class="primary" data-act="run-lab">Run matchup</button></div>
+    <div class="actions">${nSel}<button class="primary" data-act="run-lab" ${L.running ? 'disabled' : ''}>Run matchup</button></div>
     ${results}
     <div class="actions"><button class="ghost" data-act="home">Menu</button></div>`;
 }
 
 // ── Fight playback ───────────────────────────────────────
+const TOKEN_POS = [
+  [6, 94],
+  [22, 78],
+  [36, 64],
+  [44, 56],
+];
+
+function applyTick(snap, hits = []) {
+  const max = state.fight.result.staminaMax;
+  for (const side of ['a', 'b']) {
+    const s = snap[side];
+    const blood = app.querySelector(`[data-bar="${side}-blood"]`);
+    if (!blood) return;
+    blood.style.width = `${s.blood}%`;
+    app.querySelector(`[data-num="${side}-blood"]`).textContent = s.blood;
+    app.querySelector(`[data-bar="${side}-stamina"]`).style.width = `${pct(s.stamina, max[side])}%`;
+    const token = app.querySelector(`[data-token="${side}"]`);
+    token.style.left = `${TOKEN_POS[snap.band][side === 'a' ? 0 : 1]}%`;
+    token.classList.toggle('down', s.dead);
+    if (hits.includes(side)) {
+      token.classList.remove('hit');
+      void token.offsetWidth; // restart the animation
+      token.classList.add('hit');
+    }
+  }
+  app.querySelectorAll('[data-band]').forEach((el) => el.classList.toggle('on', Number(el.dataset.band) === snap.band));
+}
+
 function stopPlayback() {
   if (playback) clearInterval(playback);
   playback = null;
@@ -320,23 +444,46 @@ function stopPlayback() {
 function finishPlayback() {
   stopPlayback();
   app.querySelectorAll('#log li[hidden]').forEach((li) => (li.hidden = false));
+  const last = state.fight?.result.events.filter((e) => e.type === 'tick').at(-1);
+  if (last) applyTick(last);
   const after = app.querySelector('#after');
   if (after) after.hidden = false;
   app.querySelector('#skip')?.remove();
+  if (state.fight && !state.fight.revealed) {
+    state.fight.revealed = true;
+    app.querySelector('.status')?.insertAdjacentHTML('afterend', statusBar(state.run));
+    app.querySelector('.status')?.remove();
+  }
 }
 
 function startPlayback() {
   stopPlayback();
+  const { events } = state.fight.result;
+  const ticks = events.filter((e) => e.type === 'tick');
+  const hitsAt = new Map();
+  for (const e of events) {
+    if (e.type === 'attack' && e.dmg > 0) {
+      const target = e.who === 'a' ? 'b' : 'a';
+      hitsAt.set(e.t, [...(hitsAt.get(e.t) ?? []), target]);
+    }
+  }
   const items = [...app.querySelectorAll('#log li')];
   const log = app.querySelector('#log');
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || !items.length) return finishPlayback();
+  applyTick({ band: 0, a: { blood: 100, stamina: state.fight.result.staminaMax.a }, b: { blood: 100, stamina: state.fight.result.staminaMax.b } });
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return finishPlayback();
+
+  let k = 0;
   let i = 0;
   playback = setInterval(() => {
-    if (i >= items.length) return finishPlayback();
-    const t = items[i].dataset.t;
-    while (i < items.length && items[i].dataset.t === t) items[i++].hidden = false;
+    if (k >= ticks.length) {
+      // Reveal the closing lines (end event) and stop.
+      return finishPlayback();
+    }
+    const t = ticks[k].t;
+    while (i < items.length && Number(items[i].dataset.t) <= t) items[i++].hidden = false;
+    applyTick(ticks[k], hitsAt.get(t));
     log.scrollTop = log.scrollHeight;
+    k++;
   }, TICK_MS);
 }
 
@@ -356,20 +503,31 @@ function doFight() {
   });
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
   const round = r.round;
+  // The result is recorded now so closing the tab mid-playback can't undo a loss,
+  // but the header shows the pre-fight numbers until the result is revealed.
+  const before = { warriorId: r.warriorId, round: r.round, wins: r.wins, lives: r.lives, gold: r.gold };
   Run.recordResult(r, outcome, { opponent: opponent.warriorId, method: result.method, ticks: result.ticks });
   saveRun();
-  state.fight = { result, opponent, outcome, round };
+  state.fight = { result, opponent, outcome, round, before, revealed: false };
   state.flash = null;
   state.screen = 'fight';
 }
 
 function runLab() {
   const L = state.lab;
-  const A = iconicBuild(L.a);
-  const B = iconicBuild(L.b);
-  const seed = `lab:${newSeed()}`;
-  L.result = runMatchup(A, B, { n: L.n, seed });
-  L.sample = simulateFight(A, B, L.result.sampleSeed);
+  L.running = true;
+  render();
+  // Let the "Running…" state paint before the synchronous batch.
+  setTimeout(() => {
+    const seed = `lab:${newSeed()}`;
+    const res =
+      L.mode === 'drafted'
+        ? runDraftedMatchup(L.a, L.b, { n: L.n, round: LAB_ROUND, seed })
+        : runMatchup(iconicBuild(L.a), iconicBuild(L.b), { n: L.n, seed });
+    L.result = { ...res, a: L.a, b: L.b, mode: L.mode };
+    L.running = false;
+    render();
+  }, 30);
 }
 
 const actions = {
@@ -400,7 +558,6 @@ const actions = {
   },
   home: () => (state.screen = 'title'),
   'open-lab': () => (state.screen = 'lab'),
-  'run-lab': runLab,
 };
 
 const views = { title: titleView, shop: shopView, fight: fightView, end: endView, lab: labView };
@@ -415,6 +572,7 @@ app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   if (el.dataset.act === 'skip') return finishPlayback();
+  if (el.dataset.act === 'run-lab') return runLab();
   const fn = actions[el.dataset.act];
   if (!fn) return;
   const before = state.screen;
@@ -429,7 +587,9 @@ app.addEventListener('change', (e) => {
     apply(Run.setTactic(state.run, el.dataset.tactic, el.value));
     render();
   } else if (el.dataset.lab) {
-    state.lab[el.dataset.lab] = el.dataset.lab === 'n' ? Number(el.value) : el.value;
+    const key = el.dataset.lab;
+    state.lab[key] = key === 'n' ? Number(el.value) : el.value;
+    if (key === 'mode' && el.value === 'drafted' && state.lab.n > 1000) state.lab.n = 1000;
     state.lab.result = null;
     render();
   }

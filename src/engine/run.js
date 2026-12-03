@@ -17,6 +17,10 @@ export const RULES = {
   startGold: 10,
   goldPerRound: 8,
   rerollCost: 1,
+  /** +1 gold per this much banked at the end of a round… */
+  interestPer: 5,
+  /** …up to this much. Creates a spend-now vs. save-for-later choice. */
+  interestMax: 3,
   shopSize: 5,
   winsToFinish: 10,
   lives: 5,
@@ -172,9 +176,15 @@ export function toBuild(run) {
   };
 }
 
+export function interestFor(gold) {
+  return Math.min(RULES.interestMax, Math.floor(gold / RULES.interestPer));
+}
+
 export function nextRound(run) {
+  const interest = interestFor(run.gold);
+  run.lastIncome = { base: RULES.goldPerRound, interest };
   run.round++;
-  run.gold += RULES.goldPerRound;
+  run.gold += RULES.goldPerRound + interest;
   run.rerolls = 0;
   rollShop(run);
 }
