@@ -347,7 +347,9 @@ test('draft: each seat gets a different warrior, deterministic per seed', () => 
     assert.deepEqual(Lobby.pick(d, free[free.length - 1]), { ok: true });
     assert.ok(Lobby.isDone(d));
     assert.deepEqual(Lobby.pick(d, free[0]), { ok: false, error: 'Not your pick.' });
-    assert.deepEqual(new Set(Object.values(d.picks)), new Set(WARRIOR_IDS));
+    assert.equal(new Set(Object.values(d.picks)).size, 6);
+    assert.equal(d.offered.length, Math.min(Lobby.OFFERED, WARRIOR_IDS.length));
+    for (const w of Object.values(d.picks)) assert.ok(d.offered.includes(w));
     const again = Lobby.createDraft(`draft-${k}`);
     Lobby.pick(again, free[free.length - 1]);
     assert.deepEqual(again, d);

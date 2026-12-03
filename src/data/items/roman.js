@@ -69,7 +69,7 @@ export const ROMAN_ITEMS = [
     note: 'Iron helmet with large cheek guards and a neck flare. The face stays open.',
   },
   {
-    id: 'manica', name: 'Manica', culture: C, kind: 'armor', slot: 'arms', tier: 2, cost: 3,
+    id: 'manica', name: 'Manica', culture: C, kind: 'armor', slot: 'arms', tier: 1, cost: 3,
     material: 'plate', coverage: 0.45, weight: 1.5,
     note: 'Segmented arm guard for the sword arm only, hence the low coverage. Shown on the Adamclisi monument from the Dacian Wars.',
   },
@@ -82,7 +82,7 @@ export const ROMAN_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'palus-drill', name: 'Drill at the post', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { block: 0.05 }, effect: '+5% shield block.',
+    mods: { block: 0.05, accuracy: 0.03 }, effect: '+5% shield block, +3% accuracy.',
     note: 'Vegetius describes recruits practicing against a wooden post with weighted wooden swords and wicker shields.',
   },
   {

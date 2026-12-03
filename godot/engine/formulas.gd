@@ -28,6 +28,8 @@ const SHIELD := {"guard": 1, "passiveMelee": 0.35, "vsTwoHanded": 0.4}
 const PARRY := {"twoHanded": 0.1}
 const MIN_EDGE := 0.5
 const RIPOSTE := {"accuracy": 0.12, "power": 1.15}
+## What the AI counts a tangled (staggered) opponent as worth, in damage.
+const ENTANGLE_VALUE := 12.0
 const ATTACK_COST_MULT := 1.5
 const WOUND_THRESHOLDS := {
 	"head": [8, 18, 30],
@@ -324,10 +326,14 @@ static func expected_damage(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	var acc_base := accuracy(att, w, band, null)
 	var exps := best_attack_exps(att, def_c, w)
 	var ex := 0.0
+	var hit_avg := 0.0
 	for i in weights.size():
 		var hit := maxf(0.05, minf(0.95, acc_base + _LOC_ACC[i] - defense))
 		ex += (weights[i] / total) * hit * exps[i]
+		hit_avg += (weights[i] / total) * hit
 	ex *= eff * power_mult(att) * edge_of(att, w) * (RIPOSTE["power"] if riposte else 1.0)
+	if float(w.get("entangles", 0.0)) > 0.0:
+		ex += hit_avg * eff * float(w["entangles"]) * ENTANGLE_VALUE
 	if is_ranged(w):
 		ex /= 1 + float(w.get("reload", 0.0))
 		ex *= 1 - float(w.get("misfire", 0.0))

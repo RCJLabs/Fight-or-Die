@@ -318,6 +318,11 @@ function resolveAttack(att, def, w, band, rng, t, events) {
 
   const res = applyDamage(def, loc, dmg, rng);
   Object.assign(ev, res);
+  // A net (`entangles`) can tangle the target: they lose their next action.
+  if (w.entangles && !def.dead && rng.chance(w.entangles)) {
+    def.stunNext = true;
+    ev.entangled = true;
+  }
   if (def.dead) {
     def.deathCause = 'killed';
     ws.kills++;

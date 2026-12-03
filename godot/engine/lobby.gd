@@ -9,6 +9,8 @@ extends RefCounted
 
 const PLAYER := "you"
 const RIVAL_SEATS := ["r1", "r2", "r3", "r4", "r5"]
+## How many warriors a draft offers, drawn from the whole roster.
+const OFFERED := 10
 
 
 ## Fisher-Yates with the run's rng (JS shuffled).
@@ -27,18 +29,21 @@ static func create_draft(seed_value) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:draft" % seed_s)
 	var order := _shuffled(rng, [PLAYER] + RIVAL_SEATS)
+	# This draft's field, kept in roster order.
+	var drawn: Array = _shuffled(rng, GameData.warrior_ids()).slice(0, OFFERED)
+	var offered: Array = GameData.warrior_ids().filter(func(w): return drawn.has(w))
 	var prefs := {}
 	for seat in RIVAL_SEATS:
-		prefs[seat] = _shuffled(rng, GameData.warrior_ids())
-	var draft := {"version": 1, "seed": seed_s, "order": order, "prefs": prefs, "picks": {}, "turn": 0}
+		prefs[seat] = _shuffled(rng, offered)
+	var draft := {"version": 1, "seed": seed_s, "order": order, "offered": offered, "prefs": prefs, "picks": {}, "turn": 0}
 	_bots_pick(draft)
 	return draft
 
 
-## Warriors nobody has taken yet, in warrior_ids() order.
+## Offered warriors nobody has taken yet, in roster order.
 static func available(draft: Dictionary) -> Array:
 	var taken: Array = draft["picks"].values()
-	return GameData.warrior_ids().filter(func(w): return not taken.has(w))
+	return draft["offered"].filter(func(w): return not taken.has(w))
 
 
 ## The seat whose turn it is, or null once everyone has picked.

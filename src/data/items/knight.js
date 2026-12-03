@@ -103,7 +103,7 @@ export const KNIGHT_ITEMS = [
     note: 'Pointed helmet with a hinged visor. Vision and breathing suffer when it’s closed.',
   },
   {
-    id: 'vambraces', name: 'Vambraces & gauntlets', culture: C, kind: 'armor', slot: 'arms', tier: 2, cost: 3,
+    id: 'vambraces', name: 'Vambraces & gauntlets', culture: C, kind: 'armor', slot: 'arms', tier: 1, cost: 3,
     material: 'plate', coverage: 0.8, weight: 2.5,
     note: 'Plate arm defenses and articulated gauntlets.',
   },

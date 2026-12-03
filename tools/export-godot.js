@@ -86,6 +86,7 @@ function exportData() {
         effect: s.effect,
         mods: s.mods,
         need: s.progress(emptyCtx).need,
+        parts: s.parts ?? null,
         progressSource: s.progress.toString(),
         possibleSource: s.possible?.toString() ?? null,
       })),

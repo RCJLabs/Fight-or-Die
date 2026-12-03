@@ -46,7 +46,7 @@ function loadRun() {
 function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
-    return d?.version === 1 && Array.isArray(d.order) ? d : null;
+    return d?.version === 1 && Array.isArray(d.order) && Array.isArray(d.offered) ? d : null;
   } catch {
     return null;
   }
@@ -180,7 +180,7 @@ function draftView() {
     })
     .join('');
   const takenBy = Object.fromEntries(Object.entries(d.picks).map(([seat, w]) => [w, seat]));
-  const cards = WARRIOR_IDS.map((id) => {
+  const cards = d.offered.map((id) => {
     const w = WARRIORS[id];
     const by = takenBy[id];
     return `<article class="card${by ? ' sold' : ''}">

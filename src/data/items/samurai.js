@@ -62,7 +62,7 @@ export const SAMURAI_ITEMS = [
   {
     id: 'nodachi', name: 'Nodachi', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 2, weight: 2.5, bands: { reach: 0.8, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'cut', power: 34 }, { type: 'thrust', power: 18 }], accuracy: 0.7, speed: 5, stamina: 11,
+    attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 18 }], accuracy: 0.7, speed: 5, stamina: 11,
     note: 'Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated.',
   },
 
@@ -89,8 +89,8 @@ export const SAMURAI_ITEMS = [
     note: 'Wrap-around lamellar cuirass of laced lacquered scales. Lighter and closer-fitting than the older ō-yoroi.',
   },
   {
-    id: 'tosei-gusoku', name: 'Tōsei-gusoku', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
-    material: 'plate', coverage: 0.9, weight: 10,
+    id: 'tosei-gusoku', name: 'Tōsei-gusoku', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
+    material: 'plate', coverage: 0.92, weight: 9,
     note: '“Modern armor” of the Sengoku period, with solid iron plates. Some were proof-tested against matchlock fire.',
   },
   {
@@ -117,13 +117,18 @@ export const SAMURAI_ITEMS = [
   },
   {
     id: 'iaijutsu', name: 'Iaijutsu', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { firstStrike: 1 },
-    effect: 'First main-weapon attack at sword range: strikes first, +20% accuracy, +30% power.',
+    mods: { firstStrike: 1, accuracy: 0.03 },
+    effect: '+3% accuracy. First main-weapon attack at sword range: strikes first, +20% accuracy, +30% power.',
     note: 'Drawing and cutting in one motion. It became formal schools in the late 1500s.',
   },
   {
     id: 'yoroi-kumiuchi', name: 'Yoroi kumiuchi', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
     mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
     note: 'Grappling in armor on the battlefield, one root of later jūjutsu.',
+  },
+  {
+    id: 'sengoku-veteran', name: 'Sengoku veteran', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
+    mods: { power: 0.12, defense: 0.07 }, effect: '+12% damage, +7% defense.',
+    note: 'The Sengoku period (c. 1467–1615) was more than a century of near-constant war between rival lords.',
   },
 ];

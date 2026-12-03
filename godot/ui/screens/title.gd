@@ -54,8 +54,9 @@ func build() -> void:
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	Ui.label(right, "The warriors", "H2")
 	var grid := GridContainer.new()
-	grid.columns = _ids.size()
-	grid.add_theme_constant_override("h_separation", 10)
+	grid.columns = mini(_ids.size(), 8)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	right.add_child(grid)
 	for id in _ids:
 		var w := GameData.warrior(id)
@@ -67,8 +68,8 @@ func build() -> void:
 		var v := Ui.vbox(tile, 6)
 		var c := CenterContainer.new()
 		v.add_child(c)
-		c.add_child(Ui.token(id, 52))
-		var n := Ui.label(v, w["name"], "H3", false)
+		c.add_child(Ui.token(id, 40))
+		var n := Ui.label(v, w["name"], "Small", false)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.clip_text = true
@@ -87,9 +88,9 @@ func _build_compact() -> void:
 	var left := Ui.scroll(col, 8)
 	Ui.label(left, "The warriors", "H2")
 	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
 	left.add_child(grid)
 	for id in _ids:
 		var tile := ClickCard.new()
@@ -99,7 +100,7 @@ func _build_compact() -> void:
 		var v := Ui.vbox(tile, 4)
 		var c := CenterContainer.new()
 		v.add_child(c)
-		c.add_child(Ui.token(id, 40))
+		c.add_child(Ui.token(id, 34))
 		var n := Ui.label(v, GameData.warrior(id)["name"], "Small", false)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
