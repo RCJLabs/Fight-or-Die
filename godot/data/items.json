@@ -1,0 +1,1898 @@
+[
+ {
+  "id": "yumi",
+  "name": "Yumi",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Tall asymmetric bow. Samurai began as mounted archers. “The way of horse and bow” is older than the sword’s fame."
+ },
+ {
+  "id": "tanegashima",
+  "name": "Tanegashima",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 7,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 46
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.5,
+  "note": "Matchlock arquebus, copied from Portuguese guns after 1543. Slow to reload and can misfire, but punches through armor."
+ },
+ {
+  "id": "yari",
+  "name": "Yari",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 8,
+  "stamina": 7,
+  "gapFinding": 0.05,
+  "note": "Straight spear. By the Sengoku period it was a main battlefield weapon for samurai and foot soldiers alike."
+ },
+ {
+  "id": "naginata",
+  "name": "Naginata",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 3,
+  "bands": {
+   "reach": 1,
+   "close": 0.7
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 6,
+  "stamina": 9,
+  "note": "Curved blade on a long shaft. Sweeping cuts that keep working as the range closes."
+ },
+ {
+  "id": "katana",
+  "name": "Katana",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Superb cutting sword. Against lamellar and plate, cuts struggle. Aim for the gaps."
+ },
+ {
+  "id": "kanabo",
+  "name": "Kanabō",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "reach": 0.4,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 34
+   }
+  ],
+  "accuracy": 0.66,
+  "speed": 5,
+  "stamina": 8,
+  "note": "Iron-studded war club. It appears in medieval war tales and art; how widely it was actually used is debated."
+ },
+ {
+  "id": "nodachi",
+  "name": "Nodachi",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 0.8,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 34
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 5,
+  "stamina": 11,
+  "note": "Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated."
+ },
+ {
+  "id": "tanto",
+  "name": "Tantō",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.15,
+  "note": "Short blade for the clinch, where armored fights were often finished."
+ },
+ {
+  "id": "yoroi-doshi",
+  "name": "Yoroi-dōshi",
+  "culture": "samurai",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 0.5,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 5,
+  "gapFinding": 0.25,
+  "penetration": 0.2,
+  "note": "“Armor piercer.” A thick-spined tantō built to force its way through armor gaps."
+ },
+ {
+  "id": "do-maru",
+  "name": "Dō-maru",
+  "culture": "samurai",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.85,
+  "weight": 7,
+  "note": "Wrap-around lamellar cuirass of laced lacquered scales. Lighter and closer-fitting than the older ō-yoroi."
+ },
+ {
+  "id": "tosei-gusoku",
+  "name": "Tōsei-gusoku",
+  "culture": "samurai",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 7,
+  "material": "plate",
+  "coverage": 0.9,
+  "weight": 10,
+  "note": "“Modern armor” of the Sengoku period, with solid iron plates. Some were proof-tested against matchlock fire."
+ },
+ {
+  "id": "kabuto",
+  "name": "Kabuto",
+  "culture": "samurai",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.75,
+  "weight": 2.5,
+  "note": "Riveted iron helmet with a neck guard. The face stays partly exposed without a menpō mask."
+ },
+ {
+  "id": "kote",
+  "name": "Kote",
+  "culture": "samurai",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 1,
+  "cost": 2,
+  "material": "mail",
+  "coverage": 0.75,
+  "weight": 1.5,
+  "note": "Armored sleeves: mail and small plates sewn onto cloth."
+ },
+ {
+  "id": "suneate-haidate",
+  "name": "Suneate & haidate",
+  "culture": "samurai",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.7,
+  "weight": 3,
+  "note": "Splinted shin guards and an armored apron for the thighs."
+ },
+ {
+  "id": "kyujutsu",
+  "name": "Kyūjutsu",
+  "culture": "samurai",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "rangedAccuracy": 0.1
+  },
+  "effect": "+10% ranged accuracy.",
+  "note": "Formal archery training."
+ },
+ {
+  "id": "iaijutsu",
+  "name": "Iaijutsu",
+  "culture": "samurai",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "firstStrike": 1
+  },
+  "effect": "First main-weapon attack at sword range: strikes first, +20% accuracy, +30% power.",
+  "note": "Drawing and cutting in one motion. It became formal schools in the late 1500s."
+ },
+ {
+  "id": "yoroi-kumiuchi",
+  "name": "Yoroi kumiuchi",
+  "culture": "samurai",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "grapple": 0.12
+  },
+  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "note": "Grappling in armor on the battlefield, one root of later jūjutsu."
+ },
+ {
+  "id": "crossbow",
+  "name": "Crossbow",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 4.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 38
+   }
+  ],
+  "accuracy": 0.62,
+  "speed": 3,
+  "stamina": 4,
+  "ammo": 8,
+  "reload": 1,
+  "penetration": 0.3,
+  "note": "Knights mostly left crossbows to hired troops. Included so the knight has a ranged option. Cut it if you want strict accuracy."
+ },
+ {
+  "id": "spear",
+  "name": "Spear",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Used one-handed, so it works with a shield."
+ },
+ {
+  "id": "poleaxe",
+  "name": "Poleaxe",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 6,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.8,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 27
+   },
+   {
+    "type": "cut",
+    "power": 24
+   },
+   {
+    "type": "thrust",
+    "power": 21
+   }
+  ],
+  "accuracy": 0.68,
+  "speed": 6,
+  "stamina": 10,
+  "gapFinding": 0.1,
+  "note": "The 15th-century knight’s favorite foot-combat weapon: hammer, axe and spike on a roughly 1.8 m shaft."
+ },
+ {
+  "id": "arming-sword",
+  "name": "Arming sword",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 22
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 8,
+  "stamina": 6,
+  "note": "One-handed sword, usually paired with a shield."
+ },
+ {
+  "id": "mace",
+  "name": "Flanged mace",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 27
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 7,
+  "stamina": 8,
+  "note": "The flanges concentrate force to dent plate and drive trauma through it."
+ },
+ {
+  "id": "longsword",
+  "name": "Longsword",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 1.5,
+  "bands": {
+   "reach": 0.45,
+   "close": 1,
+   "grapple": 0.5
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 26
+   },
+   {
+    "type": "thrust",
+    "power": 23
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 7,
+  "stamina": 8,
+  "gapFinding": 0.1,
+  "note": "Two-handed sword. Against plate, fighters gripped the blade with one hand (“half-swording”) to steer the point."
+ },
+ {
+  "id": "estoc",
+  "name": "Estoc",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 2,
+  "weight": 1.6,
+  "bands": {
+   "reach": 0.5,
+   "close": 1,
+   "grapple": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 28
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 7,
+  "gapFinding": 0.3,
+  "penetration": 0.1,
+  "note": "Stiff thrusting sword with little or no edge, built for armor gaps."
+ },
+ {
+  "id": "bollock-dagger",
+  "name": "Bollock dagger",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 8
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.15,
+  "note": "Common everyday dagger, named for its two-lobed guard."
+ },
+ {
+  "id": "rondel-dagger",
+  "name": "Rondel dagger",
+  "culture": "knight",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 5,
+  "gapFinding": 0.25,
+  "penetration": 0.2,
+  "note": "The standard 15th-century dagger for killing a man in armor: visor slits, armpits, groin."
+ },
+ {
+  "id": "heater-shield",
+  "name": "Heater shield",
+  "culture": "knight",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.15,
+  "weight": 3.5,
+  "note": "Common through the 13th–14th c. Largely dropped on foot once full plate arrived, so pairing it with a plate cuirass is anachronistic."
+ },
+ {
+  "id": "mail-hauberk",
+  "name": "Mail hauberk",
+  "culture": "knight",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 4,
+  "material": "mail",
+  "coverage": 0.9,
+  "weight": 9,
+  "note": "Riveted mail shirt over a padded gambeson. Stops cuts well but does little against blunt force."
+ },
+ {
+  "id": "plate-cuirass",
+  "name": "Plate cuirass",
+  "culture": "knight",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 7,
+  "material": "plate",
+  "coverage": 0.95,
+  "weight": 12,
+  "note": "Breastplate and backplate over mail. Close to immune to cuts. The danger is thrusts into gaps and blunt trauma."
+ },
+ {
+  "id": "mail-coif",
+  "name": "Mail coif",
+  "culture": "knight",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 2,
+  "material": "mail",
+  "coverage": 0.8,
+  "weight": 2,
+  "note": "Mail hood, often worn under a helmet."
+ },
+ {
+  "id": "bascinet",
+  "name": "Visored bascinet",
+  "culture": "knight",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 4,
+  "material": "plate",
+  "coverage": 0.9,
+  "weight": 3,
+  "note": "Pointed helmet with a hinged visor. Vision and breathing suffer when it’s closed."
+ },
+ {
+  "id": "vambraces",
+  "name": "Vambraces & gauntlets",
+  "culture": "knight",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.8,
+  "weight": 2.5,
+  "note": "Plate arm defenses and articulated gauntlets."
+ },
+ {
+  "id": "greaves",
+  "name": "Greaves & cuisses",
+  "culture": "knight",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.8,
+  "weight": 4,
+  "note": "Plate for the shins and thighs."
+ },
+ {
+  "id": "conditioning",
+  "name": "Raised in armor",
+  "culture": "knight",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "weightPenalty": -0.4,
+   "staminaMax": 15
+  },
+  "effect": "Carried weight costs 40% less stamina; +15 max stamina.",
+  "note": "A full harness weighed roughly 15–25 kg, spread over the whole body. Trained wearers could run, climb and get up off the ground."
+ },
+ {
+  "id": "half-swording",
+  "name": "Half-swording",
+  "culture": "knight",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "gapFinding": 0.15
+  },
+  "effect": "+15% chance for thrusts to find armor gaps.",
+  "note": "Gripping the blade mid-length to steer the point into gaps. A staple of 15th-century German fight books."
+ },
+ {
+  "id": "ringen",
+  "name": "Armored wrestling",
+  "culture": "knight",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "grapple": 0.12
+  },
+  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "note": "Ringen im Harnisch: throws and locks to set up the dagger, from the same fight books."
+ },
+ {
+  "id": "viking-javelins",
+  "name": "Throwing spears",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 24
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 3,
+  "reload": 0,
+  "note": "Light spears thrown before closing in. They show up in saga battle descriptions and in graves."
+ },
+ {
+  "id": "viking-bow",
+  "name": "Yew bow",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Bows and arrowheads are common Viking-age finds. Archery mattered more than the popular image suggests."
+ },
+ {
+  "id": "viking-spear",
+  "name": "Spear",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   },
+   {
+    "type": "cut",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "The most common Viking weapon. Long, often winged heads could cut as well as thrust. Used one-handed with a shield."
+ },
+ {
+  "id": "dane-axe",
+  "name": "Dane axe",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.9,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 35
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 6,
+  "stamina": 9,
+  "note": "Long two-handed axe. Late Viking age. Famous in Anglo-Saxon huscarls’ hands at Hastings in 1066."
+ },
+ {
+  "id": "bearded-axe",
+  "name": "Bearded axe",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   }
+  ],
+  "accuracy": 0.73,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Cheap, common sidearm. The hooked “beard” could catch a shield rim."
+ },
+ {
+  "id": "viking-sword",
+  "name": "Sword",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 5,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 15
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Expensive and high-status. Many warriors never owned one."
+ },
+ {
+  "id": "ulfberht",
+  "name": "Ulfberht sword",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 28
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Blades inscribed +VLFBERH+T. Some are unusually pure steel. Others carry the name but are lesser copies."
+ },
+ {
+  "id": "seax",
+  "name": "Seax",
+  "culture": "viking",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.5,
+  "bands": {
+   "close": 0.5,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 16
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 5,
+  "gapFinding": 0.1,
+  "note": "Single-edged knife, from small utility blades to near-swords."
+ },
+ {
+  "id": "round-shield",
+  "name": "Round shield",
+  "culture": "viking",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.18,
+  "weight": 4,
+  "note": "Planked wooden shield with a central iron boss, about 80–90 cm across."
+ },
+ {
+  "id": "padded-tunic",
+  "name": "Padded tunic",
+  "culture": "viking",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.85,
+  "weight": 3,
+  "note": "Plausible and cheap, but there is little direct archaeological evidence for Viking-age padded armor."
+ },
+ {
+  "id": "byrnie",
+  "name": "Mail byrnie",
+  "culture": "viking",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 4,
+  "material": "mail",
+  "coverage": 0.85,
+  "weight": 9,
+  "note": "Mail shirt. Valuable enough that most fighters probably didn’t have one."
+ },
+ {
+  "id": "birka-lamellar",
+  "name": "Birka lamellar",
+  "culture": "viking",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "lamellar",
+  "coverage": 0.85,
+  "weight": 8,
+  "note": "Lamellar plates found at the Birka garrison in Sweden, probably of eastern origin. A rare find, not standard kit."
+ },
+ {
+  "id": "gjermundbu",
+  "name": "Spectacle helm",
+  "culture": "viking",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.7,
+  "weight": 2,
+  "note": "Modeled on the Gjermundbu helmet, the only near-complete Viking-age helmet found. No horns. Those are a 19th-century invention."
+ },
+ {
+  "id": "shield-drill",
+  "name": "Shield work",
+  "culture": "viking",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "block": 0.05
+  },
+  "effect": "+5% shield block.",
+  "note": "Using the shield actively: binding, punching with the boss, covering the spear arm."
+ },
+ {
+  "id": "glima",
+  "name": "Glíma",
+  "culture": "viking",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "grapple": 0.12
+  },
+  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "note": "Norse wrestling. It appears in the sagas, though the modern sport was codified much later."
+ },
+ {
+  "id": "berserkergang",
+  "name": "Berserkergang",
+  "culture": "viking",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.2,
+   "defense": -0.05,
+   "staminaMax": 10
+  },
+  "effect": "+20% damage, +10 max stamina, −5% defense.",
+  "note": "Berserkers appear in sagas and skaldic poetry. What they actually were is debated, and much of the popular image comes later."
+ },
+ {
+  "id": "pilum",
+  "name": "Pilum",
+  "culture": "roman",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 30
+   }
+  ],
+  "accuracy": 0.58,
+  "speed": 6,
+  "stamina": 7,
+  "ammo": 2,
+  "reload": 0,
+  "penetration": 0.3,
+  "foulsShield": true,
+  "note": "Heavy javelin thrown just before contact. A pilum stuck in a shield made it too awkward to use, so the target dropped it."
+ },
+ {
+  "id": "hasta",
+  "name": "Hasta",
+  "culture": "roman",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2.2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Thrusting spear. It was the triarii’s weapon in the earlier Republic. Imperial legionaries mostly carried pila instead."
+ },
+ {
+  "id": "gladius",
+  "name": "Gladius",
+  "culture": "roman",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1,
+  "bands": {
+   "reach": 0.15,
+   "close": 1,
+   "grapple": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   },
+   {
+    "type": "cut",
+    "power": 17
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 9,
+  "stamina": 7,
+  "gapFinding": 0.1,
+  "note": "Short sword for close work from behind the scutum. Often described as thrust-only, but it cut well too."
+ },
+ {
+  "id": "spatha",
+  "name": "Spatha",
+  "culture": "roman",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.35,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius."
+ },
+ {
+  "id": "pugio",
+  "name": "Pugio",
+  "culture": "roman",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 17
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.15,
+  "note": "Broad-bladed military dagger."
+ },
+ {
+  "id": "scutum",
+  "name": "Scutum",
+  "culture": "roman",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 4,
+  "block": 0.18,
+  "weight": 7,
+  "note": "Large curved shield of laminated wood, roughly 6–10 kg. Built for formation fighting, and heavy to carry alone."
+ },
+ {
+  "id": "lorica-hamata",
+  "name": "Lorica hamata",
+  "culture": "roman",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 4,
+  "material": "mail",
+  "coverage": 0.85,
+  "weight": 9,
+  "note": "Mail shirt with shoulder doubling. The most widely used Roman armor over the centuries."
+ },
+ {
+  "id": "lorica-segmentata",
+  "name": "Lorica segmentata",
+  "culture": "roman",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 7,
+  "material": "plate",
+  "coverage": 0.75,
+  "weight": 9,
+  "note": "Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal."
+ },
+ {
+  "id": "galea",
+  "name": "Galea",
+  "culture": "roman",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.75,
+  "weight": 2,
+  "note": "Iron helmet with large cheek guards and a neck flare. The face stays open."
+ },
+ {
+  "id": "manica",
+  "name": "Manica",
+  "culture": "roman",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.45,
+  "weight": 1.5,
+  "note": "Segmented arm guard for the sword arm only, hence the low coverage. Shown on the Adamclisi monument from the Dacian Wars."
+ },
+ {
+  "id": "ocrea",
+  "name": "Ocrea",
+  "culture": "roman",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 2,
+  "material": "bronze",
+  "coverage": 0.55,
+  "weight": 1.5,
+  "note": "Greave for the leading leg. Worn by centurions, and by some legionaries in specific campaigns."
+ },
+ {
+  "id": "palus-drill",
+  "name": "Drill at the post",
+  "culture": "roman",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "block": 0.05
+  },
+  "effect": "+5% shield block.",
+  "note": "Vegetius describes recruits practicing against a wooden post with weighted wooden swords and wicker shields."
+ },
+ {
+  "id": "forced-march",
+  "name": "Forced march",
+  "culture": "roman",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "staminaMax": 15,
+   "weightPenalty": -0.25
+  },
+  "effect": "+15 max stamina; carried weight costs 25% less stamina.",
+  "note": "Legionaries marched long distances carrying their kit, earning the nickname “Marius’ mules”."
+ },
+ {
+  "id": "veteran",
+  "name": "Veteran of the legion",
+  "culture": "roman",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "staminaMax": 10
+  },
+  "effect": "+10 max stamina.",
+  "note": "Enlistment ran around 20–25 years. A veteran had seen everything."
+ },
+ {
+  "id": "akontia",
+  "name": "Javelins",
+  "culture": "spartan",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 3,
+  "reload": 0,
+  "note": "Light troops threw them. A heavily armed hoplite rarely did. Included for options."
+ },
+ {
+  "id": "dory",
+  "name": "Dory",
+  "culture": "spartan",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.55
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Spear of roughly 2–3 m, used overhand over the shield. A bronze butt-spike (sauroter) served as a backup point."
+ },
+ {
+  "id": "xiphos",
+  "name": "Xiphos",
+  "culture": "spartan",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.9,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.5
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 20
+   },
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 9,
+  "stamina": 6,
+  "note": "Short leaf-bladed sidearm for when the spear broke."
+ },
+ {
+  "id": "kopis",
+  "name": "Kopis",
+  "culture": "spartan",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.15,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Forward-curved chopping sword, weighted toward the tip."
+ },
+ {
+  "id": "encheiridion",
+  "name": "Encheiridion",
+  "culture": "spartan",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.15,
+  "note": "Greek for “in the hand”: a dagger."
+ },
+ {
+  "id": "aspis",
+  "name": "Aspis",
+  "culture": "spartan",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 4,
+  "block": 0.18,
+  "weight": 8,
+  "note": "About 1 m across, wood faced with bronze, carried on the forearm. Plutarch attributes “with it or on it” to Spartan mothers."
+ },
+ {
+  "id": "linothorax",
+  "name": "Linothorax",
+  "culture": "spartan",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.85,
+  "weight": 4,
+  "note": "Laminated or quilted linen cuirass. How it was made is debated. Modern reconstructions stop a lot."
+ },
+ {
+  "id": "bronze-cuirass",
+  "name": "Bronze cuirass",
+  "culture": "spartan",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 6,
+  "material": "bronze",
+  "coverage": 0.85,
+  "weight": 8,
+  "note": "Bell or muscle cuirass of hammered bronze. By the later period many hoplites had dropped it for lighter gear."
+ },
+ {
+  "id": "corinthian-helm",
+  "name": "Corinthian helmet",
+  "culture": "spartan",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "bronze",
+  "coverage": 0.85,
+  "weight": 2,
+  "note": "Full-face bronze helmet. Excellent cover, poor hearing and peripheral vision."
+ },
+ {
+  "id": "knemides",
+  "name": "Bronze greaves",
+  "culture": "spartan",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 3,
+  "material": "bronze",
+  "coverage": 0.65,
+  "weight": 2.5,
+  "note": "Knemides: shin guards shaped to the leg. They held on by their own spring."
+ },
+ {
+  "id": "pale",
+  "name": "Palē",
+  "culture": "spartan",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "grapple": 0.12
+  },
+  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "note": "Greek wrestling. Spartans trained in it, though Plutarch says they avoided competing in boxing and pankration."
+ },
+ {
+  "id": "phalanx-drill",
+  "name": "Phalanx drill",
+  "culture": "spartan",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "block": 0.04,
+   "accuracy": 0.02
+  },
+  "effect": "+4% shield block, +2% accuracy.",
+  "note": "Spartans were unusual in drilling as full-time soldiers while other Greek hoplites were citizen part-timers."
+ },
+ {
+  "id": "othismos",
+  "name": "Othismos",
+  "culture": "spartan",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.06,
+   "mobility": 0.05
+  },
+  "effect": "+6% damage, better footwork.",
+  "note": "The “push” of the phalanx. Whether it was a literal shoving match is one of the field’s long-running debates."
+ },
+ {
+  "id": "atlatl",
+  "name": "Atlatl & darts",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 25
+   }
+  ],
+  "accuracy": 0.52,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 5,
+  "reload": 0,
+  "note": "Spear-thrower that throws a long dart far harder than a hand throw."
+ },
+ {
+  "id": "tlahuitolli",
+  "name": "Tlahuītōlli",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Self bow, used mostly by archer units that opened the battle."
+ },
+ {
+  "id": "tepoztopilli",
+  "name": "Tepoztopilli",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.6
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 24
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 7,
+  "stamina": 7,
+  "brittle": 0.08,
+  "note": "Thrusting spear with a broad head edged in obsidian blades."
+ },
+ {
+  "id": "macuahuitl",
+  "name": "Macuahuitl",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 29
+   },
+   {
+    "type": "blunt",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 8,
+  "brittle": 0.1,
+  "note": "Wooden club edged with obsidian blades, sharper than steel. Devastating on cloth, chips on metal. One-handed version."
+ },
+ {
+  "id": "quauhololli",
+  "name": "Quauhololli",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.6,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 28
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Club with a heavy wooden ball head. Stunning blows suited the goal of taking captives."
+ },
+ {
+  "id": "great-macuahuitl",
+  "name": "Two-handed macuahuitl",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 0.5,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 35
+   },
+   {
+    "type": "blunt",
+    "power": 17
+   }
+  ],
+  "accuracy": 0.68,
+  "speed": 5,
+  "stamina": 10,
+  "brittle": 0.1,
+  "note": "Large two-handed version. Spanish accounts describe it cutting deep. Most of those accounts concern unarmored targets or horses."
+ },
+ {
+  "id": "tecpatl",
+  "name": "Tecpatl knife",
+  "culture": "aztec",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.15,
+  "brittle": 0.1,
+  "note": "Flint or obsidian knife."
+ },
+ {
+  "id": "chimalli",
+  "name": "Chimalli",
+  "culture": "aztec",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.15,
+  "weight": 2.5,
+  "note": "Round shield of woven cane or wood, decorated with featherwork for higher ranks. Light."
+ },
+ {
+  "id": "ichcahuipilli",
+  "name": "Ichcahuipilli",
+  "culture": "aztec",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.88,
+  "weight": 3,
+  "note": "Thick quilted cotton armor. Spanish soldiers adopted it, finding it lighter and cooler than their own and good against darts and arrows."
+ },
+ {
+  "id": "jaguar-tlahuiztli",
+  "name": "Jaguar tlahuiztli",
+  "culture": "aztec",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "padded",
+  "coverage": 0.96,
+  "weight": 4.5,
+  "note": "Full-body warrior suit worn over cotton armor, a jaguar skin or a jaguar-patterned imitation. A mark of rank earned by taking captives."
+ },
+ {
+  "id": "jaguar-helm",
+  "name": "Jaguar helmet",
+  "culture": "aztec",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.75,
+  "weight": 1.5,
+  "note": "Carved wooden helmet worn as an open jaguar head, the face looking out from the jaws."
+ },
+ {
+  "id": "calmecac",
+  "name": "Calmecac schooling",
+  "culture": "aztec",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.04,
+   "staminaMax": 10
+  },
+  "effect": "+4% accuracy, +10 max stamina.",
+  "note": "School for noble sons, including military training. Commoners trained in the telpochcalli."
+ },
+ {
+  "id": "seizing-captives",
+  "name": "Seizing captives",
+  "culture": "aztec",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "grapple": 0.12
+  },
+  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "note": "Bringing an enemy down alive was the measure of a warrior. A fourth captive could earn entry to the jaguar or eagle orders."
+ },
+ {
+  "id": "flower-war-veteran",
+  "name": "Flower-war veteran",
+  "culture": "aztec",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "defense": 0.05,
+   "power": 0.08
+  },
+  "effect": "+5% defense, +8% damage.",
+  "note": "Xōchiyāōyōtl: ritualized wars with rival states. Their purpose (captives, training, politics) is debated."
+ }
+]

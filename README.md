@@ -23,6 +23,10 @@ node tools/ai-lab.js oracle                         # counterfactual check of si
 
 The game is plain ES modules, so GitHub Pages can serve it straight from the repo root.
 
+### Godot port
+
+A port to Godot 4 (GDScript) is starting. `docs/GODOT_PORT.md` is the briefing. `npm run export:godot` writes the game data as JSON plus golden fixtures: RNG draws, derived fighters, formula values, AI decisions, full fight traces, run economy and text. The port has to reproduce them exactly. `npm test` fails if they go stale after a JS change.
+
 ### Play it from a file (OneDrive, Dropbox, a USB stick)
 
 ```sh
@@ -72,6 +76,9 @@ src/ui/                 app.js renders, engine decides; style.css
 tools/sim.js            balance / debug CLI
 tools/ai-lab.js         AI diagnostics: tempo matrix, head-to-head duels, decision oracle
 tools/serve.js          zero-dependency static server
+tools/export-godot.js   data + golden fixtures for the Godot port
+godot/                  Godot port (data/ and tests/golden/ are generated from the JS engine)
+docs/GODOT_PORT.md      port briefing: order, determinism rules, fixture formats
 test/                   node --test
 ```
 

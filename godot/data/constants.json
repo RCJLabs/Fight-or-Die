@@ -1,0 +1,79 @@
+{
+ "ARMOR_SLOTS": [
+  "head",
+  "torso",
+  "arms",
+  "legs"
+ ],
+ "BANDS": [
+  "far",
+  "reach",
+  "close",
+  "grapple"
+ ],
+ "BAND_LABELS": [
+  "long range",
+  "polearm range",
+  "sword range",
+  "the clinch"
+ ],
+ "CLOSE": 2,
+ "FAR": 0,
+ "GEAR_SLOTS": [
+  "ranged",
+  "long",
+  "main",
+  "dagger",
+  "shield",
+  "head",
+  "torso",
+  "arms",
+  "legs"
+ ],
+ "GRAPPLE": 3,
+ "LOCATIONS": [
+  "head",
+  "torso",
+  "arms",
+  "legs"
+ ],
+ "LOCATION_ACCURACY": {
+  "head": -0.06,
+  "torso": 0.04,
+  "arms": 0,
+  "legs": -0.02
+ },
+ "LOCATION_WEIGHTS": {
+  "head": 15,
+  "torso": 40,
+  "arms": 25,
+  "legs": 20
+ },
+ "MAX_QUALITY": 3,
+ "QUALITY_BONUS": {
+  "power": 0.12,
+  "accuracy": 0.03,
+  "coverage": 0.04,
+  "block": 0.04
+ },
+ "REACH": 1,
+ "SLOT_LABELS": {
+  "ranged": "Ranged",
+  "long": "Polearm",
+  "main": "Main weapon",
+  "dagger": "Dagger",
+  "shield": "Shield",
+  "head": "Head",
+  "torso": "Torso",
+  "arms": "Arms",
+  "legs": "Legs",
+  "perk": "Training"
+ },
+ "TARGET_FOCUS": 2.5,
+ "WEAPON_SLOTS": [
+  "ranged",
+  "long",
+  "main",
+  "dagger"
+ ]
+}

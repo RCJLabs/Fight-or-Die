@@ -1,0 +1,606 @@
+#!/usr/bin/env node
+/**
+ * Exports everything the Godot port needs from the JS reference engine:
+ *
+ *   godot/data/*.json           game data the port loads at runtime
+ *   godot/tests/golden/*.json   reference results the port must reproduce
+ *
+ *   npm run export:godot
+ *
+ * The fixtures go layer by layer (rng → fighters → formulas → AI decisions →
+ * fights → run economy → matchups), so a port can be checked one file at a
+ * time and the first mismatch points at one layer. docs/GODOT_PORT.md
+ * describes each file's format. test/export.test.js fails if the committed
+ * files no longer match the engine, i.e. after a rules or data change in JS
+ * without re-running this.
+ *
+ * Output is deterministic: no dates, no git hashes.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import * as CONSTANTS from '../src/data/constants.js';
+import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
+import { MATERIALS } from '../src/data/materials.js';
+import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/synergies.js';
+import { DEFAULT_TACTICS, TACTIC_OPTIONS } from '../src/data/tactics.js';
+import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
+import { decide } from '../src/engine/ai.js';
+import { draftBot, opponentFor } from '../src/engine/bot.js';
+import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
+import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
+import { buildSynergies, deriveFighter, totalWeight } from '../src/engine/fighter.js';
+import * as F from '../src/engine/formulas.js';
+import { buildValue, runDraftedMatchup, runMatchup } from '../src/engine/matchup.js';
+import { breakdownLines, formatLog } from '../src/engine/report.js';
+import { describeItem } from '../src/engine/describe.js';
+import { createRng, hashSeed } from '../src/engine/rng.js';
+import * as Run from '../src/engine/run.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const BAND_IDS = [0, 1, 2, 3];
+const DEF_ACTIONS = [null, 'guard', 'attack', 'recover', 'advance', 'retreat', 'reload', 'stagger'];
+
+// ── Serialization ─────────────────────────────────────────
+
+/**
+ * Floats to 15 significant digits (fixtures are compared with a tolerance);
+ * integers untouched. JSON would silently turn Infinity or NaN into null.
+ */
+function roundFloats(key, v) {
+  if (typeof v !== 'number' || Number.isInteger(v)) return v;
+  if (!Number.isFinite(v)) throw new Error(`Non-finite number at "${key}"`);
+  return Number(v.toPrecision(15));
+}
+
+/** One case per line: readable diffs, and a mismatch report can name the line. */
+function fixtureFile(meta, cases) {
+  const head = JSON.stringify(meta, roundFloats);
+  const body = cases.map((c) => JSON.stringify(c, roundFloats)).join(',\n');
+  return `{"meta":${head},\n"cases":[\n${body}\n]}\n`;
+}
+
+const dataFile = (obj) => `${JSON.stringify(obj, null, 1)}\n`;
+
+// ── Data ──────────────────────────────────────────────────
+
+function exportData() {
+  const emptyCtx = { warriorId: '', loadout: {}, perks: [], weight: 0 };
+  return {
+    'godot/data/items.json': dataFile(ALL_ITEMS),
+    'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
+    'godot/data/materials.json': dataFile(MATERIALS),
+    'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS }),
+    'godot/data/constants.json': dataFile({ ...CONSTANTS }),
+    'godot/data/synergies.json': dataFile({
+      skirmisherMaxWeight: SKIRMISHER_MAX_WEIGHT,
+      // `progress` and `possible` are code in JS. Their source is included so
+      // the port can reimplement them; fighters.json checks the result.
+      synergies: SYNERGIES.map((s) => ({
+        id: s.id,
+        name: s.name,
+        warriors: s.warriors,
+        req: s.req,
+        effect: s.effect,
+        mods: s.mods,
+        need: s.progress(emptyCtx).need,
+        progressSource: s.progress.toString(),
+        possibleSource: s.possible?.toString() ?? null,
+      })),
+    }),
+  };
+}
+
+// ── Build pools ───────────────────────────────────────────
+
+function startingBuild(warriorId) {
+  return { warriorId, loadout: kitToLoadout(WARRIORS[warriorId].startingKit), perks: [], tactics: { ...DEFAULT_TACTICS } };
+}
+
+/** Iconic kits, starting kits, and bot drafts across the run. */
+function buildPool() {
+  const pool = [];
+  for (const w of WARRIOR_IDS) pool.push(iconicBuild(w), startingBuild(w));
+  for (const w of WARRIOR_IDS) {
+    for (const round of [1, 3, 6, 9]) {
+      for (const k of [0, 1]) pool.push(draftBot(w, round, `golden:pool:${w}:${round}:${k}`, k ? 'random' : 'greedy').build);
+    }
+  }
+  return pool;
+}
+
+// ── rng.json ──────────────────────────────────────────────
+
+function rngCases() {
+  const seeds = ['', 'a', 'x', 'readme', 'run42:shop:3:0', 'drafted:17:A:brain', '1733000000000', 'golden:fight:0'];
+  return seeds.map((seed) => {
+    const raw = createRng(seed);
+    const u32 = Array.from({ length: 24 }, () => raw.next() * 4294967296);
+    const r = createRng(seed);
+    const entries = [
+      ['w1', 1],
+      ['w2', 1.4],
+      ['w3', 0.5],
+    ];
+    return {
+      seed,
+      hash: hashSeed(seed),
+      u32,
+      // After the 24 raw draws above, a fresh rng on the same seed runs these helpers in this order.
+      helpers: {
+        range: Array.from({ length: 6 }, () => r.range(0.8, 1.2)),
+        int: Array.from({ length: 6 }, () => r.int(0, 10)),
+        chance: Array.from({ length: 6 }, () => r.chance(0.3)),
+        pick: Array.from({ length: 6 }, () => r.pick(['p', 'q', 'r', 's'])),
+        weighted: Array.from({ length: 6 }, () => r.weighted(entries)),
+      },
+    };
+  });
+}
+
+// ── fighters.json ─────────────────────────────────────────
+
+function summarizeFighter(f) {
+  const armor = {};
+  for (const [slot, a] of Object.entries(f.armor)) armor[slot] = { id: a.item.id, q: a.q, material: a.item.material, coverage: a.coverage };
+  return {
+    name: f.name,
+    weapons: f.weapons.map((w) => ({ id: w.id, q: w.q, accuracy: w.accuracy, attacks: w.attacks, ammo: w.ammo ?? null })),
+    armor,
+    shield: f.shield ? { id: f.shield.item.id, q: f.shield.q, block: f.shield.block } : null,
+    weight: f.weight,
+    mods: f.mods,
+    synergies: f.synergies,
+    tactics: f.tactics,
+    staminaMax: f.staminaMax,
+    weightMult: f.weightMult,
+    baseMobility: f.baseMobility,
+  };
+}
+
+function fighterCases(pool) {
+  return pool.map((build) => ({
+    build,
+    totalWeight: totalWeight(build),
+    buildValue: buildValue(build),
+    synergyStatus: buildSynergies(build).map(({ id, have, need, active }) => ({ id, have, need, active })),
+    fighter: summarizeFighter(deriveFighter(build)),
+  }));
+}
+
+// ── Mid-fight states for formulas.json and decisions.json ─
+
+const EDGES = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
+const PREV_ACTIONS = [null, 'attack', 'guard', 'recover', 'advance', 'retreat', 'reload', 'stagger'];
+
+/** Random live state for one combatant. Every value is exact, so the port can apply it verbatim. */
+function randomOverrides(rng, c) {
+  const f = c.f;
+  const ammo = {};
+  const loaded = {};
+  for (const id of Object.keys(c.ammo)) {
+    ammo[id] = rng.int(0, c.ammo[id] + 1);
+    loaded[id] = rng.chance(0.7);
+  }
+  const edge = {};
+  for (const id of Object.keys(c.edge)) edge[id] = rng.pick(EDGES);
+  const chances = rng.int(0, 12);
+  return {
+    stamina: rng.int(0, f.staminaMax + 1),
+    wounds: { head: rng.int(0, 3), torso: rng.int(0, 3), arms: rng.int(0, 4), legs: rng.int(0, 4) },
+    ammo,
+    loaded,
+    edge,
+    shieldFouled: !!f.shield && rng.chance(0.2),
+    ready: f.weapons.length && !rng.chance(0.2) ? rng.pick(f.weapons).id : null,
+    prevAction: rng.pick(PREV_ACTIONS),
+    habits: { chances, attacks: rng.int(0, chances + 1) },
+    stunNext: rng.chance(0.1),
+  };
+}
+
+/** createCombatant + overrides, exactly as the port should do it. */
+function applyOverrides(c, o) {
+  const { ready, ...rest } = o;
+  Object.assign(c, structuredClone(rest));
+  c.ready = ready === null ? null : c.f.weapons.find((w) => w.id === ready);
+  return c;
+}
+
+function randomStates(n, label, pool) {
+  const rng = createRng(`golden:${label}`);
+  return Array.from({ length: n }, () => {
+    const builds = { a: rng.pick(pool), b: rng.pick(pool) };
+    const fight = createFight(builds.a, builds.b, 'state');
+    return { builds, a: randomOverrides(rng, fight.a), b: randomOverrides(rng, fight.b) };
+  });
+}
+
+function materialize(state) {
+  const fight = createFight(state.builds.a, state.builds.b, 'state');
+  return { a: applyOverrides(fight.a, state.a), b: applyOverrides(fight.b, state.b) };
+}
+
+function sideFormulas(me, opp) {
+  return {
+    passiveDefense: F.passiveDefense(me),
+    mobility: F.mobility(me),
+    stepChance: F.stepChance(me),
+    moveCost: F.moveCost(me),
+    powerMult: F.powerMult(me),
+    exhausted: F.isExhausted(me),
+    shieldUsableEmptyHand: F.shieldUsable(me, null),
+    shieldUsableReady: F.shieldUsable(me),
+    bestWeapon: BAND_IDS.map((band) => {
+      const r = F.bestWeapon(me, opp, band);
+      return r ? [r.w.id, r.exp] : null;
+    }),
+    weapons: me.f.weapons.map((w) => ({
+      id: w.id,
+      attackCost: F.attackCost(me, w),
+      gapChance: F.gapChance(me, w),
+      bands: BAND_IDS.map((band) => {
+        if (F.weaponEff(w, band) <= 0) return null;
+        return {
+          eff: F.weaponEff(w, band),
+          canUse: F.canUse(me, w, band),
+          accuracy: [null, ...CONSTANTS.LOCATIONS].map((loc) => F.accuracy(me, w, band, loc)),
+          bestAttack: CONSTANTS.LOCATIONS.map((loc) => {
+            const r = F.bestAttack(me, opp, w, loc);
+            return [r.attack.type, r.exp];
+          }),
+          oppActionDefense: DEF_ACTIONS.map((act) => F.actionDefenseFor(opp, w, band, act)),
+          expected: DEF_ACTIONS.map((act) =>
+            [false, true].map((riposte) => F.expectedDamage(me, opp, w, band, { defAction: act ?? undefined, riposte })),
+          ),
+          expectedVsGuardHolding: [null, ...opp.f.weapons].map((r) =>
+            F.expectedDamage(me, opp, w, band, { defAction: 'guard', defReady: r }),
+          ),
+        };
+      }),
+    })),
+  };
+}
+
+function formulaCases(pool) {
+  return randomStates(30, 'formulas', pool).map((state) => {
+    const { a, b } = materialize(state);
+    return {
+      state,
+      a: sideFormulas(a, b),
+      b: sideFormulas(b, a),
+      pair: {
+        pursuitAB: F.pursuitChance(a, b),
+        pursuitBA: F.pursuitChance(b, a),
+        escapeAB: F.escapeChance(a, b),
+        escapeBA: F.escapeChance(b, a),
+      },
+    };
+  });
+}
+
+function decisionCases(pool) {
+  return randomStates(80, 'decisions', pool).map((state, i) => {
+    const { a, b } = materialize(state);
+    const one = (me, opp, band, side) => {
+      const seed = `golden:decide:${i}:${band}:${side}`;
+      const act = decide(me, opp, band, createRng(seed));
+      return { band, side, seed, type: act.type, weapon: act.weapon?.id ?? null, ready: act.ready?.id ?? null, couldAttack: act.couldAttack };
+    };
+    return { state, decisions: BAND_IDS.flatMap((band) => [one(a, b, band, 'a'), one(b, a, band, 'b')]) };
+  });
+}
+
+// ── fights.json (full traces) ─────────────────────────────
+
+/** createRng with a draw counter. Same helpers, all routed through the counted next(). */
+function countingRng(seed) {
+  const inner = createRng(seed);
+  const r = { draws: 0 };
+  const next = () => {
+    r.draws++;
+    return inner.next();
+  };
+  return Object.assign(r, {
+    next,
+    range: (min, max) => min + next() * (max - min),
+    int: (min, max) => min + Math.floor(next() * (max - min)),
+    chance: (p) => next() < p,
+    pick: (arr) => arr[Math.floor(next() * arr.length)],
+    weighted(entries) {
+      const total = entries.reduce((s, [, w]) => s + w, 0);
+      let x = next() * total;
+      for (const [v, w] of entries) {
+        x -= w;
+        if (x < 0) return v;
+      }
+      return entries[entries.length - 1][0];
+    },
+  });
+}
+
+const sideState = (c) => ({
+  act: c.action.type,
+  weapon: c.action.weapon?.id ?? null,
+  ready: c.ready?.id ?? null,
+  couldAttack: !!c.action.couldAttack,
+  blood: c.blood,
+  stamina: c.stamina,
+  hurt: c.hurt,
+  wounds: c.wounds,
+  ammo: c.ammo,
+  loaded: c.loaded,
+  reloadLeft: c.reloadLeft,
+  edge: c.edge,
+  shieldFouled: c.shieldFouled,
+  firstStrikeUsed: c.firstStrikeUsed,
+  stunNext: c.stunNext,
+  habits: c.habits,
+  dead: c.dead,
+  deathCause: c.deathCause,
+});
+
+function tracedFight(buildA, buildB, seed, opts) {
+  const fight = createFight(buildA, buildB, seed, opts);
+  fight.rng = countingRng(seed);
+  const trace = [];
+  while (!fight.over) {
+    stepFight(fight);
+    trace.push({ t: fight.t, band: fight.band, draws: fight.rng.draws, a: sideState(fight.a), b: sideState(fight.b) });
+  }
+  const result = fightResult(fight);
+  const reference = simulateFight(buildA, buildB, seed, opts);
+  if (JSON.stringify(result) !== JSON.stringify(reference)) {
+    throw new Error(`countingRng changed the fight for seed ${seed}; keep it in sync with src/engine/rng.js`);
+  }
+  const { events, builds, ...summary } = result;
+  return { seed, opts, builds, result: summary, trace, events };
+}
+
+/** Labels for the rules a fight exercised, so the fixture set can be checked for coverage. */
+function featuresOf(fx) {
+  const out = new Set([`end:${fx.result.method}`]);
+  for (const e of fx.events) {
+    if (e.type === 'attack') {
+      out.add(`attack:${e.outcome}`);
+      for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp']) if (e[k]) out.add(k);
+    } else if (e.type === 'move') out.add(`move:${e.kind}${e.ok === false ? ':failed' : ''}`);
+    else if (e.type === 'reload') out.add(`reload:${e.done ? 'done' : 'partial'}`);
+    else if (e.type === 'death') out.add(`death:${e.cause}`);
+    else if (e.type !== 'tick' && e.type !== 'end') out.add(e.type);
+  }
+  for (const s of fx.trace) for (const side of ['a', 'b']) out.add(`act:${s[side].act}`);
+  return out;
+}
+
+const REQUIRED_FEATURES = [
+  'end:killed', 'end:bled out', 'end:decision', 'end:draw',
+  'attack:hit', 'attack:miss', 'attack:blocked', 'attack:deflected', 'attack:through', 'attack:gap', 'attack:misfire',
+  'fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot',
+  'move:both-close', 'move:both-back', 'move:contest', 'move:advance', 'move:retreat', 'move:escape', 'move:escape:failed',
+  'reload:done', 'reload:partial', 'stagger', 'exhausted',
+  'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
+];
+
+/** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping. */
+function specialBuilds() {
+  const gunner = iconicBuild('samurai');
+  gunner.loadout.ranged = { id: 'tanegashima', q: 1 };
+  gunner.perks = ['iaijutsu'];
+  return [
+    [gunner, iconicBuild('roman')],
+    [iconicBuild('roman'), iconicBuild('viking')],
+    [iconicBuild('aztec'), iconicBuild('knight')],
+    [gunner, iconicBuild('knight')],
+  ];
+}
+
+function fightCases(pool) {
+  const cases = [];
+  // Every iconic pairing, mirrors included.
+  for (const a of WARRIOR_IDS) for (const b of WARRIOR_IDS) cases.push(tracedFight(iconicBuild(a), iconicBuild(b), `golden:iconic:${a}:${b}`, {}));
+  // Drafted builds, with some fights starting closer in or timing out early.
+  const rng = createRng('golden:fights');
+  for (let i = 0; i < 70; i++) {
+    const opts = i % 10 === 7 ? { startBand: rng.int(1, 4) } : i % 10 === 9 ? { maxTicks: rng.int(4, 9) } : {};
+    cases.push(tracedFight(rng.pick(pool), rng.pick(pool), `golden:fight:${i}`, opts));
+  }
+  // Top up until every rule in REQUIRED_FEATURES shows up at least once.
+  const seen = new Set();
+  for (const c of cases) for (const f of featuresOf(c)) seen.add(f);
+  const specials = specialBuilds();
+  // Some outcomes are rare under the current AI (both backing off at once: about 1 in 3,000 fights).
+  for (let i = 0; i < 20000 && REQUIRED_FEATURES.some((f) => !seen.has(f)); i++) {
+    const [A, B] = i % 4 ? [rng.pick(pool), rng.pick(pool)] : specials[(i / 4) % specials.length];
+    const opts = i % 3 === 0 ? { startBand: 3 } : i % 3 === 1 ? { maxTicks: 6 } : {};
+    const fx = tracedFight(A, B, `golden:extra:${i}`, opts);
+    const fresh = [...featuresOf(fx)].filter((f) => REQUIRED_FEATURES.includes(f) && !seen.has(f));
+    if (!fresh.length) continue;
+    fresh.forEach((f) => seen.add(f));
+    cases.push(fx);
+  }
+  const missing = REQUIRED_FEATURES.filter((f) => !seen.has(f));
+  return { cases, coverage: [...seen].sort(), missing };
+}
+
+// ── fight-summaries.json ──────────────────────────────────
+
+function summaryCases(pool) {
+  const rng = createRng('golden:summaries');
+  return Array.from({ length: 300 }, (_, i) => {
+    const builds = { a: rng.pick(pool), b: rng.pick(pool) };
+    const seed = `golden:summary:${i}`;
+    const r = simulateFight(builds.a, builds.b, seed);
+    return { seed, builds, winner: r.winner, method: r.method, ticks: r.ticks, ticksAt: r.ticksAt, final: r.final };
+  });
+}
+
+// ── runs.json ─────────────────────────────────────────────
+
+function draftCases() {
+  const out = [];
+  for (const warriorId of WARRIOR_IDS) {
+    for (const rounds of [1, 2, 3, 5, 6, 9]) {
+      for (const personality of ['greedy', 'random']) {
+        const seed = `golden:bot:${warriorId}:${rounds}:${personality}`;
+        out.push({ warriorId, rounds, seed, personality, build: draftBot(warriorId, rounds, seed, personality).build });
+      }
+    }
+  }
+  return out;
+}
+
+function opponentCases() {
+  const out = [];
+  for (let k = 0; k < 5; k++) for (const round of [1, 3, 6, 9]) out.push({ seed: `golden:opp:${k}`, round, ...opponentFor(`golden:opp:${k}`, round) });
+  return out;
+}
+
+/**
+ * Scripted runs: a seeded sequence of player operations, with the result and
+ * the whole run object after each. The port replays `ops` and compares.
+ */
+function runScriptCases() {
+  return WARRIOR_IDS.map((warriorId) => {
+    const seed = `golden:run:${warriorId}`;
+    const run = Run.createRun(warriorId, seed);
+    const initial = structuredClone(run);
+    const rng = createRng(`golden:ops:${warriorId}`);
+    const steps = [];
+    for (let i = 0; i < 45 && run.status === 'shopping'; i++) {
+      const roll = rng.next();
+      let op;
+      let result;
+      if (roll < 0.4) {
+        op = ['buy', rng.int(0, Run.RULES.shopSize)];
+        result = Run.buy(run, op[1]);
+      } else if (roll < 0.52) {
+        op = ['reroll'];
+        result = Run.reroll(run);
+      } else if (roll < 0.6) {
+        op = ['sellSlot', rng.pick(CONSTANTS.GEAR_SLOTS)];
+        result = Run.sellSlot(run, op[1]);
+      } else if (roll < 0.65) {
+        op = ['sellPerk', run.perks.length && rng.chance(0.8) ? rng.pick(run.perks) : 'not-a-perk'];
+        result = Run.sellPerk(run, op[1]);
+      } else if (roll < 0.75) {
+        const key = rng.pick(Object.keys(TACTIC_OPTIONS));
+        op = ['setTactic', key, rng.chance(0.85) ? rng.pick(TACTIC_OPTIONS[key]).id : 'bogus'];
+        result = Run.setTactic(run, op[1], op[2]);
+      } else {
+        op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
+        Run.recordResult(run, op[1]);
+        result = null;
+      }
+      steps.push({ op, result, run: structuredClone(run) });
+    }
+    return { warriorId, seed, initial, steps };
+  });
+}
+
+/**
+ * A run that buys training until all three slots are full, drawing fights to
+ * get gold. Note: the 'perks-full' refusal in Run.buy can't happen today,
+ * because every warrior has exactly three perks and owned ones leave the shop.
+ */
+function perkHunterScript() {
+  const warriorId = 'samurai';
+  const seed = 'golden:run:perks';
+  const run = Run.createRun(warriorId, seed);
+  const initial = structuredClone(run);
+  const steps = [];
+  const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+  for (let i = 0; i < 80 && run.status === 'shopping' && run.perks.length < Run.RULES.maxPerks; i++) {
+    const slot = run.shop.findIndex((id) => id && ITEMS[id].kind === 'perk' && ITEMS[id].cost <= run.gold);
+    if (slot >= 0) {
+      step(['buy', slot], Run.buy(run, slot));
+    } else if (run.gold >= Run.RULES.rerollCost + 4) step(['reroll'], Run.reroll(run));
+    else {
+      Run.recordResult(run, 'draw');
+      step(['recordResult', 'draw'], null);
+    }
+  }
+  return { warriorId, seed, initial, steps };
+}
+
+function runCases() {
+  return {
+    rules: Run.RULES,
+    maxTier: Array.from({ length: 10 }, (_, i) => Run.maxTier(i + 1)),
+    interest: Array.from({ length: 25 }, (_, g) => Run.interestFor(g)),
+    possibleSynergies: Object.fromEntries(WARRIOR_IDS.map((w) => [w, synergiesFor(w, WARRIORS[w].culture).map((s) => s.id)])),
+    drafts: draftCases(),
+    opponents: opponentCases(),
+    scripts: [...runScriptCases(), perkHunterScript()],
+  };
+}
+
+// ── matchups.json ─────────────────────────────────────────
+
+function matchupCases() {
+  const pick = ({ n, wins, draws, methods, avgTicks, killers }) => ({ n, wins, draws, methods, avgTicks, killers });
+  return [
+    { kind: 'drafted', a: 'roman', b: 'spartan', opts: { n: 40, round: 6, seed: 'golden:m1' } },
+    { kind: 'drafted', a: 'samurai', b: 'aztec', opts: { n: 40, round: 3, seed: 'golden:m2' } },
+    { kind: 'iconic', a: 'knight', b: 'viking', opts: { n: 60, seed: 'golden:m3' } },
+  ].map((m) => ({
+    ...m,
+    result: pick(
+      m.kind === 'drafted'
+        ? runDraftedMatchup(m.a, m.b, m.opts)
+        : runMatchup(iconicBuild(m.a), iconicBuild(m.b), m.opts),
+    ),
+  }));
+}
+
+// ── text.json ─────────────────────────────────────────────
+
+/** Player-facing text: the fight log and breakdown for every golden fight, and every item's stat line. */
+function textCases(fights) {
+  return [
+    ...fights.map((fx) => {
+      const result = { ...fx.result, events: fx.events };
+      return { kind: 'fight', seed: fx.seed, log: formatLog(result), breakdown: breakdownLines(result) };
+    }),
+    ...ALL_ITEMS.flatMap((item) => [1, 2, 3].map((q) => ({ kind: 'item', id: item.id, q, text: describeItem(item, q) }))),
+  ];
+}
+
+// ── Main ──────────────────────────────────────────────────
+
+/** Every output file as { repo-relative path: contents }. */
+export function exportAll() {
+  const pool = buildPool();
+  const fights = fightCases(pool);
+  if (fights.missing.length) throw new Error(`Golden fights miss rules: ${fights.missing.join(', ')}`);
+  const runs = runCases();
+  const { drafts, opponents, scripts, ...runMeta } = runs;
+  const g = (name) => `godot/tests/golden/${name}.json`;
+  return {
+    ...exportData(),
+    [g('rng')]: fixtureFile({ about: 'createRng / hashSeed. u32 = next() * 2^32, exact.' }, rngCases()),
+    [g('fighters')]: fixtureFile({ about: 'deriveFighter + synergies for each build.' }, fighterCases(pool)),
+    [g('formulas')]: fixtureFile({ about: 'formulas.js at random mid-fight states.', defActions: DEF_ACTIONS }, formulaCases(pool)),
+    [g('decisions')]: fixtureFile({ about: 'ai.decide at random mid-fight states, all four bands, both sides.' }, decisionCases(pool)),
+    [g('fights')]: fixtureFile({ about: 'Full fights with per-tick state and rng draw counts.', coverage: fights.coverage }, fights.cases),
+    [g('fight-summaries')]: fixtureFile({ about: 'More fights, outcome only.' }, summaryCases(pool)),
+    [g('runs')]: fixtureFile({ about: 'Run economy and bot drafting.', ...runMeta }, [
+      ...drafts.map((d) => ({ kind: 'draft', ...d })),
+      ...opponents.map((o) => ({ kind: 'opponent', ...o })),
+      ...scripts.map((s) => ({ kind: 'script', ...s })),
+    ]),
+    [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
+    [g('text')]: fixtureFile({ about: 'report.js and describe.js output. Fight cases match fights.json by seed.' }, textCases(fights.cases)),
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const files = exportAll();
+  for (const [path, text] of Object.entries(files)) {
+    const out = join(ROOT, path);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, text);
+    console.log(`${relative(ROOT, out).padEnd(44)} ${(text.length / 1024).toFixed(0).padStart(5)} KB`);
+  }
+}
