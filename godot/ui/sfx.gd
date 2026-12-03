@@ -87,6 +87,7 @@ static func set_on(on: bool) -> void:
 		return
 	_inst.enabled = on
 	_inst._save_settings()
+	Ambience.refresh()
 
 
 static func music_on() -> bool:

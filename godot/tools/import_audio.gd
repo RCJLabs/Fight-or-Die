@@ -12,7 +12,8 @@ extends SceneTree
 ## its synthesized effects and plays no music.
 ##
 ## Sound effects get a per-file gain so they play at an even loudness
-## (audio/sfx/manifest.json); Sfx reads it.
+## (audio/sfx/manifest.json); Sfx reads it. Ambience beds get one too
+## (audio/ambience/manifest.json, read by Ambience).
 
 const OUT := "res://audio"
 
@@ -23,6 +24,8 @@ const MEDIEVAL := "Medieval Fantasy Sound FX Pack.zip"
 const STEPS := "Foley Footsteps Vol. 1.zip"
 const FANTASY := "Fantasy Music Pack.zip"
 const DARK := "Dark Fantasy Music Pack Vol. 1.zip"
+const NATURE := "Environmental Ambience Sound FX Pack Vol. 3.zip"
+const MEDIEVAL3 := "Medieval Fantasy Sound FX Pack Vol. 3.zip"
 
 ## Sfx name -> [pack, file-name prefix]. Every file in the pack whose name
 ## starts with the prefix becomes a variant, picked at random each play.
@@ -64,8 +67,25 @@ const MUSIC := {
 	"lose": [[FANTASY, "Fantasy Defeat cut 30"]],
 }
 
+## Battlefield ambience: stage setting (FightStage.scene_for) -> [pack,
+## exact file name without .wav]. A bed under the fight; the packs have no
+## crowd or distant battle, so it's weather and wildlife.
+const AMBIENCE := {
+	"dawn": [MEDIEVAL3, "High Mountain Wind Loop A"],
+	"noon": [MEDIEVAL3, "High Mountain Wind Loop C"],
+	"dusk": [MEDIEVAL3, "High Mountain Wind Loop A"],
+	"snow": [NATURE, "Arctic 001"],
+	"rain": [NATURE, "Rain From Open Window, Slight Thunder 001"],
+	"mud": [MEDIEVAL3, "High Mountain Wind Loop B"],
+	"forest": [NATURE, "Running Insects 001"],
+	"night": [MEDIEVAL3, "Campfire Crickets Loop"],
+	"heat": [NATURE, "Simoom 001"],
+}
+
 ## Loudness the effects are evened out to: the loudest 50 ms, in dBFS.
 const TARGET_DB := -16.0
+## The ambience beds' average loudness, in dBFS (RMS over the whole file).
+const AMBIENCE_DB := -26.0
 
 var _zips := {}
 
@@ -112,6 +132,7 @@ func _wavs(z: ZIPReader) -> Dictionary:
 func _run(from: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "/sfx"))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "/music"))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "/ambience"))
 	var ok := true
 
 	var manifest := {}
@@ -171,6 +192,31 @@ func _run(from: String) -> bool:
 			music[mood].append(track)
 			print("music %-6s %s%s" % [mood, file, " + 2 layers" if track.has("layers") else ""])
 	_write(OUT + "/music/manifest.json", JSON.stringify(music, "\t").to_utf8_buffer())
+
+	var beds := {}
+	var gains := {}  ## file -> gain, so a bed used twice is copied once
+	for scene in AMBIENCE:
+		var pack: String = AMBIENCE[scene][0]
+		var name: String = AMBIENCE[scene][1]
+		var z := _zip(from, pack)
+		if z == null:
+			ok = false
+			continue
+		var all := _wavs(z)
+		if not all.has(name):
+			printerr("No '%s' in %s" % [name, pack])
+			ok = false
+			continue
+		var file: String = name.to_lower().replace(",", "").replace(" ", "_") + ".wav"
+		if not gains.has(file):
+			var bytes := z.read_file(all[name])
+			_write(OUT + "/ambience/" + file, bytes)
+			# Stereo, 32 kHz, not trimmed: the same settings as music.
+			_write_import(OUT + "/ambience/" + file, true)
+			gains[file] = snappedf(clampf(AMBIENCE_DB - _mean_db(bytes), -24.0, 18.0), 0.1)
+		beds[scene] = {"file": file, "gain_db": gains[file]}
+		print("ambience %-6s %s (%+.1f dB)" % [scene, file, gains[file]])
+	_write(OUT + "/ambience/manifest.json", JSON.stringify(beds, "\t").to_utf8_buffer())
 	print("Done. Now run: godot --headless --path godot --import")
 	return ok
 
@@ -208,6 +254,67 @@ func _write_import(path: String, is_music: bool) -> void:
 	for k in p:
 		lines.append("%s=%s" % [k, var_to_str(p[k])])
 	_write(path + ".import", ("\n".join(lines) + "\n").to_utf8_buffer())
+
+
+## The average loudness of a PCM WAV, in dBFS (RMS, channels mixed): one
+## frame in 16 is plenty for a bed of wind or rain.
+func _mean_db(b: PackedByteArray) -> float:
+	var f := _pcm(b)
+	if f.is_empty():
+		return AMBIENCE_DB
+	var acc := 0.0
+	var n := 0
+	var i := 0
+	while i < f["frames"]:
+		var v := _frame(b, f, i)
+		acc += v * v
+		n += 1
+		i += 16
+	return linear_to_db(sqrt(acc / n)) if acc > 0.0 else AMBIENCE_DB
+
+
+## Where a PCM WAV's samples are: {channels, bits, rate, at, frames}, or {}
+## if it isn't 16, 24 or 32 bit.
+func _pcm(b: PackedByteArray) -> Dictionary:
+	var pos := 12
+	var channels := 1
+	var bits := 16
+	var rate := 44100
+	while pos + 8 <= b.size():
+		var id := b.slice(pos, pos + 4).get_string_from_ascii()
+		var size := b.decode_u32(pos + 4)
+		if id == "fmt ":
+			channels = b.decode_u16(pos + 10)
+			rate = b.decode_u32(pos + 12)
+			bits = b.decode_u16(pos + 22)
+		elif id == "data":
+			if bits not in [16, 24, 32]:
+				return {}
+			var at := pos + 8
+			var frames := mini(size, b.size() - at) / (bits / 8 * channels)
+			return {"channels": channels, "bits": bits, "rate": rate, "at": at, "frames": frames}
+		pos += 8 + size + (size & 1)
+	return {}
+
+
+## Frame i of a PCM WAV (_pcm), its channels mixed, -1 to 1.
+func _frame(b: PackedByteArray, f: Dictionary, i: int) -> float:
+	var step: int = f["bits"] / 8
+	var ch: int = f["channels"]
+	var v := 0.0
+	for c in ch:
+		var at: int = f["at"] + (i * ch + c) * step
+		match f["bits"]:
+			16:
+				v += b.decode_s16(at) / 32768.0
+			24:
+				var x := b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)
+				if x & 0x800000:
+					x -= 0x1000000
+				v += x / 8388608.0
+			32:
+				v += b.decode_float(at)
+	return v / ch
 
 
 ## The loudest 50 ms of a PCM WAV, in dBFS (RMS, channels mixed).

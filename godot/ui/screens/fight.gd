@@ -2,7 +2,10 @@ extends Screen
 ## Fight playback. The fight was already played and recorded by
 ## Main.start_fight; this shows it: the animated stage (FightStage) with
 ## blood and stamina bars over it, the log revealed one tick at a time with
-## pause / speed / skip, then the result and the breakdown.
+## pause / speed / skip, then the result and the breakdown. Tapping the
+## stage pauses or plays it. On a phone the header drops the names (the
+## stage shows them) and one button cycles the speed, so the controls are
+## fewer and bigger.
 ## Keys: Space pause, 1/2/4 speed, Enter skip or continue.
 
 const TICK_SEC := 0.55
@@ -25,6 +28,9 @@ var _log: RichTextLabel
 var _tick_label: Label
 var _pause: Button
 var _controls: HBoxContainer
+## The phone's one speed button (cycles 1x, 2x, 4x); null on desktop.
+var _speed_btn: Button = null
+var _paused_mark: Control
 var _head_continue: Button
 var _side: Control
 var _side_live: Control
@@ -59,9 +65,13 @@ func build() -> void:
 	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
 	var head := Ui.hbox(page, 12)
 	Ui.label(head, ("R%d" if compact else "Round %d") % f["round"], "H2", false)
-	var vs := Ui.rich(head, "[color=%s]%s[/color]  %s  [color=%s]%s[/color]" % [Ui.hex("side_a"), Ui.esc(_result["names"]["a"]),
-		Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 14 if compact else 16)
-	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if compact:
+		# The names are on the stage's bars; the room goes to the controls.
+		Ui.spacer(head)
+	else:
+		var vs := Ui.rich(head, "[color=%s]%s[/color]  %s  [color=%s]%s[/color]" % [Ui.hex("side_a"), Ui.esc(_result["names"]["a"]),
+			Ui.muted("vs"), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 16)
+		vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var arena_id := str(_result.get("arena", "open-field"))
 	if arena_id != "open-field":
 		var a: Dictionary = GameData.arenas()[arena_id]
@@ -76,11 +86,24 @@ func build() -> void:
 	_tick_label = Ui.label(_controls, "", "SmallMuted", false)
 	_tick_label.custom_minimum_size.x = 80
 	_tick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_tick_label.visible = not compact
 	_pause = Ui.button(_controls, "Pause", toggle_pause, "SmallButton")
 	_pause.custom_minimum_size.x = 70
-	_pause.tooltip_text = "Space"
-	Ui.segmented(_controls, [["1×", 1, "Normal speed (1)"], ["2×", 2, "Double speed (2)"], ["4×", 4, "Fast (4)"]], main.fight_speed, _set_speed)
-	Ui.button(_controls, "Skip  →|", finish, "SmallButton").tooltip_text = "Enter"
+	_pause.tooltip_text = "Space, or tap the fight"
+	_speed_btn = null
+	if compact:
+		_speed_btn = Ui.button(_controls, "%d×" % main.fight_speed, _cycle_speed, "SmallButton")
+		_speed_btn.tooltip_text = "Speed: 1×, 2×, 4×"
+	else:
+		Ui.segmented(_controls, [["1×", 1, "Normal speed (1)"], ["2×", 2, "Double speed (2)"], ["4×", 4, "Fast (4)"]], main.fight_speed, _set_speed)
+	var skip := Ui.button(_controls, "Skip  →|", finish, "SmallButton")
+	skip.tooltip_text = "Enter"
+	if compact:
+		# Thumb-sized: about 7 mm on a phone.
+		_pause.custom_minimum_size = Vector2(84, 46)
+		_speed_btn.custom_minimum_size = Vector2(58, 46)
+		skip.custom_minimum_size = Vector2(92, 46)
+		_head_continue.custom_minimum_size.y = 46
 	pulse_targets["tip:controls"] = _controls
 
 	_stage(page, f)
@@ -162,9 +185,20 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	_stage_view = FightStage.new()
 	holder.add_child(_stage_view)
 	Ui.fill(_stage_view)
-	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]),
-		FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"])))
+	var scene := FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"]))
+	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), scene)
+	Ambience.set_scene(scene)
 	_stage_view.set_speed(main.fight_speed)
+	# Tap the fight to pause or play it.
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	holder.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not Ui.was_drag():
+			toggle_pause())
+	_paused_mark = Ui.chip(holder, "PAUSED · TAP TO PLAY", Color.WHITE, Color(0.06, 0.04, 0.04, 0.7), false)
+	_paused_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_paused_mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE, 36)
+	_paused_mark.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_paused_mark.visible = false
 	# Blood and stamina over the top corners, fighting-game style.
 	var hud := HBoxContainer.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -303,6 +337,13 @@ func toggle_pause() -> void:
 	_timer.paused = not _timer.paused
 	_stage_view.set_paused(_timer.paused)
 	_pause.text = "Play" if _timer.paused else "Pause"
+	_paused_mark.visible = _timer.paused
+
+
+## The phone's speed button: 1×, 2×, 4×, then 1× again.
+func _cycle_speed() -> void:
+	_set_speed({1: 2, 2: 4}.get(main.fight_speed, 1))
+	rebuild_controls()
 
 
 func _set_speed(v) -> void:
@@ -334,6 +375,7 @@ func _finish(snap: bool) -> void:
 		if snap:
 			_stage_view.snap_to(_ticks[_ticks.size() - 1], _result)
 	_stage_view.set_paused(false)
+	_paused_mark.visible = false
 	var outcome: String = main.fight["outcome"]
 	_stage_view.show_banner({"win": "VICTORY", "loss": "DEFEAT"}.get(outcome, "DRAW"), Report.breakdown(_result)["headline"],
 		Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw")).lightened(0.25))
@@ -493,6 +535,8 @@ func on_key(k: Key) -> bool:
 
 ## Re-syncs the speed buttons after a keyboard change.
 func rebuild_controls() -> void:
+	if _speed_btn != null:
+		_speed_btn.text = "%d×" % main.fight_speed
 	for c in _controls.get_children():
 		if c is HBoxContainer:
 			for b in c.get_children():

@@ -157,11 +157,29 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _expect(main.screen_name == "fight", "fight screen did not open")
 		if err != "":
 			return _done(main, err)
+		# The battlefield's ambience is asked for (heard only with the packs).
+		err = _expect(Ambience.current() == FightStage.scene_for(str(main.fight["result"].get("arena", "open-field")), int(main.fight["round"])),
+			"the fight did not ask for its battlefield's ambience (%s)" % Ambience.current())
+		if err != "":
+			return _done(main, err)
+		# Tapping the stage pauses it, and again plays it.
+		var holder: Control = main.screen._stage_view.get_parent()
+		var tap := InputEventMouseButton.new()
+		tap.button_index = MOUSE_BUTTON_LEFT
+		holder.gui_input.emit(tap)
+		var paused: bool = main.screen._timer.paused
+		holder.gui_input.emit(tap)
+		err = _expect(paused and not main.screen._timer.paused, "tapping the stage did not pause and play the fight")
+		if err != "":
+			return _done(main, err)
 		main.screen.finish()
 		err = _expect(main.fight["revealed"], "finishing playback did not reveal the result")
 		if err != "":
 			return _done(main, err)
 		main.after_fight()
+		err = _expect(Ambience.current() == "", "the ambience did not stop after the fight")
+		if err != "":
+			return _done(main, err)
 		rounds += 1
 	err = _expect(main.screen_name == "end", "run did not reach the end screen after %d rounds" % rounds)
 	if err != "":

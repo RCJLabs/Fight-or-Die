@@ -111,6 +111,7 @@ func _ready() -> void:
 	_apply_safe_area()
 	add_child(Sfx.new())
 	add_child(Music.new())
+	add_child(Ambience.new())
 	run = load_run()
 	if run != null:
 		title_pick = run["warriorId"]
@@ -252,6 +253,8 @@ func show_screen(name: String) -> void:
 		screen.queue_free()
 	screen_name = name
 	Music.set_mood(_music_mood(name))
+	if name != "fight":
+		Ambience.set_scene("")
 	screen = SCREENS[name].instantiate()
 	screen.main = self
 	_host.add_child(screen)
@@ -308,8 +311,10 @@ func toast(text: String, kind := "info") -> void:
 	_toast_label.add_theme_color_override("font_color", Color.WHITE if kind in ["error", "achievement"] else Ui.c("bg"))
 	_toast.reset_size()
 	var place := func():
-		# On a phone the bottom edge holds the main buttons; use the top.
-		var y: float = (_bar.size.y + 8) if compact else (size.y - _toast.size.y - 28)
+		# On a phone the bottom edge holds the main buttons, so use the top;
+		# but not over the fight's controls, which are up there.
+		var top: bool = compact and screen_name != "fight"
+		var y: float = (_bar.size.y + 8) if top else (size.y - _toast.size.y - 28)
 		_toast.position = Vector2((size.x - _toast.size.x) / 2.0, y)
 	place.call_deferred()
 	if _toast_tween != null:

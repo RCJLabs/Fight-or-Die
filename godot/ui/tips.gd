@@ -51,7 +51,7 @@ static func all(main: Main) -> Array:
 			"text": "Take one free, or skip it. Relics are lasting bonuses in slots of their own, %d at most; sell one to make room." % rules["maxRelics"]},
 		# Fight
 		{"id": "fight-controls", "screen": "fight", "anchor": "tip:controls", "title": "The duel",
-			"text": "Your warrior fights on their own, with the gear and tactics you gave them. Change the speed, pause, or skip to the result."},
+			"text": "Your warrior fights on their own, with the gear and tactics you gave them. Tap the fight to pause it, change the speed, or skip to the result."},
 		{"id": "fight-result", "screen": "fight", "anchor": "tip:result", "title": "After the fight",
 			"text": "A win fills a pip in the top bar; a loss costs a life. Streaks of wins, or of losses, pay extra gold. The shop opens again by itself."},
 		{"id": "fight-recruit", "screen": "fight", "anchor": "tip:recruit", "title": "Recruiting",
