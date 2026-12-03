@@ -1,8 +1,12 @@
 import { AZTEC_ITEMS } from './aztec.js';
 import { CELT_ITEMS } from './celt.js';
+import { EGYPTIAN_ITEMS } from './egyptian.js';
 import { JANISSARY_ITEMS } from './janissary.js';
 import { KNIGHT_ITEMS } from './knight.js';
+import { MING_ITEMS } from './ming.js';
 import { MONGOL_ITEMS } from './mongol.js';
+import { PERSIAN_ITEMS } from './persian.js';
+import { RAJPUT_ITEMS } from './rajput.js';
 import { ROMAN_ITEMS } from './roman.js';
 import { SAMURAI_ITEMS } from './samurai.js';
 import { SPARTAN_ITEMS } from './spartan.js';
@@ -20,6 +24,10 @@ export const ALL_ITEMS = [
   ...ZULU_ITEMS,
   ...CELT_ITEMS,
   ...JANISSARY_ITEMS,
+  ...RAJPUT_ITEMS,
+  ...MING_ITEMS,
+  ...EGYPTIAN_ITEMS,
+  ...PERSIAN_ITEMS,
 ];
 export const ITEMS = Object.fromEntries(ALL_ITEMS.map((i) => [i.id, i]));
 

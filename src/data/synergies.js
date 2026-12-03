@@ -173,6 +173,42 @@ export const SYNERGIES = [
     mods: { rangedAccuracy: 0.03, accuracy: 0.02 },
     parts: { ranged: ['tufek'], main: ['yatagan', 'kilij'] },
   },
+  {
+    id: 'khanda-and-dhal',
+    name: 'Khanda and dhal',
+    warriors: ['rajput'],
+    req: 'A khanda or talwar, a dhal and a katar.',
+    effect: '+5% damage, +2% defense.',
+    mods: { power: 0.05, defense: 0.02 },
+    parts: { main: ['khanda', 'talwar'], shield: ['dhal'], dagger: ['katar'] },
+  },
+  {
+    id: 'shield-and-saber',
+    name: 'Rattan shield and saber',
+    warriors: ['ming'],
+    req: 'A rattan shield and a dāo.',
+    effect: '+2% accuracy, +2% defense.',
+    mods: { accuracy: 0.02, defense: 0.02 },
+    parts: { shield: ['tengpai'], main: ['dao'] },
+  },
+  {
+    id: 'bow-and-khopesh',
+    name: 'Bow and khopesh',
+    warriors: ['egyptian'],
+    req: 'A bow and a khopesh.',
+    effect: '+4% ranged accuracy, +3% accuracy.',
+    mods: { rangedAccuracy: 0.04, accuracy: 0.03 },
+    parts: { ranged: ['egypt-self-bow', 'egypt-composite-bow'], main: ['khopesh', 'royal-khopesh'] },
+  },
+  {
+    id: 'spara-and-bow',
+    name: 'Spara and bow',
+    warriors: ['persian'],
+    req: 'A bow, a spara and a short spear.',
+    effect: '+4% ranged accuracy, +2% defense.',
+    mods: { rangedAccuracy: 0.04, defense: 0.02 },
+    parts: { ranged: ['persian-bow'], shield: ['spara'], long: ['persian-spear'] },
+  },
 ];
 
 for (const s of SYNERGIES) {

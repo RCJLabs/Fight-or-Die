@@ -2944,5 +2944,1310 @@
   },
   "effect": "+10% damage, +5 max stamina.",
   "note": "The corps was organized in ortas that shared barracks, a cauldron and a lifelong identity."
+ },
+ {
+  "id": "kaman",
+  "name": "Kamān",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.3,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Composite bow of horn, wood and sinew, often lacquered and painted."
+ },
+ {
+  "id": "toradar",
+  "name": "Toradar",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 7,
+  "hands": 2,
+  "weight": 4.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 44
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.45,
+  "note": "South Asian matchlock with a slender stock. Firearms spread across India after Babur’s victory at Panipat in 1526."
+ },
+ {
+  "id": "bhala",
+  "name": "Bhālā",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Spear with a long steel head, used on foot and from horseback."
+ },
+ {
+  "id": "khanda",
+  "name": "Khanda",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.4,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "thrust",
+    "power": 6
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 8,
+  "note": "Broad straight sword widening toward a blunt tip, made for cutting. A Rajput emblem, still carried in ceremony."
+ },
+ {
+  "id": "talwar",
+  "name": "Talwar",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   },
+   {
+    "type": "thrust",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Curved saber with a disc pommel that locks the hand. The common sword of north India."
+ },
+ {
+  "id": "pata",
+  "name": "Pata",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.8,
+  "bands": {
+   "reach": 0.5,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 30
+   },
+   {
+    "type": "cut",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 6,
+  "stamina": 8,
+  "note": "Long blade fixed to a steel gauntlet. Most associated with the Marathas, but carried by Rajputs too."
+ },
+ {
+  "id": "katar",
+  "name": "Katar",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.6,
+  "bands": {
+   "close": 0.4,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 9,
+  "stamina": 5,
+  "gapFinding": 0.2,
+  "penetration": 0.15,
+  "note": "Punch dagger with an H-shaped grip and a thickened point for driving through mail."
+ },
+ {
+  "id": "bagh-nakh",
+  "name": "Bagh nakh",
+  "culture": "rajput",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 2,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.2,
+  "bands": {
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.84,
+  "speed": 10,
+  "stamina": 4,
+  "note": "“Tiger claws” hidden in the hand. Famous from Shivaji’s killing of Afzal Khan in 1659, a Maratha story."
+ },
+ {
+  "id": "dhal",
+  "name": "Dhal",
+  "culture": "rajput",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.17,
+  "weight": 3,
+  "note": "Round shield of thick hide or steel with four bosses holding the grips."
+ },
+ {
+  "id": "chilta",
+  "name": "Chilta hazar masha",
+  "culture": "rajput",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.88,
+  "weight": 4,
+  "note": "“Coat of a thousand nails”: padded fabric studded with rivets, sometimes with plates sewn inside."
+ },
+ {
+  "id": "zirah-bagtar",
+  "name": "Zirah bagtar",
+  "culture": "rajput",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 5,
+  "material": "mail",
+  "coverage": 0.86,
+  "weight": 9,
+  "note": "Mail coat set with small plates. Often worn with four large plates, the char-aina, on top."
+ },
+ {
+  "id": "top",
+  "name": "Top",
+  "culture": "rajput",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.72,
+  "weight": 2,
+  "note": "Steel helmet with a sliding nasal bar and a mail curtain over the neck."
+ },
+ {
+  "id": "bazu-band",
+  "name": "Bazu band",
+  "culture": "rajput",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.65,
+  "weight": 1.5,
+  "note": "Steel forearm guard, often with a mail glove."
+ },
+ {
+  "id": "kushti",
+  "name": "Kushti",
+  "culture": "rajput",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "grapple": 0.12
+  },
+  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "note": "Wrestling in the akhara, an old tradition across north India."
+ },
+ {
+  "id": "shikar",
+  "name": "Shikar",
+  "culture": "rajput",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "rangedAccuracy": 0.06,
+   "accuracy": 0.03
+  },
+  "effect": "+6% ranged accuracy, +3% accuracy.",
+  "note": "Hunting, including on horseback, was training as much as sport for the warrior nobility."
+ },
+ {
+  "id": "kshatriya-dharma",
+  "name": "Clan honor",
+  "culture": "rajput",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "staminaMax": 10
+  },
+  "effect": "+10% damage, +10 max stamina.",
+  "note": "Rajput identity rested on clan, lineage and a warrior code celebrated by bards."
+ },
+ {
+  "id": "ming-crossbow",
+  "name": "Crossbow",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 3.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 32
+   }
+  ],
+  "accuracy": 0.6,
+  "speed": 3,
+  "stamina": 4,
+  "ammo": 8,
+  "reload": 1,
+  "penetration": 0.2,
+  "note": "China used crossbows for some two thousand years. By the Ming they shared the field with guns."
+ },
+ {
+  "id": "ming-bow",
+  "name": "Composite bow",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.3,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.56,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Archery stayed part of the military exams through the whole dynasty."
+ },
+ {
+  "id": "niaochong",
+  "name": "Niǎochòng",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 7,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 44
+   }
+  ],
+  "accuracy": 0.57,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.08,
+  "penetration": 0.45,
+  "note": "“Bird gun”: a matchlock built from Portuguese and Japanese models in the mid-1500s. Qi Jiguang rated it highly."
+ },
+ {
+  "id": "qiang",
+  "name": "Qiāng",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "The spear, called the king of weapons in Chinese martial writing."
+ },
+ {
+  "id": "langxian",
+  "name": "Lángxiǎn",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 3.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.7
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 7,
+  "stamina": 7,
+  "note": "“Wolf brush”: a bamboo spear left with its branches, which tangle a sword stroke. Qi Jiguang used it against swordsmen."
+ },
+ {
+  "id": "dao",
+  "name": "Dāo",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 26
+   },
+   {
+    "type": "thrust",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Single-edged saber, the common soldier’s sword."
+ },
+ {
+  "id": "jian",
+  "name": "Jiàn",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 22
+   },
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Straight double-edged sword. By the Ming more an officer’s and gentleman’s weapon than a soldier’s."
+ },
+ {
+  "id": "changdao",
+  "name": "Chángdāo",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 2,
+  "bands": {
+   "reach": 0.6,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 32
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 6,
+  "stamina": 9,
+  "note": "Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual."
+ },
+ {
+  "id": "bishou",
+  "name": "Bǐshǒu",
+  "culture": "ming",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 11
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.12,
+  "note": "Short double-edged dagger."
+ },
+ {
+  "id": "tengpai",
+  "name": "Rattan shield",
+  "culture": "ming",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.17,
+  "weight": 2.5,
+  "note": "Round shield of coiled rattan, light and tough. Rattan-shield men led Qi Jiguang’s squads with a saber in hand."
+ },
+ {
+  "id": "mianjia",
+  "name": "Cotton armor",
+  "culture": "ming",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.85,
+  "weight": 4,
+  "note": "Coat of many layers of pressed cotton, studded with rivets. Cheap and widely issued."
+ },
+ {
+  "id": "ming-brigandine",
+  "name": "Brigandine",
+  "culture": "ming",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 5,
+  "material": "lamellar",
+  "coverage": 0.88,
+  "weight": 8,
+  "note": "Iron plates riveted inside a cloth coat, the standard Ming armor. The game counts it as lamellar."
+ },
+ {
+  "id": "ming-helm",
+  "name": "Iron helmet",
+  "culture": "ming",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.72,
+  "weight": 2,
+  "note": "Rounded helmet with a spike or plume tube and cloth or brigandine flaps over the neck."
+ },
+ {
+  "id": "ming-arm-guards",
+  "name": "Brigandine sleeves",
+  "culture": "ming",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.68,
+  "weight": 2,
+  "note": "Arm defenses built like the coat, plates inside cloth."
+ },
+ {
+  "id": "jixiao-xinshu",
+  "name": "New Treatise drill",
+  "culture": "ming",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.05
+  },
+  "effect": "+5% accuracy.",
+  "note": "Qi Jiguang’s Jixiao Xinshu (1560s) set out drills for every weapon in the squad."
+ },
+ {
+  "id": "mandarin-duck",
+  "name": "Mandarin duck formation",
+  "culture": "ming",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "defense": 0.03,
+   "block": 0.03
+  },
+  "effect": "+3% defense, +3% shield block.",
+  "note": "A twelve-man squad of shields, wolf brushes, spears and short weapons covering each other."
+ },
+ {
+  "id": "frontier-veteran",
+  "name": "Northern frontier veteran",
+  "culture": "ming",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "staminaMax": 10
+  },
+  "effect": "+10% damage, +10 max stamina.",
+  "note": "Qi Jiguang later commanded on the northern frontier, near the rebuilt Great Wall."
+ },
+ {
+  "id": "egypt-self-bow",
+  "name": "Self bow",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 1,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Simple wooden bow, the Egyptian infantry bow for centuries."
+ },
+ {
+  "id": "egypt-composite-bow",
+  "name": "Composite bow",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 25
+   }
+  ],
+  "accuracy": 0.57,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Arrived with the chariot from western Asia. Tutankhamun’s tomb held dozens of bows."
+ },
+ {
+  "id": "egypt-spear",
+  "name": "Spear",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Bronze-headed spear, carried by infantry with a shield."
+ },
+ {
+  "id": "khopesh",
+  "name": "Khopesh",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 26
+   },
+   {
+    "type": "blunt",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Bronze sickle-sword, cutting on the outside of the curve. Its hook could pull a shield aside."
+ },
+ {
+  "id": "egypt-axe",
+  "name": "Piercing axe",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 26
+   }
+  ],
+  "accuracy": 0.73,
+  "speed": 7,
+  "stamina": 7,
+  "penetration": 0.15,
+  "note": "Narrow-bladed axe socketed onto the haft, made to bite through hide armor and shields."
+ },
+ {
+  "id": "royal-khopesh",
+  "name": "Royal khopesh",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.6,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "blunt",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Finely cast examples survive from royal burials. Better bronze, same weapon."
+ },
+ {
+  "id": "egypt-dagger",
+  "name": "Bronze dagger",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 15
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.79,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.1,
+  "note": "Leaf-shaped bronze dagger."
+ },
+ {
+  "id": "meteoric-dagger",
+  "name": "Meteoric iron dagger",
+  "culture": "egyptian",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 3,
+  "cost": 5,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   },
+   {
+    "type": "cut",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.2,
+  "penetration": 0.2,
+  "note": "Tutankhamun was buried with a dagger forged from meteoric iron. Iron was rarer than gold; giving one to a soldier is a liberty."
+ },
+ {
+  "id": "egypt-shield",
+  "name": "Hide shield",
+  "culture": "egyptian",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.17,
+  "weight": 3,
+  "note": "Wooden frame covered in cowhide, flat-bottomed with a rounded top."
+ },
+ {
+  "id": "egypt-linen",
+  "name": "Linen corselet",
+  "culture": "egyptian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.8,
+  "weight": 2.5,
+  "note": "Layers of linen or a quilted tunic. Many infantry fought in a kilt and nothing more."
+ },
+ {
+  "id": "egypt-scale",
+  "name": "Bronze scale coat",
+  "culture": "egyptian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 5,
+  "material": "bronze",
+  "coverage": 0.85,
+  "weight": 8,
+  "note": "Bronze scales sewn on leather or linen, worn mostly by chariot crews who had no hand free for a shield."
+ },
+ {
+  "id": "egypt-helm",
+  "name": "Padded war cap",
+  "culture": "egyptian",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.65,
+  "weight": 0.8,
+  "note": "Thick cloth or leather headgear. Metal helmets were rare in Egypt."
+ },
+ {
+  "id": "egypt-archery",
+  "name": "Archery drill",
+  "culture": "egyptian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "rangedAccuracy": 0.1
+  },
+  "effect": "+10% ranged accuracy.",
+  "note": "Pharaohs boasted of their archery. Amenhotep II claimed to shoot through copper targets."
+ },
+ {
+  "id": "medjay",
+  "name": "Medjay scout",
+  "culture": "egyptian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "mobility": 0.08,
+   "accuracy": 0.04
+  },
+  "effect": "Better footwork, +4% accuracy.",
+  "note": "The Medjay, originally Nubian desert people, served as scouts and later as an elite police force."
+ },
+ {
+  "id": "kadesh-veteran",
+  "name": "Kadesh veteran",
+  "culture": "egyptian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "staminaMax": 10
+  },
+  "effect": "+10% damage, +10 max stamina.",
+  "note": "Kadesh, about 1274 BC, against the Hittites: one of the largest chariot battles ever fought."
+ },
+ {
+  "id": "persian-bow",
+  "name": "Composite bow",
+  "culture": "persian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 12,
+  "reload": 0,
+  "note": "Herodotus says the Immortals carried large bows and reed arrows. Persian battle opened with arrow storms."
+ },
+ {
+  "id": "persian-sling",
+  "name": "Sling",
+  "culture": "persian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 3,
+  "hands": 2,
+  "weight": 0.4,
+  "bands": {
+   "far": 1,
+   "reach": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 19
+   }
+  ],
+  "accuracy": 0.5,
+  "speed": 6,
+  "stamina": 5,
+  "ammo": 12,
+  "reload": 0,
+  "note": "Persian armies used slingers widely. Xenophon complains their range outmatched his own troops’."
+ },
+ {
+  "id": "persian-spear",
+  "name": "Short spear",
+  "culture": "persian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.8,
+  "bands": {
+   "reach": 1,
+   "close": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Shorter than a Greek spear, with a ball counterweight at the butt. The elite thousand had golden “apples”."
+ },
+ {
+  "id": "akinakes",
+  "name": "Akinakes",
+  "culture": "persian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.7,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 18
+   },
+   {
+    "type": "cut",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 9,
+  "stamina": 5,
+  "gapFinding": 0.08,
+  "note": "Short straight sword of Scythian origin, worn on the right hip."
+ },
+ {
+  "id": "sagaris",
+  "name": "Sagaris",
+  "culture": "persian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 24
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.73,
+  "speed": 7,
+  "stamina": 7,
+  "penetration": 0.15,
+  "note": "Light battle axe with a blade or hammer on one side and a spike on the other, from the steppe peoples."
+ },
+ {
+  "id": "kopis-persian",
+  "name": "Cavalry saber",
+  "culture": "persian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 6,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "thrust",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Forward-curving cutting sword. Xenophon recommends it for horsemen; its use by Persian foot is a guess."
+ },
+ {
+  "id": "spara",
+  "name": "Spara",
+  "culture": "persian",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.18,
+  "weight": 3,
+  "note": "Large wicker shield. At Plataea the Persians set their spara up as a wall and shot from behind it."
+ },
+ {
+  "id": "persian-tunic",
+  "name": "Quilted tunic",
+  "culture": "persian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.82,
+  "weight": 2.5,
+  "note": "Sleeved tunic over trousers. Calling it padded armor is generous."
+ },
+ {
+  "id": "persian-scale",
+  "name": "Iron scale shirt",
+  "culture": "persian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 5,
+  "material": "lamellar",
+  "coverage": 0.86,
+  "weight": 8,
+  "note": "Herodotus says the Persians wore iron scale like fish scales under their tunics. The game counts it as lamellar."
+ },
+ {
+  "id": "tiara",
+  "name": "Felt tiara",
+  "culture": "persian",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 1,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 0.5,
+  "note": "Soft felt cap that could be wrapped over the face against dust. Protection was slight."
+ },
+ {
+  "id": "persian-helm",
+  "name": "Bronze helmet",
+  "culture": "persian",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 3,
+  "cost": 4,
+  "material": "bronze",
+  "coverage": 0.72,
+  "weight": 2,
+  "note": "Some Persian troops and allies wore metal helmets; the Immortals in the palace reliefs do not."
+ },
+ {
+  "id": "ride-shoot-truth",
+  "name": "Ride, shoot, speak true",
+  "culture": "persian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "rangedAccuracy": 0.06,
+   "accuracy": 0.02
+  },
+  "effect": "+6% ranged accuracy, +2% accuracy.",
+  "note": "Herodotus says Persian boys were taught three things: to ride, to shoot, and to tell the truth."
+ },
+ {
+  "id": "spara-wall",
+  "name": "Shield wall",
+  "culture": "persian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "block": 0.05,
+   "defense": 0.03
+  },
+  "effect": "+5% shield block, +3% defense.",
+  "note": "Front-rank shield bearers covered the archers behind them."
+ },
+ {
+  "id": "ten-thousand",
+  "name": "One of the Ten Thousand",
+  "culture": "persian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "staminaMax": 10
+  },
+  "effect": "+10% damage, +10 max stamina.",
+  "note": "Herodotus says the unit was kept at exactly ten thousand: a fallen man was replaced at once. Hence “Immortals”."
  }
 ]
