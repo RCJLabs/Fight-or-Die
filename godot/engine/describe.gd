@@ -57,7 +57,7 @@ static func describe_item(item: Dictionary, q := 1) -> String:
 			return "%s: stops cut %s · thrust %s · blunt %s | covers %s | %s kg" % [
 				m["name"], pct(m["cut"]), pct(m["thrust"]), pct(m["blunt"]), pct(cov), n.call(item["weight"])]
 		"shield":
-			return "+%s block when guarding (×1.5 vs missiles) · one-handed weapons only | %s kg" % [
+			return "+%s block when guarding (×1.5 vs missiles) · with a one-handed weapon in hand (a dagger will do) | %s kg" % [
 				pct(float(item["block"]) + float(qb["block"]) * k), n.call(item["weight"])]
 		"perk", "relic":
 			return item["effect"]

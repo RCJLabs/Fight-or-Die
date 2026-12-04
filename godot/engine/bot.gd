@@ -97,7 +97,8 @@ static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "gre
 
 
 ## Whether the loadout, with `item` in its slot, has a one-handed melee
-## weapon (not a dagger) to hold a shield with.
+## weapon to hold a shield with. A dagger will do: fighters guard with one
+## in hand to free the shield (ai.gd _guard_ready).
 static func _shield_hand(run: Dictionary, item: Dictionary) -> bool:
 	var loadout: Dictionary = run["loadout"]
 	for slot in loadout:
@@ -107,7 +108,7 @@ static func _shield_hand(run: Dictionary, item: Dictionary) -> bool:
 			if e == null:
 				continue
 			it = GameData.item(e["id"])
-		if it.get("hands") == 1 and it["slot"] != "dagger" and it["slot"] != "ranged":
+		if it.get("hands") == 1 and it["slot"] != "ranged":
 			return true
 	return false
 
@@ -231,7 +232,9 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 			var v := _value_of(run, i, rng, personality)
 			if v <= 1:
 				continue
-			var cost := int(Run.preview_buy(run, i)["cost"])
+			# What it really costs: a swap refunds what it replaces.
+			var p: Dictionary = Run.preview_buy(run, i)
+			var cost := int(p["cost"]) - int(p.get("refund", 0))
 			if not _can_spend(run, personality, cost, v):
 				continue
 			# Smart bots buy the most value for their gold, not the most value.
