@@ -39,11 +39,14 @@ export function scaleWeapon(item, q) {
   };
 }
 
+/** The weight an item counts for: less the share a `fitted` signature takes off. */
+export const itemWeight = (item) => item.weight * (1 - (item.fitted ?? 0));
+
 export function totalWeight(build) {
   let w = 0;
   for (const slot of GEAR_SLOTS) {
     const e = build.loadout[slot];
-    if (e) w += ITEMS[e.id].weight;
+    if (e) w += itemWeight(ITEMS[e.id]);
   }
   return w;
 }
@@ -92,7 +95,9 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
     const item = ITEMS[entry.id];
     if (!item) throw new Error(`Unknown item: ${entry.id}`);
     const q = entry.q ?? 1;
-    weight += item.weight;
+    weight += itemWeight(item);
+    // `rank`: blows at the wearer land less.
+    if (item.rank) mods.defense += item.rank;
     if (item.kind === 'weapon') {
       const w = scaleWeapon(item, q);
       if (w.slot === 'ranged') w.ammo = (w.ammo ?? 0) + mods.ammo;
@@ -108,6 +113,13 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
       };
     } else if (item.kind === 'shield') {
       shield = { item, q, block: item.block + QUALITY_BONUS.block * (q - 1) + mods.block };
+    }
+  }
+  // A `shieldHook` shield hooks the opponent's aside, so blows with a
+  // one-handed weapon (the shield still in hand) get past more of it.
+  if (shield?.item.shieldHook) {
+    for (const w of weapons) {
+      if (w.hands === 1 && w.slot !== 'ranged') w.hooksShield = 1 - (1 - (w.hooksShield ?? 0)) * (1 - shield.item.shieldHook);
     }
   }
 

@@ -55,7 +55,8 @@ export const KNIGHT_ITEMS = [
     hands: 2, weight: 1.6, bands: { reach: 0.5, close: 1, grapple: 0.5 },
     attacks: [{ type: 'thrust', power: 28 }], accuracy: 0.72, speed: 7, stamina: 7,
     gapFinding: 0.3, penetration: 0.1,
-    note: 'Stiff thrusting sword with little or no edge, built for armor gaps.',
+    firstBlow: true,
+    note: 'Stiff thrusting sword with little or no edge, built for armor gaps. The game lets its long thrust land first.',
   },
 
   // ── Daggers ─────────────────────────────────────────────
@@ -90,7 +91,8 @@ export const KNIGHT_ITEMS = [
   {
     id: 'plate-cuirass', name: 'Plate cuirass', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
     material: 'plate', coverage: 0.9, weight: 12,
-    note: 'Breastplate and backplate over mail. Close to immune to cuts. The danger is thrusts into gaps and blunt trauma.',
+    proof: true,
+    note: 'Breastplate and backplate over mail. Close to immune to cuts. The danger is thrusts into gaps and blunt trauma. From the 1500s the best breastplates were proofed: shot at, with the dent kept as proof.',
   },
   {
     id: 'mail-coif', name: 'Mail coif', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 2,

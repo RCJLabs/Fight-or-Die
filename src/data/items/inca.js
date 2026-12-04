@@ -49,6 +49,7 @@ export const INCA_ITEMS = [
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 35 }, { type: 'blunt', power: 24 }], accuracy: 0.77, speed: 7, stamina: 7,
     penetration: 0.3,
+    sunder: 0.15,
     note: 'Crescent or T-shaped bronze head. Inca smiths alloyed tin bronze at state workshops.',
   },
 
@@ -73,7 +74,8 @@ export const INCA_ITEMS = [
   {
     id: 'inca-bronze-helm', name: 'Bronze helmet', culture: C, kind: 'armor', slot: 'head', tier: 3, cost: 4,
     material: 'bronze', coverage: 0.72, weight: 2,
-    note: 'Metal helmets were for the nobility and commanders.',
+    steady: true,
+    note: 'Metal helmets were for the nobility and commanders. The game says a metal helmet keeps a head blow from stunning.',
   },
 
   // ── Training ────────────────────────────────────────────

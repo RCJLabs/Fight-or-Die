@@ -20,6 +20,7 @@ export const JANISSARY_ITEMS = [
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 45 }], accuracy: 0.55, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.5,
+    knockdown: 0.35,
     note: 'Long matchlock musket. Janissaries carried firearms from the mid-1400s, earlier than most European infantry.',
   },
 
@@ -40,6 +41,7 @@ export const JANISSARY_ITEMS = [
     id: 'kilij', name: 'Kılıç', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.3, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'thrust', power: 16 }], accuracy: 0.77, speed: 8, stamina: 7,
+    bleed: 1,
     note: 'Ottoman saber. The widened last third of the blade, the yelman, adds weight to the cut.',
   },
 
@@ -68,7 +70,8 @@ export const JANISSARY_ITEMS = [
   {
     id: 'zirh-gomlek', name: 'Mail-and-plate shirt', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 3,
     material: 'mail', coverage: 0.84, weight: 10,
-    note: 'Mail set with small plates on the chest. Mostly cavalry and officers’ armor; few janissaries wore it.',
+    fitted: 0.5,
+    note: 'Mail set with small plates on the chest. Mostly cavalry and officers’ armor; few janissaries wore it. Mail moves with the body.',
   },
   {
     id: 'chichak', name: 'Çiçak helmet', culture: C, kind: 'armor', slot: 'head', tier: 2, cost: 3,

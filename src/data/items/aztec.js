@@ -52,6 +52,7 @@ export const AZTEC_ITEMS = [
     hands: 2, weight: 2.5, bands: { reach: 0.5, close: 1, grapple: 0.2 },
     attacks: [{ type: 'cut', power: 47 }, { type: 'blunt', power: 24 }], accuracy: 0.76, speed: 6, stamina: 8,
     brittle: 0.1,
+    bleed: 1,
     note: 'Large two-handed version. Spanish accounts describe it cutting deep. Most of those accounts concern unarmored targets or horses.',
   },
 
@@ -80,7 +81,8 @@ export const AZTEC_ITEMS = [
   {
     id: 'jaguar-tlahuiztli', name: 'Jaguar tlahuiztli', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'padded', coverage: 0.96, weight: 4.5,
-    note: 'Full-body warrior suit worn over cotton armor, a jaguar skin or a jaguar-patterned imitation. A mark of rank earned by taking captives.',
+    rank: 0.04,
+    note: 'Full-body warrior suit worn over cotton armor, a jaguar skin or a jaguar-patterned imitation. A mark of rank earned by taking captives. The game says the rank it showed made its wearer harder to hit.',
   },
   {
     id: 'jaguar-helm', name: 'Jaguar helmet', culture: C, kind: 'armor', slot: 'head', tier: 2, cost: 3,

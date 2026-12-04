@@ -82,7 +82,8 @@ export const VARANGIAN_ITEMS = [
   {
     id: 'klibanion', name: 'Klibanion', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'lamellar', coverage: 0.88, weight: 9,
-    note: 'Sleeveless cuirass of iron lames laced together, the Byzantine heavy soldier’s armor.',
+    fitted: 0.5,
+    note: 'Sleeveless cuirass of iron lames laced together, the Byzantine heavy soldier’s armor. Laced lames move with the body.',
   },
   {
     id: 'varangian-helm', name: 'Conical helmet', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

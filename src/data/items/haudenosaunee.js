@@ -21,6 +21,7 @@ export const HAUDENOSAUNEE_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.48, speed: 3, stamina: 3,
     ammo: 4, reload: 1, misfire: 0.15, penetration: 0.4,
+    knockdown: 0.35,
     note: 'The Mohawk bought guns from Dutch traders at Fort Orange; by 1643 a Jesuit counted about 300 among them.',
   },
 
@@ -41,7 +42,8 @@ export const HAUDENOSAUNEE_ITEMS = [
     id: 'gunstock-club', name: 'Gunstock club', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 30 }, { type: 'cut', power: 22 }], accuracy: 0.75, speed: 7, stamina: 7,
-    note: 'Club shaped like a musket’s stock, with an iron blade set into the angle.',
+    knockdown: 0.25,
+    note: 'Club shaped like a musket’s stock, with an iron blade set into the angle. A heavy club’s blow could knock a man flat.',
   },
 
   // ── Dagger ──────────────────────────────────────────────

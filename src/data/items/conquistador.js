@@ -21,6 +21,7 @@ export const CONQUISTADOR_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.5,
+    knockdown: 0.35,
     note: 'Matchlock gun. Few came with the first expeditions; slow to load, and the powder had to be kept dry.',
   },
 
@@ -87,7 +88,8 @@ export const CONQUISTADOR_ITEMS = [
   {
     id: 'peto', name: 'Breastplate', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'plate', coverage: 0.84, weight: 9,
-    note: 'Steel breastplate and backplate. Expensive, and rare among the rank and file.',
+    proof: true,
+    note: 'Steel breastplate and backplate. Expensive, and rare among the rank and file. The best were proofed against shot.',
   },
   {
     id: 'morion', name: 'Morion', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

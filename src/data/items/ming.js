@@ -27,6 +27,7 @@ export const MING_ITEMS = [
     hands: 2, weight: 4, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.57, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.08, penetration: 0.45,
+    knockdown: 0.35,
     note: '“Bird gun”: a matchlock built from Portuguese and Japanese models in the mid-1500s. Qi Jiguang rated it highly.',
   },
 
@@ -63,6 +64,7 @@ export const MING_ITEMS = [
     hands: 2, weight: 2, bands: { reach: 0.6, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 42 }, { type: 'thrust', power: 24 }], accuracy: 0.78, speed: 7, stamina: 7,
     penetration: 0.15,
+    holdOff: 0.6,
     note: 'Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual.',
   },
 

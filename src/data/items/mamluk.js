@@ -42,6 +42,7 @@ export const MAMLUK_ITEMS = [
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'blunt', power: 22 }], accuracy: 0.76, speed: 7, stamina: 7,
     penetration: 0.2,
+    sunder: 0.15,
     note: '“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it.',
   },
 
@@ -75,7 +76,8 @@ export const MAMLUK_ITEMS = [
   {
     id: 'jawshan', name: 'Jawshan', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'lamellar', coverage: 0.87, weight: 9.5,
-    note: 'Lamellar cuirass of steel plates, the heavy option for elite horsemen.',
+    fitted: 0.5,
+    note: 'Lamellar cuirass of steel plates, the heavy option for elite horsemen. Laced plates move with the body.',
   },
   {
     id: 'mamluk-helm', name: 'Turban helmet', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

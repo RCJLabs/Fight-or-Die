@@ -373,6 +373,10 @@ const sideState = (c) => ({
   shieldFouled: c.shieldFouled,
   firstStrikeUsed: c.firstStrikeUsed,
   stunNext: c.stunNext,
+  wear: c.wear,
+  proofLeft: c.proofLeft,
+  bleedRate: c.bleedRate,
+  heldOff: c.heldOff,
   habits: c.habits,
   dead: c.dead,
   deathCause: c.deathCause,
@@ -401,7 +405,7 @@ function featuresOf(fx) {
   for (const e of fx.events) {
     if (e.type === 'attack') {
       out.add(`attack:${e.outcome}`);
-      for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp']) if (e[k]) out.add(k);
+      for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp', 'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied']) if (e[k]) out.add(k);
     } else if (e.type === 'move') out.add(`move:${e.kind}${e.ok === false ? ':failed' : ''}`);
     else if (e.type === 'reload') out.add(`reload:${e.done ? 'done' : 'partial'}`);
     else if (e.type === 'death') out.add(`death:${e.cause}`);
@@ -417,6 +421,7 @@ const REQUIRED_FEATURES = [
   'end:killed', 'end:bled out', 'end:decision', 'end:draw',
   'attack:hit', 'attack:miss', 'attack:blocked', 'attack:deflected', 'attack:through', 'attack:gap', 'attack:misfire',
   'fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot',
+  'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied', 'move:held-off:failed',
   'move:both-close', 'move:both-back', 'move:contest', 'move:advance', 'move:retreat', 'move:escape', 'move:escape:failed',
   'reload:done', 'reload:partial', 'stagger', 'exhausted',
   ...TACTIC_SWITCHES.map((c) => `switch:${c.id}`),
@@ -424,16 +429,28 @@ const REQUIRED_FEATURES = [
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
 ];
 
-/** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping. */
+/** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping, signature effects. */
 function specialBuilds() {
   const gunner = iconicBuild('samurai');
   gunner.loadout.ranged = { id: 'tanegashima', q: 1 };
   gunner.perks = ['iaijutsu'];
+  // Signature effects: a two-handed sword that holds off a man who wants sword
+  // range, a steady helmet, a flanged mace on plate.
+  const doppel = iconicBuild('landsknecht');
+  doppel.loadout.long = null;
+  doppel.loadout.main = { id: 'zweihander', q: 1 };
+  const immortal = iconicBuild('persian');
+  immortal.loadout.head = { id: 'persian-helm', q: 1 };
+  const akali = iconicBuild('akali');
+  akali.loadout.main = { id: 'gurj', q: 1 };
   return [
     [gunner, iconicBuild('roman')],
     [iconicBuild('roman'), iconicBuild('viking')],
     [iconicBuild('aztec'), iconicBuild('knight')],
     [gunner, iconicBuild('knight')],
+    [doppel, iconicBuild('aztec')],
+    [iconicBuild('viking'), immortal],
+    [akali, iconicBuild('knight')],
   ];
 }
 

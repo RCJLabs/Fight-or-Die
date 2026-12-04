@@ -30,6 +30,7 @@ export const SHAOLIN_ITEMS = [
     id: 'iron-staff', name: 'Iron-shod staff', culture: C, kind: 'weapon', slot: 'long', tier: 3, cost: 5,
     hands: 2, weight: 2.5, bands: { reach: 1, close: 0.9, grapple: 0.1 },
     attacks: [{ type: 'blunt', power: 29 }, { type: 'thrust', power: 15 }], accuracy: 0.76, speed: 8, stamina: 6,
+    holdOff: 0.6,
     note: 'Staff with iron caps on its ends. The game makes it the heavier, harder-hitting staff.',
   },
   {
@@ -42,6 +43,7 @@ export const SHAOLIN_ITEMS = [
     id: 'monk-spade', name: 'Monk’s spade', culture: C, kind: 'weapon', slot: 'long', tier: 3, cost: 5,
     hands: 2, weight: 3, bands: { reach: 1, close: 0.9, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 34 }, { type: 'blunt', power: 28 }], accuracy: 0.74, speed: 7, stamina: 7,
+    holdOff: 0.6,
     note: 'Staff with a flat spade blade at one end and a crescent at the other. Its link with fighting monks comes mostly from fiction and later martial arts.',
   },
 

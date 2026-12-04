@@ -36,6 +36,41 @@ export const SLOT_LABELS = {
 export const MAX_QUALITY = 3;
 /** Per quality level above 1. */
 export const QUALITY_BONUS = { power: 0.12, accuracy: 0.03, coverage: 0.04, block: 0.04 };
+
+/**
+ * Signature effects: every tier-3 weapon, armor and shield has exactly one,
+ * as an item field named by `key`, so a ★ tier-3 item can stand against a
+ * ★★★ cheaper one (stars only make an item bigger). text: the item card's
+ * line, where {pct} is the field's value as a percentage and {n} as a number.
+ *   knockdown   chance a hit that does damage knocks the target down: they
+ *               lose their next action, as in a net
+ *   holdOff     chance a hit at polearm range stops the opponent stepping in
+ *   bleed       a hit that gets through adds this much bleeding a turn, for
+ *               the rest of the fight (it stacks)
+ *   sunder      a hit on armor takes this much off that piece's coverage,
+ *               for the rest of the fight
+ *   parry       defense added when guarding with it in hand
+ *   firstBlow   its first blow at sword range is a first strike, as the
+ *               first-strike trainings give
+ *   proof       the first blow or shot that would get through it is stopped
+ *   fitted      share of its weight that doesn't count
+ *   rank        defense: blows at the wearer land less
+ *   steady      head blows don't stun the wearer
+ *   shieldHook  share of the opponent's shield the wearer's blows get past
+ */
+export const SIGNATURES = [
+  { key: 'knockdown', name: 'Knockdown', text: 'A hit can knock the target down ({pct}): they lose their next action.' },
+  { key: 'holdOff', name: 'Hold off', text: 'A hit at polearm range can stop the opponent stepping in ({pct}).' },
+  { key: 'bleed', name: 'Bleed', text: 'A hit that gets through keeps bleeding: {n} blood a turn more, for the rest of the fight.' },
+  { key: 'sunder', name: 'Sunder', text: 'A hit on armor dents or splits it: it covers {pct} less for the rest of the fight.' },
+  { key: 'parry', name: 'Parry', text: '+{pct} defense when guarding with it in hand.' },
+  { key: 'firstBlow', name: 'First blow', text: 'Its first blow at sword range strikes first, surer and harder.' },
+  { key: 'proof', name: 'Proof', text: 'Stops the first blow or shot that would get through it.' },
+  { key: 'fitted', name: 'Fitted', text: '{pct} of its weight doesn’t count.' },
+  { key: 'rank', name: 'Rank', text: 'Blows at the wearer land {pct} less.' },
+  { key: 'steady', name: 'Steady', text: 'Head blows don’t stun the wearer.' },
+  { key: 'shieldHook', name: 'Shield hook', text: 'The wearer’s blows get past {pct} of the opponent’s shield.' },
+];
 /**
  * Drill: a repeatable buy in the shop, for gold with nothing better to buy.
  * Warriors with few slots or cheap pools (Zulu, Agojie, Comanche…) max out

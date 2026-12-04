@@ -69,10 +69,11 @@ export const SHIELD = { guard: 1, passiveMelee: 0.35, vsTwoHanded: 0.4 };
 
 /**
  * Extra guard from a two-handed melee weapon: two hands give the leverage to
- * bind and parry, which is what fighters without a shield relied on.
+ * bind and parry, which is what fighters without a shield relied on. A
+ * weapon's `parry` signature adds to it.
  */
 export const PARRY = { twoHanded: 0.1 };
-const parry = (ready) => (ready && ready.hands === 2 && !isRanged(ready) ? PARRY.twoHanded : 0);
+const parry = (ready) => (ready && !isRanged(ready) ? (ready.hands === 2 ? PARRY.twoHanded : 0) + (ready.parry ?? 0) : 0);
 
 /** A shield only helps when the weapon in hand (`ready`) is one-handed. */
 export const shieldUsable = (c, ready = c.ready) => !!c.f.shield && !c.shieldFouled && (!ready || ready.hands === 1);
@@ -142,8 +143,10 @@ export const CLOSING = { slip: 0.5, stop: 0.3 };
 
 /** Bonus for attacking right after guarding. Gives the patient tempo a payoff. */
 export const RIPOSTE = { accuracy: 0.12, power: 1.15 };
-/** What the AI counts a tangled or thrown (staggered) opponent as worth, in damage. */
+/** What the AI counts a tangled, thrown or knocked-down (staggered) opponent as worth, in damage. */
 export const ENTANGLE_VALUE = 12;
+/** Turns the AI expects a wound's extra bleeding (`bleed`) to run for. */
+export const BLEED_TURNS = 4;
 
 /**
  * The clinch, where armored men wrestled and went for the gaps with a dagger.
@@ -161,11 +164,14 @@ export const gapChance = (att, w, band) =>
 
 export const reduction = (w, type, armor) => armor.material[type] * (1 - (w.penetration ?? 0));
 
+/** The armor's coverage at `loc` now: less what `sunder` blows have taken off it. */
+export const coverageAt = (def, loc) => Math.max(0, def.f.armor[loc].coverage - (def.wear?.[loc] ?? 0));
+
 /** Expected fraction of damage that gets past the armor at `loc`. */
 export function passThrough(att, def, w, type, loc, band) {
   const armor = def.f.armor[loc];
   if (!armor) return 1;
-  const cov = armor.coverage * (1 - (type === 'thrust' ? gapChance(att, w, band) : 0));
+  const cov = coverageAt(def, loc) * (1 - (type === 'thrust' ? gapChance(att, w, band) : 0));
   return cov * (1 - reduction(w, type, armor)) + (1 - cov);
 }
 
@@ -250,6 +256,8 @@ export function expectedDamage(att, def, w, band, { defAction, defReady = def.re
   }
   exp *= eff * powerMult(att) * edgeOf(att, w) * (riposte ? RIPOSTE.power : 1);
   if (w.entangles) exp += hitAvg * eff * w.entangles * ENTANGLE_VALUE;
+  if (w.knockdown) exp += hitAvg * eff * w.knockdown * ENTANGLE_VALUE;
+  if (w.bleed) exp += hitAvg * eff * w.bleed * BLEED_TURNS;
   if (band === GRAPPLE) exp += hitAvg * throwChance(att) * ENTANGLE_VALUE;
   if (isRanged(w)) {
     exp /= 1 + (w.reload ?? 0);

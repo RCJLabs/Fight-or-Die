@@ -20,6 +20,7 @@ export const ZULU_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.45, speed: 3, stamina: 3,
     ammo: 4, reload: 1, misfire: 0.15, penetration: 0.4,
+    knockdown: 0.35,
     note: 'By 1879 many Zulu owned firearms, mostly old trade muskets, with little powder or training. Modern rifles were taken at Isandlwana. A flintlock or percussion musket loads faster than the older matchlocks.',
   },
 
@@ -41,7 +42,8 @@ export const ZULU_ITEMS = [
     id: 'isizenze', name: 'Isizenze', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.3, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'blunt', power: 22 }], accuracy: 0.77, speed: 8, stamina: 7,
-    note: 'Crescent-bladed war axe. Less common than the spear, and often a mark of status.',
+    sunder: 0.15,
+    note: 'Crescent-bladed war axe. Less common than the spear, and often a mark of status. The game lets its crescent edge split armor.',
   },
 
   // ── Shield ──────────────────────────────────────────────
@@ -54,7 +56,8 @@ export const ZULU_ITEMS = [
   {
     id: 'white-shield', name: 'White war shield', culture: C, kind: 'shield', slot: 'shield', tier: 3, cost: 6,
     block: 0.25, weight: 3.5,
-    note: 'Shield colors marked a regiment; white shields went to married veteran regiments. Making it block better is game shorthand for the men behind it.',
+    shieldHook: 0.5,
+    note: 'Shield colors marked a regiment; white shields went to married veteran regiments. Making it block better is game shorthand for the men behind it. Shaka is said to have drilled his men to hook the enemy shield aside with their own, then stab.',
   },
 
   // ── Training ────────────────────────────────────────────

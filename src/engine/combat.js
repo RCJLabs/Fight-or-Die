@@ -47,6 +47,14 @@ export function createCombatant(fighter, side) {
     /** This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside. */
     slipPast: null,
     stunNext: false,
+    /** Coverage that `sunder` blows have taken off each piece of armor. */
+    wear: { head: 0, torso: 0, arms: 0, legs: 0 },
+    /** Blows `proof` armor will still stop, by location. */
+    proofLeft: Object.fromEntries(Object.entries(fighter.armor).filter(([, a]) => a.item.proof).map(([loc]) => [loc, 1])),
+    /** Extra bleeding a turn from `bleed` wounds. */
+    bleedRate: 0,
+    /** This tick: a `holdOff` blow landed at polearm range, with this chance to stop a step in. */
+    heldOff: 0,
     /** What the opponent's AI has seen: how often this fighter attacked when it could. */
     habits: { chances: 0, attacks: 0 },
     dead: false,
@@ -106,8 +114,9 @@ function defaultNames(fa, fb) {
 
 const condition = (c) => c.blood - 8 * (c.wounds.head + c.wounds.torso + c.wounds.arms + c.wounds.legs);
 
+/** A first strike: from training (mods.firstStrike) or the weapon's own `firstBlow`. */
 const firstStrikeReady = (c, w, band) =>
-  c.f.mods.firstStrike > 0 && !c.firstStrikeUsed && band === CLOSE && w.slot === 'main';
+  (c.f.mods.firstStrike > 0 || !!w.firstBlow) && !c.firstStrikeUsed && band === CLOSE && w.slot === 'main';
 
 /**
  * @param {object} buildA
@@ -223,6 +232,7 @@ export function stepFight(fight, force = {}) {
   for (const c of [a, b]) {
     c.struck = false;
     c.slipPast = null;
+    c.heldOff = 0;
   }
   const attackers = [a, b]
     .filter((c) => c.action.type === 'attack')
@@ -368,7 +378,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
 
   const { attack } = F.bestAttack(att, def, w, loc, band);
   const armor = def.f.armor[loc] ?? null;
-  let covered = !!armor && rng.chance(armor.coverage);
+  let covered = !!armor && rng.chance(F.coverageAt(def, loc));
   let gap = false;
   if (covered && attack.type === 'thrust' && rng.chance(F.gapChance(att, w, band))) {
     covered = false;
@@ -376,7 +386,13 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   }
   const red = covered ? F.reduction(w, attack.type, armor) : 0;
   const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstStrike ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
-  const dmg = Math.round(attack.power * F.weaponEff(w, band) * mult * rng.range(0.8, 1.2) * (1 - red));
+  let dmg = Math.round(attack.power * F.weaponEff(w, band) * mult * rng.range(0.8, 1.2) * (1 - red));
+  // `proof` armor stops the first blow that would get through it.
+  const proof = covered && dmg >= 6 && def.proofLeft[loc] > 0;
+  if (proof) {
+    def.proofLeft[loc]--;
+    dmg = 0;
+  }
 
   s.hits++;
   ws.hits++;
@@ -399,10 +415,30 @@ function resolveAttack(att, def, w, band, rng, t, events) {
     dmg,
     outcome: covered ? (dmg < 6 ? 'deflected' : 'through') : gap ? 'gap' : 'hit',
   });
+  if (proof) ev.proof = true;
+  // A `sunder` blow dents or splits the armor it lands on: less coverage from now on.
+  if (covered && w.sunder) {
+    def.wear[loc] = Math.min(armor.coverage, def.wear[loc] + w.sunder);
+    ev.sundered = true;
+  }
 
   if (dmg > 0) def.struck = true;
   const res = applyDamage(def, loc, dmg, rng);
   Object.assign(ev, res);
+  if (!def.dead && dmg > 0) {
+    // A `bleed` wound that got through keeps bleeding.
+    if (w.bleed && (!covered || dmg >= 6)) {
+      def.bleedRate += w.bleed;
+      ev.bleeding = true;
+    }
+    // A `holdOff` blow at polearm range can stop them stepping in this tick.
+    if (w.holdOff && band === REACH) def.heldOff = w.holdOff;
+    // A `knockdown` blow can knock them down: they lose their next action.
+    if (w.knockdown && !def.stunNext && rng.chance(w.knockdown)) {
+      def.stunNext = true;
+      ev.knockedDown = true;
+    }
+  }
   // A net (`entangles`) can tangle the target: they lose their next action.
   if (w.entangles && !def.dead && rng.chance(w.entangles)) {
     def.stunNext = true;
@@ -427,13 +463,17 @@ function applyDamage(def, loc, dmg, rng) {
   const before = def.wounds[loc];
   def.wounds[loc] = F.woundLevel(loc, def.hurt[loc]);
   let stunned = false;
-  if (loc === 'head' && dmg >= 12 && rng.chance(0.6)) {
+  // A `steady` helmet keeps a heavy head blow from stunning.
+  const steadied = loc === 'head' && dmg >= 12 && !!def.f.armor.head?.item.steady;
+  if (loc === 'head' && dmg >= 12 && !steadied && rng.chance(0.6)) {
     def.stunNext = true;
     stunned = true;
   }
   const lethal = (loc === 'head' || loc === 'torso') && def.wounds[loc] >= 3;
   if (lethal || def.blood <= 0) def.dead = true;
-  return { sev, woundLevel: def.wounds[loc], woundUp: def.wounds[loc] > before, stunned, lethal };
+  const res = { sev, woundLevel: def.wounds[loc], woundUp: def.wounds[loc] > before, stunned, lethal };
+  if (steadied) res.steadied = true;
+  return res;
 }
 
 function doReload(c, t, events) {
@@ -481,6 +521,11 @@ function resolveMovement(a, b, band, rng, t, events) {
   const to = clampBand(band + dir);
   if (to === band) return band;
 
+  // A `holdOff` blow at polearm range can stop a step in to sword range.
+  if (band === REACH && dir > 0 && mover.heldOff && rng.chance(mover.heldOff)) {
+    events.push({ t, type: 'move', kind: 'held-off', who: mover.side, ok: false, from: band, to: band });
+    return band;
+  }
   // A blow that lands can stop a rush into the clinch.
   if (to === GRAPPLE && mover.struck && rng.chance(F.CLOSING.stop)) {
     events.push({ t, type: 'move', kind: 'stopped', who: mover.side, ok: false, from: band, to: band });
@@ -501,8 +546,8 @@ function resolveMovement(a, b, band, rng, t, events) {
 function endOfTick(c, t, events) {
   if (c.dead) return;
   const sev = c.wounds.head + c.wounds.torso + c.wounds.arms + c.wounds.legs;
-  if (sev > 0) {
-    c.blood -= sev * F.BLEED_PER_SEVERITY;
+  if (sev > 0 || c.bleedRate > 0) {
+    c.blood -= sev * F.BLEED_PER_SEVERITY + c.bleedRate;
     if (c.blood <= 0) {
       c.blood = 0;
       c.dead = true;

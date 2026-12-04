@@ -56,14 +56,14 @@ function formatAttack(e, A, B) {
   }
 
   const how = ranged ? 'shot' : e.attackType;
-  const draw = e.firstStrike ? 'Draw-cut!' : e.riposte ? 'Riposte!' : '';
+  const draw = e.firstStrike ? (item.firstBlow ? 'First blow!' : 'Draw-cut!') : e.riposte ? 'Riposte!' : '';
   const head = `${A}’s ${wn} ${how} hits ${B}’s ${e.loc}${ammo}`;
   const armor = e.armor ? itemName(e.armor) : null;
   const sev = SEV_WORDS[e.sev];
   let line;
   switch (e.outcome) {
     case 'deflected':
-      line = `${head}: turned by the ${armor} (${e.dmg}).`;
+      line = e.proof ? `${head}: the ${armor} is proof, and turns it.` : `${head}: turned by the ${armor} (${e.dmg}).`;
       break;
     case 'through':
       line = `${head}: drives through the ${armor}, ${e.dmg} dmg, ${sev}.`;
@@ -79,7 +79,11 @@ function formatAttack(e, A, B) {
     if (e.loc === 'legs') line += ' Leg crippled.';
   }
   if (e.chipped) line += ' The obsidian edge chips.';
+  if (e.sundered) line += ` The ${armor} splits.`;
+  if (e.bleeding) line += ' It bleeds hard.';
+  if (e.steadied) line += ` The ${armor} takes the blow.`;
   if (e.stunned) line += ' Staggered!';
+  if (e.knockedDown) line += ' Knocked down!';
   if (e.entangled) line += ' Caught in the net!';
   if (e.thrown) line += ' Thrown to the ground!';
   return draw ? `${draw} ${line}` : line;
@@ -101,6 +105,8 @@ function formatMove(e, names) {
       return `${A} slips past the point of ${B}’s ${itemName(e.weapon)}. Now at ${to}.`;
     case 'stopped':
       return `${A} rushes for the clinch, but ${B}’s blow stops the rush.`;
+    case 'held-off':
+      return `${A} tries to step in, but ${B}’s blow holds them off.`;
     case 'advance':
       if (!e.ok) return `${A} tries to close but can’t.`;
       return e.to === 3 ? `${A} closes into the clinch.` : `${A} closes to ${to}.`;

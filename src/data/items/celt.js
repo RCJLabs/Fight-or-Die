@@ -41,7 +41,8 @@ export const CELT_ITEMS = [
     id: 'champion-sword', name: 'Champion’s sword', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.4, bands: { reach: 0.35, close: 1, grapple: 0.2 },
     attacks: [{ type: 'cut', power: 33 }, { type: 'thrust', power: 13 }], accuracy: 0.75, speed: 7, stamina: 8,
-    note: 'The best La Tène blades were carefully forged, with decorated bronze scabbards. A noble’s weapon.',
+    parry: 0.08,
+    note: 'The best La Tène blades were carefully forged, with decorated bronze scabbards. A noble’s weapon. The game lets a well-forged blade parry better.',
   },
 
   // ── Dagger ──────────────────────────────────────────────

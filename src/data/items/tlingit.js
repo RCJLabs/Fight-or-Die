@@ -57,9 +57,10 @@ export const TLINGIT_ITEMS = [
     note: 'Tunic of thick moose or elk hide, sometimes two or three layers. The game counts hide as padding.',
   },
   {
-    id: 'slat-armor', name: 'Slat armor', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
+    id: 'slat-armor', name: 'Slat armor', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 4,
     material: 'wood', coverage: 0.9, weight: 5.5,
-    note: 'Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives.',
+    proof: true,
+    note: 'Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives. Later accounts say Russian musket balls bounced off it; the evidence is secondhand. The game lets it turn the first blow.',
   },
   {
     id: 'war-helmet', name: 'War helmet', culture: C, kind: 'armor', slot: 'head', tier: 2, cost: 3,

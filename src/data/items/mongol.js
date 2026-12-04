@@ -19,6 +19,7 @@ export const MONGOL_ITEMS = [
     hands: 2, weight: 1.6, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 29 }], accuracy: 0.58, speed: 5, stamina: 8, ammo: 8, reload: 0,
     penetration: 0.25,
+    bleed: 1,
     note: 'Heavier draw and broad or bodkin heads for shooting at armored men up close. Mongol arrowheads came in many specialized shapes.',
   },
 
@@ -75,7 +76,8 @@ export const MONGOL_ITEMS = [
   {
     id: 'iron-lamellar', name: 'Iron lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 5,
     material: 'lamellar', coverage: 0.9, weight: 9,
-    note: 'Iron plates laced in rows, for the heavy cavalry and the guard.',
+    fitted: 0.5,
+    note: 'Iron plates laced in rows, for the heavy cavalry and the guard. Laced plates move with the body.',
   },
   {
     id: 'mongol-helm', name: 'Iron helmet', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

@@ -59,9 +59,10 @@ export const SPARTAN_ITEMS = [
     note: 'Laminated or quilted linen cuirass. How it was made is debated. Modern reconstructions stop a lot.',
   },
   {
-    id: 'bronze-cuirass', name: 'Bronze cuirass', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 6,
+    id: 'bronze-cuirass', name: 'Bronze cuirass', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'bronze', coverage: 0.85, weight: 8,
-    note: 'Bell or muscle cuirass of hammered bronze. By the later period many hoplites had dropped it for lighter gear.',
+    fitted: 0.5,
+    note: 'Bell or muscle cuirass of hammered bronze. By the later period many hoplites had dropped it for lighter gear. Muscle cuirasses were shaped to the wearer.',
   },
   {
     id: 'corinthian-helm', name: 'Corinthian helmet', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

@@ -40,7 +40,7 @@ import { MATERIALS } from '../data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { iconicBuild } from './builds.js';
 import { createCombatant } from './combat.js';
-import { deriveFighter, scaleWeapon, ZERO_MODS } from './fighter.js';
+import { deriveFighter, itemWeight, scaleWeapon, ZERO_MODS } from './fighter.js';
 import * as F from './formulas.js';
 
 /** A fighter with no gear and no bonuses: the field's weapons are picked against it, and it carries the item being valued. */
@@ -204,11 +204,14 @@ export function strength(loadout, warriorId) {
   }
   const pm = passiveMods(warriorId);
   let weight = 0;
+  let rank = 0;
   for (const slot of GEAR_SLOTS) {
     const e = loadout[slot];
-    if (e) weight += ITEMS[e.id].weight;
+    if (!e) continue;
+    weight += itemWeight(ITEMS[e.id]);
+    rank += ITEMS[e.id].rank ?? 0;
   }
-  const dodge = Math.max(0, 0.12 - (weight * F.weightBurden({ mods: pm })) / 250) + F.FOOTWORK_DODGE * pm.mobility + pm.defense;
+  const dodge = Math.max(0, 0.12 - (weight * F.weightBurden({ mods: pm })) / 250) + F.FOOTWORK_DODGE * pm.mobility + pm.defense + rank;
   const sh = loadout.shield && shieldHand(loadout) ? ITEMS[loadout.shield.id].block + QUALITY_BONUS.block * (loadout.shield.q - 1) + pm.block : 0;
   let taken = 0;
   for (const loc of LOCATIONS) {

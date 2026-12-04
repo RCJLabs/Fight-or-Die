@@ -1,11 +1,25 @@
 /** Human-readable item stats. Shared by the browser UI and the CLI. */
-import { QUALITY_BONUS } from '../data/constants.js';
+import { QUALITY_BONUS, SIGNATURES } from '../data/constants.js';
 import { MATERIALS } from '../data/materials.js';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 export const stars = (q) => '★'.repeat(q);
 
+/** A tier-3 item's signature effect (SIGNATURES), as { name, text }, or null. */
+export function signatureOf(item) {
+  const sig = SIGNATURES.find((s) => item[s.key] !== undefined);
+  if (!sig) return null;
+  const v = item[sig.key];
+  return { key: sig.key, name: sig.name, text: sig.text.replace('{pct}', pct(Number(v))).replace('{n}', String(v)) };
+}
+
 export function describeItem(item, q = 1) {
+  const base = describeStats(item, q);
+  const sig = signatureOf(item);
+  return sig ? `${base} | ${sig.name}: ${sig.text}` : base;
+}
+
+function describeStats(item, q) {
   const k = q - 1;
   switch (item.kind) {
     case 'weapon': {

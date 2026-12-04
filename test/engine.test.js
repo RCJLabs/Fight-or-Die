@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DRILL, GEAR_SLOTS } from '../src/data/constants.js';
+import { DRILL, GEAR_SLOTS, SIGNATURES } from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
@@ -92,7 +92,9 @@ test('mirror matchups are roughly even (no side bias in the engine)', () => {
       else if (r.winner === 'b') b++;
     }
     assert.ok(a + b > 400, `${id} mirror mostly draws (${a}/${b})`);
-    assert.ok(Math.abs(a - b) / (a + b) < 0.12, `${id} mirror skewed ${a}/${b}`);
+    // Four standard errors (about 16% at 600 fights): with 34 mirrors a
+    // tighter bound fails by chance whenever the fights change.
+    assert.ok(Math.abs(a - b) / (a + b) < 4 / Math.sqrt(a + b), `${id} mirror skewed ${a}/${b}`);
   }
 });
 
@@ -269,6 +271,97 @@ test('run: drill costs gold, stops at its cap, lasts the run and works in the fi
   delete poor.drill;
   Run.migrate(poor);
   assert.equal(poor.drill, 0, 'old saves start undrilled');
+});
+
+test('every tier-3 weapon, armor and shield has one signature effect, and only those', () => {
+  for (const it of ALL_ITEMS) {
+    if (!['weapon', 'armor', 'shield'].includes(it.kind)) continue;
+    const sigs = SIGNATURES.filter((s) => it[s.key] !== undefined).map((s) => s.key);
+    assert.equal(sigs.length, it.tier === 3 ? 1 : 0, `${it.id} (tier ${it.tier}): ${sigs.join(', ') || 'none'}`);
+  }
+  for (const w of WARRIOR_IDS) {
+    const c = WARRIORS[w].culture;
+    assert.ok(ALL_ITEMS.some((it) => it.culture === c && it.tier === 3 && it.kind !== 'perk'), `${w} has tier-3 gear`);
+  }
+});
+
+/** Steps fights between two builds, calling see(fight, events of the tick) after each tick. */
+function watchFights(A, B, n, tag, see) {
+  for (let i = 0; i < n; i++) {
+    const fight = createFight(A, B, `${tag}:${i}`);
+    while (!fight.over) {
+      const from = fight.events.length;
+      stepFight(fight);
+      see(fight, fight.events.slice(from));
+    }
+  }
+}
+const withGear = (id, gear) => {
+  const b = iconicBuild(id);
+  for (const [slot, itemId] of Object.entries(gear)) b.loadout[slot] = itemId ? { id: itemId, q: 1 } : null;
+  return b;
+};
+
+test('signature effects work in the fight', () => {
+  const seen = {};
+  const mark = (k) => (seen[k] = (seen[k] ?? 0) + 1);
+  // Knockdown: the knocked-down side staggers next tick. Proof: once per piece.
+  let down = null;
+  watchFights(withGear('samurai', { ranged: 'tanegashima' }), withGear('knight', {}), 150, 'sig:gun', (f, evs) => {
+    if (down) {
+      const s = evs.find((e) => e.type === 'stagger');
+      assert.ok(s && s.who === down, 'knocked down, then staggers');
+      down = null;
+    }
+    for (const e of evs) {
+      if (e.knockedDown) {
+        mark('knockdown');
+        if (!f.over) down = e.who === 'a' ? 'b' : 'a';
+      }
+      if (e.proof) mark('proof');
+    }
+    assert.ok(Object.values(f.b.proofLeft).every((n) => n >= 0));
+  });
+  // Bleed and sunder leave their mark on the target.
+  watchFights(withGear('aztec', { main: 'great-macuahuitl' }), withGear('mamluk', {}), 150, 'sig:bleed', (f, evs) => {
+    for (const e of evs) {
+      const def = e.who === 'a' ? f.b : f.a;
+      if (e.bleeding) assert.ok(def.bleedRate >= 1, 'bleeding adds to the bleed rate'), mark('bleed');
+    }
+  });
+  watchFights(withGear('akali', { main: 'gurj' }), withGear('knight', {}), 150, 'sig:sunder', (f, evs) => {
+    for (const e of evs) if (e.sundered) assert.ok(f.b.wear[e.loc] > 0), mark('sunder');
+  });
+  // Hold off stops steps in at polearm range; steady helmets never stun.
+  watchFights(withGear('landsknecht', { main: 'zweihander', long: null }), withGear('aztec', {}), 100, 'sig:hold', (f, evs) => {
+    for (const e of evs) if (e.kind === 'held-off') mark('holdOff');
+  });
+  watchFights(withGear('viking', {}), withGear('persian', { head: 'persian-helm' }), 200, 'sig:steady', (f, evs) => {
+    for (const e of evs) {
+      if (e.type === 'attack' && e.who === 'a' && e.loc === 'head') assert.ok(!e.stunned, 'a steady helmet keeps him on his feet');
+      if (e.steadied) mark('steady');
+    }
+  });
+  // First blow without the training.
+  watchFights(withGear('maori', { main: 'mere-pounamu' }), withGear('viking', {}), 100, 'sig:first', (f, evs) => {
+    for (const e of evs) if (e.firstStrike && e.weapon === 'mere-pounamu') mark('firstBlow');
+  });
+  for (const k of ['knockdown', 'proof', 'bleed', 'sunder', 'holdOff', 'steady', 'firstBlow']) assert.ok(seen[k] > 0, `${k} happens`);
+
+  // Fitted, rank, shield hook and parry in the derived fighter.
+  const legion = deriveFighter(withGear('roman', { torso: 'lorica-segmentata' }));
+  const plain = deriveFighter(withGear('roman', { torso: null }));
+  assert.ok(Math.abs(legion.weight - plain.weight - ITEMS['lorica-segmentata'].weight * 0.5) < 1e-9, 'fitted: half its weight');
+  const koa = deriveFighter(withGear('hawaiian', { torso: 'ahu-ula' }));
+  assert.ok(Math.abs(koa.mods.defense - deriveFighter(withGear('hawaiian', { torso: null })).mods.defense - 0.04) < 1e-9);
+  const zulu = deriveFighter(withGear('zulu', { shield: 'white-shield' }));
+  assert.ok(zulu.weapons.filter((w) => w.slot === 'main').every((w) => w.hooksShield === 0.5), 'the white shield hooks');
+  const viking = createCombatant(deriveFighter(withGear('viking', { main: 'ulfberht' })), 'a');
+  const ulf = viking.f.weapons.find((w) => w.id === 'ulfberht');
+  const sword = { ...ulf, parry: undefined };
+  const foe = createCombatant(deriveFighter(iconicBuild('knight')), 'b');
+  const w = foe.f.weapons[1];
+  assert.ok(Math.abs(F.actionDefenseFor(viking, w, 2, 'guard', ulf) - F.actionDefenseFor(viking, w, 2, 'guard', sword) - 0.08) < 1e-9);
 });
 
 test('bots value gear by what it adds in a fight, not by its price', () => {

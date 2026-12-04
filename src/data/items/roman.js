@@ -35,7 +35,8 @@ export const ROMAN_ITEMS = [
     hands: 1, weight: 1.3, bands: { reach: 0.35, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 21 }], accuracy: 0.76, speed: 8, stamina: 7,
     gapFinding: 0.1,
-    note: 'Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius.',
+    parry: 0.08,
+    note: 'Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius. Its length helps it parry.',
   },
 
   // ── Dagger ──────────────────────────────────────────────
@@ -62,7 +63,8 @@ export const ROMAN_ITEMS = [
   {
     id: 'lorica-segmentata', name: 'Lorica segmentata', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
     material: 'plate', coverage: 0.7, weight: 9,
-    note: 'Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal. Unlike mail it left the hips and lower belly bare.',
+    fitted: 0.5,
+    note: 'Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal. Unlike mail it left the hips and lower belly bare. Its weight hung from the shoulders and moved with the body.',
   },
   {
     id: 'galea', name: 'Galea', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

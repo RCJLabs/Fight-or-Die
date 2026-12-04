@@ -27,6 +27,7 @@ export const JOSEON_ITEMS = [
     hands: 2, weight: 4, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.45,
+    knockdown: 0.35,
     note: 'Matchlock musket. Korea began making them during the Imjin War, from captured Japanese guns and with the help of Japanese prisoners.',
   },
 
@@ -55,7 +56,8 @@ export const JOSEON_ITEMS = [
     id: 'ssangsudo', name: 'Ssangsudo', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 2, weight: 2, bands: { reach: 0.5, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 40 }, { type: 'thrust', power: 22 }], accuracy: 0.75, speed: 6, stamina: 8,
-    note: 'Two-handed long sword, from the Japanese long sword by way of the Ming. Its drill is one of the six skills of the Muyejebo of 1598.',
+    holdOff: 0.6,
+    note: 'Two-handed long sword, from the Japanese long sword by way of the Ming. Its drill is one of the six skills of the Muyejebo of 1598. The game lets its length keep men off.',
   },
 
   // ── Shield ──────────────────────────────────────────────

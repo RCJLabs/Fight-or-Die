@@ -19,6 +19,7 @@ export const AKALI_ITEMS = [
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.45,
+    knockdown: 0.35,
     note: 'Long Indian matchlock. Ranjit Singh’s infantry later carried flintlocks, drilled by European officers.',
   },
 
@@ -47,7 +48,8 @@ export const AKALI_ITEMS = [
     id: 'gurj', name: 'Gurj', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 1, weight: 2, bands: { reach: 0.15, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 32 }], accuracy: 0.72, speed: 7, stamina: 7,
-    note: 'Steel mace with a flanged or spiked head, of the Persian and Mughal kind.',
+    sunder: 0.15,
+    note: 'Steel mace with a flanged or spiked head, of the Persian and Mughal kind. Flanges concentrate the blow to dent and split armor.',
   },
 
   // ── Dagger ──────────────────────────────────────────────
@@ -80,7 +82,8 @@ export const AKALI_ITEMS = [
   {
     id: 'char-aina', name: 'Char aina', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'plate', coverage: 0.84, weight: 10,
-    note: '“Four mirrors”: steel plates on the chest, back and sides, worn over mail. The game counts the whole as plate.',
+    proof: true,
+    note: '“Four mirrors”: steel plates on the chest, back and sides, worn over mail. The game counts the whole as plate. The game lets its steel plates turn the first blow.',
   },
 
   // ── Training ────────────────────────────────────────────

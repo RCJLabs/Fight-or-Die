@@ -20,6 +20,7 @@ export const MAORI_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.48, speed: 3, stamina: 3,
     ammo: 4, reload: 1, misfire: 0.15, penetration: 0.4,
+    knockdown: 0.35,
     note: 'Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history. A flintlock loads faster than the older matchlocks.',
   },
 
@@ -54,7 +55,8 @@ export const MAORI_ITEMS = [
     id: 'mere-pounamu', name: 'Mere pounamu', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1, bands: { close: 1, grapple: 0.7 },
     attacks: [{ type: 'blunt', power: 32 }, { type: 'thrust', power: 16 }], accuracy: 0.81, speed: 10, stamina: 5,
-    note: 'Patu of greenstone (nephrite), the most prized weapon. Named, handed down through generations, and treasured to this day.',
+    firstBlow: true,
+    note: 'Patu of greenstone (nephrite), the most prized weapon. Named, handed down through generations, and treasured to this day. It was used with a short, quick jab to the head or ribs; the game makes its first blow a first strike.',
   },
 
   // ── Armor ───────────────────────────────────────────────
@@ -66,7 +68,8 @@ export const MAORI_ITEMS = [
   {
     id: 'kahu-kuri', name: 'Kahu kurī', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 5,
     material: 'padded', coverage: 0.8, weight: 2.5,
-    note: 'Dog-skin cloak, the most prestigious garment a chief could own. Thick and heavy, but treating it as battle armor is a liberty.',
+    rank: 0.04,
+    note: 'Dog-skin cloak, the most prestigious garment a chief could own. Thick and heavy, but treating it as battle armor is a liberty. The game says the rank it showed made its wearer harder to hit.',
   },
 
   // ── Training ────────────────────────────────────────────

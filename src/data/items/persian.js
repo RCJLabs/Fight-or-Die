@@ -48,6 +48,7 @@ export const PERSIAN_ITEMS = [
     id: 'kopis-persian', name: 'Cavalry saber', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.3, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 30 }, { type: 'thrust', power: 10 }], accuracy: 0.75, speed: 7, stamina: 7,
+    bleed: 1,
     note: 'Forward-curving cutting sword. Xenophon recommends it for horsemen; its use by Persian foot is a guess.',
   },
 
@@ -77,7 +78,8 @@ export const PERSIAN_ITEMS = [
   {
     id: 'persian-helm', name: 'Bronze helmet', culture: C, kind: 'armor', slot: 'head', tier: 3, cost: 4,
     material: 'bronze', coverage: 0.72, weight: 2,
-    note: 'Some Persian troops and allies wore metal helmets; the Immortals in the palace reliefs do not.',
+    steady: true,
+    note: 'Some Persian troops and allies wore metal helmets; the Immortals in the palace reliefs do not. The game says a metal helmet keeps a head blow from stunning.',
   },
 
   // ── Training ────────────────────────────────────────────

@@ -52,7 +52,8 @@ export const VIKING_ITEMS = [
     id: 'ulfberht', name: 'Ulfberht sword', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.2, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 18 }], accuracy: 0.78, speed: 8, stamina: 7,
-    note: 'Blades inscribed +VLFBERH+T. Some are unusually pure steel. Others carry the name but are lesser copies.',
+    parry: 0.08,
+    note: 'Blades inscribed +VLFBERH+T. Some are unusually pure steel. Others carry the name but are lesser copies. The game lets a sound blade bind and parry better.',
   },
 
   // ── Dagger ──────────────────────────────────────────────
@@ -85,7 +86,8 @@ export const VIKING_ITEMS = [
   {
     id: 'birka-lamellar', name: 'Birka lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
     material: 'lamellar', coverage: 0.85, weight: 8,
-    note: 'Lamellar plates found at the Birka garrison in Sweden, probably of eastern origin. A rare find, not standard kit.',
+    fitted: 0.5,
+    note: 'Lamellar plates found at the Birka garrison in Sweden, probably of eastern origin. A rare find, not standard kit. Laced plates move with the body.',
   },
   {
     id: 'gjermundbu', name: 'Spectacle helm', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,
