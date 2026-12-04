@@ -433,7 +433,7 @@
   "speed": 8,
   "stamina": 6,
   "gapFinding": 0.05,
-  "note": "Used one-handed, so it works with a shield."
+  "note": "Used one-handed, so it works with a shield. Men-at-arms who fought on foot often cut their lances down to spear length: Froissart has the French knights at Poitiers (1356) shorten theirs to five feet."
  },
  {
   "id": "poleaxe",
@@ -675,7 +675,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 3,
-  "cost": 7,
+  "cost": 8,
   "material": "plate",
   "coverage": 0.9,
   "weight": 12,
@@ -1318,7 +1318,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 3,
-  "cost": 7,
+  "cost": 8,
   "material": "plate",
   "coverage": 0.7,
   "weight": 9,

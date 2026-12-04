@@ -54,7 +54,7 @@ Browsers won't load ES modules from `file://`, so this bundles everything into o
 | Warrior | Passive | Starting kit | Signature synergy |
 |---|---|---|---|
 | Samurai | Way of horse and bow: +5% ranged accuracy, +5% defense, +10 max stamina | Katana, Tantō, Dō-maru | Bow, spear and sword (ranged weapon, polearm and main weapon all equipped) |
-| Knight | Trained in harness: carried weight costs 15% less stamina and dodge | Arming sword, Bollock dagger, Heater shield, Mail coif, Mail hauberk | White harness (plate on all four locations) |
+| Knight | Trained in harness: carried weight costs 15% less stamina and dodge | Arming sword, Spear, Heater shield, Mail coif, Mail hauberk | White harness (plate on all four locations) |
 | Viking | Seafarer: +10 max stamina, better footwork (+2% dodge), +4% damage | Spear, Bearded axe, Round shield | Shield and spear (spear and round shield) |
 | Legionary | Professional soldier: carried weight costs 10% less stamina and dodge | Gladius, Pugio, Scutum, Lorica hamata | Legionary kit (pilum, gladius or spatha, and scutum) |
 | Spartan | Agoge: +10 max stamina, +3% defense | Dory, Xiphos, Aspis | Hoplite panoply (dory, aspis, a cuirass and a Corinthian helmet) |
@@ -524,7 +524,7 @@ When the AI learned to use shields and armor properly (with six warriors then), 
 
 ### Iconic kits are lopsided by design
 
-Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajput and Mamluk 31g, Legionary and Ming Soldier 30g, Gladiator 14g). With those kits the Knight beats 19 of the other 21 warriors 60–90% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 65%, and the Inca is even (47% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
+Iconic kit value (items and training) ranges from the Knight's 36g down to the Māori Toa's 10g (Legionary and Mamluk 31g, Ming Soldier 30g, Rajput 29g; Gladiator and Agojie 14g, Shaolin Monk 12g). With those kits the Knight beats 19 of the other 21 warriors 60–90% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 65%, and the Inca is even (47% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
 
 ## Known gaps
 

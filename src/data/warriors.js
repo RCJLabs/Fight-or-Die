@@ -31,7 +31,7 @@ export const WARRIORS = {
     era: 'Western Europe, c. 1350–1500',
     blurb: 'Heavily armored foot combatant. Weak at range. Wins by closing in and finding the gaps.',
     passive: { name: 'Trained in harness', desc: 'Carried weight costs 15% less stamina and dodge.', mods: { weightPenalty: -0.15 } },
-    startingKit: { main: 'arming-sword', dagger: 'bollock-dagger', shield: 'heater-shield', head: 'mail-coif', torso: 'mail-hauberk' },
+    startingKit: { main: 'arming-sword', long: 'spear', shield: 'heater-shield', head: 'mail-coif', torso: 'mail-hauberk' },
     iconicKit: {
       long: 'poleaxe', main: 'longsword', dagger: 'rondel-dagger',
       head: 'bascinet', torso: 'plate-cuirass', arms: 'vambraces', legs: 'greaves',

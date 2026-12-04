@@ -20,7 +20,7 @@ export const KNIGHT_ITEMS = [
     id: 'spear', name: 'Spear', culture: C, kind: 'weapon', slot: 'long', tier: 1, cost: 3,
     hands: 1, weight: 2.5, bands: { reach: 1, close: 0.5 },
     attacks: [{ type: 'thrust', power: 20 }], accuracy: 0.72, speed: 8, stamina: 6, gapFinding: 0.05,
-    note: 'Used one-handed, so it works with a shield.',
+    note: 'Used one-handed, so it works with a shield. Men-at-arms who fought on foot often cut their lances down to spear length: Froissart has the French knights at Poitiers (1356) shorten theirs to five feet.',
   },
   {
     id: 'poleaxe', name: 'Poleaxe', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 6,
@@ -89,7 +89,7 @@ export const KNIGHT_ITEMS = [
     note: 'Riveted mail shirt over a padded gambeson. Stops cuts well but does little against blunt force.',
   },
   {
-    id: 'plate-cuirass', name: 'Plate cuirass', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
+    id: 'plate-cuirass', name: 'Plate cuirass', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 8,
     material: 'plate', coverage: 0.9, weight: 12,
     proof: true,
     note: 'Breastplate and backplate over mail. Close to immune to cuts. The danger is thrusts into gaps and blunt trauma. From the 1500s the best breastplates were proofed: shot at, with the dent kept as proof.',

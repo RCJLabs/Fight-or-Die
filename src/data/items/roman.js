@@ -61,7 +61,7 @@ export const ROMAN_ITEMS = [
     note: 'Mail shirt with shoulder doubling. The most widely used Roman armor over the centuries.',
   },
   {
-    id: 'lorica-segmentata', name: 'Lorica segmentata', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
+    id: 'lorica-segmentata', name: 'Lorica segmentata', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 8,
     material: 'plate', coverage: 0.7, weight: 9,
     fitted: 0.5,
     note: 'Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal. Unlike mail it left the hips and lower belly bare. Its weight hung from the shoulders and moved with the body.',

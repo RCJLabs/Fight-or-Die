@@ -53,7 +53,7 @@
   },
   "startingKit": {
    "main": "arming-sword",
-   "dagger": "bollock-dagger",
+   "long": "spear",
    "shield": "heater-shield",
    "head": "mail-coif",
    "torso": "mail-hauberk"
