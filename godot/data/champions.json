@@ -56,6 +56,15 @@
    "note": "King of Sparta, who held the pass at Thermopylae in 480 BC with a few thousand Greeks, 300 of them Spartans, and died there with his men."
   },
   {
+   "id": "cuauhtemoc",
+   "name": "Cuauhtémoc",
+   "warriorId": "aztec",
+   "relics": [
+    "battle-standard"
+   ],
+   "note": "The last Mexica ruler of Tenochtitlan. He held the city through the Spanish siege of 1521 and was taken trying to escape across the lake by canoe; Cortés had him hanged in 1525."
+  },
+  {
    "id": "subutai",
    "name": "Subutai",
    "warriorId": "mongol",
@@ -83,6 +92,15 @@
    "note": "An Arvernian chief who united the Gauls against Caesar in 52 BC. He beat Caesar at Gergovia and surrendered after the siege of Alesia."
   },
   {
+   "id": "hasan",
+   "name": "Hasan of Ulubat",
+   "warriorId": "janissary",
+   "relics": [
+    "battle-standard"
+   ],
+   "note": "Ulubatlı Hasan, a janissary whom tradition makes the first Ottoman onto the walls of Constantinople on 29 May 1453. He is said to have climbed with about thirty comrades and planted a flag before he fell."
+  },
+  {
    "id": "pratap",
    "name": "Maharana Pratap",
    "warriorId": "rajput",
@@ -108,6 +126,15 @@
     "reliquary"
    ],
    "note": "Pharaoh (r. 1279–1213 BC) who fought the Hittites at Kadesh in 1274 BC. His temples show him driving off the enemy almost alone; both sides claimed the battle."
+  },
+  {
+   "id": "hydarnes",
+   "name": "Hydarnes",
+   "warriorId": "persian",
+   "relics": [
+    "three-quivers"
+   ],
+   "note": "Commander of the Ten Thousand, the Immortals, when Xerxes invaded Greece. Herodotus says he led them over the mountain path at Thermopylae in 480 BC and came down behind Leonidas."
   },
   {
    "id": "baybars",
@@ -146,6 +173,15 @@
    "note": "Hussite commander (c. 1360–1424), blind in one eye and later in both, who is said never to have lost a battle. He built Hussite armies around war wagons and early handguns."
   },
   {
+   "id": "rauparaha",
+   "name": "Te Rauparaha",
+   "warriorId": "maori",
+   "relics": [
+    "fight-book"
+   ],
+   "note": "Ngāti Toa war leader (died 1849) who led his people south to Kāpiti Island in the 1820s and carried war into the South Island. He is credited with the haka Ka Mate."
+  },
+  {
    "id": "geronimo",
    "name": "Geronimo",
    "warriorId": "apache",
@@ -162,6 +198,51 @@
     "three-quivers"
    ],
    "note": "A war leader of the Kwahadi Comanche, who held out on the southern plains until 1875, among the last Comanches to surrender."
+  },
+  {
+   "id": "manco",
+   "name": "Manco Inca",
+   "warriorId": "inca",
+   "relics": [
+    "reliquary"
+   ],
+   "note": "Set up as a puppet ruler by the Spanish, Manco Inca (c. 1515–1544) rose against them in 1536 and besieged Cusco for months. He held out at Vilcabamba until Spaniards he had sheltered killed him."
+  },
+  {
+   "id": "ragnvald",
+   "name": "Ragnvald",
+   "warriorId": "varangian",
+   "relics": [
+    "armorers-mark"
+   ],
+   "note": "A Swede who had runes carved on a boulder at Ed, in Uppland, in the 11th century. They say he was in Greece, meaning the Byzantine Empire, as leader of the troop: most likely a captain in the Guard."
+  },
+  {
+   "id": "tanzong",
+   "name": "Tanzong",
+   "warriorId": "shaolin",
+   "relics": [
+    "fight-book"
+   ],
+   "note": "One of thirteen monks honored on the Shaolin stele of 728 for helping the future Emperor Taizong against Wang Shichong in 621. The stele’s list names him general-in-chief."
+  },
+  {
+   "id": "bernal",
+   "name": "Bernal Díaz",
+   "warriorId": "conquistador",
+   "relics": [
+    "armorers-mark"
+   ],
+   "note": "Bernal Díaz del Castillo (died 1584) fought under Cortés and, in old age in Guatemala, wrote The True History of the Conquest of New Spain. By his own count he was in 119 battles."
+  },
+  {
+   "id": "kudarat",
+   "name": "Sultan Kudarat",
+   "warriorId": "moro",
+   "relics": [
+    "wootz-steel"
+   ],
+   "note": "Sultan of Maguindanao (c. 1581–1671) who fought Spain for decades. When Governor Corcuera took his capital, Lamitan, in 1637, Kudarat was wounded, escaped into the mountains and fought on."
   }
  ]
 }

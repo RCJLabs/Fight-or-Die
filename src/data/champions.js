@@ -15,14 +15,14 @@ export const CHAMPION_RULES = {
   lootRounds: [4, 8],
   /**
    * A champion shops this many rounds ahead of the round you meet them in.
-   * Drafted builds score 42% against the round-4 champion and 44% at round 8.
+   * Drafted builds score 40% against the round-4 champion and 41–42% at round 8.
    */
   lootLead: 1,
   finalLead: 4,
   /**
    * The final champion carries this many relics: theirs, then war prizes.
    * Late builds max out their pools, so relics are what make a final boss:
-   * with all six fight relics, drafted builds score about 34%.
+   * with all six fight relics, drafted builds score 34–35%.
    */
   finalRelics: 6,
   /** Rival bots meet the loot champions too, beat them this often and take a relic. */
@@ -50,6 +50,10 @@ export const CHAMPIONS = {
     id: 'leonidas', name: 'Leonidas', warriorId: 'spartan', relics: ['reliquary'],
     note: 'King of Sparta, who held the pass at Thermopylae in 480 BC with a few thousand Greeks, 300 of them Spartans, and died there with his men.',
   },
+  cuauhtemoc: {
+    id: 'cuauhtemoc', name: 'Cuauhtémoc', warriorId: 'aztec', relics: ['battle-standard'],
+    note: 'The last Mexica ruler of Tenochtitlan. He held the city through the Spanish siege of 1521 and was taken trying to escape across the lake by canoe; Cortés had him hanged in 1525.',
+  },
   subutai: {
     id: 'subutai', name: 'Subutai', warriorId: 'mongol', relics: ['three-quivers'],
     note: 'Chinggis Khan’s leading general (c. 1175–1248), who campaigned from northern China to Hungary and beat the Hungarians at Mohi in 1241.',
@@ -62,6 +66,10 @@ export const CHAMPIONS = {
     id: 'vercingetorix', name: 'Vercingetorix', warriorId: 'celt', relics: ['battle-standard'],
     note: 'An Arvernian chief who united the Gauls against Caesar in 52 BC. He beat Caesar at Gergovia and surrendered after the siege of Alesia.',
   },
+  hasan: {
+    id: 'hasan', name: 'Hasan of Ulubat', warriorId: 'janissary', relics: ['battle-standard'],
+    note: 'Ulubatlı Hasan, a janissary whom tradition makes the first Ottoman onto the walls of Constantinople on 29 May 1453. He is said to have climbed with about thirty comrades and planted a flag before he fell.',
+  },
   pratap: {
     id: 'pratap', name: 'Maharana Pratap', warriorId: 'rajput', relics: ['wootz-steel'],
     note: 'Rana of Mewar (1540–1597), who fought Akbar’s Mughal army at Haldighati in 1576 and kept up the war from the hills for the rest of his life.',
@@ -73,6 +81,10 @@ export const CHAMPIONS = {
   ramesses: {
     id: 'ramesses', name: 'Ramesses II', warriorId: 'egyptian', relics: ['reliquary'],
     note: 'Pharaoh (r. 1279–1213 BC) who fought the Hittites at Kadesh in 1274 BC. His temples show him driving off the enemy almost alone; both sides claimed the battle.',
+  },
+  hydarnes: {
+    id: 'hydarnes', name: 'Hydarnes', warriorId: 'persian', relics: ['three-quivers'],
+    note: 'Commander of the Ten Thousand, the Immortals, when Xerxes invaded Greece. Herodotus says he led them over the mountain path at Thermopylae in 480 BC and came down behind Leonidas.',
   },
   baybars: {
     id: 'baybars', name: 'Baybars', warriorId: 'mamluk', relics: ['wootz-steel'],
@@ -90,6 +102,10 @@ export const CHAMPIONS = {
     id: 'zizka', name: 'Jan Žižka', warriorId: 'hussite', relics: ['battle-standard'],
     note: 'Hussite commander (c. 1360–1424), blind in one eye and later in both, who is said never to have lost a battle. He built Hussite armies around war wagons and early handguns.',
   },
+  rauparaha: {
+    id: 'rauparaha', name: 'Te Rauparaha', warriorId: 'maori', relics: ['fight-book'],
+    note: 'Ngāti Toa war leader (died 1849) who led his people south to Kāpiti Island in the 1820s and carried war into the South Island. He is credited with the haka Ka Mate.',
+  },
   geronimo: {
     id: 'geronimo', name: 'Geronimo', warriorId: 'apache', relics: ['fight-book'],
     note: 'Goyaałé (c. 1829–1909), a Bedonkohe Apache war leader the Mexicans called Geronimo, fought Mexican and US troops for decades before his surrender in 1886.',
@@ -97,6 +113,26 @@ export const CHAMPIONS = {
   quanah: {
     id: 'quanah', name: 'Quanah Parker', warriorId: 'comanche', relics: ['three-quivers'],
     note: 'A war leader of the Kwahadi Comanche, who held out on the southern plains until 1875, among the last Comanches to surrender.',
+  },
+  manco: {
+    id: 'manco', name: 'Manco Inca', warriorId: 'inca', relics: ['reliquary'],
+    note: 'Set up as a puppet ruler by the Spanish, Manco Inca (c. 1515–1544) rose against them in 1536 and besieged Cusco for months. He held out at Vilcabamba until Spaniards he had sheltered killed him.',
+  },
+  ragnvald: {
+    id: 'ragnvald', name: 'Ragnvald', warriorId: 'varangian', relics: ['armorers-mark'],
+    note: 'A Swede who had runes carved on a boulder at Ed, in Uppland, in the 11th century. They say he was in Greece, meaning the Byzantine Empire, as leader of the troop: most likely a captain in the Guard.',
+  },
+  tanzong: {
+    id: 'tanzong', name: 'Tanzong', warriorId: 'shaolin', relics: ['fight-book'],
+    note: 'One of thirteen monks honored on the Shaolin stele of 728 for helping the future Emperor Taizong against Wang Shichong in 621. The stele’s list names him general-in-chief.',
+  },
+  bernal: {
+    id: 'bernal', name: 'Bernal Díaz', warriorId: 'conquistador', relics: ['armorers-mark'],
+    note: 'Bernal Díaz del Castillo (died 1584) fought under Cortés and, in old age in Guatemala, wrote The True History of the Conquest of New Spain. By his own count he was in 119 battles.',
+  },
+  kudarat: {
+    id: 'kudarat', name: 'Sultan Kudarat', warriorId: 'moro', relics: ['wootz-steel'],
+    note: 'Sultan of Maguindanao (c. 1581–1671) who fought Spain for decades. When Governor Corcuera took his capital, Lamitan, in 1637, Kudarat was wounded, escaped into the mountains and fought on.',
   },
 };
 

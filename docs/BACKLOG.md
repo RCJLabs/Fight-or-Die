@@ -58,8 +58,9 @@ the Godot port (see CLAUDE.md).
   the crown. Drafted builds score 42%, 45% and 33–35% against them.
   Rival bots win loot relics 40% of the time; the round-9 spread is
   unchanged (2.7 → 2.8).
-  - [ ] Follow-up: the final ranges from 19% to 48% by champion. Narrow it
-    if players find it unfair (e.g. fewer relics for the strongest).
+  - [ ] Follow-up: the final ranges from 18% to 45% by champion (all 26,
+    December 2026). Narrow it if players find it unfair (e.g. fewer relics
+    for the strongest).
 - [x] **Synergy breakpoints** (S), after TFT's trait tiers: seven
   signature sets pay part of their bonus before they're complete (two of
   three jaguar regalia: +3% damage). No warrior moves more than 0.7
@@ -186,8 +187,11 @@ the Godot port (see CLAUDE.md).
   Conquistador and Moro, recruited like the rest of the first wave. Each
   scores 47.5–55.3% at rounds 3, 6 and 9; the spread with all 26 is 3.1,
   2.0 and 2.2 (README, Snapshot).
-  - [ ] Follow-up: champions for them (none yet; five of the first 22 warriors
-    have none either).
+  - [x] Follow-up: champions for them and for the five first-wave warriors
+    without one: Cuauhtémoc, Hasan of Ulubat, Hydarnes, Te Rauparaha, Manco
+    Inca, Ragnvald, Tanzong, Bernal Díaz and Sultan Kudarat (December 2026).
+    Every warrior has one now. The new finals score 32–45%, inside the old
+    range; Manco Inca is the hardest loot champion at round 4 (30%).
 - [x] **Footwork and stamina do almost nothing** (M): taking "better
   footwork" out of the Māori's or Comanche's passive, or +10 max stamina out
   of the Apache's, changes at most 4 winners in 1,500 drafted fights (0.1
