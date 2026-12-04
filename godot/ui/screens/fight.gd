@@ -527,6 +527,9 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	Ui.label(rb, b["headline"], "H3")
 	if b["decisive"] != null:
 		Ui.label(rb, "Decisive blow: %s" % b["decisive"], "Small")
+	var why := _insight_line(14)
+	if why != null:
+		rb.add_child(why)
 	if f["opponent"].get("champion") is Dictionary:
 		var note := Ui.label(rb, Ui.champion_outcome(f["opponent"]["champion"], outcome), "H3")
 		note.add_theme_color_override("font_color", Ui.c("gold"))
@@ -580,6 +583,9 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.rich(rb, "[b]Decisive blow:[/b] %s" % Ui.esc(b["decisive"]), 14)
 	else:
 		Ui.rich(rb, "[b]%s[/b]" % Ui.esc(b["headline"]), 14)
+	var why := _insight_line(13)
+	if why != null:
+		rb.add_child(why)
 	for fi in b["fighters"]:
 		Ui.rich(rb, "[color=%s][b]%s[/b][/color]   %s" % [Ui.hex("side_a" if fi["side"] == "a" else "side_b"), Ui.esc(fi["name"]),
 			Ui.muted("%d of %d blows landed · %d damage · %d blood left" % [fi["hits"], fi["attacks"], fi["damage"], fi["blood"]])], 13)
@@ -601,10 +607,22 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		pulse_targets["tip:recruit"] = nl
 		pulse_targets["tip:achievement"] = nl
 	var run: Dictionary = main.run
-	if run["status"] == "shopping" and run.has("lastIncome"):
+	# The shop shows next round's income too; what decided the fight comes first.
+	if run["status"] == "shopping" and run.has("lastIncome") and why == null:
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
+
+
+## What decided the fight (FightInsight), as a rich line, or null.
+func _insight_line(font_size: int) -> RichTextLabel:
+	var ins := FightInsight.for_player(_result)
+	if ins.is_empty():
+		return null
+	var col := Ui.hex("win" if _result["winner"] == "a" else "loss")
+	var r := Ui.rich(self, "[color=%s][b]%s[/b][/color] %s" % [col, ins["label"], Ui.esc(ins["text"])], font_size)
+	remove_child(r)
+	return r
 
 
 ## Phone: the whole log, or the result and the breakdown, full screen.
@@ -658,6 +676,9 @@ func _fill_sheet() -> void:
 	Ui.label(top, b["headline"], "H3")
 	if b["decisive"] != null:
 		Ui.label(top, "Decisive blow: %s" % b["decisive"], "Small")
+	var why := _insight_line(13)
+	if why != null:
+		top.add_child(why)
 	Ui.label(top, "Ticks at each range: %s" % b["range"], "SmallMuted")
 	var row := Ui.hbox(body, 10)
 	for fi in b["fighters"]:
