@@ -43,6 +43,7 @@ import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
 import { createFight, fightResult, simulateFight, stepFight } from '../src/engine/combat.js';
 import { buildSynergies, deriveFighter, totalWeight } from '../src/engine/fighter.js';
+import { gearGain, gearTables, strength } from '../src/engine/gear-value.js';
 import * as F from '../src/engine/formulas.js';
 import { buildValue, runDraftedMatchup, runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
@@ -85,6 +86,7 @@ function exportData() {
     'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
     'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
     'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
+    'godot/data/gear-values.json': dataFile(gearTables()),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
@@ -513,6 +515,29 @@ function summaryCases(pool) {
 }
 
 // ── runs.json ─────────────────────────────────────────────
+
+/**
+ * The bots' gear values (gear-value.js) for drafted loadouts: the loadout's
+ * strength, and the gain from each change a shop could offer in each slot
+ * (an upgrade, every other item of the warrior's for the slot, nothing).
+ */
+function gearCases() {
+  const out = [];
+  WARRIOR_IDS.forEach((warriorId, w) => {
+    const rounds = [2, 5, 9, 13][w % 4];
+    const run = draftRun(warriorId, rounds, `golden:gear:${warriorId}`, 'smart');
+    const gains = [];
+    for (const slot of CONSTANTS.GEAR_SLOTS) {
+      const cur = run.loadout[slot];
+      const entries = ALL_ITEMS.filter((it) => it.culture === WARRIORS[warriorId].culture && it.slot === slot && it.id !== cur?.id).map((it) => ({ id: it.id, q: 1 }));
+      if (cur && cur.q < CONSTANTS.MAX_QUALITY) entries.push({ id: cur.id, q: cur.q + 1 });
+      if (cur) entries.push(null);
+      for (const entry of entries) gains.push({ slot, entry, gain: gearGain(run, slot, entry) });
+    }
+    out.push({ warriorId, gold: run.gold, loadout: run.loadout, strength: strength(run.loadout, warriorId), gains });
+  });
+  return out;
+}
 
 function draftCases() {
   const out = [];
@@ -1101,6 +1126,7 @@ export function exportAll() {
       ...unlocks.migrations.map((m) => ({ kind: 'profileMigration', ...m })),
       ...achievements.map((a) => ({ kind: 'achievements', ...a })),
       ...scripts.map((s) => ({ kind: 'script', ...s })),
+      ...gearCases().map((g) => ({ kind: 'gear', ...g })),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('text')]: fixtureFile({ about: 'report.js and describe.js output. Fight cases match fights.json by seed.' }, textCases(fights.cases)),

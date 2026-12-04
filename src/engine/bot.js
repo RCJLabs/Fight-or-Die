@@ -15,6 +15,7 @@ import { arenaForRun } from './arena.js';
 import { kitToLoadout } from './builds.js';
 import { simulateFight } from './combat.js';
 import { buildSynergies } from './fighter.js';
+import { gearGain, strength } from './gear-value.js';
 import { createDraft, pick, pickable, rivalFor, startRun } from './lobby.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -27,12 +28,14 @@ export function randomTactics(rng) {
   };
 }
 
-/** How much a bot wants shop slot `i`. Above 1 = worth buying. */
-function valueOf(run, i, rng, personality) {
+/** How much a bot wants shop slot `i`. Above 1 = worth buying. `now`: the run's strength (gear-value.js). */
+function valueOf(run, i, rng, personality, now) {
   const p = Run.previewBuy(run, i);
   if (!p || p.cost > run.gold || p.action === 'perks-full' || p.action === 'relics-full') return 0;
+  // A copy of an item it has just made ★★★ can't be bought.
+  if (p.action === 'upgrade' && p.toQ > MAX_QUALITY) return 0;
   if (personality === 'random') return rng.next() * 3;
-  return worth(run, p, rng, personality);
+  return worth(run, p, rng, personality, now);
 }
 
 /**
@@ -98,13 +101,14 @@ function badSwap(run, item) {
   return synergyTiers(run, { ...run.loadout, [item.slot]: { id: item.id, q: 1 } }) < synergyTiers(run);
 }
 
-/** What a bot counts an equipped item as worth, in gold: its price, and a share of it per star (BOT_RULES.starValue). */
-function heldValue(entry) {
-  return ITEMS[entry.id].cost * (1 + BOT_RULES.starValue * (entry.q - 1));
-}
-
-/** A bot's value for getting a previewed item (see valueOf). */
-function worth(run, p, rng, personality = 'greedy') {
+/**
+ * A bot's value for getting a previewed item (see valueOf). Gear is valued
+ * by what it adds in a fight (gear-value.js), not by its price: an empty
+ * slot filled is worth 3–4, enough to break the bank (BOT_RULES.strongBuy);
+ * an upgrade or a swap 1 + valueScale × the gain, or nothing if it makes
+ * the build weaker.
+ */
+function worth(run, p, rng, personality = 'greedy', now = undefined) {
   const { item } = p;
   switch (p.action) {
     case 'learn':
@@ -114,17 +118,20 @@ function worth(run, p, rng, personality = 'greedy') {
     case 'equip':
       // Shields are dead weight if every weapon is two-handed.
       if (item.kind === 'shield' && !shieldHand(run, item)) return 0.5 * rng.next();
-      return 3 + item.tier * 0.3 + rng.next();
+      return 3 + Math.min(1, Math.max(0, gearGain(run, item.slot, { id: item.id, q: 1 }, now))) + rng.next();
     case 'upgrade':
-      return 1.4 + rng.next() * 0.6;
-    case 'replace': {
+      return gainWorth(gearGain(run, item.slot, { id: item.id, q: p.toQ }, now), rng, 0.6);
+    case 'replace':
       if (badSwap(run, item)) return 0.3 * rng.next();
-      const delta = item.cost - heldValue(p.replaces);
-      return delta > 0 ? 1 + delta * 0.4 + rng.next() * 0.5 : 0.3 * rng.next();
-    }
+      return gainWorth(gearGain(run, item.slot, { id: item.id, q: 1 }, now), rng, 0.5);
     default:
       return 0;
   }
+}
+
+/** Worth of a change that makes the build `gain` stronger: none if it doesn't (bot.js worth). */
+function gainWorth(gain, rng, noise) {
+  return gain > 0 ? 1 + BOT_RULES.valueScale * gain + rng.next() * noise : 0.3 * rng.next();
 }
 
 /**
@@ -153,7 +160,7 @@ function wantsEvent(run, rng, personality) {
   if (ev.id !== 'caravan') return true;
   const p = Run.previewItem(run, ev.item);
   if (p.action !== 'replace') return true;
-  return !badSwap(run, p.item) && p.item.cost > heldValue(p.replaces);
+  return !badSwap(run, p.item) && gearGain(run, p.item.slot, { id: p.item.id, q: 1 }) > 0;
 }
 
 /**
@@ -200,8 +207,9 @@ function shopRound(run, rng, personality) {
   for (let guard = 0; guard < 30; guard++) {
     let best = -1;
     let bestV = 1;
+    const now = personality === 'random' ? null : strength(run.loadout, run.warriorId);
     for (let i = 0; i < run.shop.length; i++) {
-      const v = valueOf(run, i, rng, personality);
+      const v = valueOf(run, i, rng, personality, now);
       if (v <= 1) continue;
       // What it really costs: a swap refunds what it replaces.
       const p = Run.previewBuy(run, i);

@@ -5,7 +5,15 @@
   "bank": 1,
   "strongBuy": 2.5,
   "spendFrom": 9,
-  "starValue": 0.25,
+  "valueBands": [
+   0.15,
+   0.4,
+   0.3,
+   0.15
+  ],
+  "valueAmmo": 3,
+  "valueSpeed": 0.05,
+  "valueScale": 10,
   "rerolls": 2,
   "marketMark": {
    "2": 3,

@@ -8,7 +8,7 @@ import { DEFAULT_TACTICS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { weightBurden } from './formulas.js';
 
-const ZERO_MODS = {
+export const ZERO_MODS = {
   accuracy: 0, // all attacks
   rangedAccuracy: 0,
   power: 0, // damage multiplier, additive (+0.1 = +10%)
@@ -29,7 +29,7 @@ function addMods(target, mods = {}) {
   for (const [k, v] of Object.entries(mods)) target[k] = (target[k] ?? 0) + v;
 }
 
-function scaleWeapon(item, q) {
+export function scaleWeapon(item, q) {
   const k = q - 1;
   return {
     ...item,

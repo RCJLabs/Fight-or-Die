@@ -19,6 +19,7 @@ import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
 import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
+import { gearGain } from '../src/engine/gear-value.js';
 import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
 import * as F from '../src/engine/formulas.js';
 import { createCombatant } from '../src/engine/combat.js';
@@ -268,6 +269,24 @@ test('run: drill costs gold, stops at its cap, lasts the run and works in the fi
   delete poor.drill;
   Run.migrate(poor);
   assert.equal(poor.drill, 0, 'old saves start undrilled');
+});
+
+test('bots value gear by what it adds in a fight, not by its price', () => {
+  const at = (warriorId, kit) => ({ warriorId, loadout: Object.fromEntries(Object.entries(kit).map(([slot, [id, q]]) => [slot, { id, q }])) });
+  // Measured in paired fights at round 9: ★ plate beats ★★★ mail by 9 points,
+  // a ★★★ ball-headed club beats a ★ trade hatchet by 16.
+  const knight = at('knight', { main: ['arming-sword', 1], shield: ['heater-shield', 1], torso: ['mail-hauberk', 3], head: ['mail-coif', 1] });
+  assert.ok(gearGain(knight, 'torso', { id: 'plate-cuirass', q: 1 }) > 0, 'plate over ★★★ mail');
+  const hau = at('haudenosaunee', { ranged: ['hau-bow', 1], main: ['ball-club', 3], torso: ['hau-slat-armor', 1] });
+  assert.ok(gearGain(hau, 'main', { id: 'hau-hatchet', q: 1 }) < 0, '★★★ club over a ★ hatchet');
+  // A star on the main weapon is worth more than one on a mail coif.
+  assert.ok(gearGain(knight, 'main', { id: 'arming-sword', q: 2 }) > gearGain(knight, 'head', { id: 'mail-coif', q: 2 }));
+  assert.ok(gearGain(knight, 'head', { id: 'mail-coif', q: 2 }) > 0);
+  assert.ok(gearGain(knight, 'shield', null) < 0, 'a shield is worth having');
+  // A gun's shot counts in full, reload aside: at round 12 a ★★★ tüfek
+  // beats a ★★★ Turkish bow by 13 points in paired fights.
+  const jan = at('janissary', { ranged: ['turkish-bow', 3], main: ['yatagan', 3], shield: ['kalkan', 3], torso: ['dolama', 3] });
+  assert.ok(gearGain(jan, 'ranged', { id: 'tufek', q: 3 }) > 0, '★★★ tüfek over a ★★★ bow');
 });
 
 test('bots drill only once nothing is left to buy', () => {

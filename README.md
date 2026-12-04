@@ -236,7 +236,7 @@ From `RULES` in `src/engine/run.js`:
 - **Champions** (`src/data/champions.js`), after TFT's PvE rounds and a final boss: 34 famous fighters, one for each warrior, such as Miyamoto Musashi, William Marshal, Harald Hardrada and Jan Žižka, each with a historical note. A run draws three from its seed, never of your own warrior, and the shop shows who's ahead.
   - **Loot rounds** (4 and 8): a champion takes the rival's place. Win and you choose one of three relics, free; lose or draw and nothing happens: no life, no loss, no change to your streak, no spoils or wound. Rivals keep their turn order around these rounds, and rival bots beat a loot champion 40% of the time and take a relic too.
   - **The final champion:** your 10th win brings one more shop, then the final champion. Win and you're crowned Champion; lose and the run still ends as a 10-win finish.
-  - **Strength:** a champion is a greedy bot draft a round ahead of you (the final one, four), carrying their signature relic, and drilling like any bot. The final champion also carries three more fight relics, drawn from the seed (`finalRelics`), since late builds max out their pools. Drafted builds score 40% against the round-4 champion, 42% at round 8 and 34% against the final one (two seeds of 6,000 fights). By champion, the final ranges from 23% (Ras Alula's Ethiopian) and 26% (Cassius Scaeva's Legionary, William Marshal's Knight) to 42–43% (Nawi's Agojie, K’alyáan's Tlingit, Bernal Díaz's Conquistador) and 46% (Shaka's Zulu). It follows the warriors' own strength late in a run, as before the drill, but the range was 22–53%: Kekūhaupiʻo's Hawaiian went from 50% to 38%. With all six fight relics, as before, the drill would have made the final 29%. Sultan Kudarat is the hardest loot champion at round 4 (34%).
+  - **Strength:** a champion is a greedy bot draft a round ahead of you (the final one, four), carrying their signature relic, and drilling like any bot. The final champion also carries three more fight relics, drawn from the seed (`finalRelics`), since late builds max out their pools. Drafted builds score 40% against the round-4 champion, 42% at round 8 and 35% against the final one (two seeds of 6,000 fights). By champion, the final ranges from 27–28% (Cassius Scaeva's Legionary, William Marshal's Knight) to 44% (Nawi's Agojie, Tanzong's Shaolin Monk) and 52% (Shaka's Zulu). It follows the warriors' own strength late in a run, as before the drill, but the range was 22–53%: Kekūhaupiʻo's Hawaiian went from 50% to 38%. With all six fight relics, as before, the drill would have made the final 29%. Georg von Frundsberg and Sultan Kudarat are the hardest loot champions at round 4 (34%).
 
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
@@ -254,7 +254,7 @@ From `RULES` in `src/engine/run.js`:
 
   They're checked after each fight and each shop action, and saved with the roster. A gold toast and the fight result announce them; the end screen lists the run's; the title screen opens the full list.
 
-  `npm run sim -- achievements` plays bot careers (smart bots in your seat, recruiting as they go; `playRun` in `src/engine/bot.js`) to show how hard each one is. Over 40 careers of 50 runs, the share of single runs that earn each: First blood 98.5%, Masterwork 97%, Relic hunter 82%, Champion's bane 62.5%, Swift 27%, By a hair 20%, Matched set 16%, Twice the spoils 15%, On a roll 14%, Unscathed 12%, Ten victories 10%, Treasury 5% (bots drill with what they'd have banked past 30g; 13% before the drill), Last life 5%, Crowned 4%, Flawless 0.2%. Bots never rush the market, so Rare goods is a strategy goal they don't meet; reaching tier 4 at all happens in 89% of runs. Five banners took bots a median of 31 runs and Full muster 40 (26 before the third wave; 78% of 50-run careers get there): with a champion for every warrior, any of them can be recruited by beating its champion.
+  `npm run sim -- achievements` plays bot careers (smart bots in your seat, recruiting as they go; `playRun` in `src/engine/bot.js`) to show how hard each one is. Over 40 careers of 50 runs, the share of single runs that earn each: First blood 98%, Masterwork 97%, Relic hunter 85.5%, Champion's bane 66%, Swift 26%, By a hair 20%, Matched set 17%, On a roll 16%, Twice the spoils 15%, Unscathed 14%, Ten victories 13%, Treasury 8% (bots drill with what they'd have banked past 30g; 13% before the drill), Crowned 6%, Last life 5.5%, Flawless 0.2%. Bots never rush the market, so Rare goods is a strategy goal they don't meet; reaching tier 4 at all happens in 89% of runs. Five banners took bots a median of 35 runs and Full muster 36 (26 before the third wave; 82.5% of 50-run careers get there): with a champion for every warrior, any of them can be recruited by beating its champion.
 - **Records** (Godot): each warrior's runs, best win count and crowns, kept in `user://records.json` beside the daily (UI only; runs from before December 2026 aren't counted). The title and draft cards show it, and the end screen notes a new best.
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 - **Scouting** (Godot): the shop's Scout tab shows who you fight next and the build they'll bring, as TFT lets you look at an opponent's board: gear and stars (empty slots too), training, relics, synergies, tactics and battle order, plus the champions still ahead. It's exact: rival bots shop before the round opens and know only the build you last fought with, so nothing you buy changes what you'll meet.
@@ -262,10 +262,12 @@ From `RULES` in `src/engine/run.js`:
 - **Rival bots** (`src/engine/bot.js`, numbers in `src/data/bots.js`): three in four are smart, the rest buy at random. A smart bot runs an economy, as a TFT player does:
   - Through round 3 it spends freely, filling its kit. Then it banks the interest cap (15g; 25g with a war chest) and breaks the bank only for a strong buy: a weapon or armor for an empty slot, a perk, a relic. Upgrades, swaps, rerolls and market tiers wait for gold above the bank. From round 9 it spends the bank down. With nothing left to buy it drills, from gold above the bank.
   - It buys the most value for its gold, not the most value.
-  - It swaps gear only for a dearer item. An equipped item counts as its price plus a quarter of that for each star above ★ (`starValue`), since a star adds about a sixth more damage, not a second copy's worth. A swap costs the bot its price less the refund for what it replaces. It won't swap to a weapon that leaves its shield nothing to pair with (any one-handed weapon will do, a dagger included), or to an item that costs it a synergy breakpoint.
+  - It values gear by what it adds in a fight, not by its price (`src/engine/gear-value.js`). A build's strength is the damage it deals per tick over the damage it takes, against every warrior's iconic build, with each range weighted by how much of a fight happens there (`valueBands`: 15% far, 40% polearm, 30% sword, 15% clinch, from where damage lands in drafted fights). An upgrade or swap is worth what it adds to that ratio, so a star on the main weapon counts for more than one on a coif, and it makes no swap that leaves it weaker. It won't swap to a weapon that leaves its shield nothing to pair with (any one-handed weapon will do, a dagger included), or to an item that costs it a synergy breakpoint. A swap costs the bot its price less the refund for what it replaces.
+  - The model was fitted to fights. In drafted builds at rounds 8 and 12, every pool's items for each slot were tried at ★ and ★★★ in paired fights; of the 562 pairs where one clearly won (by 5 points or more), the model ranks 501 right. Two fixes got it there. A missile shot counts in full, whatever its reload, since fights are short and a gun starts loaded: spread over its reload, as the AI's damage estimate spreads it, 28 of 90 ranged pairs ranked wrong, and Janissary bots never bought a tüfek. And a melee weapon counts 5% more for each point of speed above 8, less below (`valueSpeed`), since the faster blow lands first: slow two-handers like the Dane axe were overrated. Left out, so values can be cached per item: perks, relics, synergies, stamina and guarding. In the Godot client the per-item values ship as data (`godot/data/gear-values.json`, written by `npm run export:godot`), so a draft costs no more than before.
+  - Against bots that valued gear by price, each warrior drafted both ways against the same opponents (1,500 drafts per round, both seatings): 3.3 points better at round 6, 2.4 at round 9, 1.1 at round 12 and level at round 15 (±1.0). Late in a run the price-minded bots catch up, since they swap a ★★★ cheap item for a ★ dear one and triple it, which this bot won't do (see Known gaps). Where a ★★★ cheap item meets a ★ dearer one at round 9 and paired fights clearly favor one (43 pairs), it picks the winner 39 times; price picked it 25.
   - It issues a battle order only for the fight that's played (bots' other fights aren't simulated), picked for the matchup by the build you last fought with, which the whole lobby saw (before your first fight, by your warrior's starting kit). Reading your build instead of guessing from your warrior moves no warrior's score more than 0.9 points.
 
-  Against the old greedy bot, which spends everything every round (`npm run sim -- bots`, 3,000 mirror pairs per round, both seatings, two seeds): 50% at round 3, 52% at round 5, 46–48% at round 7 while it holds 12g in the bank, then 54–56% at round 9 and 53–54% at rounds 11–13. Champions are still greedy drafts.
+  Against the old greedy bot, which spends everything every round (`npm run sim -- bots`, mirror pairs, both seatings): 49% at round 3, 47% at round 6 while it holds 9.5g in the bank, then 56% at round 9 and 57% at round 12. Champions are still greedy drafts.
 
   Over two seeds of 20,000 drafted fights, the spread of warrior scores is 3.0, 2.3 and 2.8 at rounds 3, 6 and 9 (2.9, 2.6 and 2.7 with greedy bots). The banking rounds favor warriors whose strength isn't in the shop: the Knight gains about 5 points at round 6, and the Māori and Comanche lose about 4. Banked gold also buys more for deep pools when it's spent: the Legionary rose from 57.3% to 60.2% at round 9, so the Legionary kit now gives +2% accuracy, not +3%. That brings it to 58.0%, still the strongest at round 9 (the next is 54.3%), and to 53.8% at round 6 and 49.5% at round 3.
 
@@ -321,48 +323,50 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 52.3% | 54.7% | 48.5% |
-| Knight | 45.8% | 50.1% | 54.5% |
-| Viking | 52.3% | 51.7% | 48.8% |
-| Legionary | 45.5% | 51.8% | 54.0% |
-| Spartan | 47.4% | 52.8% | 52.5% |
-| Jaguar Warrior | 49.7% | 51.8% | 51.8% |
-| Mongol | 49.2% | 48.5% | 49.6% |
-| Zulu | 51.3% | 51.2% | 45.9% |
-| Celt | 48.2% | 49.4% | 52.2% |
-| Janissary | 49.3% | 49.0% | 49.1% |
-| Rajput | 49.8% | 48.9% | 50.1% |
-| Ming Soldier | 52.7% | 49.5% | 49.1% |
-| Egyptian | 48.8% | 48.4% | 49.5% |
-| Persian Immortal | 50.0% | 46.8% | 45.8% |
-| Mamluk | 43.4% | 48.8% | 51.4% |
-| Landsknecht | 47.1% | 49.8% | 49.2% |
-| Gladiator | 46.3% | 45.2% | 49.2% |
-| Hussite | 49.0% | 50.5% | 48.1% |
-| Māori Toa | 53.8% | 49.6% | 47.9% |
-| Comanche | 51.4% | 50.8% | 52.9% |
-| Inca | 52.5% | 48.6% | 51.1% |
-| Apache | 52.0% | 51.0% | 52.1% |
-| Varangian | 45.9% | 46.1% | 47.6% |
-| Shaolin Monk | 54.8% | 49.8% | 49.2% |
-| Conquistador | 53.1% | 50.8% | 47.5% |
-| Moro | 52.3% | 50.1% | 51.7% |
-| Ethiopian | 51.6% | 51.5% | 54.6% |
-| Joseon Soldier | 52.2% | 49.8% | 51.7% |
-| Agojie | 50.2% | 50.9% | 45.6% |
-| Akali | 47.9% | 48.5% | 50.9% |
-| Tlingit | 48.1% | 48.5% | 48.5% |
-| Hawaiian Koa | 49.5% | 54.1% | 49.0% |
-| Highlander | 54.2% | 50.2% | 50.4% |
-| Haudenosaunee | 53.1% | 50.8% | 50.1% |
-| Spread (standard deviation) | 2.8 | 1.9 | 2.3 |
+| Samurai | 51.8% | 55.0% | 54.0% |
+| Knight | 44.2% | 51.6% | 56.0% |
+| Viking | 51.5% | 50.8% | 50.8% |
+| Legionary | 46.0% | 49.3% | 54.6% |
+| Spartan | 45.6% | 50.1% | 50.4% |
+| Jaguar Warrior | 49.2% | 49.5% | 52.5% |
+| Mongol | 48.8% | 48.2% | 49.8% |
+| Zulu | 49.0% | 51.5% | 42.9% |
+| Celt | 46.1% | 48.1% | 48.0% |
+| Janissary | 48.3% | 50.0% | 51.4% |
+| Rajput | 50.8% | 48.0% | 47.5% |
+| Ming Soldier | 50.2% | 50.2% | 51.4% |
+| Egyptian | 49.1% | 48.2% | 46.0% |
+| Persian Immortal | 51.0% | 46.7% | 44.8% |
+| Mamluk | 45.2% | 47.5% | 51.0% |
+| Landsknecht | 49.7% | 53.3% | 53.5% |
+| Gladiator | 47.0% | 46.0% | 49.1% |
+| Hussite | 48.9% | 49.0% | 52.1% |
+| Māori Toa | 52.5% | 50.0% | 49.8% |
+| Comanche | 53.4% | 51.9% | 52.5% |
+| Inca | 53.3% | 47.7% | 46.6% |
+| Apache | 50.8% | 51.2% | 53.9% |
+| Varangian | 49.9% | 48.0% | 49.8% |
+| Shaolin Monk | 57.2% | 51.2% | 45.3% |
+| Conquistador | 52.2% | 50.8% | 51.7% |
+| Moro | 51.5% | 51.4% | 52.5% |
+| Ethiopian | 50.7% | 51.5% | 52.4% |
+| Joseon Soldier | 54.2% | 51.0% | 50.6% |
+| Agojie | 50.8% | 49.5% | 46.7% |
+| Akali | 47.6% | 46.9% | 50.3% |
+| Tlingit | 49.4% | 51.1% | 47.3% |
+| Hawaiian Koa | 49.1% | 52.4% | 46.4% |
+| Highlander | 51.8% | 49.3% | 50.2% |
+| Haudenosaunee | 53.8% | 52.3% | 48.8% |
+| Spread (standard deviation) | 2.8 | 2.0 | 3.0 |
 | Avg fight length | 8.1 ticks | 7.5 ticks | 6.8 ticks |
 
 Each warrior's score is based on about 2,400 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 240, which is ±5. Cells of the 34×34 matrix have about 35 fights each per seed and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Shaolin Monk, the Highlander and the Māori Toa lead early. The Ethiopian, the Knight and the Legionary lead late. The Mamluk (43.4%), the Legionary and the Knight start weakest; the Legionary and the Knight recover to 54%. The Agojie (45.6%), the Persian (45.8%) and the Zulu (45.9%) are weakest at round 9. Past round 9 the drill (under Run rules) keeps thin pools in the game: at round 15 every warrior scores 43.8–57.3%.
+The Shaolin Monk (57.2%), the Joseon Soldier and the Haudenosaunee lead early. The Knight (56.0%), the Legionary and the Samurai lead late. The Knight (44.2%), the Mamluk and the Spartan start weakest; the Knight and the Legionary recover to 55–56%. The Zulu (42.9%), the Persian (44.8%) and the Shaolin Monk (45.3%) are weakest at round 9. Past round 9 the drill (under Run rules) keeps most thin pools in the game: at round 15 warriors score 40.3% (the Zulu) to 57.0% (the Legionary), with a spread of 3.9.
+
+Bots that value gear by what it does in a fight (see Rival bots) widened the spread from 2.3 to 3.0 at round 9 and from 3.3 to 3.9 at round 15, December 2026. Pools whose best buys are dear gained: guns for the Samurai, the Conquistador, the Hussite and the Landsknecht (+4–5 at round 9), whose bots had held bows. The Zulu (−3 at round 9, −7 at round 15) and the Shaolin Monk (−4 and −5) lost. For the Zulu that's partly the model: it prefers the Zulu's throwing spears to its trade musket, which wins 8 points more in paired fights.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -446,7 +450,7 @@ They now score 50.5/50.7/50.4% (Varangian), 54.4/48.9/47.5% (Shaolin Monk), 55.3
 The third wave (December 2026) added eight warriors, recruited like the rest: the Ethiopian, the Joseon Soldier, the Agojie of Dahomey, the Akali, the Tlingit, the Hawaiian Koa, the Highlander and the Haudenosaunee. Two rules came with them: the shotel's hook round shields, and wooden armor. A research pass checked the notes and champions against museum and reference sources, and they hedge or drop what it couldn't confirm. As first written the new eight scored 31.0/29.2/24.5% (Agojie), 40.8/37.1/32.7% (Hawaiian Koa) and 45.2/42.8/36.8% (Tlingit) at rounds 3, 6 and 9, and the Highlander 57.4% at round 3. `sim items` found why:
 - **No armor, no shield, few slots.** The Agojie fought in a tunic with four gear slots; by round 9 every one was ★★★ and every training bought, and its swords were worth nothing (it died before they mattered). It gained the tunic as armor (the note says it isn't), defense in its passive, its hand-to-hand training and its elephant hunters, and a stronger musket.
 - **The main weapon pulled a wrestler out of the clinch.** With a leiomano at sword range the Hawaiian scored below the same build with no main weapon at all (−3.7 at round 6): it fought unarmored at sword range, not in the clinch where lua wins. The leiomano is now a clinch weapon (it's short), the two-handed palau gave way to a shark-tooth knife, and the pīkoi tangles a foe to bring it in.
-- **Bots stuck with a ★★★ musket.** At 6g the Agojie's repeating rifle (worth +14 at round 9) never outbid a ★★★ trade musket, since bots value an item by price times stars; at 8g they take it. The Tlingit's trade musket was worth less than its bow and bots bought it anyway, so the Tlingit has no gun (the note says why).
+- **Bots stuck with a ★★★ musket.** At 6g the Agojie's repeating rifle (worth +14 at round 9) never outbid a ★★★ trade musket, since bots then valued an item by price times stars; at 8g they take it. (Bots now value gear by what it does in a fight: see Rival bots.) The Tlingit's trade musket was worth less than its bow and bots bought it anyway, so the Tlingit has no gun (the note says why).
 - **Duds:** the Akali's katar (−0.3 without a wrestling perk; now 2g) and mail shirt; the Joseon brigandine, no better than the quilted coat at 8 kg (now 7); the Highlander's pistol (+1 for 4g; now 3g and more accurate).
 
 They now score 51.5/51.4/55.0% (Ethiopian), 52.1/50.1/52.0% (Joseon Soldier), 50.3/51.0/45.1% (Agojie), 47.9/48.4/51.4% (Akali), 48.2/48.5/48.8% (Tlingit), 49.7/54.0/48.1% (Hawaiian Koa), 54.1/50.2/50.8% (Highlander) and 53.2/50.9/47.6% (Haudenosaunee): the snapshot above. On seeds `w3a` and `w3b` the 26 before them have a spread of 3.0, 1.7 and 2.1, and all 34 have 2.7, 1.9 and 2.2. The new opponents cost the Janissary 4.3 points at round 3 (47.6% → 43.3%) and the Persian 4.5 (54.5% → 50.0%); nothing else moved more than 2.6. The Janissary's yatağan now cuts at 27 (from 25), which brings it to 45.1% at round 3 on those seeds, beside the Mamluk and the Knight (44.9%), and to 49.3/49.0/49.1% on the snapshot's (from 46.5/47.6/48.9%). Late in a run the lightly armored new warriors joined the old ones at the bottom: at round 15 the Hawaiian scored 39.5%, the Agojie 40.4% and the Tlingit and Haudenosaunee 41.6%, beside the Zulu's 41.2%, while the Legionary and the Knight scored 62–63%. The drill (under Run rules) brought them to 48.3%, 44.8%, 47.0%, 49.0% and 47.1%, and the Legionary and the Knight to 57.3% and 55.0%.
@@ -512,7 +516,7 @@ Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajp
   - **Four pools have no dagger** (Inca, Māori, Persian, Zulu). They fight in the clinch with short weapons and lost up to 3 points when the clinch pass made it count.
   - **Javelins are an extra, not a weapon to fight with.** At polearm range, where they hit hardest, the warrior's own spear is better, so they're thrown while the opponent closes: 5–7 points for the Spartan's, Celt's and Viking's. The pilum, which fouls shields, is worth 11. Guns are fired before closing since the missiles pass; the Janissary, who has no long weapon, gets the most from them (the tüfek +26 at round 9).
   - **Thin pools lean on their tier-3 training:** at round 6, Ibutho veteran +15 and Close-order drill +14 for the Zulu (the swords pass trimmed the drill from +17), Toa about +19 for the Māori. Left alone otherwise, since those warriors are among the weakest late.
-  - **Bots weigh gear by price, not by what it does.** Counting refunds, 34% of drafted Māori swap a cheap ★★ taiaha for the tewhatewha by round 9, up from 16%, but most still triple the taiaha: price can't tell them the tewhatewha is worth 7–11 points more at the same stars. The Māori's round-9 score moved 0.3 points, so the cost is smaller than that gap suggests.
+  - **Bots weigh gear one step at a time.** They value gear by what it does now (see Rival bots), not by price as they did, but they don't plan a path: a bot that has tripled a cheap item won't swap it for a ★ dearer one that would beat it once tripled. At round 9, 40% of drafted Māori hold the tewhatewha (39% when bots priced gear), 38% at ★★★ (25%); the rest tripled the taiaha first, and a ★★★ taiaha beats a ★ tewhatewha by 4 points in paired fights, though at the same stars the tewhatewha is worth 7–11 more. Janissary bots keep a ★★★ yatağan where price-minded bots tripled the kılıç. Counting part of what a swap would add once its stars caught up traded early strength for late (at 0.8 of it, 0.2 points better than price-minded bots at round 9 and 1.0 at round 15, against 2.4 and none), so it isn't used. The model's misses (11% of clear pairs) include the Mamluk's quilted jubba, which it prefers to heavier armor that wins more, and the Zulu's throwing spears, which it prefers to the trade musket.
 - **Stamina is a minor stat.** Fights of 7–8 ticks push anyone into exhaustion in only 11–12% of drafted fights, so +10 max stamina is worth under 1 point and stays a rider on other bonuses. Fatigue that bites earlier would change that, at the cost of a full rebalance (see the footwork pass under Snapshot).
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
 - **Fights are short:** 7.4 to 8.9 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.

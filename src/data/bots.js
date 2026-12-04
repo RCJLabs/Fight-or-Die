@@ -25,13 +25,20 @@ export const BOT_RULES = {
   /** …until this round, when they spend the bank down (0 = never), as a TFT player rolls down for the late game. */
   spendFrom: 9,
   /**
-   * What a star counts for when a bot weighs swapping an item out: this
-   * share of the item's price per star above ★. A star adds +12% power and
-   * +3% accuracy (QUALITY_BONUS), about a sixth more damage, not a second
-   * copy's worth. Counted at 80% of price × stars, a 3g ★★ taiaha (4.8g)
-   * outweighed a 4g tewhatewha worth 7–11 points more.
+   * How bots value gear (gear-value.js): by what it adds in a fight, not by
+   * its price. valueBands: how much of a fight happens at each range (far,
+   * polearm, sword, clinch), from the share of damage dealt there in drafted
+   * fights at round 6 (16%, 40%, 31% and 14%). Missile weapons count fully
+   * with valueAmmo shots, less with fewer. A melee weapon counts valueSpeed
+   * more for each point of speed above 8, less below: fitted, with 0.05–0.06
+   * best, to which of two items wins more in drafted fights. A swap or
+   * upgrade that makes the build valueScale × gain stronger is worth 1 +
+   * that (gain 0.05 = 5%).
    */
-  starValue: 0.25,
+  valueBands: [0.15, 0.4, 0.3, 0.15],
+  valueAmmo: 3,
+  valueSpeed: 0.05,
+  valueScale: 10,
   /** Rerolls a round, paid from gold above the bank (free rerolls don't count). */
   rerolls: 2,
   /**

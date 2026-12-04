@@ -242,6 +242,22 @@ the Godot port (see CLAUDE.md).
   43.8–57.3%; rounds 3–9 unchanged. Final champions carry four relics
   (from six), so the final stays at 34%; by champion it ranges 23–46%
   (from 22–53%) (README, Run rules).
+- [x] **Bots value gear by what it does** (M): price said a ★★★ cheap
+  item was worth keeping over a dearer one, and stars a flat bonus. Now a
+  build's fight strength is damage dealt over damage taken per tick
+  against every iconic build, weighted by range (`src/engine/gear-value.js`);
+  a swap or upgrade is worth what it adds. Fitted to paired fights: ★ and
+  ★★★ items of every pool and slot at rounds 8 and 12, 501 of 562 clear
+  pairs ranked right once a missile shot counts in full (reload aside) and
+  speed counts 5% a point. Against price-minded bots on a fixed field,
+  +3.3/+2.4/+1.1/0 points at rounds 6/9/12/15. Godot reads the per-item
+  values from `godot/data/gear-values.json`. Spread 2.8/2.0/3.0 at rounds
+  3/6/9 (from 2.8/1.9/2.3) and 3.4/3.9 at rounds 12/15 (from 3.4/3.3): gun
+  pools gained, the Zulu fell to 42.9% at round 9 and 40.3% at round 15
+  (README, Rival bots and Known gaps).
+- [ ] **Higher tiers worth upgrading to** (M): give tier-2 and tier-3 items
+  effects of their own, not just bigger numbers, so a ★ dearer item can
+  beat a ★★★ cheap one; then rebalance the spread above.
 
 ## Housekeeping and release
 
