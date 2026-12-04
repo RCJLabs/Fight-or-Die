@@ -140,8 +140,6 @@ the Godot port (see CLAUDE.md).
 - [x] **Achievements** (S–M): 20 goals across runs in four groups (fights,
   runs, builds, roster), set from bot careers (`sim achievements`); a list
   screen, toasts, and the run's on the end screen (Godot).
-- [ ] **Replays and share codes** (M): fights are deterministic.
-- [ ] **Async PvP ghosts** (L): needs a backend.
 
 ## Presentation and feel
 
@@ -184,6 +182,13 @@ the Godot port (see CLAUDE.md).
 - [x] **README refresh** (S): status, the Godot client, all 22 warriors,
   a 2 × 20,000-fight balance snapshot, the iconic-kit and Knight notes, item
   outliers, known gaps.
+
+## Far future
+
+Kept for later; not planned any time soon (December 2026).
+
+- [ ] **Replays and share codes** (M): fights are deterministic.
+- [ ] **Async PvP ghosts** (L): needs a backend.
 - [ ] **Web version parity** (M): music, sound effects, ambience, the armory, the daily challenge,
   portraits, turn timers, unlocks, the tips, achievements and the art pass for the
   browser build.
