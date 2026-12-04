@@ -26,9 +26,9 @@ export const HUSSITE_ITEMS = [
   {
     id: 'hakovnice', name: 'Hákovnice', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 7,
     hands: 2, weight: 6, bands: { far: 1, reach: 0.5 },
-    attacks: [{ type: 'thrust', power: 48 }], accuracy: 0.52, speed: 3, stamina: 4,
+    attacks: [{ type: 'thrust', power: 48 }], accuracy: 0.58, speed: 3, stamina: 4,
     ammo: 5, reload: 2, misfire: 0.12, penetration: 0.5,
-    note: 'Heavier gun with a hook under the barrel to brace on a wagon side and soak up the recoil.',
+    note: 'Heavier gun with a hook under the barrel to brace on a wagon side and soak up the recoil, which also steadied the aim.',
   },
 
   // ── Polearms ────────────────────────────────────────────

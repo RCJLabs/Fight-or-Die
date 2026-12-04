@@ -9,6 +9,9 @@
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
  *   node tools/sim.js bots     [--a smart] [--b greedy] [--rounds 3,6,9,12] [-n 2000] [--seed S]
  *   node tools/sim.js achievements [--players 40] [--runs 50] [--seed S] [--tune '{"streak":4}']
+ *   node tools/sim.js items    [--warrior maori] [--rounds 3,6,9] [-n 1000] [--seed S]
+ *       what each item is worth to one warrior: drafted fights replayed
+ *       with only one slot changed (see cmdItems)
  *   any command: [--bots '{"bank":0.67}'] overrides BOT_RULES (src/data/bots.js) for the run
  *
  * Without --round, fight/matchup use each warrior's iconic historical kit.
@@ -17,7 +20,8 @@
 import { ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../src/data/achievements.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
-import { ITEMS } from '../src/data/items/index.js';
+import { GEAR_SLOTS } from '../src/data/constants.js';
+import { ITEMS, itemsForCulture } from '../src/data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
@@ -31,7 +35,7 @@ import { buildSynergies } from '../src/engine/fighter.js';
 import { buildValue, runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { createRng } from '../src/engine/rng.js';
-import { toBuild } from '../src/engine/run.js';
+import { RULES, toBuild } from '../src/engine/run.js';
 import { createProfile, recordFight } from '../src/engine/unlocks.js';
 
 function parseArgs(argv) {
@@ -439,6 +443,117 @@ function cmdAchievements(o) {
   }
 }
 
+/**
+ * What each item is worth to one warrior. Drafts n fights for the warrior
+ * against random drafted rivals, as `drafts` does, then replays each fight
+ * with only one slot changed: every item of the warrior's for that slot (at
+ * the quality the build had there, whatever the build's market tier), or
+ * nothing. Training is scored by its margin: the build with it against the
+ * build without it, the rest kept. Each variant meets the same rival with the same seed, so
+ * the differences don't depend on which builds happen to hold an item, as
+ * the drafts report's Δ does. ± is one standard error of the paired
+ * difference.
+ */
+function cmdItems(o) {
+  const w = o.warrior ?? o.a ?? 'maori';
+  if (!WARRIORS[w]) throw new Error(`Unknown warrior "${w}". Options: ${WARRIOR_IDS.join(', ')}`);
+  const seed = o.seed ?? 'items';
+  const n = Number(o.n ?? 1000);
+  const rounds = String(o.rounds ?? o.round ?? '3,6,9')
+    .split(',')
+    .map(Number);
+  const pool = itemsForCulture(WARRIORS[w].culture);
+  // key -> { n, score, d, dd }: d sums the paired difference from the slot's
+  // "nothing" variant (or, for training, from the build without it).
+  const add = (store, key, score, d) => {
+    const s = (store[key] ??= { n: 0, score: 0, d: 0, dd: 0 });
+    s.n++;
+    s.score += score;
+    s.d += d;
+    s.dd += d * d;
+  };
+  const se = (s) => Math.sqrt(Math.max(0, s.dd / s.n - (s.d / s.n) ** 2) / s.n);
+  const pts = (x) => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(1)}`;
+
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${w}:${round}`);
+    const gear = {}; // "slot|id" ('' for nothing)
+    const held = {}; // "slot|id" -> builds that had it
+    const training = {};
+    const trained = {};
+    let base = 0;
+    for (let i = 0; i < n; i++) {
+      const foe = rng.pick(WARRIOR_IDS);
+      const pa = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
+      const pb = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
+      const [ra, rb] = draftPair([w, `${seed}:${round}:${i}:A`, pa], [foe, `${seed}:${round}:${i}:B`, pb], round);
+      const A = toBuild(ra);
+      const B = toBuild(rb);
+      const play = (build) => {
+        const r = simulateFight(build, B, `${seed}:${round}:${i}`);
+        return r.winner === 'a' ? 1 : r.winner === 'b' ? 0 : 0.5;
+      };
+      base += play(A);
+      for (const slot of GEAR_SLOTS) {
+        const cands = pool.filter((it) => it.kind !== 'perk' && it.slot === slot);
+        if (!cands.length) continue;
+        const cur = A.loadout[slot];
+        const had = `${slot}|${cur?.id ?? ''}`;
+        held[had] = (held[had] ?? 0) + 1;
+        const variant = (id) => {
+          const b = structuredClone(A);
+          b.loadout[slot] = id ? { id, q: cur?.q ?? 1 } : null;
+          return play(b);
+        };
+        const none = variant(null);
+        add(gear, `${slot}|`, none, 0);
+        for (const c of cands) {
+          const s = variant(c.id);
+          add(gear, `${slot}|${c.id}`, s, s - none);
+        }
+      }
+      for (const p of pool.filter((it) => it.kind === 'perk')) {
+        if (A.perks.includes(p.id)) trained[p.id] = (trained[p.id] ?? 0) + 1;
+        const rest = A.perks.filter((x) => x !== p.id).slice(0, RULES.maxPerks - 1);
+        const without = play({ ...A, perks: rest });
+        const withIt = play({ ...A, perks: [...rest, p.id] });
+        add(training, p.id, withIt, withIt - without);
+      }
+    }
+
+    console.log(`\n══ ${WARRIORS[w].name} · round ${round} · ${n} drafted fights per variant · seed ${seed} ══`);
+    console.log(`As drafted: ${pct(base, n)}. Each slot: the same fights with only that slot changed (★ as the build had it).`);
+    for (const slot of GEAR_SLOTS) {
+      const rows = Object.entries(gear).filter(([k]) => k.startsWith(`${slot}|`));
+      if (rows.length < 2) continue;
+      console.log(`\n  ${slot}`);
+      console.log(`    ${pad('item', 24)}${lpad('tier', 5)}${lpad('cost', 5)}${lpad('held', 7)}${lpad('score', 8)}${lpad('vs none', 14)}`);
+      rows
+        .sort(([, x], [, y]) => y.score - x.score)
+        .forEach(([k, s]) => {
+          const id = k.split('|')[1];
+          const it = id ? ITEMS[id] : null;
+          const name = it ? it.name : '(nothing)';
+          const vs = it ? `${pts(s.d / s.n)} ±${(100 * se(s)).toFixed(1)}` : '';
+          console.log(
+            `    ${pad(name, 24)}${lpad(it ? it.tier : '', 5)}${lpad(it ? `${it.cost}g` : '', 5)}${lpad(pct(held[k] ?? 0, s.n), 7)}${lpad(pct(s.score, s.n), 8)}${lpad(vs, 14)}`,
+          );
+        });
+    }
+    const perks = Object.entries(training);
+    if (perks.length) {
+      console.log(`\n  training: the build with it vs without it`);
+      console.log(`    ${pad('item', 24)}${lpad('tier', 5)}${lpad('cost', 5)}${lpad('held', 7)}${lpad('margin', 14)}`);
+      perks
+        .sort(([, x], [, y]) => y.d / y.n - x.d / x.n)
+        .forEach(([id, s]) => {
+          const it = ITEMS[id];
+          console.log(`    ${pad(it.name, 24)}${lpad(it.tier, 5)}${lpad(`${it.cost}g`, 5)}${lpad(pct(trained[id] ?? 0, s.n), 7)}${lpad(`${pts(s.d / s.n)} ±${(100 * se(s)).toFixed(1)}`, 14)}`);
+        });
+    }
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
 const commands = {
@@ -449,9 +564,10 @@ const commands = {
   orders: cmdOrders,
   bots: cmdBots,
   achievements: cmdAchievements,
+  items: cmdItems,
 };
 if (!commands[cmd]) {
-  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders|bots|achievements> [options]  (see header of tools/sim.js)');
+  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);
 }
 commands[cmd](opts);

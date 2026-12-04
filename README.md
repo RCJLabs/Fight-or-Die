@@ -18,6 +18,7 @@ npm run sim -- drafts --rounds 3,6,9 -n 4000       # balance report from random 
 npm run sim -- champions --rounds 4,8,15 -n 4000   # drafted builds against the champions
 npm run sim -- bots --a smart --b greedy           # bot personalities head to head (--bots '{…}' tries BOT_RULES)
 npm run sim -- achievements                        # how often bot players earn each achievement
+npm run sim -- items --warrior maori               # what each item is worth: the same fights, one slot swapped
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -280,7 +281,8 @@ The Lab runs N fights between two warriors in one of two modes:
 1. Edit numbers in `src/data/`.
 2. `npm run sim -- drafts -n 4000`
 3. Read the **Δ** column: an item's score minus its own warrior's average. That separates "this item is strong" from "this warrior is winning." Roughly ±3 is noise at a few thousand fights. Past ±6 needs a look.
-4. `npm run sim -- fight --seed <seed>` to read a specific fight that looks wrong.
+4. Before acting on a Δ, run `npm run sim -- items --warrior <id>`. Δ also reflects which builds carry an item: by round 9 the cheap gear still carried belongs to the weakest builds. `items` replays the same drafted fights with only one slot changed (every item for that slot, or nothing; each training perk with and without), so the difference is the item's own.
+5. `npm run sim -- fight --seed <seed>` to read a specific fight that looks wrong.
 
 ### Snapshot
 
@@ -288,36 +290,48 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 53.0% | 52.2% | 48.7% |
-| Knight | 45.2% | 52.3% | 55.0% |
-| Viking | 55.2% | 51.1% | 50.5% |
-| Legionary | 48.2% | 55.3% | 58.1% |
-| Spartan | 44.4% | 46.7% | 50.1% |
-| Jaguar Warrior | 51.1% | 47.4% | 46.7% |
-| Mongol | 50.0% | 50.9% | 51.5% |
-| Zulu | 55.1% | 56.2% | 45.7% |
-| Celt | 47.6% | 46.4% | 47.9% |
-| Janissary | 47.8% | 51.9% | 50.0% |
-| Rajput | 50.5% | 50.3% | 48.8% |
-| Ming Soldier | 51.2% | 49.3% | 49.4% |
-| Egyptian | 48.6% | 47.2% | 45.7% |
-| Persian Immortal | 56.9% | 52.4% | 52.8% |
-| Mamluk | 46.2% | 49.7% | 51.5% |
-| Landsknecht | 50.7% | 51.1% | 49.8% |
-| Gladiator | 48.4% | 49.2% | 54.1% |
-| Hussite | 45.4% | 47.0% | 48.5% |
-| Māori Toa | 52.6% | 50.5% | 45.4% |
-| Comanche | 49.7% | 47.7% | 50.7% |
-| Inca | 53.3% | 46.8% | 48.4% |
-| Apache | 48.4% | 48.7% | 50.4% |
-| Spread (standard deviation) | 3.3 | 2.6 | 3.0 |
+| Samurai | 52.9% | 51.8% | 47.6% |
+| Knight | 44.9% | 51.2% | 53.7% |
+| Viking | 55.2% | 50.1% | 49.6% |
+| Legionary | 48.5% | 54.8% | 55.6% |
+| Spartan | 44.6% | 46.2% | 50.0% |
+| Jaguar Warrior | 51.3% | 46.8% | 46.6% |
+| Mongol | 50.0% | 50.9% | 50.3% |
+| Zulu | 55.4% | 56.5% | 48.1% |
+| Celt | 47.7% | 47.3% | 50.0% |
+| Janissary | 47.7% | 51.9% | 49.4% |
+| Rajput | 50.1% | 50.1% | 48.2% |
+| Ming Soldier | 51.1% | 48.6% | 47.9% |
+| Egyptian | 48.6% | 46.6% | 45.9% |
+| Persian Immortal | 56.7% | 52.1% | 52.4% |
+| Mamluk | 46.1% | 49.2% | 51.1% |
+| Landsknecht | 50.5% | 51.0% | 49.4% |
+| Gladiator | 48.4% | 49.1% | 53.4% |
+| Hussite | 45.4% | 48.7% | 50.6% |
+| Māori Toa | 52.5% | 50.5% | 46.0% |
+| Comanche | 49.5% | 48.6% | 53.3% |
+| Inca | 54.6% | 48.6% | 49.9% |
+| Apache | 48.4% | 49.8% | 51.0% |
+| Spread (standard deviation) | 3.4 | 2.4 | 2.5 |
 | Avg fight length | 8.9 ticks | 8.3 ticks | 7.4 ticks |
 
 Each warrior's score is based on about 3,500 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 350, which is ±5. Cells of the 22×22 matrix have under 100 fights each and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Persian Immortal and the Zulu lead early, and the Legionary and the Knight late, when their armor arrives. The Spartan starts weakest and recovers to 50%; the Māori, Zulu and Egyptian fade to about 45.5% by round 9.
+The Persian Immortal, the Zulu, the Viking and the Inca lead early. The Legionary, the Knight, the Gladiator and the Comanche lead late. The Spartan and the Knight start weakest; the Spartan recovers to 50%. The Egyptian, the Māori and the Jaguar Warrior fade to 46–46.5% by round 9.
+
+The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
+- Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
+- Hussite hákovnice, braced on its hook: accuracy 52% → 58%. Hussite +2.1 at round 9.
+- Inca Chaski runner, which had been worth +0.5: more footwork and +2% defense. Inca +1.3 to +1.8 at every round.
+- Celt Gaesatae: −2% defense, not −5%. Celt +2.1 at round 9.
+- Apache lance: one-handed, so it pairs with the hide shield (it had scored below no long weapon).
+- Lorica segmentata coverage 75% → 70% and plate cuirass 95% → 90%: Legionary −2.5, Knight −1.3 at round 9.
+
+Tried and dropped:
+- Mail that counts the padded coat under it (thrust and blunt protection at least padding's). It mostly lifted the Knight, already strong late, by 1–2 points.
+- +20% clinch accuracy for the six wrestling perks (from +12%). The Zulu, who have none, fell 2.5 points at round 9; the drafted Knight's edge over them went from 55% to 63%.
 
 When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 
@@ -330,7 +344,7 @@ When the AI learned to use shields and armor properly (with six warriors then), 
 
 ### Iconic kits are lopsided by design
 
-Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajput and Mamluk 31g, Legionary and Ming Soldier 30g, Gladiator 14g). With those kits the Knight beats 19 of the other 21 warriors 61–91% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 64%, and the Inca is even (48% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
+Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajput and Mamluk 31g, Legionary and Ming Soldier 30g, Gladiator 14g). With those kits the Knight beats 19 of the other 21 warriors 60–90% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 65%, and the Inca is even (47% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
 
 ## Known gaps
 
@@ -346,11 +360,13 @@ Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajp
 
   Events between rounds stretch this a little, because they make gold go further. Over two seeds of 20,000 drafted fights, the spread of warrior scores at round 9 is 4.0 points (standard deviation) with events and 3.4 without. Most of that comes from the veteran's half-price techniques. No warrior moves by more than 3 points; the Legionary, already on top, goes from 56.5% to 58.8%.
 
-  Market tiers and relics were the gold sinks. In the snapshot above, round 9 has the Māori at 45.4%, the Zulu and Egyptian at 45.7% and the Inca at 48.4%, against 58.1% for the Legionary; the Comanche is now at 50.7%.
-- **The Knight and Legionary scale steeply:** the Knight goes from 45.2% at round 3 to 55.0% at round 9, and the Legionary from 48.2% to 58.1%. The Knight's plate arrives at tier 3, and its plate cuirass scores 8.5 points over the Knight's average at round 6.
-- **Item outliers past ±6** (Δ, both seeds of the snapshot, items seen at least 200 times):
-  - Strong: tier-3 perks and plate at round 6. Sengoku veteran (Samurai) +10.9, Toa (Māori) +9.2, plate cuirass (Knight) +8.5, War leader (Apache) +6.5, Flower-war veteran (Jaguar Warrior) +6.0. Dabbūs (Mamluk) +6.5 at round 3.
-  - Weak: by round 9, tier 1–2 items still carried, mostly missile weapons and light armor. Pākē cloak (Māori) −16.1, píšťala (Hussite) −15.1, kōtaha (Māori) −13.7, composite bow (Ming) −12.7, throwing spears (Zulu) −12.1, sling (Persian) −11.2, and eleven more between −6 and −10. At round 6: píšťala −13.3, jiàn (Ming) −10.9, wahaika (Māori) −9.7, flanged mace (Knight) −9.6.
+  Market tiers and relics were the gold sinks. In the snapshot above, after the item pass, round 9 has the Egyptian at 45.9%, the Māori at 46.0%, the Zulu at 48.1% and the Inca at 49.9%, against 55.6% for the Legionary; the Comanche is at 53.3%.
+- **The Knight and Legionary scale steeply:** the Knight goes from 44.9% at round 3 to 53.7% at round 9, and the Legionary from 48.5% to 55.6%. Their plate arrives at tier 3. At round 9 the plate cuirass is worth 20 points over no torso armor and the lorica segmentata 15, against 8.5 for each one's mail (`sim items`).
+- **Item outliers** (`sim items`, December 2026: every warrior at rounds 3, 6 and 9, 2,000 fights each). The drafts report's Δ mixes an item up with the builds that carry it. The Pākē cloak scores −16 by Δ at round 9, yet the swap shows it worth +4.9 over no torso armor, against +6.1 for the dearer kahu kurī. The swap finds:
+  - **Main weapons are the weakest gear slot.** Averaged over the warriors, the best main weapon is worth 4 points over none at round 3 and 3 at round 9. The best long weapon is worth 12 and 10.5, the best shield 15 and 17. Many swords score below nothing: a fighter with no main weapon clinches and stabs with the dagger (Rajput khanda −11.5 at round 3). Maces do well (Janissary bozdoğan +14 at round 9, Mamluk dabbūs +12 at round 3). This needs a fight-model change, not item numbers; it's next on the backlog.
+  - **Missile weapons are worth little to warriors who carry a long weapon:** they walk in to use it rather than shoot. The Landsknecht's arquebus is worth +0.9 at round 9 for 7g. The Janissary has no long weapon, and the tüfek is worth +22 to it at round 9.
+  - **Thin pools lean on their tier-3 training:** at round 6, Toa (Māori) +19, Close-order drill (Zulu) +17, Ibutho veteran (Zulu) +15. Left alone, since those warriors are among the weakest late.
+  - **Bots replace gear by price, not by what it does.** Drafted Māori keep a ★★ taiaha (85% of them at round 9) over a tewhatewha worth 11 points more at the same stars, so the Māori's round-9 score understates them.
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
 - **Fights are short:** 7.4 to 8.9 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.

@@ -98,6 +98,24 @@ the Godot port (see CLAUDE.md).
   for the draft pick, the run start, the shop and the fight result, shown
   in the top bar and on the main button. A run left alone, or closed, keeps
   being fought on schedule; coming back lists what you missed (Godot).
+- [x] **Item balance pass** (S–M): `sim items` measures each item by
+  replaying the same drafted fights with one slot swapped. Nine data
+  changes for weak warriors' duds and the strong warriors' best armor:
+  flintlocks reload in a tick, the hákovnice aims steadier, Chaski runner,
+  Gaesatae, a one-handed Apache lance, less coverage on the lorica
+  segmentata and plate cuirass. Round-9 spread 3.0 → 2.5 points.
+- [ ] **Swords and the clinch** (M): next, a fight-model change. Main
+  weapons are the weakest gear slot (best one worth +3–4 over none, against
+  +10–17 for long weapons, shields and torso armor), and many swords score
+  below nothing: without a main weapon a fighter clinches and the dagger
+  does more per blow (Rajput khanda −11.5 at round 3). Look at the
+  close-band reward, the dagger's grapple edge and the clinch odds, judged
+  by `sim items` and `ai-lab duel`. Missile weapons for warriors with a
+  long weapon (Landsknecht arquebus +0.9) may belong in the same pass.
+- [ ] **Bots replace by value** (S): bots swap gear only when the new item
+  costs more than the old one's price × stars, so drafted Māori keep a ★★
+  taiaha over a tewhatewha worth 11 points more. The drafts then understate
+  warriors whose best items are cheap.
 - [ ] **Two-ply fight AI** (L): baits and feints.
 
 ## Progression

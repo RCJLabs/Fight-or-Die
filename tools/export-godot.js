@@ -643,8 +643,9 @@ function unlockCases() {
  * after a fight or after shopping, with what it earned and the profile
  * after. From bot careers (playRun, recruiting as they go: every check
  * that earned something, and a sample of those that didn't), then runs
- * set up for what bots never do (a daily, a market rush, a flawless
- * crowned finish). Every achievement must be earned in some case.
+ * set up for what bots never or only sometimes do (a daily, a market
+ * rush, a winning streak, a flawless crowned finish), so a balance change
+ * can't leave one unearned. Every achievement must be earned in some case.
  */
 function achievementCases() {
   const cases = [];
@@ -694,6 +695,10 @@ function achievementCases() {
   Object.assign(done, { wins: 10, status: 'won', crowned: true, daily: '2026-12-03', gold: 31 });
   const veteran = { ...Unlocks.createProfile(), unlocked: [...WARRIOR_IDS], finishedWith: ['samurai', 'viking', 'roman', 'mongol'] };
   check(veteran, done, { outcome: 'win', blood: 100, ticks: 2 });
+  // A winning streak, mid-run.
+  const roll = Run.createRun('mongol', 'golden:ach:roll');
+  Object.assign(roll, { round: 7, wins: 6, losses: 1, streak: ACHIEVEMENT_RULES.streak });
+  check(Unlocks.createProfile(), roll, { outcome: 'win', blood: 41, ticks: 9 });
   // Finished on the last life, after a close call.
   const close = Run.createRun('zulu', 'golden:ach:close');
   Object.assign(close, { wins: 10, losses: 4, lives: 1, status: 'won' });

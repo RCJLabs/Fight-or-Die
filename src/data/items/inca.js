@@ -84,7 +84,7 @@ export const INCA_ITEMS = [
   },
   {
     id: 'chaski', name: 'Chaski runner', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { mobility: 0.08, staminaMax: 5 }, effect: 'Better footwork, +5 max stamina.',
+    mods: { mobility: 0.1, staminaMax: 5, defense: 0.02 }, effect: 'Better footwork, +5 max stamina, +2% defense.',
     note: 'Relay runners on the road network carried messages hundreds of kilometres a day.',
   },
   {

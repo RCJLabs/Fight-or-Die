@@ -26,9 +26,9 @@ export const APACHE_ITEMS = [
   // ── Polearm ─────────────────────────────────────────────
   {
     id: 'apache-lance', name: 'Lance', culture: C, kind: 'weapon', slot: 'long', tier: 1, cost: 3,
-    hands: 2, weight: 2.2, bands: { reach: 1, close: 0.4 },
+    hands: 1, weight: 2.2, bands: { reach: 1, close: 0.4 },
     attacks: [{ type: 'thrust', power: 21 }], accuracy: 0.7, speed: 8, stamina: 6,
-    note: 'Long lance, sometimes tipped with a blade from a Spanish or Mexican sword.',
+    note: 'Long lance, sometimes tipped with a blade from a Spanish or Mexican sword. Wielded in one hand, with a hide shield on the other arm.',
   },
 
   // ── Main weapons ────────────────────────────────────────

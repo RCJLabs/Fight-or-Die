@@ -60,8 +60,8 @@ export const ROMAN_ITEMS = [
   },
   {
     id: 'lorica-segmentata', name: 'Lorica segmentata', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
-    material: 'plate', coverage: 0.75, weight: 9,
-    note: 'Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal.',
+    material: 'plate', coverage: 0.7, weight: 9,
+    note: 'Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal. Unlike mail it left the hips and lower belly bare.',
   },
   {
     id: 'galea', name: 'Galea', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 3,

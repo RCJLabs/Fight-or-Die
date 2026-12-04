@@ -671,7 +671,7 @@
   "tier": 3,
   "cost": 7,
   "material": "plate",
-  "coverage": 0.95,
+  "coverage": 0.9,
   "weight": 12,
   "note": "Breastplate and backplate over mail. Close to immune to cuts. The danger is thrusts into gaps and blunt trauma."
  },
@@ -1306,9 +1306,9 @@
   "tier": 3,
   "cost": 7,
   "material": "plate",
-  "coverage": 0.75,
+  "coverage": 0.7,
   "weight": 9,
-  "note": "Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal."
+  "note": "Iron bands over the torso and shoulders, used c. 1st–3rd century. Iconic, but never universal. Unlike mail it left the hips and lower belly bare."
  },
  {
   "id": "galea",
@@ -2316,10 +2316,10 @@
   "speed": 3,
   "stamina": 3,
   "ammo": 4,
-  "reload": 2,
+  "reload": 1,
   "misfire": 0.15,
   "penetration": 0.4,
-  "note": "By 1879 many Zulu owned firearms, mostly old trade muskets, with little powder or training. Modern rifles were taken at Isandlwana."
+  "note": "By 1879 many Zulu owned firearms, mostly old trade muskets, with little powder or training. Modern rifles were taken at Isandlwana. A flintlock or percussion musket loads faster than the older matchlocks."
  },
  {
   "id": "iklwa",
@@ -2742,9 +2742,9 @@
   "mods": {
    "power": 0.15,
    "mobility": 0.08,
-   "defense": -0.05
+   "defense": -0.02
   },
-  "effect": "+15% damage, better footwork, −5% defense.",
+  "effect": "+15% damage, better footwork, −2% defense.",
   "note": "Polybius says the Gaesatae fought naked in the front rank at Telamon, 225 BC. He was writing about an enemy."
  },
  {
@@ -5252,14 +5252,14 @@
     "power": 48
    }
   ],
-  "accuracy": 0.52,
+  "accuracy": 0.58,
   "speed": 3,
   "stamina": 4,
   "ammo": 5,
   "reload": 2,
   "misfire": 0.12,
   "penetration": 0.5,
-  "note": "Heavier gun with a hook under the barrel to brace on a wagon side and soak up the recoil."
+  "note": "Heavier gun with a hook under the barrel to brace on a wagon side and soak up the recoil, which also steadied the aim."
  },
  {
   "id": "war-flail",
@@ -5554,10 +5554,10 @@
   "speed": 3,
   "stamina": 3,
   "ammo": 4,
-  "reload": 2,
+  "reload": 1,
   "misfire": 0.15,
   "penetration": 0.4,
-  "note": "Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history."
+  "note": "Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history. A flintlock loads faster than the older matchlocks."
  },
  {
   "id": "taiaha",
@@ -5821,10 +5821,10 @@
   "speed": 3,
   "stamina": 3,
   "ammo": 5,
-  "reload": 2,
+  "reload": 1,
   "misfire": 0.1,
   "penetration": 0.4,
-  "note": "Guns came by trade. Many warriors still preferred the bow for its rate of fire until repeating rifles arrived."
+  "note": "Guns came by trade, most of them light smoothbore flintlocks, quicker to load than the older matchlocks. Many warriors still preferred the bow for its rate of fire until repeating rifles arrived."
  },
  {
   "id": "comanche-lance",
@@ -6250,10 +6250,11 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "mobility": 0.08,
-   "staminaMax": 5
+   "mobility": 0.1,
+   "staminaMax": 5,
+   "defense": 0.02
   },
-  "effect": "Better footwork, +5 max stamina.",
+  "effect": "Better footwork, +5 max stamina, +2% defense.",
   "note": "Relay runners on the road network carried messages hundreds of kilometres a day."
  },
  {
@@ -6334,7 +6335,7 @@
   "slot": "long",
   "tier": 1,
   "cost": 3,
-  "hands": 2,
+  "hands": 1,
   "weight": 2.2,
   "bands": {
    "reach": 1,
@@ -6349,7 +6350,7 @@
   "accuracy": 0.7,
   "speed": 8,
   "stamina": 6,
-  "note": "Long lance, sometimes tipped with a blade from a Spanish or Mexican sword."
+  "note": "Long lance, sometimes tipped with a blade from a Spanish or Mexican sword. Wielded in one hand, with a hide shield on the other arm."
  },
  {
   "id": "apache-club",

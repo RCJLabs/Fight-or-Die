@@ -19,8 +19,8 @@ export const COMANCHE_ITEMS = [
     id: 'comanche-rifle', name: 'Trade rifle', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 6,
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.53, speed: 3, stamina: 3,
-    ammo: 5, reload: 2, misfire: 0.1, penetration: 0.4,
-    note: 'Guns came by trade. Many warriors still preferred the bow for its rate of fire until repeating rifles arrived.',
+    ammo: 5, reload: 1, misfire: 0.1, penetration: 0.4,
+    note: 'Guns came by trade, most of them light smoothbore flintlocks, quicker to load than the older matchlocks. Many warriors still preferred the bow for its rate of fire until repeating rifles arrived.',
   },
 
   // ── Polearm ─────────────────────────────────────────────

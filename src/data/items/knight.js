@@ -89,7 +89,7 @@ export const KNIGHT_ITEMS = [
   },
   {
     id: 'plate-cuirass', name: 'Plate cuirass', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 7,
-    material: 'plate', coverage: 0.95, weight: 12,
+    material: 'plate', coverage: 0.9, weight: 12,
     note: 'Breastplate and backplate over mail. Close to immune to cuts. The danger is thrusts into gaps and blunt trauma.',
   },
   {

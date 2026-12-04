@@ -84,7 +84,7 @@ export const CELT_ITEMS = [
   },
   {
     id: 'gaesatae', name: 'Gaesatae', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { power: 0.15, mobility: 0.08, defense: -0.05 }, effect: '+15% damage, better footwork, −5% defense.',
+    mods: { power: 0.15, mobility: 0.08, defense: -0.02 }, effect: '+15% damage, better footwork, −2% defense.',
     note: 'Polybius says the Gaesatae fought naked in the front rank at Telamon, 225 BC. He was writing about an enemy.',
   },
 ];

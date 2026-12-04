@@ -19,8 +19,8 @@ export const MAORI_ITEMS = [
     id: 'maori-musket', name: 'Musket', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 6,
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.48, speed: 3, stamina: 3,
-    ammo: 4, reload: 2, misfire: 0.15, penetration: 0.4,
-    note: 'Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history.',
+    ammo: 4, reload: 1, misfire: 0.15, penetration: 0.4,
+    note: 'Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history. A flintlock loads faster than the older matchlocks.',
   },
 
   // ── Polearms ────────────────────────────────────────────
