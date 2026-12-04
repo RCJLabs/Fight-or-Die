@@ -61,7 +61,7 @@ export const WARRIORS = {
     era: 'Rome, c. 100 BC–AD 200',
     blurb: 'A pilum volley, then shield and short sword up close. A drilled professional built for formation fighting.',
     passive: { name: 'Professional soldier', desc: 'Carried weight costs 10% less stamina and dodge.', mods: { weightPenalty: -0.1 } },
-    startingKit: { main: 'gladius', dagger: 'pugio', shield: 'scutum', torso: 'lorica-hamata' },
+    startingKit: { main: 'gladius', ranged: 'pilum', shield: 'scutum', torso: 'lorica-hamata' },
     iconicKit: {
       ranged: 'pilum', main: 'gladius', dagger: 'pugio', shield: 'scutum',
       head: 'galea', torso: 'lorica-segmentata', arms: 'manica',

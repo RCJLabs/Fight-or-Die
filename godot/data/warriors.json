@@ -129,7 +129,7 @@
   },
   "startingKit": {
    "main": "gladius",
-   "dagger": "pugio",
+   "ranged": "pilum",
    "shield": "scutum",
    "torso": "lorica-hamata"
   },

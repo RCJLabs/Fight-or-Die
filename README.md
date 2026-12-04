@@ -56,7 +56,7 @@ Browsers won't load ES modules from `file://`, so this bundles everything into o
 | Samurai | Way of horse and bow: +5% ranged accuracy, +5% defense, +10 max stamina | Katana, Tantō, Dō-maru | Bow, spear and sword (ranged weapon, polearm and main weapon all equipped) |
 | Knight | Trained in harness: carried weight costs 15% less stamina and dodge | Arming sword, Spear, Heater shield, Mail coif, Mail hauberk | White harness (plate on all four locations) |
 | Viking | Seafarer: +10 max stamina, better footwork (+2% dodge), +4% damage | Spear, Bearded axe, Round shield | Shield and spear (spear and round shield) |
-| Legionary | Professional soldier: carried weight costs 10% less stamina and dodge | Gladius, Pugio, Scutum, Lorica hamata | Legionary kit (pilum, gladius or spatha, and scutum) |
+| Legionary | Professional soldier: carried weight costs 10% less stamina and dodge | Gladius, Pilum, Scutum, Lorica hamata | Legionary kit (pilum, gladius or spatha, and scutum) |
 | Spartan | Agoge: +10 max stamina, +3% defense | Dory, Xiphos, Aspis | Hoplite panoply (dory, aspis, a cuirass and a Corinthian helmet) |
 | Jaguar Warrior | Taker of captives: +8% accuracy in the clinch, +4% defense | Macuahuitl, Chimalli, Ichcahuipilli | Jaguar regalia (a macuahuitl, chimalli and jaguar helmet) |
 | Mongol | Born in the saddle: +5% ranged accuracy, +3 arrows, better footwork (+2% dodge) | Composite bow, Saber, Quilted deel | Bow and saber (a Mongol bow and a saber or mace) |
