@@ -285,9 +285,12 @@ the Godot port (see CLAUDE.md).
   buying look ahead too (pathEarly 1.5; Maori tewhatewha 41 -> 58%). Main
   weapons re-measured level with missiles and body armor; the gear model
   re-measured at 93% of clear pairs (misses mostly main weapons).
-- [ ] **Persian Immortal late** (S): 44.8–45.8% from round 6 on, the
-  weakest pool late with the Celt (42.5–43.5% at rounds 12–15) and the
-  Agojie. Look at `sim items` before touching data.
+- [x] **Persian Immortal and Celt late** (S): the Persian's passive was
+  mostly stamina (worth under a point), now +4% defense; the Celt's mail
+  was the worst in the game (80% for 5g), now 85% for 4g, and its passive
+  adds +2% defense. Persian 45.8/45.5/45.2/44.8% -> 48.5/47.2/47.5/46.0%
+  at rounds 6-15, Celt 42.5/43.5% -> 44.6/46.8% at 12-15; spread
+  2.4/2.3/2.5/3.0/3.1.
 - [ ] **Tier-2 effects** (M): tier-2 items are still only bigger numbers.
   Only if a ★ tier-2 item turns out not worth buying over a ★★★ tier-1 one.
 

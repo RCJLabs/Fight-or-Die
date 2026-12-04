@@ -144,7 +144,7 @@ export const WARRIORS = {
     culture: 'celt',
     era: 'Gaul, c. 400–50 BC',
     blurb: 'Long slashing sword, broad spear and a tall oval shield. Hits harder than anyone, but light on armor.',
-    passive: { name: 'Warrior aristocracy', desc: '+6% damage.', mods: { power: 0.06 } },
+    passive: { name: 'Warrior aristocracy', desc: '+6% damage, +2% defense.', mods: { power: 0.06, defense: 0.02 } },
     startingKit: { long: 'celt-spear', main: 'la-tene-sword', shield: 'celt-shield' },
     iconicKit: {
       ranged: 'gaesum', long: 'celt-spear', main: 'la-tene-sword', dagger: 'celt-dagger',
@@ -227,7 +227,7 @@ export const WARRIORS = {
     culture: 'persian',
     era: 'Achaemenid Persia, c. 550–330 BC',
     blurb: 'Bow behind a wicker shield wall, then short spear and akinakes. Many arrows, steady stamina.',
-    passive: { name: 'The Immortals', desc: '+10 max stamina, +2% defense.', mods: { staminaMax: 10, defense: 0.02 } },
+    passive: { name: 'The Immortals', desc: '+10 max stamina, +4% defense.', mods: { staminaMax: 10, defense: 0.04 } },
     startingKit: { ranged: 'persian-bow', long: 'persian-spear', shield: 'spara' },
     iconicKit: {
       ranged: 'persian-bow', long: 'persian-spear', main: 'akinakes',

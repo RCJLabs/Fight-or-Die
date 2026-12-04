@@ -303,9 +303,10 @@
   "blurb": "Long slashing sword, broad spear and a tall oval shield. Hits harder than anyone, but light on armor.",
   "passive": {
    "name": "Warrior aristocracy",
-   "desc": "+6% damage.",
+   "desc": "+6% damage, +2% defense.",
    "mods": {
-    "power": 0.06
+    "power": 0.06,
+    "defense": 0.02
    }
   },
   "startingKit": {
@@ -487,10 +488,10 @@
   "blurb": "Bow behind a wicker shield wall, then short spear and akinakes. Many arrows, steady stamina.",
   "passive": {
    "name": "The Immortals",
-   "desc": "+10 max stamina, +2% defense.",
+   "desc": "+10 max stamina, +4% defense.",
    "mods": {
     "staminaMax": 10,
-    "defense": 0.02
+    "defense": 0.04
    }
   },
   "startingKit": {

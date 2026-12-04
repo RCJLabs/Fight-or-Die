@@ -63,9 +63,9 @@ export const CELT_ITEMS = [
 
   // ── Armor ───────────────────────────────────────────────
   {
-    id: 'celt-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
-    material: 'mail', coverage: 0.8, weight: 9,
-    note: 'Mail was probably a Celtic invention; one of the oldest finds is from Ciumești in Romania, 3rd century BC. Costly, so worn by the elite.',
+    id: 'celt-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
+    material: 'mail', coverage: 0.85, weight: 9,
+    note: 'Mail was probably a Celtic invention; one of the oldest finds is from Ciumești in Romania, 3rd century BC. Costly, so worn by the elite. Varro says the Romans took mail from the Gauls, so the game gives it the lorica hamata’s coverage.',
   },
   {
     id: 'celt-helm', name: 'Bronze helmet', culture: C, kind: 'armor', slot: 'head', tier: 1, cost: 2,

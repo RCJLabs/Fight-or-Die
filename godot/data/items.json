@@ -2714,11 +2714,11 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 5,
+  "cost": 4,
   "material": "mail",
-  "coverage": 0.8,
+  "coverage": 0.85,
   "weight": 9,
-  "note": "Mail was probably a Celtic invention; one of the oldest finds is from Ciumești in Romania, 3rd century BC. Costly, so worn by the elite."
+  "note": "Mail was probably a Celtic invention; one of the oldest finds is from Ciumești in Romania, 3rd century BC. Costly, so worn by the elite. Varro says the Romans took mail from the Gauls, so the game gives it the lorica hamata’s coverage."
  },
  {
   "id": "celt-helm",

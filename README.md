@@ -61,12 +61,12 @@ Browsers won't load ES modules from `file://`, so this bundles everything into o
 | Jaguar Warrior | Taker of captives: +8% accuracy in the clinch, +4% defense | Macuahuitl, Chimalli, Ichcahuipilli | Jaguar regalia (a macuahuitl, chimalli and jaguar helmet) |
 | Mongol | Born in the saddle: +5% ranged accuracy, +3 arrows, better footwork (+2% dodge) | Composite bow, Saber, Quilted deel | Bow and saber (a Mongol bow and a saber or mace) |
 | Zulu | Amabutho: much better footwork (+3% dodge) | Iklwa, Isihlangu | Shield and iklwa (an iklwa or isizenze, and an isihlangu or white war shield) |
-| Celt | Warrior aristocracy: +6% damage | Broad spear, La Tène longsword, Oval shield | Noble war gear (a La Tène or champion’s sword, oval shield and mail) |
+| Celt | Warrior aristocracy: +6% damage, +2% defense | Broad spear, La Tène longsword, Oval shield | Noble war gear (a La Tène or champion’s sword, oval shield and mail) |
 | Janissary | Kapıkulu: +6% ranged accuracy | Turkish bow, Yatağan, Dolama coat | Fire and steel (tüfek, and a yatağan or kılıç) |
 | Rajput | Born to the sword: +4% damage, +1% accuracy | Khanda, Katar, Chilta hazar masha | Khanda and dhal (a khanda or talwar, a dhal and a katar) |
 | Ming Soldier | Drilled squad: +3% accuracy | Crossbow, Dāo, Cotton armor | Rattan shield and saber (a rattan shield and a dāo) |
 | Egyptian | Pharaoh’s archers: +6% ranged accuracy, better footwork (+2% dodge) | Self bow, Khopesh, Hide shield | Bow and khopesh (a bow and a khopesh) |
-| Persian Immortal | The Immortals: +10 max stamina, +2% defense | Composite bow, Short spear, Spara | Spara and bow (a bow, a spara and a short spear) |
+| Persian Immortal | The Immortals: +10 max stamina, +4% defense | Composite bow, Short spear, Spara | Spara and bow (a bow, a spara and a short spear) |
 | Mamluk | Furūsiyya: +2% ranged accuracy | Composite bow, Sword, Quilted jubba | Mamluk panoply (bow, a sword or dabbūs, and a kazaghand or jawshan) |
 | Landsknecht | Mercenary: +10 max stamina, +3% damage | Pike, Katzbalger, Slashed doublet | Pike and shot (arquebus, and a pike or halberd) |
 | Gladiator | Showman: +3% accuracy | Rete, Fuscina, Pugio | Retiarius (net, trident and dagger); Murmillo (gladius, murmillo shield and helmet) |
@@ -342,48 +342,48 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 51.5% | 56.0% | 55.7% |
-| Knight | 47.7% | 51.2% | 55.3% |
-| Viking | 51.2% | 50.4% | 49.2% |
-| Legionary | 51.5% | 52.1% | 52.2% |
-| Spartan | 46.9% | 51.0% | 50.0% |
-| Jaguar Warrior | 49.2% | 49.8% | 52.2% |
-| Mongol | 48.0% | 46.2% | 49.2% |
-| Zulu | 47.8% | 49.9% | 45.9% |
-| Celt | 45.6% | 47.3% | 47.2% |
-| Janissary | 47.4% | 52.6% | 49.9% |
-| Rajput | 50.4% | 48.5% | 46.5% |
-| Ming Soldier | 50.0% | 48.8% | 48.5% |
-| Egyptian | 47.9% | 47.8% | 45.0% |
-| Persian Immortal | 51.4% | 45.8% | 45.5% |
-| Mamluk | 45.6% | 47.8% | 51.3% |
-| Landsknecht | 49.4% | 54.4% | 52.8% |
-| Gladiator | 45.9% | 47.7% | 48.2% |
-| Hussite | 48.9% | 49.0% | 50.0% |
-| Māori Toa | 51.9% | 52.0% | 52.5% |
-| Comanche | 53.5% | 49.9% | 51.6% |
-| Inca | 52.6% | 47.2% | 46.6% |
-| Apache | 49.6% | 48.9% | 52.0% |
-| Varangian | 51.2% | 48.9% | 49.5% |
-| Shaolin Monk | 57.0% | 54.1% | 54.0% |
-| Conquistador | 50.5% | 50.6% | 50.3% |
-| Moro | 51.1% | 50.7% | 49.8% |
-| Ethiopian | 50.8% | 50.4% | 53.7% |
-| Joseon Soldier | 53.7% | 49.5% | 49.5% |
-| Agojie | 50.7% | 48.0% | 48.0% |
-| Akali | 47.6% | 48.1% | 50.0% |
-| Tlingit | 49.5% | 50.4% | 47.9% |
-| Hawaiian Koa | 48.7% | 55.5% | 49.5% |
-| Highlander | 51.8% | 49.0% | 49.5% |
-| Haudenosaunee | 53.5% | 50.2% | 51.8% |
-| Spread (standard deviation) | 2.5 | 2.4 | 2.6 |
+| Samurai | 51.7% | 55.9% | 55.2% |
+| Knight | 47.5% | 51.2% | 55.0% |
+| Viking | 50.9% | 50.0% | 49.5% |
+| Legionary | 51.6% | 52.4% | 52.0% |
+| Spartan | 46.6% | 50.5% | 49.8% |
+| Jaguar Warrior | 49.3% | 49.5% | 52.5% |
+| Mongol | 47.7% | 45.8% | 49.0% |
+| Zulu | 47.5% | 50.0% | 45.9% |
+| Celt | 49.3% | 48.9% | 49.6% |
+| Janissary | 47.2% | 52.5% | 49.3% |
+| Rajput | 50.1% | 48.5% | 46.5% |
+| Ming Soldier | 49.8% | 48.5% | 48.2% |
+| Egyptian | 47.7% | 48.0% | 45.0% |
+| Persian Immortal | 53.3% | 48.5% | 47.2% |
+| Mamluk | 45.5% | 47.7% | 51.1% |
+| Landsknecht | 49.2% | 54.5% | 52.8% |
+| Gladiator | 45.9% | 47.6% | 48.5% |
+| Hussite | 49.0% | 48.8% | 49.8% |
+| Māori Toa | 51.7% | 52.0% | 52.5% |
+| Comanche | 53.2% | 49.5% | 51.1% |
+| Inca | 52.5% | 47.4% | 46.5% |
+| Apache | 49.1% | 48.7% | 51.8% |
+| Varangian | 51.1% | 48.4% | 49.2% |
+| Shaolin Monk | 56.8% | 53.9% | 54.1% |
+| Conquistador | 50.2% | 50.5% | 49.8% |
+| Moro | 50.7% | 50.5% | 49.8% |
+| Ethiopian | 50.6% | 50.0% | 53.0% |
+| Joseon Soldier | 53.2% | 48.8% | 49.2% |
+| Agojie | 50.5% | 47.7% | 47.5% |
+| Akali | 47.3% | 48.5% | 50.1% |
+| Tlingit | 49.5% | 50.3% | 48.1% |
+| Hawaiian Koa | 48.7% | 55.5% | 49.8% |
+| Highlander | 51.9% | 48.7% | 49.5% |
+| Haudenosaunee | 53.3% | 50.3% | 51.5% |
+| Spread (standard deviation) | 2.4 | 2.3 | 2.5 |
 | Avg fight length | 7.6 ticks | 7.2 ticks | 6.8 ticks |
 
 Each warrior's score is based on about 2,400 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 240, which is ±5. Cells of the 34×34 matrix have about 35 fights each per seed and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias. Every targeting choice scores within 48–52% too, since leg wounds gained a dodge and power penalty (legs had been a trap at 45%), and tempo and range preference are balanced.
 
-The Shaolin Monk (57.0%), the Joseon Soldier and the Haudenosaunee lead early. The Samurai (55.7%), the Knight and the Shaolin Monk lead at round 9. The Celt and the Mamluk (45.6%) start weakest. The Egyptian (45.0%), the Persian and the Zulu are weakest at round 9. Past round 9 the drill (under Run rules) keeps most thin pools in the game: at round 15 warriors score 43.5% (the Celt) to 55.9% (the Knight), with a spread of 3.3.
+The Shaolin Monk (56.8%), the Persian Immortal and the Haudenosaunee lead early. The Samurai (55.3%), the Knight and the Shaolin Monk lead at round 9. The Mamluk (45.5%) and the Gladiator start weakest. The Egyptian (45.0%), the Zulu and the Rajput are weakest at round 9. Past round 9 the drill (under Run rules) keeps most thin pools in the game: at round 15 warriors score 44.3% (the Agojie) to 55.9% (the Knight), with a spread of 3.1.
 
 Bots that value gear by what it does in a fight (see Rival bots) widened the spread from 2.3 to 3.0 at round 9 and from 3.3 to 3.9 at round 15, December 2026. Pools whose best buys are dear gained: guns for the Samurai, the Conquistador, the Hussite and the Landsknecht (+4–5 at round 9), whose bots had held bows. The Zulu (−3 at round 9, −7 at round 15) and the Shaolin Monk (−4 and −5) lost. For the Zulu that's partly the model: it prefers the Zulu's throwing spears to its trade musket, which wins 8 points more in paired fights.
 
@@ -406,6 +406,8 @@ Then a pass on the known gaps (December 2026):
 - **The bots' gear model** was measured again: see Known gaps.
 
 The spread went from 2.8 to 2.5 at round 3 and from 3.5 to 3.2 at round 12 (2.4, 2.6 and 3.3 at rounds 6, 9 and 15, from 2.4, 2.5 and 3.2), and the range at round 3 from 43.9–57.4% to 45.6–57.0%.
+
+Then the two weakest pools late (December 2026). The Persian Immortal's passive was mostly +10 max stamina, which is worth under a point; it now gives +4% defense, from +2%. The Celt's mail shirt was the worst mail in the game, 80% coverage for 5g against 85% for 4g for the Roman mail that Varro says came from the Gauls; it's now 85% for 4g, and the Celt's passive adds +2% defense to its +6% damage. The Persian went from 51.4/45.8/45.5/45.2/44.8% to 53.3/48.5/47.2/47.5/46.0% at rounds 3, 6, 9, 12 and 15, and the Celt from 45.6/47.3/47.2/42.5/43.5% to 49.3/48.9/49.6/44.6/46.8%. Better mail alone lifted the Celt only late, and the defense alone only early. A ranged-accuracy passive for the Persian lifted round 3 most. The spread fell at every round, to 2.4, 2.3, 2.5, 3.0 and 3.1.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -553,7 +555,7 @@ Iconic kit value (items and training) ranges from the Knight's 36g down to the M
 
 - **Balance numbers reflect bot drafting.** Three bots in four run an economy (see Rival bots), but they're heuristics, and the rest buy at random. Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
 - **The bots' gear model misses 7% of clear choices.** Measured against paired fights in drafted builds (every slot, each item at ★ and ★★★, rounds 9 and 12, 300 builds per warrior), it picks the winner in 576 of the 619 pairs that differ by 5 points or more (December 2026; 501 of 562 before the signature pass). Most misses are main weapons (32 of 43): it overrates heavy cutting blades, such as the Ethiopian's gorade over the shotel (by up to 14 points), the Ming changdao and the Rajput's pata, and underrates the Zulu's isizenze. Other range weights or speed values, a field of ★★ or ★★★ builds, or a shield that doesn't count behind a two-hander all did as well or worse (92.4–93.2%). The trade musket and the jubba it once misjudged are now within 5 points of what it prefers.
-- **Four pools have no dagger** (Inca, Māori, Persian, Zulu): their sources give them none. They fight in the clinch with short main weapons; the akinakes and the iklwa grapple at 60% to make up for it. The Persian Immortal scores 44.8–45.8% from round 6 on, the weakest pool late with the Celt and the Agojie, while the Māori score 52–55%, so the dagger isn't the whole story.
+- **Four pools have no dagger** (Inca, Māori, Persian, Zulu): their sources give them none. They fight in the clinch with short main weapons; the akinakes and the iklwa grapple at 60% to make up for it. Since the Persian's passive and the Celt's mail were fixed, the Persian scores 46–49% from round 6 on, and the Māori, with no dagger either, 52–55%: the dagger isn't the whole story.
 - **Stamina is a minor stat.** Fights of 7–8 ticks push anyone into exhaustion in only 11–12% of drafted fights, so +10 max stamina is worth under 1 point and stays a rider on other bonuses. Fatigue that bites earlier would change that, at the cost of a full rebalance; the footwork pass chose footwork dodges instead (see Snapshot).
 - **Fights are short:** 6.7 to 7.6 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo. A headroom probe found two-tick plans worth 0.6–0.9 points of win chance per decision at rounds 6 and 9 (±0.5) and none at round 3, spread over one-off moments, so two-ply search isn't planned (`docs/BACKLOG.md`, Two-ply fight AI).
