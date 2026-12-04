@@ -225,10 +225,10 @@ export const SYNERGIES = [
     id: 'mamluk-panoply',
     name: 'Mamluk panoply',
     warriors: ['mamluk'],
-    req: 'Bow, a sword or dabbūs, and a kazaghand or jawshan.',
+    req: 'Bow, a sword, dabbūs or ṭabarzīn, and a kazaghand or jawshan.',
     effect: '+3% accuracy, +3% ranged accuracy.',
     mods: { accuracy: 0.03, rangedAccuracy: 0.03 },
-    parts: { ranged: ['mamluk-bow'], main: ['mamluk-sword', 'dabbus'], torso: ['kazaghand', 'jawshan'] },
+    parts: { ranged: ['mamluk-bow'], main: ['mamluk-sword', 'dabbus', 'tabarzin'], torso: ['kazaghand', 'jawshan'] },
   },
   {
     id: 'pike-and-shot',

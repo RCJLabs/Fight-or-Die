@@ -13,6 +13,7 @@ import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { arenaForRun } from './arena.js';
 import { kitToLoadout } from './builds.js';
 import { simulateFight } from './combat.js';
+import { buildSynergies } from './fighter.js';
 import { createDraft, pick, pickable, rivalFor, startRun } from './lobby.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -69,6 +70,34 @@ export function shownBy(run) {
   return run.warriorId;
 }
 
+/** Whether the loadout, with `item` in its slot, has a one-handed melee weapon (not a dagger) to hold a shield with. */
+function shieldHand(run, item) {
+  return Object.entries(run.loadout).some(([slot, e]) => {
+    const it = slot === item.slot ? item : e && ITEMS[e.id];
+    return it && it.hands === 1 && it.slot !== 'dagger' && it.slot !== 'ranged';
+  });
+}
+
+/** Synergy breakpoints the build reaches, summed over its synergies. */
+function synergyTiers(run, loadout = run.loadout) {
+  return buildSynergies({ ...Run.toBuild(run), loadout }).reduce((s, x) => s + x.tier, 0);
+}
+
+/**
+ * Whether swapping `item` in would cost the build more than its price says:
+ * it leaves a held shield with no one-handed weapon to pair with, or it
+ * steps down a synergy the build has.
+ */
+function badSwap(run, item) {
+  if (run.loadout.shield && !shieldHand(run, item)) return true;
+  return synergyTiers(run, { ...run.loadout, [item.slot]: { id: item.id, q: 1 } }) < synergyTiers(run);
+}
+
+/** What a bot counts an equipped item as worth, in gold: its price, and a share of it per star (BOT_RULES.starValue). */
+function heldValue(entry) {
+  return ITEMS[entry.id].cost * (1 + BOT_RULES.starValue * (entry.q - 1));
+}
+
 /** A bot's value for getting a previewed item (see valueOf). */
 function worth(run, p, rng, personality = 'greedy') {
   const { item } = p;
@@ -79,14 +108,13 @@ function worth(run, p, rng, personality = 'greedy') {
       return relicWorth(run, item, personality) + rng.next();
     case 'equip':
       // Shields are dead weight if every weapon is two-handed.
-      if (item.kind === 'shield' && !Object.values(run.loadout).some((e) => e && ITEMS[e.id].hands === 1 && ITEMS[e.id].slot !== 'dagger'))
-        return 0.5 * rng.next();
+      if (item.kind === 'shield' && !shieldHand(run, item)) return 0.5 * rng.next();
       return 3 + item.tier * 0.3 + rng.next();
     case 'upgrade':
       return 1.4 + rng.next() * 0.6;
     case 'replace': {
-      const cur = ITEMS[p.replaces.id];
-      const delta = item.cost - cur.cost * p.replaces.q * 0.8;
+      if (badSwap(run, item)) return 0.3 * rng.next();
+      const delta = item.cost - heldValue(p.replaces);
       return delta > 0 ? 1 + delta * 0.4 + rng.next() * 0.5 : 0.3 * rng.next();
     }
     default:
@@ -120,7 +148,7 @@ function wantsEvent(run, rng, personality) {
   if (ev.id !== 'caravan') return true;
   const p = Run.previewItem(run, ev.item);
   if (p.action !== 'replace') return true;
-  return p.item.cost > ITEMS[p.replaces.id].cost * p.replaces.q * 0.8;
+  return !badSwap(run, p.item) && p.item.cost > heldValue(p.replaces);
 }
 
 /**

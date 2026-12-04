@@ -448,7 +448,7 @@
    "warriors": [
     "mamluk"
    ],
-   "req": "Bow, a sword or dabbūs, and a kazaghand or jawshan.",
+   "req": "Bow, a sword, dabbūs or ṭabarzīn, and a kazaghand or jawshan.",
    "effect": "+3% accuracy, +3% ranged accuracy.",
    "mods": {
     "accuracy": 0.03,
@@ -462,7 +462,8 @@
     ],
     "main": [
      "mamluk-sword",
-     "dabbus"
+     "dabbus",
+     "tabarzin"
     ],
     "torso": [
      "kazaghand",

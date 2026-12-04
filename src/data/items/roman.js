@@ -33,7 +33,8 @@ export const ROMAN_ITEMS = [
   {
     id: 'spatha', name: 'Spatha', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 1, weight: 1.3, bands: { reach: 0.35, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 20 }], accuracy: 0.76, speed: 8, stamina: 7,
+    attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 21 }], accuracy: 0.76, speed: 8, stamina: 7,
+    gapFinding: 0.1,
     note: 'Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius.',
   },
 

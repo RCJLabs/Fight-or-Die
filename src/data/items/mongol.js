@@ -32,9 +32,10 @@ export const MONGOL_ITEMS = [
 
   // ── Main weapons ────────────────────────────────────────
   {
-    id: 'mongol-saber', name: 'Saber', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
+    id: 'mongol-saber', name: 'Saber', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 3,
     hands: 1, weight: 1.1, bands: { reach: 0.2, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 12 }], accuracy: 0.76, speed: 8, stamina: 6,
+    attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 15 }], accuracy: 0.76, speed: 8, stamina: 6,
+    penetration: 0.1,
     note: 'Lightly curved single-edged blade, the steppe cavalry sword. Straight swords were also carried.',
   },
   {
@@ -67,12 +68,12 @@ export const MONGOL_ITEMS = [
     note: 'Thick padded coat. The story that silk undershirts let arrows be drawn out cleanly is often repeated; the evidence is thin.',
   },
   {
-    id: 'leather-lamellar', name: 'Leather lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
+    id: 'leather-lamellar', name: 'Leather lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'lamellar', coverage: 0.85, weight: 5.5,
     note: 'Lacquered strips of hardened hide laced together, described by Plano Carpini. The game treats it as lamellar, a little generously.',
   },
   {
-    id: 'iron-lamellar', name: 'Iron lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
+    id: 'iron-lamellar', name: 'Iron lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 5,
     material: 'lamellar', coverage: 0.9, weight: 9,
     note: 'Iron plates laced in rows, for the heavy cavalry and the guard.',
   },

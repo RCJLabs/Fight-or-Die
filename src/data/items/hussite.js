@@ -19,8 +19,8 @@ export const HUSSITE_ITEMS = [
   {
     id: 'pistala', name: 'Píšťala', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 5,
     hands: 2, weight: 3, bands: { far: 1, reach: 0.6 },
-    attacks: [{ type: 'thrust', power: 38 }], accuracy: 0.48, speed: 3, stamina: 3,
-    ammo: 5, reload: 2, misfire: 0.15, penetration: 0.4,
+    attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.58, speed: 3, stamina: 3,
+    ammo: 5, reload: 2, misfire: 0.1, penetration: 0.4,
     note: 'Early hand cannon. The word, meaning a pipe or whistle, is often given as the root of “pistol”.',
   },
   {
@@ -84,7 +84,7 @@ export const HUSSITE_ITEMS = [
     note: 'Quilted linen coat, the armor most Hussite foot soldiers could get.',
   },
   {
-    id: 'hussite-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
+    id: 'hussite-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'mail', coverage: 0.84, weight: 9,
     note: 'Older mail, often captured from crusader armies.',
   },

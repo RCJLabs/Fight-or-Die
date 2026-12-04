@@ -65,7 +65,7 @@ export const PERSIAN_ITEMS = [
     note: 'Sleeved tunic over trousers. Calling it padded armor is generous.',
   },
   {
-    id: 'persian-scale', name: 'Iron scale shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
+    id: 'persian-scale', name: 'Iron scale shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'lamellar', coverage: 0.86, weight: 8,
     note: 'Herodotus says the Persians wore iron scale like fish scales under their tunics. The game counts it as lamellar.',
   },

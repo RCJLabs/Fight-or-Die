@@ -46,12 +46,12 @@
     "power": 46
    }
   ],
-  "accuracy": 0.55,
+  "accuracy": 0.6,
   "speed": 3,
   "stamina": 3,
   "ammo": 6,
   "reload": 2,
-  "misfire": 0.1,
+  "misfire": 0.08,
   "penetration": 0.5,
   "note": "Matchlock arquebus, copied from Portuguese guns after 1543. Slow to reload and can misfire, but punches through armor."
  },
@@ -188,12 +188,13 @@
    },
    {
     "type": "thrust",
-    "power": 18
+    "power": 20
    }
   ],
-  "accuracy": 0.7,
+  "accuracy": 0.72,
   "speed": 5,
-  "stamina": 11,
+  "stamina": 9,
+  "penetration": 0.15,
   "note": "Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated."
  },
  {
@@ -1028,7 +1029,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "material": "mail",
   "coverage": 0.85,
   "weight": 9,
@@ -1234,16 +1235,17 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 25
+    "power": 28
    },
    {
     "type": "thrust",
-    "power": 20
+    "power": 21
    }
   ],
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 7,
+  "gapFinding": 0.1,
   "note": "Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius."
  },
  {
@@ -1494,11 +1496,11 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 27
+    "power": 29
    }
   ],
-  "accuracy": 0.72,
-  "speed": 7,
+  "accuracy": 0.75,
+  "speed": 8,
   "stamina": 7,
   "note": "Forward-curved chopping sword, weighted toward the tip."
  },
@@ -2065,7 +2067,7 @@
   "kind": "weapon",
   "slot": "main",
   "tier": 1,
-  "cost": 4,
+  "cost": 3,
   "hands": 1,
   "weight": 1.1,
   "bands": {
@@ -2080,12 +2082,13 @@
    },
    {
     "type": "thrust",
-    "power": 12
+    "power": 15
    }
   ],
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 6,
+  "penetration": 0.1,
   "note": "Lightly curved single-edged blade, the steppe cavalry sword. Straight swords were also carried."
  },
  {
@@ -2176,7 +2179,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "material": "lamellar",
   "coverage": 0.85,
   "weight": 5.5,
@@ -2189,7 +2192,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 3,
-  "cost": 6,
+  "cost": 5,
   "material": "lamellar",
   "coverage": 0.9,
   "weight": 9,
@@ -2810,7 +2813,7 @@
   "kind": "weapon",
   "slot": "main",
   "tier": 1,
-  "cost": 4,
+  "cost": 3,
   "hands": 1,
   "weight": 0.9,
   "bands": {
@@ -2877,14 +2880,14 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 30
+    "power": 32
    },
    {
     "type": "thrust",
-    "power": 10
+    "power": 16
    }
   ],
-  "accuracy": 0.76,
+  "accuracy": 0.77,
   "speed": 8,
   "stamina": 7,
   "note": "Ottoman saber. The widened last third of the blade, the yelman, adds weight to the cut."
@@ -2951,7 +2954,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 3,
-  "cost": 6,
+  "cost": 4,
   "material": "mail",
   "coverage": 0.84,
   "weight": 10,
@@ -3198,9 +3201,9 @@
     "power": 22
    }
   ],
-  "accuracy": 0.72,
-  "speed": 6,
-  "stamina": 8,
+  "accuracy": 0.75,
+  "speed": 7,
+  "stamina": 7,
   "note": "Long blade fixed to a steel gauntlet. Most associated with the Marathas, but carried by Rajputs too."
  },
  {
@@ -3286,7 +3289,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 5,
+  "cost": 4,
   "material": "mail",
   "coverage": 0.86,
   "weight": 9,
@@ -3489,11 +3492,11 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 20
+    "power": 22
    },
    {
     "type": "cut",
-    "power": 12
+    "power": 13
    }
   ],
   "accuracy": 0.76,
@@ -3549,17 +3552,17 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 22
+    "power": 23
    },
    {
     "type": "thrust",
-    "power": 20
+    "power": 23
    }
   ],
   "accuracy": 0.78,
   "speed": 8,
   "stamina": 6,
-  "gapFinding": 0.05,
+  "gapFinding": 0.1,
   "note": "Straight double-edged sword. By the Ming more an officer’s and gentleman’s weapon than a soldier’s."
  },
  {
@@ -4256,7 +4259,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 5,
+  "cost": 3,
   "material": "lamellar",
   "coverage": 0.86,
   "weight": 8,
@@ -4460,17 +4463,17 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 29
+    "power": 32
    },
    {
     "type": "blunt",
-    "power": 16
+    "power": 22
    }
   ],
-  "accuracy": 0.74,
+  "accuracy": 0.76,
   "speed": 7,
   "stamina": 7,
-  "penetration": 0.15,
+  "penetration": 0.2,
   "note": "“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it."
  },
  {
@@ -4747,7 +4750,7 @@
   "kind": "weapon",
   "slot": "main",
   "tier": 3,
-  "cost": 7,
+  "cost": 5,
   "hands": 2,
   "weight": 3.2,
   "bands": {
@@ -5221,15 +5224,15 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 38
+    "power": 44
    }
   ],
-  "accuracy": 0.48,
+  "accuracy": 0.58,
   "speed": 3,
   "stamina": 3,
   "ammo": 5,
   "reload": 2,
-  "misfire": 0.15,
+  "misfire": 0.1,
   "penetration": 0.4,
   "note": "Early hand cannon. The word, meaning a pipe or whistle, is often given as the root of “pistol”."
  },
@@ -5440,7 +5443,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 5,
+  "cost": 3,
   "material": "mail",
   "coverage": 0.84,
   "weight": 9,
@@ -5896,11 +5899,11 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 25
+    "power": 27
    },
    {
     "type": "blunt",
-    "power": 12
+    "power": 18
    }
   ],
   "accuracy": 0.76,
@@ -6042,7 +6045,7 @@
   "kind": "weapon",
   "slot": "ranged",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "hands": 1,
   "weight": 1,
   "bands": {
@@ -6053,15 +6056,15 @@
   "attacks": [
    {
     "type": "blunt",
-    "power": 10
+    "power": 14
    }
   ],
-  "accuracy": 0.56,
+  "accuracy": 0.6,
   "speed": 7,
   "stamina": 5,
-  "ammo": 2,
+  "ammo": 4,
   "reload": 0,
-  "entangles": 0.45,
+  "entangles": 0.6,
   "note": "Stones on cords, thrown to wrap around legs. Used for hunting, and against Spanish horses."
  },
  {
@@ -6107,7 +6110,7 @@
   "attacks": [
    {
     "type": "blunt",
-    "power": 27
+    "power": 25
    }
   ],
   "accuracy": 0.73,
@@ -6163,17 +6166,17 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 28
+    "power": 35
    },
    {
     "type": "blunt",
-    "power": 16
+    "power": 24
    }
   ],
-  "accuracy": 0.74,
+  "accuracy": 0.77,
   "speed": 7,
   "stamina": 7,
-  "penetration": 0.1,
+  "penetration": 0.3,
   "note": "Crescent or T-shaped bronze head. Inca smiths alloyed tin bronze at state workshops."
  },
  {
@@ -6236,10 +6239,10 @@
   "tier": 1,
   "cost": 3,
   "mods": {
-   "accuracy": 0.04,
+   "accuracy": 0.03,
    "staminaMax": 5
   },
-  "effect": "+4% accuracy, +5 max stamina.",
+  "effect": "+3% accuracy, +5 max stamina.",
   "note": "Coming-of-age trials for noble youths in Cusco: races, fasts and mock battles."
  },
  {
@@ -6397,15 +6400,15 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 25
+    "power": 29
    },
    {
     "type": "thrust",
-    "power": 12
+    "power": 18
    }
   ],
-  "accuracy": 0.75,
-  "speed": 8,
+  "accuracy": 0.78,
+  "speed": 9,
   "stamina": 6,
   "note": "Spanish and Mexican swords taken in raids. Some were reused as lance heads."
  },

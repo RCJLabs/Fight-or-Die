@@ -24,6 +24,14 @@ export const BOT_RULES = {
   strongBuy: 2.5,
   /** …until this round, when they spend the bank down (0 = never), as a TFT player rolls down for the late game. */
   spendFrom: 9,
+  /**
+   * What a star counts for when a bot weighs swapping an item out: this
+   * share of the item's price per star above ★. A star adds +12% power and
+   * +3% accuracy (QUALITY_BONUS), about a sixth more damage, not a second
+   * copy's worth. Counted at 80% of price × stars, a 3g ★★ taiaha (4.8g)
+   * outweighed a 4g tewhatewha worth 7–11 points more.
+   */
+  starValue: 0.25,
   /** Rerolls a round, paid from gold above the bank (free rerolls don't count). */
   rerolls: 2,
   /**

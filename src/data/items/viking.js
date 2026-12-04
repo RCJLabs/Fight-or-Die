@@ -77,7 +77,7 @@ export const VIKING_ITEMS = [
     note: 'Plausible and cheap, but there is little direct archaeological evidence for Viking-age padded armor.',
   },
   {
-    id: 'byrnie', name: 'Mail byrnie', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
+    id: 'byrnie', name: 'Mail byrnie', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'mail', coverage: 0.85, weight: 9,
     note: 'Mail shirt. Valuable enough that most fighters probably didn’t have one.',
   },

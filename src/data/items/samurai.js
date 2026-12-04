@@ -27,8 +27,8 @@ export const SAMURAI_ITEMS = [
   {
     id: 'tanegashima', name: 'Tanegashima', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 7,
     hands: 2, weight: 4, bands: { far: 1, reach: 0.6 },
-    attacks: [{ type: 'thrust', power: 46 }], accuracy: 0.55, speed: 3, stamina: 3,
-    ammo: 6, reload: 2, misfire: 0.1, penetration: 0.5,
+    attacks: [{ type: 'thrust', power: 46 }], accuracy: 0.6, speed: 3, stamina: 3,
+    ammo: 6, reload: 2, misfire: 0.08, penetration: 0.5,
     note: 'Matchlock arquebus, copied from Portuguese guns after 1543. Slow to reload and can misfire, but punches through armor.',
   },
 
@@ -62,7 +62,8 @@ export const SAMURAI_ITEMS = [
   {
     id: 'nodachi', name: 'Nodachi', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 2, weight: 2.5, bands: { reach: 0.8, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 18 }], accuracy: 0.7, speed: 5, stamina: 11,
+    attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 20 }], accuracy: 0.72, speed: 5, stamina: 9,
+    penetration: 0.15,
     note: 'Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated.',
   },
 

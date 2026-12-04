@@ -49,7 +49,7 @@ export const RAJPUT_ITEMS = [
   {
     id: 'pata', name: 'Pata', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.8, bands: { reach: 0.5, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'thrust', power: 30 }, { type: 'cut', power: 22 }], accuracy: 0.72, speed: 6, stamina: 8,
+    attacks: [{ type: 'thrust', power: 30 }, { type: 'cut', power: 22 }], accuracy: 0.75, speed: 7, stamina: 7,
     note: 'Long blade fixed to a steel gauntlet. Most associated with the Marathas, but carried by Rajputs too.',
   },
 
@@ -82,7 +82,7 @@ export const RAJPUT_ITEMS = [
     note: '“Coat of a thousand nails”: padded fabric studded with rivets, sometimes with plates sewn inside.',
   },
   {
-    id: 'zirah-bagtar', name: 'Zirah bagtar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
+    id: 'zirah-bagtar', name: 'Zirah bagtar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
     material: 'mail', coverage: 0.86, weight: 9,
     note: 'Mail coat set with small plates. Often worn with four large plates, the char-aina, on top.',
   },

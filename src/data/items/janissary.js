@@ -25,7 +25,7 @@ export const JANISSARY_ITEMS = [
 
   // ── Main weapons ────────────────────────────────────────
   {
-    id: 'yatagan', name: 'Yatağan', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
+    id: 'yatagan', name: 'Yatağan', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 3,
     hands: 1, weight: 0.9, bands: { reach: 0.2, close: 1, grapple: 0.4 },
     attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 16 }], accuracy: 0.77, speed: 8, stamina: 6,
     note: 'Short forward-curving sword with no guard, the typical janissary sidearm from the 16th century.',
@@ -39,7 +39,7 @@ export const JANISSARY_ITEMS = [
   {
     id: 'kilij', name: 'Kılıç', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.3, bands: { reach: 0.25, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 30 }, { type: 'thrust', power: 10 }], accuracy: 0.76, speed: 8, stamina: 7,
+    attacks: [{ type: 'cut', power: 32 }, { type: 'thrust', power: 16 }], accuracy: 0.77, speed: 8, stamina: 7,
     note: 'Ottoman saber. The widened last third of the blade, the yelman, adds weight to the cut.',
   },
 
@@ -66,7 +66,7 @@ export const JANISSARY_ITEMS = [
     note: 'The janissary’s long uniform coat. Calling it padded armor is a liberty; it was cloth.',
   },
   {
-    id: 'zirh-gomlek', name: 'Mail-and-plate shirt', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 6,
+    id: 'zirh-gomlek', name: 'Mail-and-plate shirt', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 4,
     material: 'mail', coverage: 0.84, weight: 10,
     note: 'Mail set with small plates on the chest. Mostly cavalry and officers’ armor; few janissaries wore it.',
   },

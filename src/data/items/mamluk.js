@@ -40,8 +40,8 @@ export const MAMLUK_ITEMS = [
   {
     id: 'tabarzin', name: 'Ṭabarzīn', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 29 }, { type: 'blunt', power: 16 }], accuracy: 0.74, speed: 7, stamina: 7,
-    penetration: 0.15,
+    attacks: [{ type: 'cut', power: 32 }, { type: 'blunt', power: 22 }], accuracy: 0.76, speed: 7, stamina: 7,
+    penetration: 0.2,
     note: '“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it.',
   },
 

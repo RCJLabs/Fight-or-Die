@@ -16,10 +16,10 @@ export const INCA_ITEMS = [
     note: 'Woven llama-wool sling. Spanish chroniclers wrote that its stones could break a sword or kill a horse.',
   },
   {
-    id: 'liwi', name: 'Liwi bolas', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 4,
+    id: 'liwi', name: 'Liwi bolas', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 3,
     hands: 1, weight: 1, bands: { far: 0.6, reach: 1, close: 0.4 },
-    attacks: [{ type: 'blunt', power: 10 }], accuracy: 0.56, speed: 7, stamina: 5, ammo: 2, reload: 0,
-    entangles: 0.45,
+    attacks: [{ type: 'blunt', power: 14 }], accuracy: 0.6, speed: 7, stamina: 5, ammo: 4, reload: 0,
+    entangles: 0.6,
     note: 'Stones on cords, thrown to wrap around legs. Used for hunting, and against Spanish horses.',
   },
 
@@ -35,7 +35,7 @@ export const INCA_ITEMS = [
   {
     id: 'champi', name: 'Champi', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
     hands: 1, weight: 1.5, bands: { reach: 0.15, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'blunt', power: 27 }], accuracy: 0.73, speed: 7, stamina: 7,
+    attacks: [{ type: 'blunt', power: 25 }], accuracy: 0.73, speed: 7, stamina: 7,
     note: 'Mace with a star-shaped head of bronze or stone, the signature Inca weapon.',
   },
   {
@@ -47,8 +47,8 @@ export const INCA_ITEMS = [
   {
     id: 'inca-axe', name: 'Bronze battle axe', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 28 }, { type: 'blunt', power: 16 }], accuracy: 0.74, speed: 7, stamina: 7,
-    penetration: 0.1,
+    attacks: [{ type: 'cut', power: 35 }, { type: 'blunt', power: 24 }], accuracy: 0.77, speed: 7, stamina: 7,
+    penetration: 0.3,
     note: 'Crescent or T-shaped bronze head. Inca smiths alloyed tin bronze at state workshops.',
   },
 
@@ -79,7 +79,7 @@ export const INCA_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'warachikuy', name: 'Warachikuy', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { accuracy: 0.04, staminaMax: 5 }, effect: '+4% accuracy, +5 max stamina.',
+    mods: { accuracy: 0.03, staminaMax: 5 }, effect: '+3% accuracy, +5 max stamina.',
     note: 'Coming-of-age trials for noble youths in Cusco: races, fasts and mock battles.',
   },
   {

@@ -41,7 +41,7 @@ export const APACHE_ITEMS = [
   {
     id: 'captured-saber', name: 'Captured saber', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.2, bands: { reach: 0.25, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 12 }], accuracy: 0.75, speed: 8, stamina: 6,
+    attacks: [{ type: 'cut', power: 29 }, { type: 'thrust', power: 18 }], accuracy: 0.78, speed: 9, stamina: 6,
     note: 'Spanish and Mexican swords taken in raids. Some were reused as lance heads.',
   },
 

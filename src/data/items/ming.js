@@ -40,7 +40,7 @@ export const MING_ITEMS = [
   {
     id: 'langxian', name: 'Lángxiǎn', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 4,
     hands: 2, weight: 3.5, bands: { reach: 1, close: 0.7 },
-    attacks: [{ type: 'thrust', power: 20 }, { type: 'cut', power: 12 }], accuracy: 0.76, speed: 7, stamina: 7,
+    attacks: [{ type: 'thrust', power: 22 }, { type: 'cut', power: 13 }], accuracy: 0.76, speed: 7, stamina: 7,
     note: '“Wolf brush”: a bamboo spear left with its branches, which tangle a sword stroke. Qi Jiguang used it against swordsmen.',
   },
 
@@ -54,8 +54,8 @@ export const MING_ITEMS = [
   {
     id: 'jian', name: 'Jiàn', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1, bands: { reach: 0.3, close: 1, grapple: 0.3 },
-    attacks: [{ type: 'cut', power: 22 }, { type: 'thrust', power: 20 }], accuracy: 0.78, speed: 8, stamina: 6,
-    gapFinding: 0.05,
+    attacks: [{ type: 'cut', power: 23 }, { type: 'thrust', power: 23 }], accuracy: 0.78, speed: 8, stamina: 6,
+    gapFinding: 0.1,
     note: 'Straight double-edged sword. By the Ming more an officer’s and gentleman’s weapon than a soldier’s.',
   },
   {

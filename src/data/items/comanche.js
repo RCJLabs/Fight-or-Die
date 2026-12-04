@@ -41,7 +41,7 @@ export const COMANCHE_ITEMS = [
   {
     id: 'comanche-tomahawk', name: 'Tomahawk', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 0.9, bands: { reach: 0.15, close: 1, grapple: 0.4 },
-    attacks: [{ type: 'cut', power: 25 }, { type: 'blunt', power: 12 }], accuracy: 0.76, speed: 9, stamina: 5,
+    attacks: [{ type: 'cut', power: 27 }, { type: 'blunt', power: 18 }], accuracy: 0.76, speed: 9, stamina: 5,
     note: 'Light trade axe with an iron head, also a tool.',
   },
 

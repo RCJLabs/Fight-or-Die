@@ -113,11 +113,17 @@ the Godot port (see CLAUDE.md).
   above nothing: main +7.8/+6.6/+6.0, below nothing for 1/3/2 warriors.
   Seven more items retuned; spread 3.1/2.4/2.6.
 - [ ] **Missiles for spear carriers** (S): warriors with a long weapon walk
-  in to use it rather than shoot (Landsknecht arquebus +0.9 at round 9).
-- [ ] **Bots replace by value** (S): bots swap gear only when the new item
-  costs more than the old one's price × stars, so drafted Māori keep a ★★
-  taiaha over a tewhatewha worth 11 points more. The drafts then understate
-  warriors whose best items are cheap.
+  in to use it rather than shoot (Landsknecht arquebus worth 1–5 points for 7g).
+- [x] **Bots replace by value** (S): done with a price pass. A held item
+  counts as its price plus a quarter per star (`starValue`); no swap strands a
+  shield or costs a synergy breakpoint. `sim items` on every warrior found 21
+  dear items worth less than cheap ones; 15 weapons buffed, 10 items cheaper.
+  Spread 3.2/2.2/2.4. Māori still triple the taiaha rather than swap (value
+  per gold favors cheap upgrades).
+- [ ] **Two-handers in shield pools** (M): the macana, chángdāo and
+  two-handed macuahuitl are worth 9–14 points less than the cheaper
+  one-hander, because they cost the shield (shieldless 2H builds score 15–22
+  below 1H + shield). Untested: a rule change or a large buff.
 - [ ] **Two-ply fight AI** (L): baits and feints.
 
 ## Progression

@@ -5,6 +5,7 @@
   "bank": 1,
   "strongBuy": 2.5,
   "spendFrom": 9,
+  "starValue": 0.25,
   "rerolls": 2,
   "marketMark": {
    "2": 3,
