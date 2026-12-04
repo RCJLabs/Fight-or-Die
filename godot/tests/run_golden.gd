@@ -13,13 +13,13 @@ const GOLDEN_DIR := "res://tests/golden/"
 
 ## fights.json quirk: tools/export-godot.js (sideState) puts each side's
 ## nested objects into the trace by reference, so in the committed fixture
-## every tick's hurt, wounds, ammo, loaded, reloadLeft, edge and habits hold
+## every tick's hurt, wounds, ammo, loaded, reloadLeft, edge, wear, proofLeft and habits hold
 ## the end-of-fight values (true for all 111 fights). Only the last tick's
 ## nested values are real; the scalars and draw counts are per tick. While
 ## this is true, nested fields are checked on the last tick only. Set it to
 ## false once the exporter clones that state and the fixtures are regenerated.
 const TRACE_NESTED_IS_FINAL := true
-const TRACE_NESTED_KEYS := ["hurt", "wounds", "ammo", "loaded", "reloadLeft", "edge", "habits"]
+const TRACE_NESTED_KEYS := ["hurt", "wounds", "ammo", "loaded", "reloadLeft", "edge", "wear", "proofLeft", "habits"]
 
 ## [fixture file, suite method or "" while the step isn't ported], in port order.
 const SUITES := [
@@ -461,6 +461,10 @@ func _side_state(c: Combatant) -> Dictionary:
 		"shieldFouled": c.shield_fouled,
 		"firstStrikeUsed": c.first_strike_used,
 		"stunNext": c.stun_next,
+		"wear": c.wear.duplicate(),
+		"proofLeft": c.proof_left.duplicate(),
+		"bleedRate": c.bleed_rate,
+		"heldOff": c.held_off,
 		"habits": c.habits.duplicate(true),
 		"dead": c.dead,
 		"deathCause": c.death_cause,

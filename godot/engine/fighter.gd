@@ -80,6 +80,12 @@ static func _quality(entry: Dictionary) -> int:
 	return 1 if q == null else int(q)
 
 
+## JS itemWeight(item): the weight an item counts for, less the share a
+## `fitted` signature takes off.
+static func item_weight(item: Dictionary) -> float:
+	return float(item["weight"]) * (1 - float(item.get("fitted", 0.0)))
+
+
 ## JS totalWeight(build): carried weight, summed in GEAR_SLOTS order.
 static func total_weight(build: Dictionary) -> float:
 	var w := 0.0
@@ -87,7 +93,7 @@ static func total_weight(build: Dictionary) -> float:
 	for slot in GameData.const_value("GEAR_SLOTS"):
 		var e = loadout.get(slot)
 		if e != null:
-			w += float(GameData.item(e["id"])["weight"])
+			w += item_weight(GameData.item(e["id"]))
 	return w
 
 
@@ -163,7 +169,10 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 			return null
 		var item := GameData.item(entry["id"])
 		var q := _quality(entry)
-		f.weight += float(item["weight"])
+		f.weight += item_weight(item)
+		# `rank`: blows at the wearer land less.
+		if item.has("rank"):
+			f.mods["defense"] = float(f.mods["defense"]) + float(item["rank"])
 		match item["kind"]:
 			"weapon":
 				var w := _scale_weapon(item, q)
@@ -185,6 +194,13 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 				}
 			"shield":
 				f.shield = {"item": item, "q": q, "block": float(item["block"]) + float(qb["block"]) * (q - 1) + float(f.mods["block"])}
+	# A `shieldHook` shield hooks the opponent's aside, so blows with a
+	# one-handed weapon (the shield still in hand) get past more of it.
+	if f.shield != null and f.shield["item"].has("shieldHook"):
+		var hook := float(f.shield["item"]["shieldHook"])
+		for w in f.weapons:
+			if w.get("hands") == 1 and w["slot"] != "ranged":
+				w["hooksShield"] = 1 - (1 - float(w.get("hooksShield", 0.0))) * (1 - hook)
 
 	for s in active:
 		f.synergies.append(s["id"])

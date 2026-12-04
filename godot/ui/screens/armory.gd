@@ -148,8 +148,7 @@ func _show_item() -> void:
 	if it["kind"] == "perk":
 		Ui.label(v, it["effect"], "Small")
 	else:
-		for line in Describe.describe_item(it).split(" | "):
-			Ui.label(v, line, "Small")
+		Ui.stat_labels(v, it)
 	for s in _synergies_using(it, w):
 		Ui.rich(box, "[b]%s[/b]  %s" % [Ui.esc(s["name"]), Ui.muted(Ui.esc("%s %s" % [s["req"], s["effect"]]))], 13)
 	var note := Ui.label(box, it.get("note", ""), "Note")

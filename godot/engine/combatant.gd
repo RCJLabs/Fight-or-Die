@@ -8,7 +8,8 @@ extends RefCounted
 ## JS camelCase -> snake_case: reloadLeft -> reload_left, prevAction ->
 ## prev_action, shieldFouled -> shield_fouled, firstStrikeUsed ->
 ## first_strike_used, slipPast -> slip_past, stunNext -> stun_next, deathCause -> death_cause,
-## wasExhausted -> was_exhausted. Nested Dictionaries keep JS's keys.
+## wasExhausted -> was_exhausted, proofLeft -> proof_left, bleedRate ->
+## bleed_rate, heldOff -> held_off. Nested Dictionaries keep JS's keys.
 
 var side: String
 var f: Fighter
@@ -33,6 +34,17 @@ var struck := false
 ## This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside.
 var slip_past = null
 var stun_next := false
+## Coverage that `sunder` blows have taken off each piece of armor (JS wear).
+var wear := {"head": 0.0, "torso": 0.0, "arms": 0.0, "legs": 0.0}
+## Any wear yet: Formulas.best_attack stops caching for this defender.
+var worn := false
+## Blows `proof` armor will still stop, by location (JS proofLeft).
+var proof_left := {}
+## Extra bleeding a turn from `bleed` wounds (JS bleedRate).
+var bleed_rate := 0.0
+## This tick: a `holdOff` blow landed at polearm range, with this chance to
+## stop a step in (JS heldOff).
+var held_off := 0.0
 ## What the opponent's AI has seen: how often this fighter attacked when it could.
 var habits := {"chances": 0, "attacks": 0}
 var dead := false
@@ -60,6 +72,9 @@ static func create(fighter: Fighter, side_id: String) -> Combatant:
 	for w in fighter.weapons:
 		if w.get("brittle", false):
 			c.edge[w["id"]] = 1.0
+	for loc in fighter.armor:
+		if fighter.armor[loc]["item"].get("proof", false):
+			c.proof_left[loc] = 1
 	return c
 
 
@@ -98,6 +113,11 @@ func clone() -> Combatant:
 	c.struck = struck
 	c.slip_past = slip_past
 	c.stun_next = stun_next
+	c.wear = wear.duplicate()
+	c.worn = worn
+	c.proof_left = proof_left.duplicate()
+	c.bleed_rate = bleed_rate
+	c.held_off = held_off
 	c.habits = habits.duplicate(true)
 	c.dead = dead
 	c.death_cause = death_cause

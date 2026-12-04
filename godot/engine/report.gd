@@ -81,7 +81,7 @@ static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 		return "%s: blocked by %s’s shield.%s" % [lead, B, ammo]
 
 	var how: String = "shot" if ranged else e["attackType"]
-	var draw := "Draw-cut!" if e.get("firstStrike", false) else ("Riposte!" if e.get("riposte", false) else "")
+	var draw := ("First blow!" if item.get("firstBlow", false) else "Draw-cut!") if e.get("firstStrike", false) 		else ("Riposte!" if e.get("riposte", false) else "")
 	var head := "%s’s %s %s hits %s’s %s%s" % [A, wn, how, B, e["loc"], ammo]
 	var armor = null if e.get("armor") == null else _item_name(e["armor"])
 	var dmg := JsText.js_num(e["dmg"])
@@ -89,7 +89,10 @@ static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 	var line: String
 	match outcome:
 		"deflected":
-			line = "%s: turned by the %s (%s)." % [head, armor, dmg]
+			if e.get("proof", false):
+				line = "%s: the %s is proof, and turns it." % [head, armor]
+			else:
+				line = "%s: turned by the %s (%s)." % [head, armor, dmg]
 		"through":
 			line = "%s: drives through the %s, %s dmg, %s." % [head, armor, dmg, sev]
 		"gap":
@@ -103,8 +106,16 @@ static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 			line += " Leg crippled."
 	if e.get("chipped", false):
 		line += " The obsidian edge chips."
+	if e.get("sundered", false):
+		line += " The %s splits." % armor
+	if e.get("bleeding", false):
+		line += " It bleeds hard."
+	if e.get("steadied", false):
+		line += " The %s takes the blow." % armor
 	if e.get("stunned", false):
 		line += " Staggered!"
+	if e.get("knockedDown", false):
+		line += " Knocked down!"
 	if e.get("entangled", false):
 		line += " Caught in the net!"
 	if e.get("thrown", false):
@@ -132,6 +143,8 @@ static func _format_move(e: Dictionary, names: Dictionary) -> Variant:
 			return "%s slips past the point of %s’s %s. Now at %s." % [A, B, _item_name(e["weapon"]), to]
 		"stopped":
 			return "%s rushes for the clinch, but %s’s blow stops the rush." % [A, B]
+		"held-off":
+			return "%s tries to step in, but %s’s blow holds them off." % [A, B]
 		"advance":
 			if not e["ok"]:
 				return "%s tries to close but can’t." % A

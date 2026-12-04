@@ -26,8 +26,9 @@ static func _condition(c: Combatant) -> float:
 	return c.blood - 8 * (c.wounds["head"] + c.wounds["torso"] + c.wounds["arms"] + c.wounds["legs"])
 
 
+## A first strike: from training (mods.firstStrike) or the weapon's own `firstBlow`.
 static func _first_strike_ready(c: Combatant, w: Dictionary, band: int) -> bool:
-	return float(c.f.mods["firstStrike"]) > 0 and not c.first_strike_used and band == Formulas.CLOSE and w["slot"] == "main"
+	return (float(c.f.mods["firstStrike"]) > 0 or w.get("firstBlow", false)) and not c.first_strike_used 		and band == Formulas.CLOSE and w["slot"] == "main"
 
 
 ## JS simulateFight(buildA, buildB, seed, opts) -> fightResult.
@@ -213,6 +214,7 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	for c in sides:
 		c.struck = false
 		c.slip_past = null
+		c.held_off = 0.0
 	var attackers: Array = []
 	var inits: Array = []
 	for c in sides:
@@ -378,7 +380,7 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	var attack: Dictionary = Formulas.best_attack(att, def_c, w, loc, band)["attack"]
 	var attack_type: String = attack["type"]
 	var armor = def_c.f.armor.get(loc)
-	var covered: bool = armor != null and rng.chance(armor["coverage"])
+	var covered: bool = armor != null and rng.chance(Formulas.coverage_at(def_c, loc))
 	var gap := false
 	if covered and attack_type == "thrust" and rng.chance(Formulas.gap_chance(att, w, band)):
 		covered = false
@@ -387,6 +389,11 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_strike else 1.0) \
 		* (Formulas.RIPOSTE["power"] if riposte else 1.0)
 	var dmg := roundi(float(attack["power"]) * Formulas.weapon_eff(w, band) * mult * rng.range_f(0.8, 1.2) * (1 - red))
+	# `proof` armor stops the first blow that would get through it.
+	var proof: bool = covered and dmg >= 6 and int(def_c.proof_left.get(loc, 0)) > 0
+	if proof:
+		def_c.proof_left[loc] = int(def_c.proof_left[loc]) - 1
+		dmg = 0
 
 	s["hits"] += 1
 	ws["hits"] += 1
@@ -409,11 +416,34 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	ev["riposte"] = riposte
 	ev["dmg"] = dmg
 	ev["outcome"] = ("deflected" if dmg < 6 else "through") if covered else ("gap" if gap else "hit")
+	if proof:
+		ev["proof"] = true
+	# A `sunder` blow dents or splits the armor it lands on: less coverage from now on.
+	var sunder := float(w.get("sunder", 0.0))
+	if covered and sunder > 0.0:
+		def_c.wear[loc] = minf(float(armor["coverage"]), float(def_c.wear[loc]) + sunder)
+		def_c.worn = true
+		ev["sundered"] = true
 
 	if dmg > 0:
 		def_c.struck = true
 	var res := _apply_damage(def_c, loc, dmg, rng)
 	ev.merge(res, true)
+	if not def_c.dead and dmg > 0:
+		# A `bleed` wound that got through keeps bleeding.
+		var bleed := float(w.get("bleed", 0.0))
+		if bleed > 0.0 and (not covered or dmg >= 6):
+			def_c.bleed_rate += bleed
+			ev["bleeding"] = true
+		# A `holdOff` blow at polearm range can stop them stepping in this tick.
+		var hold := float(w.get("holdOff", 0.0))
+		if hold > 0.0 and band == Formulas.REACH:
+			def_c.held_off = hold
+		# A `knockdown` blow can knock them down: they lose their next action.
+		var knock := float(w.get("knockdown", 0.0))
+		if knock > 0.0 and not def_c.stun_next and rng.chance(knock):
+			def_c.stun_next = true
+			ev["knockedDown"] = true
 	# A net (`entangles`) can tangle the target: they lose their next action.
 	if float(w.get("entangles", 0.0)) > 0.0 and not def_c.dead and rng.chance(float(w["entangles"])):
 		def_c.stun_next = true
@@ -435,13 +465,19 @@ static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng) -> 
 	var before: int = def_c.wounds[loc]
 	def_c.wounds[loc] = Formulas.wound_level(loc, def_c.hurt[loc])
 	var stunned := false
-	if loc == "head" and dmg >= 12 and rng.chance(0.6):
+	# A `steady` helmet keeps a heavy head blow from stunning.
+	var head = def_c.f.armor.get("head")
+	var steadied: bool = loc == "head" and dmg >= 12 and head != null and head["item"].get("steady", false)
+	if loc == "head" and dmg >= 12 and not steadied and rng.chance(0.6):
 		def_c.stun_next = true
 		stunned = true
 	var lethal: bool = (loc == "head" or loc == "torso") and def_c.wounds[loc] >= 3
 	if lethal or def_c.blood <= 0:
 		def_c.dead = true
-	return {"sev": sev, "woundLevel": def_c.wounds[loc], "woundUp": def_c.wounds[loc] > before, "stunned": stunned, "lethal": lethal}
+	var res := {"sev": sev, "woundLevel": def_c.wounds[loc], "woundUp": def_c.wounds[loc] > before, "stunned": stunned, "lethal": lethal}
+	if steadied:
+		res["steadied"] = true
+	return res
 
 
 static func _do_reload(c: Combatant, t: int, events: Array) -> void:
@@ -502,6 +538,10 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 	if to == band:
 		return band
 
+	# A `holdOff` blow at polearm range can stop a step in to sword range.
+	if band == Formulas.REACH and dir > 0 and mover.held_off > 0.0 and rng.chance(mover.held_off):
+		events.append({"t": t, "type": "move", "kind": "held-off", "who": mover.side, "ok": false, "from": band, "to": band})
+		return band
 	# A blow that lands can stop a rush into the clinch.
 	if to == Formulas.GRAPPLE and mover.struck and rng.chance(Formulas.CLOSING["stop"]):
 		events.append({"t": t, "type": "move", "kind": "stopped", "who": mover.side, "ok": false, "from": band, "to": band})
@@ -522,8 +562,8 @@ static func _end_of_tick(c: Combatant, t: int, events: Array) -> void:
 	if c.dead:
 		return
 	var sev: int = c.wounds["head"] + c.wounds["torso"] + c.wounds["arms"] + c.wounds["legs"]
-	if sev > 0:
-		c.blood -= sev * Formulas.BLEED_PER_SEVERITY
+	if sev > 0 or c.bleed_rate > 0:
+		c.blood -= sev * Formulas.BLEED_PER_SEVERITY + c.bleed_rate
 		if c.blood <= 0:
 			c.blood = 0
 			c.dead = true

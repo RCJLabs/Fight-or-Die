@@ -13,7 +13,25 @@ static func stars(q: int) -> String:
 	return "★".repeat(q)
 
 
+## JS signatureOf(item): a tier-3 item's signature effect (SIGNATURES), as
+## {key, name, text}, or null.
+static func signature_of(item: Dictionary) -> Variant:
+	for sig in GameData.const_value("SIGNATURES"):
+		if item.has(sig["key"]):
+			var v = item[sig["key"]]
+			var num := 1.0 if v is bool and v else (0.0 if v is bool else float(v))
+			var text: String = sig["text"].replace("{pct}", pct(num)).replace("{n}", JsText.js_num(v))
+			return {"key": sig["key"], "name": sig["name"], "text": text}
+	return null
+
+
 static func describe_item(item: Dictionary, q := 1) -> String:
+	var base := _describe_stats(item, q)
+	var sig = signature_of(item)
+	return "%s | %s: %s" % [base, sig["name"], sig["text"]] if sig != null else base
+
+
+static func _describe_stats(item: Dictionary, q: int) -> String:
 	var k := q - 1
 	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
 	var n := JsText.js_num

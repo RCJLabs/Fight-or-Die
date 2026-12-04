@@ -618,7 +618,7 @@ func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
 		if e.get("riposte", false):
 			_say(att, "Riposte", Color("#f2d16b"), 13)
 		elif e.get("firstStrike", false):
-			_say(att, "First strike", Color("#f2d16b"), 13))
+			_say(att, "First blow" if item.get("firstBlow", false) else "First strike", Color("#f2d16b"), 13))
 	if k in RANGED:
 		var aim := {"arm": -0.05, "tilt": 0.0, "extend": -0.6, "lean": 0.0, "lunge": 0.0}
 		if k in THROWN:
@@ -765,8 +765,11 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			_shake = maxf(_shake, 2.0)
 		"deflected":
 			_sparks(at, away, 12)
-			_float_num(at, str(dmg), Color("#c8c8c8"), 15)
-			_say(def, "Turned by armor", Color("#c8ccd2"), 12, 18.0)
+			if e.get("proof", false):
+				_say(def, "Proof armor!", GOLD, 14, 18.0)
+			else:
+				_float_num(at, str(dmg), Color("#c8c8c8"), 15)
+				_say(def, "Turned by armor", Color("#c8ccd2"), 12, 18.0)
 			_flash(def, Color.WHITE, 0.6)
 			_react(def, {"recoil": 5.0}, 0.05, 0.2)
 			_shake = maxf(_shake, 2.0)
@@ -789,6 +792,21 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			if e.get("stunned", false):
 				def.stunned = 1.8
 				_say(def, "Stunned", Color("#f2d16b"), 14, 40.0)
+			if e.get("bleeding", false):
+				_blood(at, away, 10)
+				_say(def, "Bleeding", Color("#ff6a5a"), 13, 58.0)
+	# Signature effects of tier-3 gear.
+	if e.get("sundered", false) and death == null:
+		_sparks(at, away, 8)
+		_say(def, "Armor splits", Color("#f2a65a"), 13, 4.0)
+	if e.get("steadied", false) and death == null:
+		_say(def, "Helmet holds", Color("#c8ccd2"), 13, 40.0)
+	if e.get("knockedDown", false) and death == null:
+		_react(def, {"recoil": 16.0, "fall": 0.45}, 0.1, 0.55)
+		def.stunned = 1.8
+		_say(def, "Knocked down!", Color("#f2d16b"), 15, 40.0)
+		_shake = maxf(_shake, 5.0)
+		_buzz(30)
 	# A blow that lands in the clinch, even one turned by armor, can throw
 	# them: knocked half over, they lose their next action.
 	if e.get("thrown", false) and death == null:
@@ -861,9 +879,11 @@ func _anim_move_event(e: Dictionary, delay: float) -> void:
 			_after(delay + 0.3, func(): _say(b, "Held in the clinch", Color("#d8d0c0"), 12))
 		elif kind == "stopped":
 			_after(delay + 0.3, func(): _say(b, "Rush stopped", Color("#d8d0c0"), 12))
+		elif kind == "held-off":
+			_after(delay + 0.3, func(): _say(b, "Held off", Color("#d8d0c0"), 12))
 		else:
 			_after(delay + 0.3, func(): _say(b, "Stumbles", Color("#d8d0c0"), 12))
-		var dir := 1.0 if kind == "advance" or kind == "stopped" else -1.0
+		var dir := 1.0 if kind == "advance" or kind == "stopped" or kind == "held-off" else -1.0
 		var tw := _tween()
 		tw.tween_interval(delay + 0.28)
 		tw.tween_property(b, "recoil", -10.0 * dir, 0.1)

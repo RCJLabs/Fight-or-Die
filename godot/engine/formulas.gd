@@ -37,8 +37,10 @@ const MIN_EDGE := 0.5
 ## without one can't slip straight through it into the clinch.
 const CLOSING := {"slip": 0.5, "stop": 0.3}
 const RIPOSTE := {"accuracy": 0.12, "power": 1.15}
-## What the AI counts a tangled or thrown (staggered) opponent as worth, in damage.
+## What the AI counts a tangled, thrown or knocked-down (staggered) opponent as worth, in damage.
 const ENTANGLE_VALUE := 12.0
+## Turns the AI expects a wound's extra bleeding (`bleed`) to run for.
+const BLEED_TURNS := 4.0
 const ATTACK_COST_MULT := 1.5
 const WOUND_THRESHOLDS := {
 	"head": [8, 18, 30],
@@ -135,8 +137,11 @@ static func passive_defense(def_c: Combatant) -> float:
 	return d
 
 
+## A weapon's `parry` signature adds to the two-handed guard.
 static func _parry(ready) -> float:
-	return PARRY["twoHanded"] if (ready != null and ready.get("hands") == 2 and not is_ranged(ready)) else 0.0
+	if ready == null or is_ranged(ready):
+		return 0.0
+	return (PARRY["twoHanded"] if ready.get("hands") == 2 else 0.0) + float(ready.get("parry", 0.0))
 
 
 ## A shield only helps when the weapon in hand (`ready`) is one-handed.
@@ -223,12 +228,18 @@ static func reduction(w: Dictionary, type: String, armor: Dictionary) -> float:
 	return float(armor["material"][type]) * (1 - float(w.get("penetration", 0.0)))
 
 
+## JS coverageAt(def, loc): the armor's coverage at `loc` now, less what
+## `sunder` blows have taken off it.
+static func coverage_at(def_c: Combatant, loc: String) -> float:
+	return maxf(0.0, float(def_c.f.armor[loc]["coverage"]) - float(def_c.wear[loc]))
+
+
 ## Expected fraction of damage that gets past the armor at `loc`.
 static func pass_through(att: Combatant, def_c: Combatant, w: Dictionary, type: String, loc: String, band := -1) -> float:
 	var armor = def_c.f.armor.get(loc)
 	if armor == null:
 		return 1.0
-	var cov: float = float(armor["coverage"]) * (1 - (gap_chance(att, w, band) if type == "thrust" else 0.0))
+	var cov: float = coverage_at(def_c, loc) * (1 - (gap_chance(att, w, band) if type == "thrust" else 0.0))
 	return cov * (1 - reduction(w, type, armor)) + (1 - cov)
 
 
@@ -236,8 +247,11 @@ static func pass_through(att: Combatant, def_c: Combatant, w: Dictionary, type: 
 ## Returns {attack, exp}; ties keep the first attack. Depends only on the two
 ## Fighters, the weapon, the location and whether it's the clinch (gaps), none
 ## of which change during a fight, so results are cached on the attacking
-## Fighter. Treat as read-only.
+## Fighter. Treat as read-only. Once `sunder` blows have worn the defender's
+## armor the answer can change, so it isn't cached then.
 static func best_attack(att: Combatant, def_c: Combatant, w: Dictionary, loc: String, band := -1) -> Dictionary:
+	if def_c.worn:
+		return _best_attack_uncached(att, def_c, w, loc, band)
 	var by_opp: Dictionary = att.f.best_attack_cache
 	var opp_id := def_c.f.get_instance_id()
 	var by_weapon = by_opp.get(opp_id)
@@ -259,6 +273,11 @@ static func best_attack(att: Combatant, def_c: Combatant, w: Dictionary, loc: St
 ## best_attack(att, def_c, w, loc).exp for every location, in LOCATIONS
 ## order. Cached on the attacking Fighter like best_attack.
 static func best_attack_exps(att: Combatant, def_c: Combatant, w: Dictionary, band := -1) -> PackedFloat64Array:
+	if def_c.worn:
+		var out := PackedFloat64Array()
+		for loc in LOCATIONS:
+			out.append(_best_attack_uncached(att, def_c, w, loc, band)["exp"])
+		return out
 	var opp_id := def_c.f.get_instance_id()
 	var by_weapon = att.f.best_attack_exps_cache.get(opp_id)
 	if by_weapon == null:
@@ -382,6 +401,10 @@ static func expected_damage(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	ex *= eff * power_mult(att) * edge_of(att, w) * (RIPOSTE["power"] if riposte else 1.0)
 	if float(w.get("entangles", 0.0)) > 0.0:
 		ex += hit_avg * eff * float(w["entangles"]) * ENTANGLE_VALUE
+	if float(w.get("knockdown", 0.0)) > 0.0:
+		ex += hit_avg * eff * float(w["knockdown"]) * ENTANGLE_VALUE
+	if float(w.get("bleed", 0.0)) > 0.0:
+		ex += hit_avg * eff * float(w["bleed"]) * BLEED_TURNS
 	if band == GRAPPLE:
 		ex += hit_avg * throw_chance(att) * ENTANGLE_VALUE
 	if is_ranged(w):

@@ -81,12 +81,15 @@ static func strength(loadout: Dictionary, warrior_id: String) -> PackedFloat64Ar
 		dealt += float(_bands_w[b]) * best
 	var pm := _passive_mods(warrior_id)
 	var weight := 0.0
+	var rank := 0.0
 	for slot in _gear_slots:
 		var e = loadout.get(slot)
 		if e != null:
-			weight += float(GameData.item(e["id"])["weight"])
+			var item := GameData.item(e["id"])
+			weight += Fighter.item_weight(item)
+			rank += float(item.get("rank", 0.0))
 	var burden := maxf(0.2, 1 + float(pm["weightPenalty"]))
-	var dodge := maxf(0, 0.12 - (weight * burden) / 250) + Formulas.FOOTWORK_DODGE * float(pm["mobility"]) + float(pm["defense"])
+	var dodge := maxf(0, 0.12 - (weight * burden) / 250) + Formulas.FOOTWORK_DODGE * float(pm["mobility"]) + float(pm["defense"]) + rank
 	var sh := 0.0
 	var se = loadout.get("shield")
 	if se != null and _shield_hand(loadout):

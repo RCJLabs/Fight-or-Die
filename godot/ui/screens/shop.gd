@@ -904,8 +904,7 @@ func _item_body(box: VBoxContainer, it: Dictionary, q: int) -> void:
 		# Tighter on a phone, so most items fit the card without scrolling.
 		stats.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("bg"), Ui.c("line"), 8, 1, 8, 5))
 	var v := Ui.vbox(stats, 1 if main.compact else 3)
-	for line in Describe.describe_item(it, q).split(" | "):
-		Ui.label(v, line, "Small")
+	Ui.stat_labels(v, it, q)
 	var note := Ui.label(box, it.get("note", ""), "Note")
 	if main.compact:
 		note.add_theme_font_size_override("font_size", 12)

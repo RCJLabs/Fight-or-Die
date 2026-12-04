@@ -596,6 +596,18 @@ static func stat_lines(item: Dictionary, q := 1) -> String:
 ")
 
 
+## An item's stats as Small labels in `parent`, one per " | " group of
+## describeItem; a tier-3 item's signature effect last, its name in bold gold.
+static func stat_labels(parent: Node, item: Dictionary, q := 1) -> void:
+	var lines := Describe.describe_item(item, q).split(" | ")
+	var sig = Describe.signature_of(item)
+	for i in lines.size():
+		if sig != null and i == lines.size() - 1:
+			rich(parent, "[color=%s][b]%s[/b][/color]  %s" % [hex("gold"), esc(sig["name"]), esc(sig["text"])], 13)
+		else:
+			label(parent, lines[i], "Small")
+
+
 ## Everything about an item, for tooltips.
 static func item_tooltip(item: Dictionary, q := 1) -> String:
 	var head: String = item["name"] + ((" " + Describe.stars(q)) if q > 1 else "")
