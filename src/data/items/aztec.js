@@ -67,7 +67,7 @@ export const AZTEC_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'chimalli', name: 'Chimalli', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 3,
-    block: 0.15, weight: 2.5,
+    block: 0.17, weight: 2.5,
     note: 'Round shield of woven cane or wood, decorated with featherwork for higher ranks. Light.',
   },
 
@@ -111,7 +111,7 @@ export const AZTEC_ITEMS = [
   },
   {
     id: 'flower-war-veteran', name: 'Flower-war veteran', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { defense: 0.05, power: 0.08 }, effect: '+5% defense, +8% damage.',
+    mods: { defense: 0.07, power: 0.08 }, effect: '+7% defense, +8% damage.',
     note: 'Xōchiyāōyōtl: ritualized wars with rival states. Their purpose (captives, training, politics) is debated.',
   },
 ];

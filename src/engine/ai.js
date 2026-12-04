@@ -4,7 +4,8 @@
  *
  * Each tick:
  *  1. Movement. Is a better range worth the attacks given up walking there,
- *     allowing for the chance the opponent contests the move?
+ *     allowing for the chance the opponent contests the move, and for where
+ *     the opponent would take the fight from there?
  *  2. Otherwise attack, guard or recover, whichever is worth most this tick,
  *     measured in damage: damage dealt, minus damage taken (weighted by the
  *     tempo's risk), plus the riposte a guard sets up, minus the cost of
@@ -34,6 +35,12 @@ export const AI_TUNING = {
   caution: { patient: 0.7, balanced: 0.6, relentless: 0.5 },
   /** Ticks a better range is expected to keep paying off once you get there. */
   horizon: 2,
+  /**
+   * How much each range's score allows for the opponent's likely next step
+   * from there. Without it, sword range looked safe against a fighter with
+   * only a dagger, who steps from it straight into the clinch.
+   */
+  lookahead: 0.3,
   /** Expected gain (in damage) a move must clear. */
   moveThreshold: 1.5,
   /** Random wobble on move decisions, so identical builds don't fight identically. */
@@ -86,6 +93,18 @@ function moveGain(score, band, dir, attackNow, T) {
     gain = Math.max(gain, (score[b] - score[band]) * T.horizon - steps * attackNow);
   }
   return gain;
+}
+
+/**
+ * Each range's score, allowing that from there the opponent may take the
+ * fight a band their way: a range looks safe only if they'd stay in it.
+ */
+function lookahead(score, oppScore, theirs, T) {
+  if (!T.lookahead) return score;
+  return score.map((s, b) => {
+    const d = opponentDirection(oppScore, b, theirs[b], T);
+    return d ? s + T.lookahead * (score[b + d] - s) : s;
+  });
 }
 
 /** Which way the opponent probably wants to move (−1, 0, +1), judged the same way. */
@@ -243,14 +262,10 @@ export function decide(me, opp, band, rng) {
   }
   const here = F.bestWeapon(me, opp, band);
   const attackNow = attackValue(me, here);
-  const oppDir = opponentDirection(
-    bandScores(theirs, mine, opp.tactics, T),
-    band,
-    attackValue(opp, F.bestWeapon(opp, me, band)),
-    T,
-  );
+  const oppScore = bandScores(theirs, mine, opp.tactics, T);
+  const oppDir = opponentDirection(oppScore, band, attackValue(opp, F.bestWeapon(opp, me, band)), T);
 
-  const act = choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir });
+  const act = choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore });
   act.ready = act.weapon ?? act.ready ?? here?.w ?? me.ready;
   // Would I rather fight one band closer? If their long weapon misses, I slip inside (combat.js).
   if (band + 1 < BANDS.length) {
@@ -261,10 +276,10 @@ export function decide(me, opp, band, rng) {
   return act;
 }
 
-function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir }) {
+function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore }) {
   // 1. Movement, shield up if there is one.
   if (me.stamina >= F.moveCost(me) + 5) {
-    const score = bandScores(mine, theirs, me.tactics, T);
+    const score = lookahead(bandScores(mine, theirs, me.tactics, T), oppScore, theirs, T);
     let dir = 0;
     let best = T.moveThreshold;
     for (const d of [-1, 1]) {

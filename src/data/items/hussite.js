@@ -73,7 +73,7 @@ export const HUSSITE_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'pavise', name: 'Pavise', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 4,
-    block: 0.24, weight: 7,
+    block: 0.23, weight: 7,
     note: 'Tall standing shield, often painted with the Hussite chalice. Made to be planted, not carried in a duel.',
   },
 
@@ -102,7 +102,7 @@ export const HUSSITE_ITEMS = [
   },
   {
     id: 'zizka', name: 'Žižka’s discipline', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { accuracy: 0.05, power: 0.04 }, effect: '+5% accuracy, +4% damage.',
+    mods: { accuracy: 0.04, power: 0.04 }, effect: '+4% accuracy, +4% damage.',
     note: 'Jan Žižka, a one-eyed (later blind) commander, wrote strict military rules for his brotherhood.',
   },
   {

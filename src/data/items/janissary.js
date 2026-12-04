@@ -84,7 +84,7 @@ export const JANISSARY_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'acemi-training', name: 'Acemi oğlan schooling', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { staminaMax: 10, accuracy: 0.03 }, effect: '+10 max stamina, +3% accuracy.',
+    mods: { staminaMax: 10, accuracy: 0.05 }, effect: '+10 max stamina, +5% accuracy.',
     note: 'Boys taken in the devşirme levy served years of labor and training before joining the corps.',
   },
   {

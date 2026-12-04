@@ -108,8 +108,10 @@ the Godot port (see CLAUDE.md).
   misses at polearm range lets its target slip inside to sword range (50%),
   and a landed blow stops a rush into the clinch (30%). A build's main
   weapon went from +2.7/+1.8/+1.8 over none to +6.5/+4.4/+3.3 at rounds
-  3/6/9. Eleven items retuned after; spread 2.8/2.5/2.5. Left open: the
-  Rajput's swords still score below nothing (the katar is better).
+  3/6/9. Eleven items retuned after. Then the AI learned to look a step
+  ahead (opponents see a clinch coming), which lifted the Rajput's swords
+  above nothing: main +7.8/+6.6/+6.0, below nothing for 1/3/2 warriors.
+  Seven more items retuned; spread 3.1/2.4/2.6.
 - [ ] **Missiles for spear carriers** (S): warriors with a long weapon walk
   in to use it rather than shoot (Landsknecht arquebus +0.9 at round 9).
 - [ ] **Bots replace by value** (S): bots swap gear only when the new item

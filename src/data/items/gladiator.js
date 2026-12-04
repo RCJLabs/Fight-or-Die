@@ -55,7 +55,7 @@ export const GLADIATOR_ITEMS = [
   // ── Shields ─────────────────────────────────────────────
   {
     id: 'glad-scutum', name: 'Murmillo shield', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 3,
-    block: 0.2, weight: 5,
+    block: 0.22, weight: 5,
     note: 'Tall curved rectangular shield like the legion’s.',
   },
   {
@@ -94,7 +94,7 @@ export const GLADIATOR_ITEMS = [
   },
   {
     id: 'crowd-favorite', name: 'Crowd favorite', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { power: 0.08 }, effect: '+8% damage.',
+    mods: { power: 0.1 }, effect: '+10% damage.',
     note: 'Popular fighters were expensive assets. Graffiti at Pompeii celebrates their wins.',
   },
   {
