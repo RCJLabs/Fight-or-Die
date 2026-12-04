@@ -306,40 +306,40 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 51.4% | 53.2% | 51.7% |
-| Knight | 46.1% | 51.0% | 53.2% |
-| Viking | 52.9% | 50.8% | 47.4% |
-| Legionary | 46.8% | 51.9% | 54.0% |
-| Spartan | 48.6% | 53.3% | 53.4% |
-| Jaguar Warrior | 48.9% | 50.9% | 49.6% |
-| Mongol | 47.8% | 48.4% | 49.6% |
-| Zulu | 51.0% | 51.5% | 47.6% |
-| Celt | 48.9% | 50.1% | 47.7% |
-| Janissary | 47.3% | 50.2% | 51.4% |
-| Rajput | 51.7% | 49.9% | 46.9% |
-| Ming Soldier | 49.2% | 50.4% | 47.9% |
-| Egyptian | 50.1% | 49.3% | 49.8% |
-| Persian Immortal | 52.0% | 48.4% | 48.9% |
-| Mamluk | 42.3% | 46.6% | 51.1% |
-| Landsknecht | 47.7% | 50.8% | 49.0% |
-| Gladiator | 46.2% | 48.8% | 52.0% |
-| Hussite | 50.2% | 48.0% | 49.9% |
-| Māori Toa | 53.4% | 50.2% | 48.2% |
-| Comanche | 52.4% | 51.4% | 51.4% |
-| Inca | 55.3% | 48.5% | 50.6% |
-| Apache | 49.6% | 49.4% | 51.8% |
-| Varangian | 48.4% | 48.2% | 49.0% |
-| Shaolin Monk | 55.8% | 50.3% | 50.2% |
-| Conquistador | 52.5% | 49.2% | 47.3% |
-| Moro | 54.0% | 49.6% | 50.5% |
-| Spread (standard deviation) | 3.1 | 1.5 | 2.0 |
-| Avg fight length | 8.3 ticks | 7.7 ticks | 6.9 ticks |
+| Samurai | 51.8% | 52.8% | 51.7% |
+| Knight | 45.8% | 51.0% | 53.2% |
+| Viking | 52.4% | 50.7% | 47.2% |
+| Legionary | 47.5% | 51.8% | 54.3% |
+| Spartan | 48.6% | 53.2% | 53.2% |
+| Jaguar Warrior | 49.2% | 51.4% | 49.2% |
+| Mongol | 47.9% | 48.0% | 49.6% |
+| Zulu | 51.2% | 51.3% | 47.5% |
+| Celt | 48.8% | 50.0% | 47.9% |
+| Janissary | 47.4% | 50.0% | 51.3% |
+| Rajput | 51.3% | 50.0% | 46.9% |
+| Ming Soldier | 49.3% | 50.3% | 47.7% |
+| Egyptian | 50.3% | 48.8% | 49.7% |
+| Persian Immortal | 52.4% | 48.3% | 49.3% |
+| Mamluk | 45.2% | 50.3% | 52.8% |
+| Landsknecht | 47.9% | 50.4% | 49.0% |
+| Gladiator | 46.2% | 48.4% | 52.0% |
+| Hussite | 49.9% | 47.9% | 50.3% |
+| Māori Toa | 53.7% | 50.3% | 48.0% |
+| Comanche | 52.5% | 51.0% | 51.0% |
+| Inca | 52.2% | 48.8% | 49.7% |
+| Apache | 50.0% | 49.1% | 51.5% |
+| Varangian | 48.4% | 47.8% | 48.9% |
+| Shaolin Monk | 52.9% | 49.2% | 50.0% |
+| Conquistador | 52.8% | 49.7% | 47.6% |
+| Moro | 54.2% | 49.7% | 50.7% |
+| Spread (standard deviation) | 2.5 | 1.4 | 2.0 |
+| Avg fight length | 8.3 ticks | 7.7 ticks | 7.0 ticks |
 
 Each warrior's score is based on about 3,000 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 300, which is ±5. Cells of the 26×26 matrix have about 60 fights each per seed and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Shaolin Monk, the Inca and the Moro lead early. The Legionary, the Spartan and the Knight lead late. The Mamluk (42.3%) and the Knight start weakest and recover to 51–53%. The Rajput (46.9%), the Conquistador (47.3%) and the Viking (47.4%) are weakest at round 9.
+The Moro, the Māori Toa and the Shaolin Monk lead early. The Legionary, the Knight, the Spartan and the Mamluk lead late. The Mamluk (45.2%), the Knight and the Gladiator start weakest; the Mamluk and the Knight recover to 53%. The Rajput (46.9%), the Viking (47.2%) and the Zulu (47.5%) are weakest at round 9.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -436,6 +436,16 @@ The clinch pass (December 2026) made the clinch count. Drafted fights reached it
 Fights now reach the clinch 13%, 22% and 21% of the time at rounds 3, 6 and 9, spend 7–14% of their ticks there, and 16% of them end with a blow there at rounds 6 and 9 (3–6% before). In `sim items` the wrestling perks went from −0.5 to +4.7 points, mostly about 1, to −2 to +8, mostly 3–7; the Samurai's Yoroi kumiuchi stays weak late, since late Samurai builds seldom clinch. A dagger is worth about 3 points to a drafted build that carries one (1–3 before), and much more to clinch fighters: 11–15 to the Knight, 4–11 to the Spartan. Main weapons lost about a point, from 5–7 to 4–6, as fights moved from sword range into the clinch. Fights are 0.1–0.3 ticks shorter.
 
 Before the retune the Rajput gained 8 points at round 3 (Kushti is a cheap first perk) and the Spartan 3 late. The Persian, the Inca and the Zulu, whose pools have no dagger, lost about 3 at round 6, and still lose 2–3 there after it (Persian 51.4% → 48.4%, Inca 51.0% → 48.5%, Zulu 53.5% → 51.5%), less by round 9. The spread is 3.1, 1.5 and 2.0, as before, and the round-9 range 46.9–54.0%. The Rajput, among the weakest early, went from 47.4% to 51.7% at round 3.
+
+The round-3 pass (December 2026) narrowed round 3, where the Mamluk scored 42.3% and the Shaolin Monk and the Inca 55.8% and 55.3%. Two starting kits and one item changed:
+- **The Mamluk starts with its turs** (round shield). Round-3 builds held one 87% of the time anyway, but buying it took 3 gold that the first rounds needed for armor. Mamluk 42.3/46.6/51.1% → 45.2/50.3/52.8% at rounds 3, 6 and 9.
+- **The Inca starts with the cane helmet in place of the quilted cotton tunic**, and must buy the tunic. Inca 55.3/48.5/50.6% → 52.2/48.8/49.7%.
+- **The Shaolin Monk's staff** (tier 1) hits for 21 blunt, from 22. Round-3 builds carried it 94% of the time, round-6 builds 68%, round-9 builds 8%. Shaolin Monk 55.8/50.3/50.2% → 52.9/49.2/50.0%.
+
+The round-3 spread went from 3.1 to 2.5 and its range from 42.3–55.8% to 45.2–54.2%. Rounds 6 and 9 barely moved (1.4 and 2.0). Champions did not move either: drafted builds score 41.3%, 41.9% and 34.2% against the round-4, round-8 and final ones. Tried and dropped:
+- A stronger thrust for the Mamluk's sword (14 → 18) added about a point.
+- An Inca with no armor in the kit lost 4.7 points at round 3, but also about a point at round 6, which put it at the bottom there.
+- A staff at 20 cost the Shaolin Monk 2.3 points at round 6.
 
 When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 

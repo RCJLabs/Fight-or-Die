@@ -243,7 +243,7 @@ export const WARRIORS = {
     era: 'Mamluk Sultanate, c. 1250–1517',
     blurb: 'Trained from boyhood with bow, lance, sword and mace. Shoots well, and carries a mace for armored opponents.',
     passive: { name: 'Furūsiyya', desc: '+2% ranged accuracy.', mods: { rangedAccuracy: 0.02 } },
-    startingKit: { ranged: 'mamluk-bow', main: 'mamluk-sword', torso: 'jubba' },
+    startingKit: { ranged: 'mamluk-bow', main: 'mamluk-sword', shield: 'turs', torso: 'jubba' },
     iconicKit: {
       ranged: 'mamluk-bow', long: 'mamluk-lance', main: 'dabbus', dagger: 'khanjar',
       shield: 'turs', head: 'mamluk-helm', torso: 'kazaghand', arms: 'mamluk-bazuband',
@@ -327,7 +327,7 @@ export const WARRIORS = {
     era: 'Inca Empire, c. 1438–1533',
     blurb: 'Sling stones from afar, bolas to tangle, then the star-headed champi mace. Quilted cotton for armor.',
     passive: { name: 'Imperial levy', desc: '+10 max stamina, +3% accuracy, +3% defense.', mods: { staminaMax: 10, accuracy: 0.03, defense: 0.03 } },
-    startingKit: { ranged: 'waraka', main: 'champi', torso: 'inca-quilt' },
+    startingKit: { ranged: 'waraka', main: 'champi', head: 'inca-helm' },
     iconicKit: {
       ranged: 'waraka', long: 'chuki', main: 'champi', shield: 'inca-shield',
       head: 'inca-helm', torso: 'inca-quilt',

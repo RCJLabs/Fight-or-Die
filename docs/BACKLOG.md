@@ -208,6 +208,12 @@ the Godot port (see CLAUDE.md).
   there can throw the opponent (`CLINCH`), more often for wrestlers
   (`takedown`). Fights reach the clinch 13–22% of the time; wrestling perks
   are worth 3–7 points; spread 3.1/1.5/2.0 (README, clinch pass).
+- [x] **Round-3 outliers** (S): the Mamluk scored 42.3% at round 3, the
+  Shaolin Monk 55.8% and the Inca 55.3%. Done (December 2026): the Mamluk
+  starts with its turs, the Inca with the cane helmet in place of the quilted
+  tunic, and the Shaolin Monk's staff hits for 21, from 22. Round-3 spread
+  3.1 → 2.5, range 45.2–54.2%; rounds 6 and 9 barely moved (README,
+  round-3 pass).
 
 ## Housekeeping and release
 

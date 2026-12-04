@@ -23,7 +23,7 @@ export const SHAOLIN_ITEMS = [
   {
     id: 'shaolin-staff', name: 'Staff', culture: C, kind: 'weapon', slot: 'long', tier: 1, cost: 3,
     hands: 2, weight: 1.8, bands: { reach: 1, close: 0.9, grapple: 0.1 },
-    attacks: [{ type: 'blunt', power: 22 }, { type: 'thrust', power: 13 }], accuracy: 0.76, speed: 9, stamina: 5,
+    attacks: [{ type: 'blunt', power: 21 }, { type: 'thrust', power: 13 }], accuracy: 0.76, speed: 9, stamina: 5,
     note: 'Shaolin’s own weapon. The general Yu Dayou went to the monastery in 1561 to see its staff fighting.',
   },
   {

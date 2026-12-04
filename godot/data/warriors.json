@@ -531,6 +531,7 @@
   "startingKit": {
    "ranged": "mamluk-bow",
    "main": "mamluk-sword",
+   "shield": "turs",
    "torso": "jubba"
   },
   "iconicKit": {
@@ -741,7 +742,7 @@
   "startingKit": {
    "ranged": "waraka",
    "main": "champi",
-   "torso": "inca-quilt"
+   "head": "inca-helm"
   },
   "iconicKit": {
    "ranged": "waraka",
