@@ -83,27 +83,60 @@ static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "gre
 			return _relic_worth(run, item, personality) + rng.next()
 		"equip":
 			# Shields are dead weight if every weapon is two-handed.
-			if item["kind"] == "shield" and not _has_one_handed_non_dagger(run):
+			if item["kind"] == "shield" and not _shield_hand(run, item):
 				return 0.5 * rng.next()
 			return 3 + item["tier"] * 0.3 + rng.next()
 		"upgrade":
 			return 1.4 + rng.next() * 0.6
 		"replace":
-			var cur := GameData.item(p["replaces"]["id"])
-			var delta: float = item["cost"] - cur["cost"] * p["replaces"]["q"] * 0.8
+			if _bad_swap(run, item):
+				return 0.3 * rng.next()
+			var delta: float = item["cost"] - _held_value(p["replaces"])
 			return 1 + delta * 0.4 + rng.next() * 0.5 if delta > 0 else 0.3 * rng.next()
 	return 0.0
 
 
-static func _has_one_handed_non_dagger(run: Dictionary) -> bool:
+## Whether the loadout, with `item` in its slot, has a one-handed melee
+## weapon (not a dagger) to hold a shield with.
+static func _shield_hand(run: Dictionary, item: Dictionary) -> bool:
 	var loadout: Dictionary = run["loadout"]
 	for slot in loadout:
-		var e = loadout[slot]
-		if e != null:
-			var it := GameData.item(e["id"])
-			if it.get("hands") == 1 and it["slot"] != "dagger":
-				return true
+		var it = item if slot == item["slot"] else null
+		if it == null:
+			var e = loadout[slot]
+			if e == null:
+				continue
+			it = GameData.item(e["id"])
+		if it.get("hands") == 1 and it["slot"] != "dagger" and it["slot"] != "ranged":
+			return true
 	return false
+
+
+## Synergy breakpoints the build reaches, summed over its synergies.
+static func _synergy_tiers(run: Dictionary, loadout: Dictionary) -> int:
+	var build := Run.to_build(run)
+	build["loadout"] = loadout
+	var n := 0
+	for st in Fighter.build_synergies(build):
+		n += int(st["tier"])
+	return n
+
+
+## Whether swapping `item` in would cost the build more than its price says:
+## it leaves a held shield with no one-handed weapon to pair with, or it
+## steps down a synergy the build has.
+static func _bad_swap(run: Dictionary, item: Dictionary) -> bool:
+	if run["loadout"].get("shield") != null and not _shield_hand(run, item):
+		return true
+	var swapped: Dictionary = run["loadout"].duplicate()
+	swapped[item["slot"]] = {"id": item["id"], "q": 1}
+	return _synergy_tiers(run, swapped) < _synergy_tiers(run, run["loadout"])
+
+
+## What a bot counts an equipped item as worth, in gold: its price, and a
+## share of it per star (BOT_RULES.starValue).
+static func _held_value(entry: Dictionary) -> float:
+	return float(GameData.item(entry["id"])["cost"]) * (1.0 + float(GameData.bot_rules()["starValue"]) * (int(entry["q"]) - 1))
 
 
 ## Should the bot take the round's event offer? Greedy and smart bots take
@@ -119,7 +152,7 @@ static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool
 	var p := Run.preview_item(run, ev["item"])
 	if p["action"] != "replace":
 		return true
-	return p["item"]["cost"] > GameData.item(p["replaces"]["id"])["cost"] * p["replaces"]["q"] * 0.8
+	return not _bad_swap(run, p["item"]) and p["item"]["cost"] > _held_value(p["replaces"])
 
 
 ## Greedy bots shop one round at a time, so a relic that pays over many
