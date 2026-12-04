@@ -278,6 +278,16 @@ the Godot port (see CLAUDE.md).
   a ★★★ iklwa makes way for an isizenze. Zulu 44.5/43.1/39.6% →
   45.6/45.5/49.9% at rounds 9/12/15; spread 3.7 → 3.2 at round 15. The
   model still undervalues the trade musket (2–3 points in paired fights).
+- [x] **Known gaps pass** (M): the Knight starts with a spear, the
+  Legionary with a pilum; plate and segmentata 8g. Knight 43.9 -> 47.7%
+  at round 3 and 58.0 -> 57.5% at 12, Legionary 46.0 -> 51.5% and
+  57.6 -> 55.3%; spread 2.5/2.4/2.6/3.2/3.3 at rounds 3-15. Bots still
+  buying look ahead too (pathEarly 1.5; Maori tewhatewha 41 -> 58%). Main
+  weapons re-measured level with missiles and body armor; the gear model
+  re-measured at 93% of clear pairs (misses mostly main weapons).
+- [ ] **Persian Immortal late** (S): 44.8–45.8% from round 6 on, the
+  weakest pool late with the Celt (42.5–43.5% at rounds 12–15) and the
+  Agojie. Look at `sim items` before touching data.
 - [ ] **Tier-2 effects** (M): tier-2 items are still only bigger numbers.
   Only if a ★ tier-2 item turns out not worth buying over a ★★★ tier-1 one.
 
