@@ -399,7 +399,7 @@ export const WARRIORS = {
     name: 'Moro',
     culture: 'moro',
     era: 'Southern Philippines, c. 1500–1900',
-    blurb: 'Kris and kalasag, with the long kampilan for two hands. Lightly armored until late; fast and deadly at sword range.',
+    blurb: 'Kris and kalasag, and later the long kampilan. Lightly armored until late; fast and deadly at sword range.',
     passive: { name: 'Island warrior', desc: '+10 max stamina, +4% damage, better footwork.', mods: { staminaMax: 10, power: 0.04, mobility: 0.04 } },
     startingKit: { main: 'kris', shield: 'kalasag', torso: 'moro-jacket' },
     iconicKit: {
