@@ -24,6 +24,12 @@ const AI_TUNING := {
 	## only a dagger, who steps from it straight into the clinch.
 	"lookahead": 0.3,
 	"moveThreshold": 1.5,
+	## How much of a loaded missile's full shot counts when it's ready to fire
+	## now (0: only its per-tick share over the reload, as when picking a range).
+	"loadedShot": 1,
+	## How much a step is discounted for the opponent stepping the same way
+	## anyway: if they're closing, the range closes whether or not you move.
+	"meetHalfway": 1,
 	"moveNoise": 0.5,
 	"risk": {"patient": 1.2, "balanced": 1.0, "relentless": 0.8},
 	"reserve": {"patient": 45, "balanced": 30, "relentless": 15},
@@ -138,8 +144,10 @@ static func _opponent_direction(opp_score: Array, band: int, opp_attack_now: flo
 	return dir
 
 
-## Chance that stepping in `dir` actually changes the range this tick.
-static func _move_success(me: Combatant, opp: Combatant, band: int, dir: int, opp_dir: int) -> float:
+## Chance that stepping in `dir` actually changes the range this tick, over
+## standing still. An opponent stepping the same way changes it anyway
+## (meetHalfway; _predict_opponent has them move 75% of the time).
+static func _move_success(me: Combatant, opp: Combatant, band: int, dir: int, opp_dir: int, T: Dictionary) -> float:
 	var p := Formulas.step_chance(me)
 	if dir > 0 and opp_dir < 0:
 		p = Formulas.pursuit_chance(me, opp)
@@ -147,18 +155,28 @@ static func _move_success(me: Combatant, opp: Combatant, band: int, dir: int, op
 		p = 1 - Formulas.pursuit_chance(opp, me)
 	elif dir < 0 and band == Formulas.GRAPPLE and opp_dir == 0:
 		p *= Formulas.escape_chance(me, opp)
+	elif dir == opp_dir:
+		p -= float(T.get("meetHalfway", 0.0)) * 0.75 * Formulas.step_chance(opp) * p
 	return p
 
 
 ## Expected damage of attacking now, or 0 if the best weapon isn't ready or affordable.
-static func _attack_value(c: Combatant, best) -> float:
+static func _attack_value(c: Combatant, best, T: Dictionary) -> float:
 	if best == null or best["exp"] < 0.3:
 		return 0.0
 	if Formulas.is_ranged(best["w"]) and not c.loaded.get(best["w"]["id"], false):
 		return 0.0
 	if c.stamina < Formulas.attack_cost(c, best["w"]):
 		return 0.0
-	return best["exp"]
+	return best["exp"] * _shot_now(best["w"], T)
+
+
+## A loaded missile's shot is worth this many times its per-tick share
+## (expected_damage spreads it over the reload): fired now, it's a whole shot.
+static func _shot_now(w: Dictionary, T: Dictionary) -> float:
+	if not Formulas.is_ranged(w):
+		return 1.0
+	return 1.0 + float(w.get("reload", 0)) * float(T.get("loadedShot", 0.0))
 
 
 ## Likely opponent actions this tick as {type: probability}, in insertion
@@ -178,7 +196,7 @@ static func _predict_opponent(opp: Combatant, best, opp_dir: int, T: Dictionary)
 	var rate: float = T["habitPrior"][0]
 	var weight: float = T["habitPrior"][1]
 	var habit: float = (opp.habits["attacks"] + rate * weight) / (opp.habits["chances"] + weight)
-	var attack := stay * habit if _attack_value(opp, best) > 0 else 0.0
+	var attack := stay * habit if _attack_value(opp, best, _tuning_of(opp)) > 0 else 0.0
 	if attack != 0:
 		p["attack"] = attack
 	var rest := stay - attack
@@ -258,6 +276,7 @@ static func _options(me: Combatant, opp: Combatant, band: int, here, p_opp: Dict
 			if type == "attack" or type == "reload":
 				opp_ready = Formulas.UNSET if opp_best == null else opp_best["w"]
 			dealt += pr * Formulas.expected_damage(me, opp, w, band, type, opp_ready, riposting_now)
+		dealt *= _shot_now(w, T)
 		out.append({"act": {"type": "attack", "weapon": w}, "value": dealt - risk * incoming.call("attack", w) - stamina_cost.call(cost, 0.0)})
 
 	# Guarding sets up a riposte next tick (already set up if the last action was a guard too).
@@ -301,9 +320,9 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 		mine.append(_exp_or_zero(me_best[b]))
 		theirs.append(_exp_or_zero(opp_best[b]))
 	var here = me_best[band]
-	var attack_now := _attack_value(me, here)
+	var attack_now := _attack_value(me, here, T)
 	var opp_score := _band_scores(theirs, mine, opp.tactics, T)
-	var opp_dir := _opponent_direction(opp_score, band, _attack_value(opp, opp_best[band]), T)
+	var opp_dir := _opponent_direction(opp_score, band, _attack_value(opp, opp_best[band], T), T)
 
 	var act := _choose(me, opp, band, rng, T, mine, theirs, here, attack_now, opp_dir, opp_score,
 		me_table[band], opp_table[band], opp_best[band])
@@ -335,7 +354,7 @@ static func _choose(me: Combatant, opp: Combatant, band: int, rng: Rng, T: Dicti
 		for d in [-1, 1]:
 			if band + d < 0 or band + d >= NUM_BANDS:
 				continue
-			var g: float = _move_gain(score, band, d, attack_now, T) * _move_success(me, opp, band, d, opp_dir) \
+			var g: float = _move_gain(score, band, d, attack_now, T) * _move_success(me, opp, band, d, opp_dir, T) \
 				+ rng.range_f(-1, 1) * T["moveNoise"]
 			if g > best:
 				best = g
