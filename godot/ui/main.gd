@@ -967,6 +967,12 @@ func toggle_freeze() -> void:
 	_after(Run.toggle_freeze(run), "Frozen: these offers stay for next round." if frozen else "Unfrozen.", "click")
 
 
+## Buys a level of drill (Run.drill).
+func drill() -> void:
+	var res := Run.drill(run)
+	_after(res, "Drill level %d: %s in all." % [int(run["drill"]), Ui.drill_text(int(run["drill"]))], "coin")
+
+
 func reroll() -> void:
 	if shop_sel is Dictionary and shop_sel["kind"] == "shop":
 		shop_sel = null

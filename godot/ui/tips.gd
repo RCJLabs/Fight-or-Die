@@ -49,6 +49,9 @@ static func all(main: Main) -> Array:
 			"text": "Some rounds bring an offer between fights: a smith, a veteran, a caravan. Take it for its price, or leave it."},
 		{"id": "shop-champion", "screen": "shop", "anchor": "tip:champion", "title": "A champion",
 			"text": "This round a champion stands in for your rival. Beat them and you choose a relic; lose and it costs no life."},
+		{"id": "shop-drill", "screen": "shop", "anchor": "tip:drill", "title": "Drill",
+			"text": "Gold you can't spend on gear can go into drill: %s a level, up to %d levels, for the rest of the run." % [
+				Ui.drill_text(1), int(GameData.const_value("DRILL")["maxLevel"])]},
 		{"id": "shop-discovery", "screen": "shop", "anchor": "tip:discovery", "title": "Relics",
 			"text": "Take one free, or skip it. Relics are lasting bonuses in slots of their own, %d at most; sell one to make room." % rules["maxRelics"]},
 		# Fight
@@ -83,6 +86,9 @@ static func _due(main: Main, id: String) -> bool:
 		"shop-tier", "shop-scout":
 			# Not in the first shop: there's enough to take in already.
 			return int(main.run["round"]) >= 2
+		"shop-drill":
+			# Once there's nothing left to buy, or late in a run.
+			return Bot.maxed_out(main.run) or int(main.run["round"]) >= 9
 	return true
 
 

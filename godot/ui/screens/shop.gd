@@ -82,6 +82,23 @@ func _market_bar(parent: Control) -> void:
 		Ui.label(row, "−1g a round", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	else:
 		Ui.label(row, "Top market tier", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_drill_button(row)
+
+
+## Drill (Run.drill): a level for gold with nothing better to buy.
+func _drill_button(row: Control) -> void:
+	var d: Dictionary = GameData.const_value("DRILL")
+	var level := int(_r.get("drill", 0))
+	var top := int(d["maxLevel"])
+	var b: Button
+	if level >= top:
+		b = Ui.button(row, "Drilled %d/%d" % [level, top], func(): pass, "SmallButton")
+		b.disabled = true
+	else:
+		b = Ui.button(row, "Drill %d/%d  %dg" % [level, top, int(d["cost"])], main.drill, "SmallButton")
+		b.disabled = int(_r["gold"]) < int(d["cost"])
+	b.tooltip_text = "Each level: %s for the rest of the run. Weak for its price: worth it once your gear is ★★★ (D)" % Ui.drill_text(1)
+	pulse_targets["tip:drill"] = b
 
 
 ## Next round's income: base, interest, and any streak bonus.
@@ -312,6 +329,8 @@ func _loadout_body(col: Control, columns: int) -> void:
 		var id = _r["relics"][k] if k < _r["relics"].size() else null
 		_slot_tile(grid, "Relic", null if id == null else GameData.item(id), 1,
 			id != null and _selected("relic", id), null if id == null else {"kind": "relic", "id": id}, "relic:%s" % id)
+	if int(_r.get("drill", 0)) > 0:
+		Ui.rich(col, "[b]Drill level %d:[/b] " % int(_r["drill"]) + Ui.muted(Ui.drill_text(int(_r["drill"])) + "."), 13)
 
 	if main.compact:
 		_synergy_chips(col, build)
@@ -409,10 +428,13 @@ func _scout_head(box: Control) -> void:
 	if champ != null:
 		Ui.label(v, GameData.champions()[champ["id"]]["name"], "H3")
 		Ui.label(v, ("The final champion, a %s" if champ["kind"] == "final" else "A champion, a %s") % w["name"], "SmallMuted")
-		return
-	var seat := str(opp.get("seat", ""))
-	Ui.label(v, ("Rival %s · %s" % [seat.substr(1), w["name"]]) if seat != "" else w["name"], "H3")
-	Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
+	else:
+		var seat := str(opp.get("seat", ""))
+		Ui.label(v, ("Rival %s · %s" % [seat.substr(1), w["name"]]) if seat != "" else w["name"], "H3")
+		Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
+	var drill := int(opp["build"].get("drill", 0))
+	if drill > 0:
+		Ui.label(v, "Drill level %d: %s" % [drill, Ui.drill_text(drill)], "SmallMuted")
 
 
 ## "Last met in round 2: you won." Rivals only; champions are met once.
@@ -763,7 +785,7 @@ func _item_details(box: VBoxContainer) -> void:
 			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 		else:
 			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
-			Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · E event · T tactics · F fight", "SmallMuted")
+			Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · T tactics · F fight", "SmallMuted")
 		return
 	match s["kind"]:
 		"shop":
@@ -1016,6 +1038,8 @@ func on_key(k: Key) -> bool:
 			if Run.market_price(_r) == null:
 				return false
 			main.upgrade_market()
+		KEY_D:
+			main.drill()
 		KEY_F:
 			main.start_fight()
 		KEY_E:

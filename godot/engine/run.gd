@@ -75,6 +75,8 @@ static func migrate(run: Dictionary) -> Dictionary:
 		run["crowned"] = false
 	if run.get("relics") == null:
 		run["relics"] = []
+	if run.get("drill") == null:
+		run["drill"] = 0
 	if run.get("discoveries") == null:
 		run["discoveries"] = []
 	if run.get("discovered") == null:
@@ -176,6 +178,8 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 		## Beat the final champion (src/data/champions.js).
 		"crowned": false,
 		"relics": [],
+		## Levels of drill bought (DRILL in src/data/constants.js).
+		"drill": 0,
 		## The battle order issued for the next fight (GameData.orders()), or null.
 		"order": null,
 		## Pending choices, oldest first: {reason, from?, options: [itemId]}.
@@ -442,6 +446,18 @@ static func reroll(run: Dictionary) -> Dictionary:
 	return _ok()
 
 
+## Buys a level of drill (DRILL): it stays with the warrior for the rest of the run.
+static func drill(run: Dictionary) -> Dictionary:
+	var d: Dictionary = GameData.const_value("DRILL")
+	if int(run.get("drill", 0)) >= int(d["maxLevel"]):
+		return _err("Fully drilled.")
+	if run["gold"] < int(d["cost"]):
+		return _err("Not enough gold.")
+	run["gold"] -= int(d["cost"])
+	run["drill"] = int(run.get("drill", 0)) + 1
+	return _ok()
+
+
 static func set_tactic(run: Dictionary, key: String, value: String) -> Dictionary:
 	var options = GameData.tactic_options().get(key)
 	if options == null or not options.any(func(o): return o["id"] == value):
@@ -509,6 +525,8 @@ static func to_build(run: Dictionary) -> Dictionary:
 	}
 	if run.get("order") != null:
 		build["order"] = run["order"]
+	if int(run.get("drill", 0)) > 0:
+		build["drill"] = int(run["drill"])
 	var loc = carried_wound(run)
 	if loc != null:
 		build["wounds"] = {loc: int(GameData.events()["wound"]["level"])}

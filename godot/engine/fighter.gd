@@ -132,6 +132,8 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 		for relic_id in relics:
 			if GameData.items().has(relic_id):
 				_add_mods(f.mods, GameData.item(relic_id).get("mods"))
+	for _i in int(build.get("drill", 0)):
+		_add_mods(f.mods, GameData.const_value("DRILL")["mods"])
 	for s in active:
 		_add_mods(f.mods, s["mods"])
 	var order_id = build.get("order")

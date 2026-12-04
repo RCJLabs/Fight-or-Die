@@ -321,6 +321,15 @@ static func tactic_name(key: String, id) -> String:
 	return str(id)
 
 
+## What `level` levels of drill give (DRILL): "+6% damage, +4.5% defense".
+static func drill_text(level: int) -> String:
+	var mods: Dictionary = GameData.const_value("DRILL")["mods"]
+	var pc := func(x: float) -> String:
+		var s := to_fixed(x * 100 * level, 1)
+		return s.trim_suffix(".0")
+	return "+%s%% damage, +%s%% defense" % [pc.call(float(mods["power"])), pc.call(float(mods["defense"]))]
+
+
 ## JS pct(x, n): share of n as a whole percent, 0 when n is 0.
 static func pct(x: float, n: float) -> int:
 	return JsText.js_round((100 * x) / n) if n else 0
@@ -395,6 +404,8 @@ static func gear_list(build: Dictionary) -> String:
 	var relics: Array = build.get("relics", []).map(func(p): return esc(GameData.item(p)["name"]))
 	if not relics.is_empty():
 		lines.append(muted("Relics:") + " " + ", ".join(relics))
+	if int(build.get("drill", 0)) > 0:
+		lines.append(muted("Drill:") + " level %d, %s" % [int(build["drill"]), drill_text(int(build["drill"]))])
 	var syn: Array = Fighter.build_synergies(build).filter(func(s): return s["active"]).map(func(s): return esc(s["name"]))
 	if not syn.is_empty():
 		lines.append(muted("Synergies:") + " " + ", ".join(syn))

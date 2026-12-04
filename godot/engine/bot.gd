@@ -260,6 +260,23 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 				rerolls_left -= 1
 			continue
 		break
+	# Nothing left to buy: spare gold goes into drill. Smart bots keep their bank.
+	if maxed_out(run):
+		var dcost := int(GameData.const_value("DRILL")["cost"])
+		while int(run["gold"]) - dcost >= (bank_target(run) if smart else 0) and Run.drill(run)["ok"]:
+			pass
+
+
+## Nothing left to buy: the top market, every training slot full and every
+## item held ★★★. Warriors with thin pools get here by about round 10.
+static func maxed_out(run: Dictionary) -> bool:
+	if int(run["market"]) < int(Run.RULES["maxMarket"]) or run["perks"].size() < int(Run.RULES["maxPerks"]):
+		return false
+	var top := int(GameData.const_value("MAX_QUALITY"))
+	for e in run["loadout"].values():
+		if e != null and int(e["q"]) < top:
+			return false
+	return true
 
 
 ## A battle order for the coming fight (JS issueOrder). Its own rng, so

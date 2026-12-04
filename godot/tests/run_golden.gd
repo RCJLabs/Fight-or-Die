@@ -645,6 +645,8 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.sell_relic(run, op[1])
 			"setOrder":
 				result = Run.set_order(run, op[1])
+			"drill":
+				result = Run.drill(run)
 			"recordResult":
 				Run.record_result(run, op[1])
 			_:
