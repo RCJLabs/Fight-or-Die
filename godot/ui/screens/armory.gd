@@ -23,15 +23,19 @@ func build() -> void:
 	var compact: bool = main.compact
 	var cols := Ui.hbox(Ui.margin(self, main.pad()), 10 if compact else 16)
 
-	# Cultures.
+	# Cultures. A phone picks them full screen instead (the header's button).
 	var left := Ui.vbox(cols, 6)
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.custom_minimum_size.x = 64 if compact else 200
+	left.custom_minimum_size.x = 200
+	left.visible = not compact
 	if not compact:
 		Ui.label(left, "Armory", "H1")
 	var list := Ui.scroll(left, 4)
 	list.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for id in ids:
+	var listed: Array = []
+	if not compact:
+		listed = ids
+	for id in listed:
 		var tile := ClickCard.new()
 		tile.selected = id == A["culture"]
 		tile.tooltip_text = GameData.warrior(id)["name"]
@@ -47,7 +51,12 @@ func build() -> void:
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var w := GameData.warrior(A["culture"])
 	var head := Ui.hbox(mid, 8)
-	Ui.label(head, w["name"], "H2", false)
+	if compact:
+		var pick := Ui.button(head, "%s  ▾" % w["name"], func():
+			_picker = Ui.warrior_picker(self, "Armory", A["culture"], _pick_culture), "SmallButton")
+		pick.custom_minimum_size.y = 44
+	else:
+		Ui.label(head, w["name"], "H2", false)
 	Ui.spacer(head)
 	Ui.label(head, "%d items" % _items.size(), "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var body := Ui.scroll(mid, 6)
@@ -60,7 +69,7 @@ func build() -> void:
 			last_slot = it["slot"]
 			Ui.label(body, Ui.slot_label(last_slot).to_upper(), "Tag")
 			grid = GridContainer.new()
-			grid.columns = 2
+			grid.columns = 3 if compact else 2
 			grid.add_theme_constant_override("h_separation", 6)
 			grid.add_theme_constant_override("v_separation", 6)
 			body.add_child(grid)
@@ -103,29 +112,39 @@ func _show_item() -> void:
 	var it := GameData.item(A["item"])
 	var w := GameData.warrior(A["culture"])
 	var stage := FightStage.new()
-	stage.custom_minimum_size.y = 150 if main.compact else 240
-	_detail.add_child(stage)
-	stage.show_one(_preview_build(w, it), it["id"] if it["kind"] == "weapon" else "", "noon")
-
+	if not main.compact:
+		stage.custom_minimum_size.y = 240
+		_detail.add_child(stage)
 	var card := Ui.card(_detail, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var box := Ui.scroll(card, 8)
-	var row := Ui.hbox(box, 8)
+	var box := Ui.scroll(card, 4 if main.compact else 8)
+	var head: VBoxContainer = box
+	if main.compact:
+		# On a phone the figure stands in the card's corner, beside the
+		# name, so the card gets the height.
+		var top := Ui.hbox(box, 10)
+		stage.custom_minimum_size = Vector2(96, 140)
+		top.add_child(stage)
+		head = Ui.expand(Ui.vbox(top, 4))
+	stage.show_one(_preview_build(w, it), it["id"] if it["kind"] == "weapon" else "", "noon")
+	var row := Ui.hbox(head, 8)
 	Ui.label(row, "%s · TIER %d" % [Ui.slot_label(it["slot"]).to_upper(), int(it["tier"])], "Tag", false)
 	Ui.spacer(row)
 	Ui.label(row, "%dg" % int(it["cost"]), "Gold", false)
-	Ui.label(box, it["name"], "H2")
+	Ui.label(head, it["name"], "H2")
 	var kits: Array = []
 	if w["startingKit"].values().has(it["id"]):
 		kits.append("starting kit")
 	if w["iconicKit"].values().has(it["id"]) or w.get("iconicPerks", []).has(it["id"]):
 		kits.append("historical kit")
 	if not kits.is_empty():
-		Ui.label(box, "In the %s's %s." % [w["name"], " and ".join(kits)], "SmallMuted")
+		Ui.label(head, "In the %s's %s." % [w["name"], " and ".join(kits)], "SmallMuted")
 	var stats := Ui.panel()
 	stats.theme_type_variation = "Inset"
 	box.add_child(stats)
-	var v := Ui.vbox(stats, 3)
+	if main.compact:
+		stats.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("bg"), Ui.c("line"), 8, 1, 8, 5))
+	var v := Ui.vbox(stats, 1 if main.compact else 3)
 	if it["kind"] == "perk":
 		Ui.label(v, it["effect"], "Small")
 	else:
@@ -133,7 +152,21 @@ func _show_item() -> void:
 			Ui.label(v, line, "Small")
 	for s in _synergies_using(it, w):
 		Ui.rich(box, "[b]%s[/b]  %s" % [Ui.esc(s["name"]), Ui.muted(Ui.esc("%s %s" % [s["req"], s["effect"]]))], 13)
-	Ui.label(box, it.get("note", ""), "Note")
+	var note := Ui.label(box, it.get("note", ""), "Note")
+	if main.compact:
+		note.add_theme_font_size_override("font_size", 12)
+
+
+## Phone: the full-screen warrior picker, while open; Back closes it.
+var _picker: Control = null
+
+
+func close_overlay() -> bool:
+	if _picker == null or not is_instance_valid(_picker) or _picker.is_queued_for_deletion():
+		return false
+	_picker.queue_free()
+	_picker = null
+	return true
 
 
 ## The warrior in their starting kit, wearing or wielding this item.

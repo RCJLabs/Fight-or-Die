@@ -497,6 +497,48 @@ static func recruit_note(parent: Node, profile: Dictionary, id: String, extra :=
 		GameData.warrior(id)["name"], times, extra]).strip_edges(), "Small")
 
 
+## Phone: every warrior at once, full screen over `host`, to pick one (the
+## lab's sides, the armory). on_pick(id) runs and the sheet closes; Close
+## or Back (the screen's close_overlay frees it) closes it without a pick.
+## Returns the sheet.
+static func warrior_picker(host: Control, title: String, selected: String, on_pick: Callable) -> Control:
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", UiTheme.box(c("bg"), Color.TRANSPARENT, 0, 0, 0, 0))
+	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(sheet)
+	fill(sheet)
+	var page := vbox(margin(sheet, 10), 8)
+	var head := hbox(page, 10)
+	label(head, title, "H2", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	spacer(head)
+	var close := button(head, "Close", func(): sheet.queue_free(), "SmallButton")
+	close.custom_minimum_size = Vector2(84, 46)
+	var ids := GameData.warrior_ids()
+	var grid := GridContainer.new()
+	grid.columns = clampi(int((host.size.x - 20) / 100.0), 5, 9)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	page.add_child(grid)
+	for id in ids:
+		var tile := ClickCard.new()
+		tile.set_padding(6, 6)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.selected = id == selected
+		grid.add_child(tile)
+		var v := vbox(tile, 3)
+		var cc := CenterContainer.new()
+		v.add_child(cc)
+		cc.add_child(token(id, 34))
+		var n := label(v, GameData.warrior(id)["name"], "Small", false)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.clip_text = true
+		tile.pressed.connect(func():
+			sheet.queue_free()
+			on_pick.call(id))
+	return sheet
+
+
 ## Phone: a warrior in a short box, without scrolling. The figure stands
 ## beside the name, era, blurb and passive; the starting kit is one line,
 ## and a warrior not yet recruited says so in one line too.

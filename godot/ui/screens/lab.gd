@@ -10,6 +10,8 @@ var _job: MatchupJob = null
 var _job_setup := {}
 var _progress: ProgressBar
 var _progress_label: Label
+## Phone: the full-screen warrior picker, while open.
+var _picker: Control = null
 
 
 func build() -> void:
@@ -87,6 +89,9 @@ func _seg(parent: Node, items: Array, selected, key: String, running: bool) -> v
 
 func _side_card(box: VBoxContainer, key: String, running: bool) -> void:
 	var L: Dictionary = main.lab
+	if main.compact:
+		_side_card_compact(box, key, running)
+		return
 	var card := Ui.card(box, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var head := Ui.hbox(card, 8)
@@ -113,6 +118,42 @@ func _side_card(box: VBoxContainer, key: String, running: bool) -> void:
 		t.position = Vector2(3, 3)
 		b.pressed.connect(func(): _set_option(key, id))
 		grid.add_child(b)
+	_kit_lines(card, key)
+
+
+## Phone: the side as one card; tapping it opens the warrior picker.
+func _side_card_compact(box: VBoxContainer, key: String, running: bool) -> void:
+	var L: Dictionary = main.lab
+	var tile := ClickCard.new()
+	tile.set_padding(10, 8)
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tile.dimmed = running
+	box.add_child(tile)
+	var card := Ui.vbox(tile, 6)
+	var head := Ui.hbox(card, 8)
+	head.add_child(Ui.token(L[key], 36))
+	var names := Ui.expand(Ui.vbox(head, 0))
+	Ui.label(names, "SIDE %s · CHANGE ▾" % key.to_upper(), "Tag", false)
+	var n := Ui.label(names, GameData.warrior(L[key])["name"], "H3", false)
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.clip_text = true
+	_kit_lines(card, key)
+	if not running:
+		tile.pressed.connect(func():
+			_picker = Ui.warrior_picker(self, "Side %s" % key.to_upper(), L[key], func(id): _set_option(key, id)))
+
+
+func close_overlay() -> bool:
+	if _picker == null or not is_instance_valid(_picker) or _picker.is_queued_for_deletion():
+		return false
+	_picker.queue_free()
+	_picker = null
+	return true
+
+
+## The side's kit (historical mode) or what it draws from (equal budget).
+func _kit_lines(card: VBoxContainer, key: String) -> void:
+	var L: Dictionary = main.lab
 	if L["mode"] == "iconic":
 		var build := Builds.iconic_build(L[key])
 		var gear: Array = []
