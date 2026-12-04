@@ -68,7 +68,7 @@ export const EGYPTIAN_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'egypt-shield', name: 'Hide shield', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 3,
-    block: 0.17, weight: 3,
+    block: 0.19, weight: 3,
     note: 'Wooden frame covered in cowhide, flat-bottomed with a rounded top.',
   },
 
@@ -97,7 +97,7 @@ export const EGYPTIAN_ITEMS = [
   },
   {
     id: 'medjay', name: 'Medjay scout', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { mobility: 0.08, accuracy: 0.04 }, effect: 'Better footwork, +4% accuracy.',
+    mods: { mobility: 0.08, accuracy: 0.04, defense: 0.03 }, effect: 'Better footwork, +4% accuracy, +3% defense.',
     note: 'The Medjay, originally Nubian desert people, served as scouts and later as an elite police force.',
   },
   {

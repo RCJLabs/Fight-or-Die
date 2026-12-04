@@ -319,7 +319,7 @@ function decisionCases(pool) {
     const one = (me, opp, band, side) => {
       const seed = `golden:decide:${i}:${band}:${side}`;
       const act = decide(me, opp, band, createRng(seed));
-      return { band, side, seed, type: act.type, weapon: act.weapon?.id ?? null, ready: act.ready?.id ?? null, couldAttack: act.couldAttack };
+      return { band, side, seed, type: act.type, weapon: act.weapon?.id ?? null, ready: act.ready?.id ?? null, couldAttack: act.couldAttack, closer: act.closer ?? null };
     };
     return { state, decisions: BAND_IDS.flatMap((band) => [one(a, b, band, 'a'), one(b, a, band, 'b')]) };
   });

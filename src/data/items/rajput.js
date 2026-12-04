@@ -71,7 +71,7 @@ export const RAJPUT_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'dhal', name: 'Dhal', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 3,
-    block: 0.17, weight: 3,
+    block: 0.19, weight: 3,
     note: 'Round shield of thick hide or steel with four bosses holding the grips.',
   },
 

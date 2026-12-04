@@ -115,6 +115,18 @@ export const powerMult = (att) =>
 export const edgeOf = (c, w) => c.edge?.[w.id] ?? 1;
 export const MIN_EDGE = 0.5;
 
+/**
+ * Getting inside, both ways.
+ *   slip  A long weapon's blow at polearm range that misses leaves its point
+ *         out of line: this often, the defender steps past it to sword
+ *         range, if they'd rather fight there and weren't moving anyway.
+ *   stop  A blow that lands stops this share of rushes from sword range
+ *         into the clinch: a ready blade keeps a man at its length.
+ * So fights reach sword range, where main weapons work, and a fighter
+ * without one can't slip straight through it into the clinch.
+ */
+export const CLOSING = { slip: 0.5, stop: 0.3 };
+
 /** Bonus for attacking right after guarding. Gives the patient tempo a payoff. */
 export const RIPOSTE = { accuracy: 0.12, power: 1.15 };
 /** What the AI counts a tangled (staggered) opponent as worth, in damage. */

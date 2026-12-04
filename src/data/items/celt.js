@@ -55,7 +55,7 @@ export const CELT_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'celt-shield', name: 'Oval shield', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 3,
-    block: 0.19, weight: 4.5,
+    block: 0.21, weight: 4.5,
     note: 'Tall oval or long six-sided wooden shield with a central spine and iron boss.',
   },
 
@@ -79,7 +79,7 @@ export const CELT_ITEMS = [
   },
   {
     id: 'single-combat', name: 'Single combat', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { power: 0.1 }, effect: '+10% damage.',
+    mods: { power: 0.13 }, effect: '+13% damage.',
     note: 'Roman writers describe Gaulish champions stepping out before a battle to challenge any comer.',
   },
   {

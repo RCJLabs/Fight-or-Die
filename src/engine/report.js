@@ -96,6 +96,10 @@ function formatMove(e, names) {
     case 'contest':
       if (e.winner === e.who) return `${A} presses in and ${B} can’t keep away. Now at ${to}.`;
       return e.to === e.from ? `${B} keeps the distance.` : `${B} gives ground faster than ${A} can follow. Now at ${to}.`;
+    case 'slip':
+      return `${A} slips past the point of ${B}’s ${itemName(e.weapon)}. Now at ${to}.`;
+    case 'stopped':
+      return `${A} rushes for the clinch, but ${B}’s blow stops the rush.`;
     case 'advance':
       if (!e.ok) return `${A} tries to close but can’t.`;
       return e.to === 3 ? `${A} closes into the clinch.` : `${A} closes to ${to}.`;

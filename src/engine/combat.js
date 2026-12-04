@@ -9,7 +9,7 @@
  *   4. Bleeding, stamina regeneration, exhaustion.
  */
 import { ARENAS } from '../data/arenas.js';
-import { CLOSE, GRAPPLE } from '../data/constants.js';
+import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
 import { ORDERS } from '../data/orders.js';
 import { TACTIC_SWITCHES } from '../data/tactics.js';
 import { decide } from './ai.js';
@@ -42,6 +42,10 @@ export function createCombatant(fighter, side) {
     prevAction: null,
     shieldFouled: false,
     firstStrikeUsed: false,
+    /** This tick: a blow landed on this fighter (stops a rush into the clinch). */
+    struck: false,
+    /** This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside. */
+    slipPast: null,
     stunNext: false,
     /** What the opponent's AI has seen: how often this fighter attacked when it could. */
     habits: { chances: 0, attacks: 0 },
@@ -216,6 +220,10 @@ export function stepFight(fight, force = {}) {
 
   // 2. Attacks at the current range. Initiative: weapon speed, fit for this range, luck.
   const band = fight.band;
+  for (const c of [a, b]) {
+    c.struck = false;
+    c.slipPast = null;
+  }
   const attackers = [a, b]
     .filter((c) => c.action.type === 'attack')
     .map((c) => {
@@ -344,6 +352,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   const pHit = F.clamp(acc - defense, 0.05, 0.95);
 
   if (!rng.chance(pHit)) {
+    if (band === REACH && w.slot === 'long') def.slipPast = w.id;
     // Attribute some misses to the shield (always in play against missiles).
     const blocked = F.shieldInPlay(def, band) && (def.action.type === 'guard' || F.isRanged(w)) && rng.chance(0.6);
     ev.outcome = blocked ? 'blocked' : 'miss';
@@ -391,6 +400,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
     outcome: covered ? (dmg < 6 ? 'deflected' : 'through') : gap ? 'gap' : 'hit',
   });
 
+  if (dmg > 0) def.struck = true;
   const res = applyDamage(def, loc, dmg, rng);
   Object.assign(ev, res);
   // A net (`entangles`) can tangle the target: they lose their next action.
@@ -434,7 +444,13 @@ const clampBand = (x) => Math.max(0, Math.min(GRAPPLE, x));
 function resolveMovement(a, b, band, rng, t, events) {
   const da = dirOf(a.action);
   const db = dirOf(b.action);
-  if (da === 0 && db === 0) return band;
+  if (da === 0 && db === 0) {
+    // Past the point: a missed long-weapon blow lets the defender slip inside.
+    const slipper = [a, b].find((c) => c.slipPast && c.action.closer);
+    if (!slipper || !rng.chance(F.CLOSING.slip)) return band;
+    events.push({ t, type: 'move', kind: 'slip', who: slipper.side, weapon: slipper.slipPast, from: band, to: band + 1 });
+    return band + 1;
+  }
 
   // Same direction: both close in, or both back off.
   if (da === db) {
@@ -460,6 +476,11 @@ function resolveMovement(a, b, band, rng, t, events) {
   const to = clampBand(band + dir);
   if (to === band) return band;
 
+  // A blow that lands can stop a rush into the clinch.
+  if (to === GRAPPLE && mover.struck && rng.chance(F.CLOSING.stop)) {
+    events.push({ t, type: 'move', kind: 'stopped', who: mover.side, ok: false, from: band, to: band });
+    return band;
+  }
   let kind = dir > 0 ? 'advance' : 'retreat';
   let p = F.stepChance(mover);
   if (band === GRAPPLE && dir < 0 && other.action.type !== 'recover' && other.action.type !== 'stagger') {

@@ -27,7 +27,7 @@ export const ZULU_ITEMS = [
   {
     id: 'iklwa', name: 'Iklwa', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
     hands: 1, weight: 0.9, bands: { reach: 0.1, close: 1, grapple: 0.5 },
-    attacks: [{ type: 'thrust', power: 24 }, { type: 'cut', power: 14 }], accuracy: 0.78, speed: 9, stamina: 6,
+    attacks: [{ type: 'thrust', power: 22 }, { type: 'cut', power: 13 }], accuracy: 0.78, speed: 9, stamina: 6,
     gapFinding: 0.1,
     note: 'Short stabbing spear with a long broad blade, used underarm behind the shield. The name is said to imitate the sound of it being drawn out; that is tradition.',
   },
@@ -75,7 +75,7 @@ export const ZULU_ITEMS = [
   },
   {
     id: 'close-order-drill', name: 'Close-order drill', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { defense: 0.13, block: 0.05 }, effect: '+13% defense, +5% shield block.',
+    mods: { defense: 0.09, block: 0.04 }, effect: '+9% defense, +4% shield block.',
     note: 'Shaka is credited with drilling regiments to fight shield to shield at close quarters. Much of his story comes from later, partisan sources.',
   },
 ];

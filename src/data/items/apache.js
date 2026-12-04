@@ -57,7 +57,7 @@ export const APACHE_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'apache-shield', name: 'Hide shield', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 2,
-    block: 0.15, weight: 2,
+    block: 0.13, weight: 2,
     note: 'Round rawhide shield, painted with protective designs.',
   },
 
@@ -82,7 +82,7 @@ export const APACHE_ITEMS = [
   },
   {
     id: 'apache-war-leader', name: 'War leader', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { power: 0.1, mobility: 0.05, defense: 0.06 }, effect: '+10% damage, better footwork, +6% defense.',
+    mods: { power: 0.07, mobility: 0.05, defense: 0.05 }, effect: '+7% damage, better footwork, +5% defense.',
     note: 'Leaders such as Cochise, Victorio and Geronimo held out for years against two armies.',
   },
 ];

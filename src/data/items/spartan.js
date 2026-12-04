@@ -47,7 +47,7 @@ export const SPARTAN_ITEMS = [
   // ── Shield ──────────────────────────────────────────────
   {
     id: 'aspis', name: 'Aspis', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 4,
-    block: 0.18, weight: 8,
+    block: 0.2, weight: 8,
     note: 'About 1 m across, wood faced with bronze, carried on the forearm. Plutarch attributes “with it or on it” to Spartan mothers.',
   },
 

@@ -104,14 +104,14 @@ the Godot port (see CLAUDE.md).
   flintlocks reload in a tick, the hákovnice aims steadier, Chaski runner,
   Gaesatae, a one-handed Apache lance, less coverage on the lorica
   segmentata and plate cuirass. Round-9 spread 3.0 → 2.5 points.
-- [ ] **Swords and the clinch** (M): next, a fight-model change. Main
-  weapons are the weakest gear slot (best one worth +3–4 over none, against
-  +10–17 for long weapons, shields and torso armor), and many swords score
-  below nothing: without a main weapon a fighter clinches and the dagger
-  does more per blow (Rajput khanda −11.5 at round 3). Look at the
-  close-band reward, the dagger's grapple edge and the clinch odds, judged
-  by `sim items` and `ai-lab duel`. Missile weapons for warriors with a
-  long weapon (Landsknecht arquebus +0.9) may belong in the same pass.
+- [x] **Swords and the clinch** (M): two fight rules. A long weapon that
+  misses at polearm range lets its target slip inside to sword range (50%),
+  and a landed blow stops a rush into the clinch (30%). A build's main
+  weapon went from +2.7/+1.8/+1.8 over none to +6.5/+4.4/+3.3 at rounds
+  3/6/9. Eleven items retuned after; spread 2.8/2.5/2.5. Left open: the
+  Rajput's swords still score below nothing (the katar is better).
+- [ ] **Missiles for spear carriers** (S): warriors with a long weapon walk
+  in to use it rather than shoot (Landsknecht arquebus +0.9 at round 9).
 - [ ] **Bots replace by value** (S): bots swap gear only when the new item
   costs more than the old one's price × stars, so drafted Māori keep a ★★
   taiaha over a tewhatewha worth 11 points more. The drafts then understate

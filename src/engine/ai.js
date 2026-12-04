@@ -252,6 +252,11 @@ export function decide(me, opp, band, rng) {
 
   const act = choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir });
   act.ready = act.weapon ?? act.ready ?? here?.w ?? me.ready;
+  // Would I rather fight one band closer? If their long weapon misses, I slip inside (combat.js).
+  if (band + 1 < BANDS.length) {
+    const score = bandScores(mine, theirs, me.tactics, T);
+    act.closer = score[band + 1] > score[band];
+  }
   act.couldAttack = attackNow > 0;
   return act;
 }

@@ -105,7 +105,7 @@ export const VIKING_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'shield-drill', name: 'Shield work', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { block: 0.05 }, effect: '+5% shield block.',
+    mods: { block: 0.07 }, effect: '+7% shield block.',
     note: 'Using the shield actively: binding, punching with the boss, covering the spear arm.',
   },
   {
