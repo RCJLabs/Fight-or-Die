@@ -303,6 +303,10 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 	if ready == null:
 		ready = me.ready
 	act["ready"] = ready
+	# Would I rather fight one band closer? If their long weapon misses, I slip inside (Combat).
+	if band + 1 < NUM_BANDS:
+		var score := _band_scores(mine, theirs, me.tactics, T)
+		act["closer"] = score[band + 1] > score[band]
 	act["couldAttack"] = attack_now > 0
 	return act
 

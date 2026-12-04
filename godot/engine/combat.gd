@@ -210,6 +210,9 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	# 2. Attacks at the current range. Initiative: weapon speed, fit for this
 	# range, luck. One draw per attacker, a before b, before ordering.
 	var band := fight.band
+	for c in sides:
+		c.struck = false
+		c.slip_past = null
 	var attackers: Array = []
 	var inits: Array = []
 	for c in sides:
@@ -359,6 +362,8 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	var p_hit := Formulas.clamp_js(acc - defense, 0.05, 0.95)
 
 	if not rng.chance(p_hit):
+		if band == Formulas.REACH and w["slot"] == "long":
+			def_c.slip_past = w["id"]
 		# Attribute some misses to the shield (always in play against missiles).
 		var blocked: bool = Formulas.shield_in_play(def_c, band) \
 			and (def_c.action["type"] == "guard" or Formulas.is_ranged(w)) and rng.chance(0.6)
@@ -405,6 +410,8 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	ev["dmg"] = dmg
 	ev["outcome"] = ("deflected" if dmg < 6 else "through") if covered else ("gap" if gap else "hit")
 
+	if dmg > 0:
+		def_c.struck = true
 	var res := _apply_damage(def_c, loc, dmg, rng)
 	ev.merge(res, true)
 	# A net (`entangles`) can tangle the target: they lose their next action.
@@ -454,7 +461,17 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 	var da := _dir_of(a.action)
 	var db := _dir_of(b.action)
 	if da == 0 and db == 0:
-		return band
+		# Past the point: a missed long-weapon blow lets the defender slip inside.
+		var slipper: Combatant = null
+		for c in [a, b]:
+			if c.slip_past != null and c.action.get("closer", false):
+				slipper = c
+				break
+		if slipper == null or not rng.chance(Formulas.CLOSING["slip"]):
+			return band
+		events.append({"t": t, "type": "move", "kind": "slip", "who": slipper.side, "weapon": slipper.slip_past,
+			"from": band, "to": band + 1})
+		return band + 1
 
 	# Same direction: both close in, or both back off.
 	if da == db:
@@ -481,6 +498,10 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 	if to == band:
 		return band
 
+	# A blow that lands can stop a rush into the clinch.
+	if to == Formulas.GRAPPLE and mover.struck and rng.chance(Formulas.CLOSING["stop"]):
+		events.append({"t": t, "type": "move", "kind": "stopped", "who": mover.side, "ok": false, "from": band, "to": band})
+		return band
 	var kind := "advance" if dir > 0 else "retreat"
 	var p := Formulas.step_chance(mover)
 	var other_type: String = other.action["type"]

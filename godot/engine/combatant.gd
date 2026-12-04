@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## JS camelCase -> snake_case: reloadLeft -> reload_left, prevAction ->
 ## prev_action, shieldFouled -> shield_fouled, firstStrikeUsed ->
-## first_strike_used, stunNext -> stun_next, deathCause -> death_cause,
+## first_strike_used, slipPast -> slip_past, stunNext -> stun_next, deathCause -> death_cause,
 ## wasExhausted -> was_exhausted. Nested Dictionaries keep JS's keys.
 
 var side: String
@@ -28,6 +28,10 @@ var action = null ## Dictionary {type, ...} or null
 var prev_action = null ## String or null
 var shield_fouled := false
 var first_strike_used := false
+## This tick: a blow landed on this fighter (stops a rush into the clinch).
+var struck := false
+## This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside.
+var slip_past = null
 var stun_next := false
 ## What the opponent's AI has seen: how often this fighter attacked when it could.
 var habits := {"chances": 0, "attacks": 0}
@@ -91,6 +95,8 @@ func clone() -> Combatant:
 	c.prev_action = prev_action
 	c.shield_fouled = shield_fouled
 	c.first_strike_used = first_strike_used
+	c.struck = struck
+	c.slip_past = slip_past
 	c.stun_next = stun_next
 	c.habits = habits.duplicate(true)
 	c.dead = dead

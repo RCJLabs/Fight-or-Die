@@ -810,13 +810,18 @@ func _anim_move_event(e: Dictionary, delay: float) -> void:
 	if kind == "contest":
 		var w: Body = _bodies[e["winner"]]
 		_after(delay + 0.3, func(): _say(w, "Wins the footwork", Color("#d8d0c0"), 12))
+	elif kind == "slip":
+		var s: Body = _bodies[e["who"]]
+		_after(delay + 0.3, func(): _say(s, "Slips inside", Color("#d8d0c0"), 12))
 	elif not e.get("ok", true):
 		var b: Body = _bodies[e["who"]]
 		if kind == "escape":
 			_after(delay + 0.3, func(): _say(b, "Held in the clinch", Color("#d8d0c0"), 12))
+		elif kind == "stopped":
+			_after(delay + 0.3, func(): _say(b, "Rush stopped", Color("#d8d0c0"), 12))
 		else:
 			_after(delay + 0.3, func(): _say(b, "Stumbles", Color("#d8d0c0"), 12))
-		var dir := 1.0 if kind == "advance" else -1.0
+		var dir := 1.0 if kind == "advance" or kind == "stopped" else -1.0
 		var tw := _tween()
 		tw.tween_interval(delay + 0.28)
 		tw.tween_property(b, "recoil", -10.0 * dir, 0.1)

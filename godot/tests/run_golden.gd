@@ -373,6 +373,7 @@ func _suite_decisions(cases: Array, _meta: Dictionary, stem: String) -> String:
 				"weapon": null if weapon == null else weapon["id"],
 				"ready": null if ready == null else ready["id"],
 				"couldAttack": act["couldAttack"],
+				"closer": act.get("closer"),
 			})
 		var err := GoldenCompare.compare(c, {"state": c["state"], "decisions": decisions}, "%s[%d]" % [stem, i])
 		if err != "":

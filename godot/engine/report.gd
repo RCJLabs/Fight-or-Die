@@ -126,6 +126,10 @@ static func _format_move(e: Dictionary, names: Dictionary) -> Variant:
 			if e["to"] == e["from"]:
 				return "%s keeps the distance." % B
 			return "%s gives ground faster than %s can follow. Now at %s." % [B, A, to]
+		"slip":
+			return "%s slips past the point of %s’s %s. Now at %s." % [A, B, _item_name(e["weapon"]), to]
+		"stopped":
+			return "%s rushes for the clinch, but %s’s blow stops the rush." % [A, B]
 		"advance":
 			if not e["ok"]:
 				return "%s tries to close but can’t." % A
