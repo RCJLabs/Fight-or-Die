@@ -150,28 +150,11 @@ func _build_compact() -> void:
 	var right := Ui.expand(Ui.vbox(page, 8), 1.3)
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var id := main.title_pick
-	var w := GameData.warrior(id)
 	var card := Ui.card(right, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var body := Ui.scroll(card, 8)
-	var head2 := Ui.hbox(body, 12)
-	head2.add_child(Ui.figure(id, Vector2(110, 170)))
-	var names := Ui.expand(Ui.vbox(head2, 2))
-	Ui.label(names, w["name"], "H1")
-	Ui.label(names, str(w["era"]).to_upper(), "Tag")
-	Ui.label(names, w["blurb"], "Small")
-	if not Unlocks.is_unlocked(main.profile, id):
-		Ui.recruit_note(body, main.profile, id, _LOCKED_EXTRA)
-	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
-	Ui.label(body, w["passive"]["desc"], "SmallMuted")
-	Ui.label(body, "Starting kit", "H3")
-	for slot in w["startingKit"]:
-		var it := GameData.item(w["startingKit"][slot])
-		var row := Ui.hbox(body, 8)
-		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 90
-		Ui.label(row, it["name"], "Small", false)
-	Ui.label(body, "%d wins finishes a run, %d losses ends it. Buying what you own upgrades it; banked gold earns interest." % [
-		Run.RULES["winsToFinish"], Run.RULES["lives"]], "SmallMuted")
+	# The welcome tip has the run's rules; the card is about the warrior.
+	Ui.warrior_summary(Ui.scroll(card, 8), main.profile, id, not Unlocks.is_unlocked(main.profile, id), _LOCKED_EXTRA,
+		Vector2(110, 170) if main.size.x >= 900 else Vector2(76, 120))
 	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size.y = 48
 	pulse_targets["tip:start"] = start

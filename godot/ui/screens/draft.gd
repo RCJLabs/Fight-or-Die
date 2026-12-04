@@ -66,7 +66,11 @@ func build() -> void:
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var card := Ui.card(right, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail(Ui.scroll(card, 8), main.title_pick)
+	if compact:
+		Ui.warrior_summary(Ui.scroll(card, 8), main.profile, main.title_pick, _locked(main.draft, main.title_pick), "Rivals can still draft them.",
+			Vector2(96, 150) if main.size.x >= 900 else Vector2(70, 110), false)
+	else:
+		_detail(Ui.scroll(card, 8), main.title_pick)
 	var btn: Button
 	if done:
 		btn = Ui.button(right, "Start the run  →", main.start_drafted_run, "PrimaryButton")

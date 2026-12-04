@@ -497,6 +497,30 @@ static func recruit_note(parent: Node, profile: Dictionary, id: String, extra :=
 		GameData.warrior(id)["name"], times, extra]).strip_edges(), "Small")
 
 
+## Phone: a warrior in a short box, without scrolling. The figure stands
+## beside the name, era, blurb and passive; the starting kit is one line,
+## and a warrior not yet recruited says so in one line too.
+## explain: say how to recruit them (the draft leaves that to its tip).
+static func warrior_summary(parent: Node, profile: Dictionary, id: String, locked: bool, extra := "", fig := Vector2(96, 150),
+		explain := true) -> void:
+	var w := GameData.warrior(id)
+	var row := hbox(parent, 12)
+	row.add_child(figure(id, fig))
+	var info := expand(vbox(row, 2))
+	label(info, w["name"], "H2")
+	label(info, str(w["era"]).to_upper(), "Tag")
+	label(info, w["blurb"], "Small")
+	rich(info, "[b]%s[/b] · %s" % [esc(w["passive"]["name"]), muted(esc(w["passive"]["desc"]))], 13)
+	var kit: Array = w["startingKit"].values().map(func(i): return esc(GameData.item(i)["name"]))
+	rich(info, "[b]Starts with[/b] %s" % muted(", ".join(kit)), 13)
+	if locked:
+		var p := Unlocks.recruit_progress(profile, id)
+		var times := "twice" if int(p["need"]) == 2 else ("once" if int(p["need"]) == 1 else "%d times" % int(p["need"]))
+		var how := ("Beat them %s, as a rival or a champion. %s" % [times, extra]) if explain else extra
+		rich(info, "[color=%s][b]Not recruited[/b] (%d of %d wins).[/color] %s" % [hex("gold"), int(p["wins"]), int(p["need"]),
+			muted(esc(how.strip_edges()))], 13)
+
+
 ## An item's stats as short lines: one per " | " group of describeItem.
 static func stat_lines(item: Dictionary, q := 1) -> String:
 	return Describe.describe_item(item, q).replace(" | ", "
