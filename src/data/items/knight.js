@@ -126,7 +126,7 @@ export const KNIGHT_ITEMS = [
   },
   {
     id: 'ringen', name: 'Armored wrestling', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12, takedown: 0.3 }, effect: 'Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.',
     note: 'Ringen im Harnisch: throws and locks to set up the dagger, from the same fight books.',
   },
 ];

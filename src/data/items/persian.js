@@ -32,7 +32,7 @@ export const PERSIAN_ITEMS = [
   // ── Main weapons ────────────────────────────────────────
   {
     id: 'akinakes', name: 'Akinakes', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 3,
-    hands: 1, weight: 0.7, bands: { reach: 0.1, close: 1, grapple: 0.4 },
+    hands: 1, weight: 0.7, bands: { reach: 0.1, close: 1, grapple: 0.6 },
     attacks: [{ type: 'thrust', power: 18 }, { type: 'cut', power: 16 }], accuracy: 0.78, speed: 9, stamina: 5,
     gapFinding: 0.08,
     note: 'Short straight sword of Scythian origin, worn on the right hip.',

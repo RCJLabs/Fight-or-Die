@@ -429,6 +429,31 @@ test('shields do nothing in the clinch', () => {
   assert.equal(F.shieldInPlay(c, 3), false);
 });
 
+test('in the clinch thrusts find gaps more often, and a blow can throw them', () => {
+  const dagger = ITEMS['rondel-dagger'];
+  const wrestler = createCombatant(deriveFighter(build('knight', { dagger: 'rondel-dagger' }, ['ringen'])), 'a');
+  const plain = createCombatant(deriveFighter(build('knight', { dagger: 'rondel-dagger' })), 'b');
+  assert.ok(Math.abs(F.gapChance(wrestler, dagger, 3) - F.gapChance(wrestler, dagger, 2) - F.CLINCH.gap) < 1e-9);
+  assert.equal(F.throwChance(plain), F.CLINCH.throw);
+  // Wrestling adds to the throw (without a dagger, so no Clinch fighter synergy on top).
+  const ringen = createCombatant(deriveFighter(build('knight', { main: 'arming-sword' }, ['ringen'])), 'a');
+  assert.ok(Math.abs(F.throwChance(ringen) - F.CLINCH.throw - ITEMS.ringen.mods.takedown) < 1e-9);
+  assert.ok(F.throwChance(wrestler) > F.throwChance(ringen), 'the Clinch fighter synergy adds more');
+  // A thrown fighter loses their next action, and the log says so.
+  let thrown = 0;
+  for (let i = 0; i < 200; i++) {
+    const a = build('knight', { dagger: 'rondel-dagger' }, ['ringen']);
+    const r = simulateFight(a, build('viking', { dagger: 'seax' }), `throw-${i}`, { startBand: 3, maxTicks: 3 });
+    const ev = r.events.find((e) => e.thrown);
+    if (!ev) continue;
+    thrown++;
+    assert.equal(ev.band, 3);
+    if (r.ticks > ev.t) assert.ok(r.events.some((e) => e.type === 'stagger' && e.t === ev.t + 1 && e.who !== ev.who));
+    assert.ok(formatLog(r).some((line) => line.includes('Thrown to the ground!')));
+  }
+  assert.ok(thrown > 0, 'expected some throws');
+});
+
 test('pilum blocked by a shield fouls it', () => {
   const roman = build('roman', { ranged: 'pilum' }, [], { range: 'hold' });
   const viking = build('viking', { long: 'viking-spear', shield: 'round-shield' }, [], { tempo: 'patient' });

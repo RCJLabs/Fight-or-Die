@@ -13,7 +13,8 @@ const ZERO_MODS = {
   rangedAccuracy: 0,
   power: 0, // damage multiplier, additive (+0.1 = +10%)
   firstStrike: 0,
-  grapple: 0,
+  grapple: 0, // accuracy in the clinch, and holding or escaping it
+  takedown: 0, // added chance that a blow landed in the clinch throws them
   gapFinding: 0,
   staminaMax: 0,
   weightPenalty: 0,

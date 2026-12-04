@@ -87,7 +87,7 @@ export const SHAOLIN_ITEMS = [
   },
   {
     id: 'shuaijiao', name: 'Wrestling', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.1, defense: 0.03 }, effect: '+3% defense; +10% accuracy in the clinch, and better at holding or escaping it.',
+    mods: { grapple: 0.1, takedown: 0.4, defense: 0.03 }, effect: '+3% defense. Clinch: +10% accuracy, +40% throw chance; better at holding or escaping it.',
     note: 'Chinese wrestling, shuāijiāo, is old and was practiced across the empire. The game lets the monk know it.',
   },
   {

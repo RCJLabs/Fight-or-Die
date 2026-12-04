@@ -52,9 +52,10 @@
    "name": "Clinch fighter",
    "warriors": null,
    "req": "A dagger and grappling training.",
-   "effect": "+6% accuracy in the clinch.",
+   "effect": "Clinch: +6% accuracy, +15% throw chance.",
    "mods": {
-    "grapple": 0.06
+    "grapple": 0.06,
+    "takedown": 0.15
    },
    "need": 2,
    "partial": null,

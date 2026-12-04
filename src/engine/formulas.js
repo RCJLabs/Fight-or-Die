@@ -140,28 +140,39 @@ export const CLOSING = { slip: 0.5, stop: 0.3 };
 
 /** Bonus for attacking right after guarding. Gives the patient tempo a payoff. */
 export const RIPOSTE = { accuracy: 0.12, power: 1.15 };
-/** What the AI counts a tangled (staggered) opponent as worth, in damage. */
+/** What the AI counts a tangled or thrown (staggered) opponent as worth, in damage. */
 export const ENTANGLE_VALUE = 12;
 
+/**
+ * The clinch, where armored men wrestled and went for the gaps with a dagger.
+ *   gap    added chance that a thrust in the clinch finds a gap in armor
+ *   throw  chance that a blow landed in the clinch throws the opponent: they
+ *          lose their next action, as in a net. Wrestling adds to it
+ *          (mods.takedown).
+ */
+export const CLINCH = { gap: 0.2, throw: 0.15 };
+export const throwChance = (att) => CLINCH.throw + att.f.mods.takedown;
+
 /** Chance a thrust that would hit armor finds a gap instead. */
-export const gapChance = (att, w) => Math.min(0.8, 0.15 + (w.gapFinding ?? 0) + att.f.mods.gapFinding);
+export const gapChance = (att, w, band) =>
+  Math.min(0.8, 0.15 + (w.gapFinding ?? 0) + att.f.mods.gapFinding + (band === GRAPPLE ? CLINCH.gap : 0));
 
 export const reduction = (w, type, armor) => armor.material[type] * (1 - (w.penetration ?? 0));
 
 /** Expected fraction of damage that gets past the armor at `loc`. */
-export function passThrough(att, def, w, type, loc) {
+export function passThrough(att, def, w, type, loc, band) {
   const armor = def.f.armor[loc];
   if (!armor) return 1;
-  const cov = armor.coverage * (1 - (type === 'thrust' ? gapChance(att, w) : 0));
+  const cov = armor.coverage * (1 - (type === 'thrust' ? gapChance(att, w, band) : 0));
   return cov * (1 - reduction(w, type, armor)) + (1 - cov);
 }
 
 /** Pick the attack mode (cut/thrust/blunt) that does the most against this location's armor. */
-export function bestAttack(att, def, w, loc) {
+export function bestAttack(att, def, w, loc, band) {
   let best = null;
   let bestExp = -1;
   for (const a of w.attacks) {
-    const exp = a.power * passThrough(att, def, w, a.type, loc);
+    const exp = a.power * passThrough(att, def, w, a.type, loc, band);
     if (exp > bestExp) {
       best = a;
       bestExp = exp;
@@ -232,11 +243,12 @@ export function expectedDamage(att, def, w, band, { defAction, defReady = def.re
   let hitAvg = 0;
   for (const [loc, wt] of entries) {
     const hit = clamp(accuracy(att, w, band, loc) - defense, 0.05, 0.95);
-    exp += (wt / total) * hit * bestAttack(att, def, w, loc).exp;
+    exp += (wt / total) * hit * bestAttack(att, def, w, loc, band).exp;
     hitAvg += (wt / total) * hit;
   }
   exp *= eff * powerMult(att) * edgeOf(att, w) * (riposte ? RIPOSTE.power : 1);
   if (w.entangles) exp += hitAvg * eff * w.entangles * ENTANGLE_VALUE;
+  if (band === GRAPPLE) exp += hitAvg * throwChance(att) * ENTANGLE_VALUE;
   if (isRanged(w)) {
     exp /= 1 + (w.reload ?? 0);
     exp *= 1 - (w.misfire ?? 0);

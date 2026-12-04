@@ -201,6 +201,13 @@ the Godot port (see CLAUDE.md).
   armor weight costs, stamina-only passives and perks gained a real stat, and
   every footwork source was re-sized. Spread 3.1/1.6/2.0. Fatigue that starts
   earlier was tried and left out (README, footwork pass).
+- [x] **The clinch is a sideshow** (M): drafted fights reached it 6–9% of
+  the time, daggers did 2–4% of the damage though 80% of builds carry one,
+  and the seven wrestling perks were worth about nothing. Done (December
+  2026): thrusts in the clinch find armor gaps more often, and a blow landed
+  there can throw the opponent (`CLINCH`), more often for wrestlers
+  (`takedown`). Fights reach the clinch 13–22% of the time; wrestling perks
+  are worth 3–7 points; spread 3.1/1.5/2.0 (README, clinch pass).
 
 ## Housekeeping and release
 

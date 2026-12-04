@@ -82,7 +82,7 @@ export const SPARTAN_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'pale', name: 'Palē', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12, takedown: 0.3 }, effect: 'Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.',
     note: 'Greek wrestling. Spartans trained in it, though Plutarch says they avoided competing in boxing and pankration.',
   },
   {

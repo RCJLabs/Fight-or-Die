@@ -124,7 +124,7 @@ export const SAMURAI_ITEMS = [
   },
   {
     id: 'yoroi-kumiuchi', name: 'Yoroi kumiuchi', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12, takedown: 0.4 }, effect: 'Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.',
     note: 'Grappling in armor on the battlefield, one root of later jūjutsu.',
   },
   {

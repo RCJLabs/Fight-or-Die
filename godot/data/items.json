@@ -357,9 +357,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "grapple": 0.12
+   "grapple": 0.12,
+   "takedown": 0.4
   },
-  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "effect": "Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.",
   "note": "Grappling in armor on the battlefield, one root of later jūjutsu."
  },
  {
@@ -766,9 +767,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "grapple": 0.12
+   "grapple": 0.12,
+   "takedown": 0.3
   },
-  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "effect": "Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.",
   "note": "Ringen im Harnisch: throws and locks to set up the dagger, from the same fight books."
  },
  {
@@ -1111,9 +1113,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "grapple": 0.12
+   "grapple": 0.12,
+   "takedown": 0.4
   },
-  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "effect": "Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.",
   "note": "Norse wrestling. It appears in the sagas, though the modern sport was codified much later."
  },
  {
@@ -1623,9 +1626,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "grapple": 0.12
+   "grapple": 0.12,
+   "takedown": 0.3
   },
-  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "effect": "Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.",
   "note": "Greek wrestling. Spartans trained in it, though Plutarch says they avoided competing in boxing and pankration."
  },
  {
@@ -1962,9 +1966,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "grapple": 0.12
+   "grapple": 0.12,
+   "takedown": 0.4
   },
-  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "effect": "Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.",
   "note": "Bringing an enemy down alive was the measure of a warrior. A fourth captive could earn entry to the jaguar or eagle orders."
  },
  {
@@ -2340,7 +2345,7 @@
   "bands": {
    "reach": 0.1,
    "close": 1,
-   "grapple": 0.5
+   "grapple": 0.6
   },
   "attacks": [
    {
@@ -3334,9 +3339,10 @@
   "tier": 1,
   "cost": 3,
   "mods": {
-   "grapple": 0.12
+   "grapple": 0.12,
+   "takedown": 0.2
   },
-  "effect": "+12% accuracy in the clinch; better at holding or escaping it.",
+  "effect": "Clinch: +12% accuracy, +20% throw chance; better at holding or escaping it.",
   "note": "Wrestling in the akhara, an old tradition across north India."
  },
  {
@@ -4153,7 +4159,7 @@
   "bands": {
    "reach": 0.1,
    "close": 1,
-   "grapple": 0.4
+   "grapple": 0.6
   },
   "attacks": [
    {
@@ -7131,9 +7137,10 @@
   "cost": 4,
   "mods": {
    "grapple": 0.1,
+   "takedown": 0.4,
    "defense": 0.03
   },
-  "effect": "+3% defense; +10% accuracy in the clinch, and better at holding or escaping it.",
+  "effect": "+3% defense. Clinch: +10% accuracy, +40% throw chance; better at holding or escaping it.",
   "note": "Chinese wrestling, shuāijiāo, is old and was practiced across the empire. The game lets the monk know it."
  },
  {

@@ -100,7 +100,7 @@ export const RAJPUT_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'kushti', name: 'Kushti', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12, takedown: 0.2 }, effect: 'Clinch: +12% accuracy, +20% throw chance; better at holding or escaping it.',
     note: 'Wrestling in the akhara, an old tradition across north India.',
   },
   {

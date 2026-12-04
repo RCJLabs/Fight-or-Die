@@ -106,7 +106,7 @@ export const AZTEC_ITEMS = [
   },
   {
     id: 'seizing-captives', name: 'Seizing captives', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12, takedown: 0.4 }, effect: 'Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.',
     note: 'Bringing an enemy down alive was the measure of a warrior. A fourth captive could earn entry to the jaguar or eagle orders.',
   },
   {

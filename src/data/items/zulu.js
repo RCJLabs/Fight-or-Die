@@ -26,7 +26,7 @@ export const ZULU_ITEMS = [
   // ── Main weapons ────────────────────────────────────────
   {
     id: 'iklwa', name: 'Iklwa', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 4,
-    hands: 1, weight: 0.9, bands: { reach: 0.1, close: 1, grapple: 0.5 },
+    hands: 1, weight: 0.9, bands: { reach: 0.1, close: 1, grapple: 0.6 },
     attacks: [{ type: 'thrust', power: 22 }, { type: 'cut', power: 13 }], accuracy: 0.78, speed: 9, stamina: 6,
     gapFinding: 0.1,
     note: 'Short stabbing spear with a long broad blade, used underarm behind the shield. The name is said to imitate the sound of it being drawn out; that is tradition.',

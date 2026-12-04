@@ -111,7 +111,7 @@ export const VIKING_ITEMS = [
   },
   {
     id: 'glima', name: 'Glíma', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { grapple: 0.12 }, effect: '+12% accuracy in the clinch; better at holding or escaping it.',
+    mods: { grapple: 0.12, takedown: 0.4 }, effect: 'Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.',
     note: 'Norse wrestling. It appears in the sagas, though the modern sport was codified much later.',
   },
   {

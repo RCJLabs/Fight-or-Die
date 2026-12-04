@@ -366,11 +366,11 @@ function resolveAttack(att, def, w, band, rng, t, events) {
     return;
   }
 
-  const { attack } = F.bestAttack(att, def, w, loc);
+  const { attack } = F.bestAttack(att, def, w, loc, band);
   const armor = def.f.armor[loc] ?? null;
   let covered = !!armor && rng.chance(armor.coverage);
   let gap = false;
-  if (covered && attack.type === 'thrust' && rng.chance(F.gapChance(att, w))) {
+  if (covered && attack.type === 'thrust' && rng.chance(F.gapChance(att, w, band))) {
     covered = false;
     gap = true;
   }
@@ -407,6 +407,11 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   if (w.entangles && !def.dead && rng.chance(w.entangles)) {
     def.stunNext = true;
     ev.entangled = true;
+  }
+  // A blow landed in the clinch can throw them (F.CLINCH): they lose their next action too.
+  if (band === GRAPPLE && !def.dead && !def.stunNext && rng.chance(F.throwChance(att))) {
+    def.stunNext = true;
+    ev.thrown = true;
   }
   if (def.dead) {
     def.deathCause = 'killed';

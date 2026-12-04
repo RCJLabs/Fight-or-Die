@@ -81,6 +81,7 @@ function formatAttack(e, A, B) {
   if (e.chipped) line += ' The obsidian edge chips.';
   if (e.stunned) line += ' Staggered!';
   if (e.entangled) line += ' Caught in the net!';
+  if (e.thrown) line += ' Thrown to the ground!';
   return draw ? `${draw} ${line}` : line;
 }
 
