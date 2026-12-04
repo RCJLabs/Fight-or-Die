@@ -25,7 +25,7 @@ func _selected(kind: String, key) -> bool:
 	var s = main.shop_sel
 	if not (s is Dictionary) or s["kind"] != kind:
 		return false
-	return s.get({"shop": "i", "slot": "slot", "perk": "id", "relic": "id", "discover": "i"}[kind]) == key
+	return s.get({"shop": "i", "slot": "slot", "perk": "id", "relic": "id", "discover": "i", "synergy": "id"}[kind]) == key
 
 
 # ── Market ──────────────────────────────────────────────────────────────────
@@ -98,7 +98,10 @@ func _income_text() -> String:
 
 ## The coming fight's battlefield, so the build can answer it.
 func _arena_line(parent: Control) -> void:
-	var a: Dictionary = GameData.arenas()[Arena.arena_for_run(_r)]
+	var id: String = Arena.arena_for_run(_r)
+	if main.compact and id == "open-field":
+		return
+	var a: Dictionary = GameData.arenas()[id]
 	Ui.rich(parent, "[b]Battlefield: %s.[/b] %s" % [Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))], 13)
 
 
@@ -309,9 +312,12 @@ func _loadout_body(col: Control, columns: int) -> void:
 		_slot_tile(grid, "Relic", null if id == null else GameData.item(id), 1,
 			id != null and _selected("relic", id), null if id == null else {"kind": "relic", "id": id}, "relic:%s" % id)
 
+	if main.compact:
+		_synergy_chips(col, build)
+		return
 	Ui.label(col, "Synergies", "H3")
 	# On desktop the panel doesn't scroll, so a long list scrolls on its own.
-	var list := Ui.vbox(col, 6) if main.compact else Ui.scroll(col, 6)
+	var list := Ui.scroll(col, 6)
 	for s in Fighter.build_synergies(build):
 		var row := Ui.hbox(list, 8)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -328,10 +334,45 @@ func _loadout_body(col: Control, columns: int) -> void:
 		eff.visible = s["active"]
 
 
+## Phone: the synergies as small chips (name and progress); tapping one
+## shows what it needs and gives in the details card.
+func _synergy_chips(col: Control, build: Dictionary) -> void:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	col.add_child(flow)
+	var tag := Ui.label(flow, "SYNERGIES", "Tag", false)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for s in build_synergies_sorted(build):
+		var chip := ClickCard.new()
+		chip.set_padding(10, 5)
+		chip.selected = _selected("synergy", s["id"])
+		flow.add_child(chip)
+		var row := Ui.hbox(chip, 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var n := Ui.label(row, ("✓ " if s["active"] else "") + s["name"], "Small", false)
+		if s["active"]:
+			n.add_theme_color_override("font_color", Ui.c("win"))
+		var pips := Pips.new(mini(s["have"], s["need"]), s["need"], Ui.c("win"), 8)
+		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pips)
+		var sel := {"kind": "synergy", "id": s["id"]}
+		chip.pressed.connect(func(): main.select_in_shop(sel))
+		pulse_targets["synergy:" + str(s["id"])] = chip
+
+
+## Active synergies first.
+func build_synergies_sorted(build: Dictionary) -> Array:
+	var list := Fighter.build_synergies(build)
+	return list.filter(func(s): return s["active"]) + list.filter(func(s): return not s["active"])
+
+
 func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, sel, key: String) -> void:
 	var tile := ClickCard.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.custom_minimum_size.y = 58 if main.compact else 66
+	tile.custom_minimum_size.y = 54 if main.compact else 66
+	if main.compact:
+		tile.set_padding(10, 7)
 	grid.add_child(tile)
 	var v := Ui.vbox(tile, 2)
 	Ui.label(v, label.to_upper(), "Tag", false)
@@ -443,18 +484,27 @@ func _build_compact() -> void:
 			_champion_card(body)
 			_event_card(body)
 			if _r["discoveries"].is_empty():
-				_market_grid(body, 3 if avail * 1.7 / 2.7 >= 520 else 2)
+				_market_grid(body, 3 if avail * 1.7 / 2.7 >= 440 else 2)
 			else:
 				_discovery(body, 3)
 		"loadout":
-			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 520 else 3)
+			_loadout_body(body, 5 if avail * 1.7 / 2.7 >= 560 else 4)
 		_:
-			_tactics(body)
+			_tactics_compact(body)
 
 	var right := Ui.expand(Ui.vbox(cols, 8), 1.0)
-	var card := Ui.card(right, "Card", 8)
+	var card := Ui.card(right, "Card", 6)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_item_details(Ui.scroll(card, 8))
+	var details := Ui.scroll(card, 5)
+	if main.shop_pane == "tactics":
+		# Item details don't matter while you set tactics: Plan B goes here.
+		_plan_b(details)
+	else:
+		# The buy or sell button stays in view under the details.
+		_actions = Ui.vbox(card, 4)
+		_item_details(details)
+		_actions.visible = _actions.get_child_count() > 0
+		_actions = null
 	_arena_line(right)
 	var row := Ui.hbox(right, 8)
 	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
@@ -524,7 +574,12 @@ func _inspector(col: VBoxContainer) -> void:
 	Ui.button(foot, "Abandon run", main.request_abandon, "SmallButton")
 
 
+## Phone: where _item_details puts its buttons, under the scrolling part.
+var _actions: VBoxContainer = null
+
+
 func _item_details(box: VBoxContainer) -> void:
+	var act: VBoxContainer = _actions if _actions != null else box
 	var s = main.shop_sel
 	if not (s is Dictionary):
 		Ui.label(box, "Nothing selected", "H3")
@@ -561,10 +616,10 @@ func _item_details(box: VBoxContainer) -> void:
 			for syn in d["off"]:
 				_note(box, "Breaks %s." % syn, "loss")
 			_item_body(box, it, q)
-			var b := Ui.button(box, _action_text(p) + "  (%dg)" % int(p["cost"]), func(): main.buy(s["i"]), "PrimaryButton")
-			b.disabled = _r["gold"] < p["cost"] or _full(p)
 			if _r["gold"] < p["cost"]:
-				Ui.label(box, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
+				Ui.label(act, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
+			var b := Ui.button(act, _action_text(p) + "  (%dg)" % int(p["cost"]), func(): main.buy(s["i"]), "PrimaryButton")
+			b.disabled = _r["gold"] < p["cost"] or _full(p)
 		"slot":
 			var e = _r["loadout"].get(s["slot"])
 			if e == null:
@@ -574,12 +629,12 @@ func _item_details(box: VBoxContainer) -> void:
 			var it := GameData.item(e["id"])
 			_item_head(box, it, int(e["q"]), "Equipped")
 			_item_body(box, it, int(e["q"]))
-			Ui.button(box, "Sell for %dg" % Run.refund_for(e), func(): main.sell_slot(s["slot"]), "GhostButton")
+			Ui.button(act, "Sell for %dg" % Run.refund_for(e), func(): main.sell_slot(s["slot"]), "GhostButton")
 		"perk":
 			var it := GameData.item(s["id"])
 			_item_head(box, it, 1, "Learned")
 			_item_body(box, it, 1)
-			Ui.button(box, "Unlearn for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_perk(s["id"]), "GhostButton")
+			Ui.button(act, "Unlearn for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_perk(s["id"]), "GhostButton")
 		"relic":
 			if not _r["relics"].has(s["id"]):
 				main.shop_sel = null
@@ -588,7 +643,7 @@ func _item_details(box: VBoxContainer) -> void:
 			var it := GameData.item(s["id"])
 			_item_head(box, it, 1, "Held")
 			_item_body(box, it, 1)
-			Ui.button(box, "Sell for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_relic(s["id"]), "GhostButton")
+			Ui.button(act, "Sell for %dg" % floori(float(it["cost"]) * Run.RULES["sellRefund"]), func(): main.sell_relic(s["id"]), "GhostButton")
 		"discover":
 			if _r["discoveries"].is_empty() or s["i"] >= _r["discoveries"][0]["options"].size():
 				main.shop_sel = null
@@ -599,8 +654,31 @@ func _item_details(box: VBoxContainer) -> void:
 			if _full(p):
 				_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
 			_item_body(box, p["item"], 1)
-			var b := Ui.button(box, "Take it", func(): main.pick_discovery(s["i"]), "PrimaryButton")
+			var b := Ui.button(act, "Take it", func(): main.pick_discovery(s["i"]), "PrimaryButton")
 			b.disabled = _full(p)
+		"synergy":
+			var found: Array = Fighter.build_synergies(Run.to_build(_r)).filter(func(x): return x["id"] == s["id"])
+			if found.is_empty():
+				main.shop_sel = null
+				_item_details(box)
+				return
+			var syn: Dictionary = found[0]
+			var row := Ui.hbox(box, 8)
+			Ui.label(row, "SYNERGY", "Tag", false)
+			Ui.spacer(row)
+			var state := Ui.label(row, "Active" if syn["active"] else "%d of %d" % [mini(syn["have"], syn["need"]), syn["need"]], "Small", false)
+			state.add_theme_color_override("font_color", Ui.c("win" if syn["active"] else "muted"))
+			Ui.label(box, syn["name"], "H2")
+			Ui.label(box, "Needs: %s" % syn["req"], "Small")
+			if syn["tiers"].size() > 1:
+				for t in syn["tiers"]:
+					var tl := Ui.label(box, "%d: %s" % [int(t["need"]), t["effect"]], "Small")
+					if syn["active"] and syn["have"] >= int(t["need"]):
+						tl.add_theme_color_override("font_color", Ui.c("win"))
+			else:
+				var gl := Ui.label(box, "Gives: %s" % syn["effect"], "Small")
+				if syn["active"]:
+					gl.add_theme_color_override("font_color", Ui.c("win"))
 
 
 func _item_head(box: VBoxContainer, it: Dictionary, q: int, right: String) -> void:
@@ -616,10 +694,15 @@ func _item_body(box: VBoxContainer, it: Dictionary, q: int) -> void:
 	var stats := Ui.panel()
 	stats.theme_type_variation = "Inset"
 	box.add_child(stats)
-	var v := Ui.vbox(stats, 3)
+	if main.compact:
+		# Tighter on a phone, so most items fit the card without scrolling.
+		stats.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("bg"), Ui.c("line"), 8, 1, 8, 5))
+	var v := Ui.vbox(stats, 1 if main.compact else 3)
 	for line in Describe.describe_item(it, q).split(" | "):
 		Ui.label(v, line, "Small")
-	Ui.label(box, it.get("note", ""), "Note")
+	var note := Ui.label(box, it.get("note", ""), "Note")
+	if main.compact:
+		note.add_theme_font_size_override("font_size", 12)
 
 
 func _note(box: VBoxContainer, text: String, color: String) -> void:
@@ -640,11 +723,46 @@ func _tactics(box: VBoxContainer) -> void:
 	_plan_b(box)
 
 
+## Phone: each choice on one line with its label, so the four fit without
+## scrolling. Plan B is in the right-hand card (_build_compact).
+func _tactics_compact(box: VBoxContainer) -> void:
+	var options := GameData.tactic_options()
+	for key in options:
+		var block := Ui.vbox(box, 2)
+		var row := Ui.hbox(block, 8)
+		var l := Ui.label(row, key.capitalize(), "H3", false)
+		l.custom_minimum_size.x = 64
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var items: Array = options[key].map(func(o): return [o["name"], o["id"], o["desc"]])
+		var seg := Ui.segmented(row, items, _r["tactics"][key], func(v): main.set_tactic(key, v), true)
+		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for o in options[key]:
+			if o["id"] == _r["tactics"][key]:
+				Ui.label(block, o["desc"], "SmallMuted")
+	var block := Ui.vbox(box, 2)
+	var row := Ui.hbox(block, 8)
+	var l := Ui.label(row, "Order", "H3", false)
+	l.custom_minimum_size.x = 64
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var held = _order_picker(row)
+	Ui.label(block, GameData.order(held)["effect"] if held != null else "A battle order for the next fight only. Paid now; changing it refunds the old one.",
+		"Small" if held != null else "SmallMuted")
+
+
 ## Battle orders (Run.set_order): one fight only, paid now, and refunded if
 ## you change your mind. Orders you can't issue show why.
 func _orders(box: VBoxContainer) -> void:
 	Ui.label(box, "Battle order", "H3")
 	Ui.label(box, "For the next fight only. Paid now; changing it refunds the old one.", "SmallMuted")
+	var held = _order_picker(box)
+	if held != null:
+		var o: Dictionary = GameData.order(held)
+		Ui.label(box, o["effect"], "Small")
+		Ui.label(box, o["note"], "Note")
+
+
+## The battle order dropdown; returns the order held (or null).
+func _order_picker(box: Control):
 	var held = _r.get("order")
 	var refund: int = int(GameData.order(held)["cost"]) if held != null else 0
 	var items: Array = [["None", null]]
@@ -664,10 +782,8 @@ func _orders(box: VBoxContainer) -> void:
 			opt.set_item_disabled(i, true)
 		if items[i][1] != null:
 			opt.set_item_tooltip(i, GameData.order(items[i][1])["effect"])
-	if held != null:
-		var o: Dictionary = GameData.order(held)
-		Ui.label(box, o["effect"], "Small")
-		Ui.label(box, o["note"], "Note")
+	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return held
 
 
 ## The tactics switch (Run.set_switch): when it fires, and what it changes.

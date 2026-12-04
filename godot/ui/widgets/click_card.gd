@@ -33,18 +33,24 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_NONE
-	_styles = {
-		"normal": UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 12, 10),
-		"hover": UiTheme.box(Ui.c("card_hover"), Ui.c("muted"), 10, 1, 12, 10),
-		"selected": UiTheme.box(Ui.c("card_hover"), Ui.c("accent"), 10, 2, 12, 10),
-		"dimmed": UiTheme.box(Color.TRANSPARENT, Ui.c("line"), 10, 1, 12, 10),
-	}
+	set_padding(12, 10)
 	mouse_entered.connect(func():
 		_hover = true
 		_restyle())
 	mouse_exited.connect(func():
 		_hover = false
 		_restyle())
+	_restyle()
+
+
+## Inner margins, in layout units (smaller for chips).
+func set_padding(mx: int, my: int) -> void:
+	_styles = {
+		"normal": UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, mx, my),
+		"hover": UiTheme.box(Ui.c("card_hover"), Ui.c("muted"), 10, 1, mx, my),
+		"selected": UiTheme.box(Ui.c("card_hover"), Ui.c("accent"), 10, 2, mx, my),
+		"dimmed": UiTheme.box(Color.TRANSPARENT, Ui.c("line"), 10, 1, mx, my),
+	}
 	_restyle()
 
 
