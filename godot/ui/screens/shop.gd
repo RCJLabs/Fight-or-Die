@@ -298,7 +298,7 @@ func _loadout_body(col: Control, columns: int) -> void:
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6 if main.compact else 8)
 	col.add_child(grid)
 	for slot in GameData.const_value("GEAR_SLOTS"):
 		var e = _r["loadout"].get(slot)
@@ -434,7 +434,7 @@ func _scout_gear(box: Control, columns: int) -> void:
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6 if main.compact else 8)
 	box.add_child(grid)
 	for slot in GameData.const_value("GEAR_SLOTS"):
 		var e = build["loadout"].get(slot)

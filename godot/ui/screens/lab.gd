@@ -288,14 +288,16 @@ func _results(box: VBoxContainer, R: Dictionary) -> void:
 	var stats := Ui.panel()
 	stats.theme_type_variation = "Inset"
 	box.add_child(stats)
-	var sv := Ui.vbox(stats, 6)
+	# Tighter on a phone, so the result fits its card.
+	var fs := 13 if main.compact else 14
+	var sv := Ui.vbox(stats, 2 if main.compact else 6)
 	var endings: Array = []
 	for m in R["methods"]:
 		endings.append("%s %d%%" % [m, Ui.pct(R["methods"][m], n)])
-	Ui.rich(sv, Ui.muted("Average fight:") + " %s ticks" % Ui.to_fixed(R["avgTicks"], 1), 14)
-	Ui.rich(sv, Ui.muted("Endings:") + " " + Ui.esc(" · ".join(endings)), 14)
-	Ui.rich(sv, "[color=%s]%s[/color] %s %s" % [Ui.hex("side_a"), Ui.esc(name_a), Ui.muted("kills with:"), Ui.esc(_killers(R, "a"))], 14)
-	Ui.rich(sv, "[color=%s]%s[/color] %s %s" % [Ui.hex("side_b"), Ui.esc(name_b), Ui.muted("kills with:"), Ui.esc(_killers(R, "b"))], 14)
+	Ui.rich(sv, Ui.muted("Average fight:") + " %s ticks" % Ui.to_fixed(R["avgTicks"], 1), fs)
+	Ui.rich(sv, Ui.muted("Endings:") + " " + Ui.esc(" · ".join(endings)), fs)
+	Ui.rich(sv, "[color=%s]%s[/color] %s %s" % [Ui.hex("side_a"), Ui.esc(name_a), Ui.muted("kills with:"), Ui.esc(_killers(R, "a"))], fs)
+	Ui.rich(sv, "[color=%s]%s[/color] %s %s" % [Ui.hex("side_b"), Ui.esc(name_b), Ui.muted("kills with:"), Ui.esc(_killers(R, "b"))], fs)
 
 	var sample: Dictionary = R["sample"]
 	var toggle := Ui.button(box, "Show one sample fight", func(): pass, "SmallButton")

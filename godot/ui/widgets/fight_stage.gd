@@ -2563,7 +2563,9 @@ func _draw_part(p: Dictionary) -> void:
 
 func _draw_text(t: Dictionary) -> void:
 	var f: float = t["t"] / t["life"]
-	var size_px := int(t["size"] * maxf(0.8, _s()))
+	# Not below the size asked for: a phone's stage is under 200 tall, and at
+	# 0.8 its callouts ("Riposte") came out smaller than any other text.
+	var size_px := int(t["size"] * maxf(1.0, _s()))
 	if t.get("pop", false) and f < 0.12:
 		size_px = int(size_px * (1.0 + (0.12 - f) * 4.0))
 	var pos: Vector2 = _cam * t["pos"] + Vector2(0, -t["rise"] * f * _s())
