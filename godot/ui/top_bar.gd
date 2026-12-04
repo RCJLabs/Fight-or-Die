@@ -107,12 +107,20 @@ func update(r, screen_name: String) -> void:
 	_round.text = "Round %d" % int(r["round"])
 	_pips(_wins_holder, "Wins", int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8.0)
 	_pips(_lives_holder, "Lives", int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10.0)
-	relayout()
 	var gold := int(r["gold"])
+	# The text first: _fit measures it.
 	_gold.text = "%dg" % gold
+	relayout()
 	if _last.has("gold") and _last.get("warriorId") == r["warriorId"] and _last["gold"] != gold:
 		_float_delta(gold - int(_last["gold"]))
 	_last = {"warriorId": r["warriorId"], "gold": gold}
+
+
+## Where the sound and navigation buttons start, from the window's left (a
+## phone's toasts sit over them).
+func nav_left() -> float:
+	var sound: Control = _nav["title"].get_parent().get_child(_nav["title"].get_index() - 1)
+	return sound.global_position.x
 
 
 ## A control a tutorial tip can point at (Tips), by name.
@@ -123,16 +131,19 @@ func anchor(name: String) -> Control:
 ## The clock's text ("" hides it); urgent turns it red.
 func set_clock(text: String, urgent: bool) -> void:
 	var was := _clock.visible
+	var was_len := _clock.text.length()
+	var was_urgent := _clock.has_theme_font_size_override("font_size") and _clock.get_theme_font_size("font_size") == 17
 	_clock.visible = text != ""
-	if _clock.visible != was:
+	if text != "":
+		_clock.text = text
+		var col := Ui.c("loss") if urgent else Ui.c("fg")
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+			_clock.add_theme_color_override(k, col)
+		_clock.add_theme_font_size_override("font_size", 17 if urgent else 15)
+	# Refit once the text is in: when the clock comes or goes, or grows
+	# ("9:59" to "10:00", or bigger when urgent).
+	if _clock.visible != was or text.length() != was_len or urgent != was_urgent:
 		_fit()
-	if text == "":
-		return
-	_clock.text = text
-	var col := Ui.c("loss") if urgent else Ui.c("fg")
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		_clock.add_theme_color_override(k, col)
-	_clock.add_theme_font_size_override("font_size", 17 if urgent else 15)
 
 
 func _sound_text(b: Button) -> void:
@@ -151,13 +162,16 @@ func relayout() -> void:
 ## warrior's name (long ones like Persian Immortal, plus the clock, run past
 ## a 1280-wide window), then spacing, then the "Fight or Die" title (Home
 ## does the same). A bar wider than the window pushes every screen off its
-## right edge. Then the dividers, for 16:9 phones.
+## right edge. Then the dividers, for 16:9 phones, and last the Lab and
+## Armory buttons while a run shows (Home leads to both).
 func _fit() -> void:
 	var c := main.compact
 	_warrior.visible = not c
 	_home.visible = true
 	for sep in _seps:
 		sep.visible = true
+	for key in _nav:
+		_nav[key].visible = true
 	_row.add_theme_constant_override("separation", 18)
 	_run_box.add_theme_constant_override("separation", 10 if c else 16)
 	var steps := [
@@ -169,11 +183,16 @@ func _fit() -> void:
 		func():
 			for sep in _seps:
 				sep.visible = false,
+		func(): _nav["lab"].visible = not _run_box.visible,
+		func(): _nav["armory"].visible = not _run_box.visible,
 	]
 	for step in steps:
 		if get_combined_minimum_size().x <= get_viewport_rect().size.x:
-			return
+			break
 		step.call()
+	# Lay the row out again: if it was laid out while everything showed, it
+	# would keep that width, past the window's edge.
+	queue_sort()
 
 
 func _pips(holder: HBoxContainer, label: String, n: int, total: int, color: Color, d: float) -> void:
@@ -194,10 +213,12 @@ func _float_delta(delta: int) -> void:
 	l.add_theme_font_size_override("font_size", 16)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# A child of the counter, so it hides with it when leaving the run's screens.
+	# Below any still floating, so two at once don't print over each other.
+	var y := 18.0 + 18.0 * mini(_gold.get_child_count(), 2)
 	_gold.add_child(l)
-	l.position = Vector2(-6, 18)
+	l.position = Vector2(-6, y)
 	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", 44.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", y + 26.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
 	tw.tween_callback(l.queue_free)
 	Ui.pulse(_gold)

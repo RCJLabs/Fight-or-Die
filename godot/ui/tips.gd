@@ -43,6 +43,8 @@ static func all(main: Main) -> Array:
 			"text": "Fight when you're ready. When the clock runs out the fight starts anyway, and the run goes on even if you close the game."},
 		{"id": "shop-tier", "screen": "shop", "anchor": "tip:tier", "title": "Market tier",
 			"text": "A higher market tier stocks better gear. Its price drops 1g every round you wait."},
+		{"id": "shop-scout", "screen": "shop", "anchor": "tip:scout", "title": "Scout",
+			"text": "See who you fight next and the gear they'll bring, empty slots included, and how they fight. Then shop for the matchup."},
 		{"id": "shop-event", "screen": "shop", "anchor": "tip:event", "title": "Events",
 			"text": "Some rounds bring an offer between fights: a smith, a veteran, a caravan. Take it for its price, or leave it."},
 		{"id": "shop-champion", "screen": "shop", "anchor": "tip:champion", "title": "A champion",
@@ -78,7 +80,7 @@ static func _due(main: Main, id: String) -> bool:
 			# Once the rivals ahead of you are shown and it's your pick.
 			var d = main.draft
 			return d != null and Lobby.on_the_clock(d) == Lobby.PLAYER and main.draft_seen >= int(d["turn"])
-		"shop-tier":
+		"shop-tier", "shop-scout":
 			# Not in the first shop: there's enough to take in already.
 			return int(main.run["round"]) >= 2
 	return true

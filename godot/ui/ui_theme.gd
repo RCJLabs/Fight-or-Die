@@ -61,6 +61,12 @@ static func build(dark: bool, compact := false) -> Theme:
 	COMPACT = compact
 	var t := Theme.new()
 	t.default_font_size = 15
+	# Rich text's bold: the default emboldens by 1.2, which at 15–17 px fills
+	# the gap under a macron, so "ū" (Furūsiyya, Bāzūband) reads as "0".
+	var bold := FontVariation.new()
+	bold.base_font = ThemeDB.fallback_font
+	bold.variation_embolden = 0.7
+	t.set_font("bold_font", "RichTextLabel", bold)
 
 	# Text
 	for type in ["Label", "RichTextLabel"]:

@@ -303,19 +303,32 @@ func _build_toast() -> void:
 
 ## A short message near the bottom of the window. kind: "info", "error" or
 ## "achievement" (gold, and it stays a little longer).
+## On a phone the bottom edge holds the main buttons and the top the tabs, so
+## it sits over the top bar's right end (sound and navigation, which matter
+## least there), wrapping rather than cover the gold.
 func toast(text: String, kind := "info") -> void:
 	_toast_label.text = text
 	var sb: StyleBoxFlat = _toast.get_theme_stylebox("panel").duplicate()
 	sb.bg_color = {"error": Ui.c("loss"), "achievement": Ui.c("gold")}.get(kind, Ui.c("fg"))
 	_toast.add_theme_stylebox_override("panel", sb)
 	_toast_label.add_theme_color_override("font_color", Color.WHITE if kind in ["error", "achievement"] else Ui.c("bg"))
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_toast.custom_minimum_size.x = 0
+	var room := 0.0
+	if compact:
+		room = size.x - _bar.nav_left() - 6
+		var pad: float = sb.content_margin_left + sb.content_margin_right
+		var font := _toast_label.get_theme_font("font")
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast_label.get_theme_font_size("font_size")).x + pad
+		if w > room:
+			_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_toast.custom_minimum_size.x = room
 	_toast.reset_size()
 	var place := func():
-		# On a phone the bottom edge holds the main buttons, so use the top;
-		# but not over the fight's controls, which are up there.
-		var top: bool = compact and screen_name != "fight"
-		var y: float = (_bar.size.y + 8) if top else (size.y - _toast.size.y - 28)
-		_toast.position = Vector2((size.x - _toast.size.x) / 2.0, y)
+		if compact:
+			_toast.position = Vector2(size.x - _toast.size.x - 6, maxf(2.0, (_bar.size.y - _toast.size.y) / 2.0))
+		else:
+			_toast.position = Vector2((size.x - _toast.size.x) / 2.0, size.y - _toast.size.y - 28)
 	place.call_deferred()
 	if _toast_tween != null:
 		_toast_tween.kill()
@@ -967,18 +980,43 @@ func set_order(id) -> void:
 
 func select_in_shop(sel) -> void:
 	shop_sel = sel
-	shop_tab = "item"
+	# The opponent's gear is shown where it's scouted.
+	shop_tab = "scout" if _foe_sel(sel) else "item"
 	refresh()
 
 
 func set_shop_pane(pane: String) -> void:
 	shop_pane = pane
+	if pane != "scout" and _foe_sel(shop_sel):
+		shop_sel = null
 	refresh()
 
 
 func set_shop_tab(tab: String) -> void:
 	shop_tab = tab
+	if tab != "scout" and _foe_sel(shop_sel):
+		shop_sel = null
 	refresh()
+
+
+static func _foe_sel(sel) -> bool:
+	return sel is Dictionary and sel.get("kind") == "foe"
+
+
+## The opponent this round's fight meets (Bot.opponent_for_run), kept for
+## the round so the shop can scout it. Rival bots shop before the round
+## opens and know only the build you last fought with, so nothing bought
+## now changes it: the scout shows the build the fight will meet.
+var _scout_key := ""
+var _scout := {}
+
+
+func scout() -> Dictionary:
+	var key := "%s:%s:%d:%d:%d" % [run["warriorId"], Rng.seed_string(run["seed"]), int(run["round"]), int(run["wins"]), run["history"].size()]
+	if key != _scout_key:
+		_scout = Bot.opponent_for_run(run)
+		_scout_key = key
+	return _scout
 
 
 ## Plays this round's fight. The result is recorded before playback, so
@@ -998,7 +1036,7 @@ func start_fight() -> void:
 ## what the fight screen shows.
 func _resolve_round() -> Dictionary:
 	var r: Dictionary = run
-	var opponent := Bot.opponent_for_run(r)
+	var opponent := scout()
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var them: String = GameData.warrior(opponent["warriorId"])["name"]
 	var result := Combat.simulate_fight(Run.to_build(r), opponent["build"], "%s:fight:%d" % [r["seed"], int(r["round"])],

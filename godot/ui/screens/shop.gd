@@ -2,10 +2,11 @@ extends Screen
 ## Shop, in three panels that fit the window without scrolling:
 ##   Market: the shop's items as tiles; click to inspect, button to buy.
 ##   Loadout: every gear and training slot, plus synergy progress.
-##   Inspector: the selected item's details and actions, or the tactics.
+##   Inspector: the selected item's details and actions, the tactics, or the
+##   scout (who you fight next, and their build).
 ##   A ★★★ masterwork's discovery takes the market's place until it's chosen.
 ## Keys: 1-6 buy (1-3 choose a discovery), R reroll, L freeze, U market tier,
-## E event, T tactics/item, F fight.
+## E event, T tactics/item, S scout, F fight.
 
 var _r: Dictionary
 
@@ -25,7 +26,7 @@ func _selected(kind: String, key) -> bool:
 	var s = main.shop_sel
 	if not (s is Dictionary) or s["kind"] != kind:
 		return false
-	return s.get({"shop": "i", "slot": "slot", "perk": "id", "relic": "id", "discover": "i", "synergy": "id"}[kind]) == key
+	return s.get({"shop": "i", "slot": "slot", "perk": "id", "relic": "id", "discover": "i", "synergy": "id", "foe": "key"}[kind]) == key
 
 
 # ── Market ──────────────────────────────────────────────────────────────────
@@ -393,6 +394,156 @@ func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, 
 
 # ── Inspector ───────────────────────────────────────────────────────────────
 
+# ── Scout ───────────────────────────────────────────────────────────────────
+# Who you fight next and the build they bring (Main.scout), as the fight will
+# meet it, after TFT's look at an opponent's board.
+
+## Their name and seat, and how your last meeting went.
+func _scout_head(box: Control) -> void:
+	var opp: Dictionary = main.scout()
+	var w := GameData.warrior(opp["warriorId"])
+	var row := Ui.hbox(box, 10)
+	row.add_child(Ui.token(opp["warriorId"], 40))
+	var v := Ui.expand(Ui.vbox(row, 0))
+	var champ = Run.champion_round(_r)
+	if champ != null:
+		Ui.label(v, GameData.champions()[champ["id"]]["name"], "H3")
+		Ui.label(v, ("The final champion, a %s" if champ["kind"] == "final" else "A champion, a %s") % w["name"], "SmallMuted")
+		return
+	var seat := str(opp.get("seat", ""))
+	Ui.label(v, ("Rival %s · %s" % [seat.substr(1), w["name"]]) if seat != "" else w["name"], "H3")
+	Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
+
+
+## "Last met in round 2: you won." Rivals only; champions are met once.
+func _met_text(warrior_id: String) -> String:
+	var last = null
+	for h in _r["history"]:
+		if h.get("opponent") == warrior_id and not h.has("champion"):
+			last = h
+	if last == null:
+		return "You haven't met yet."
+	var how: String = {"win": "you won", "loss": "you lost"}.get(last["outcome"], "a draw")
+	return "Last met in round %d: %s. They've shopped since." % [int(last["round"]), how]
+
+
+## Their gear as tiles, empty slots included (no leg armor is worth knowing),
+## then any training and relics. Tap one for its details.
+func _scout_gear(box: Control, columns: int) -> void:
+	var build: Dictionary = main.scout()["build"]
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = build["loadout"].get(slot)
+		var key: String = "slot:" + slot
+		_slot_tile(grid, Ui.slot_label(slot), null if e == null else GameData.item(e["id"]), 0 if e == null else int(e["q"]),
+			_selected("foe", key), {"kind": "foe", "key": key}, "foe:" + key)
+	for kind in ["perks", "relics"]:
+		for id in build.get(kind, []):
+			var key: String = "%s:%s" % [kind, id]
+			_slot_tile(grid, "Training" if kind == "perks" else "Relic", GameData.item(id), 1, _selected("foe", key),
+				{"kind": "foe", "key": key}, "foe:" + key)
+
+
+## Desktop: their gear as one row per slot, which reads better than tiles in
+## the narrow inspector. Click one for its details, below.
+func _scout_rows(box: Control) -> void:
+	var build: Dictionary = main.scout()["build"]
+	var list := Ui.vbox(box, 4)
+	var rows: Array = []
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = build["loadout"].get(slot)
+		rows.append([Ui.slot_label(slot), "slot:" + slot, null if e == null else GameData.item(e["id"]), 0 if e == null else int(e["q"])])
+	for kind in ["perks", "relics"]:
+		for id in build.get(kind, []):
+			rows.append(["Training" if kind == "perks" else "Relic", "%s:%s" % [kind, id], GameData.item(id), 1])
+	for r in rows:
+		var tile := ClickCard.new()
+		tile.set_padding(10, 5)
+		list.add_child(tile)
+		var row := Ui.hbox(tile, 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tag := Ui.label(row, str(r[0]).to_upper(), "Tag", false)
+		tag.custom_minimum_size.x = 96
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var it = r[2]
+		if it == null:
+			tile.dimmed = true
+			tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			Ui.label(row, "none", "SmallMuted", false)
+			continue
+		var n := Ui.label(row, it["name"] + ((" " + Describe.stars(r[3])) if r[3] > 1 else ""), "Small", false)
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.clip_text = true
+		tile.selected = _selected("foe", r[1])
+		if it["kind"] == "relic":
+			tile.accent = Ui.c("gold")
+		tile.tooltip_text = Ui.item_tooltip(it, r[3])
+		var sel := {"kind": "foe", "key": r[1]}
+		tile.pressed.connect(func(): main.select_in_shop(sel))
+
+
+## The scouted item for a selection key ("slot:main", "perks:<id>"), as
+## [item, stars], or null if they don't have it.
+func _foe_entry(key: String) -> Variant:
+	var build: Dictionary = main.scout()["build"]
+	var parts := key.split(":")
+	if parts[0] == "slot":
+		var e = build["loadout"].get(parts[1])
+		return null if e == null else [GameData.item(e["id"]), int(e["q"])]
+	return [GameData.item(parts[1]), 1] if build.get(parts[0], []).has(parts[1]) else null
+
+
+## Their synergies, how they fight, and their battle order.
+func _scout_text(build: Dictionary) -> String:
+	var lines: Array = []
+	var syn: Array = Fighter.build_synergies(build).filter(func(x): return x["active"]).map(func(x): return Ui.esc(Ui.synergy_label(x)))
+	lines.append(Ui.muted("Synergies:") + " " + (", ".join(syn) if not syn.is_empty() else Ui.muted("none")))
+	var tac: Array = []
+	for key in GameData.tactic_options():
+		tac.append(Ui.tactic_name(key, build["tactics"].get(key)))
+	lines.append(Ui.muted("Fights:") + " " + Ui.esc(" · ".join(tac)))
+	var sw = build["tactics"].get("switch")
+	if sw is Dictionary:
+		lines.append(Ui.muted("Plan B:") + " " + Ui.esc(Ui.switch_text(sw)))
+	if build.get("order") != null:
+		var o: Dictionary = GameData.order(build["order"])
+		lines.append(Ui.muted("Battle order:") + " " + Ui.esc("%s: %s" % [o["name"], o["effect"]]))
+	return "\n".join(lines)
+
+
+## Their figure in the kit they bring, their warrior's passive and weight;
+## a champion's story.
+func _scout_profile(box: Control) -> void:
+	var opp: Dictionary = main.scout()
+	var w := GameData.warrior(opp["warriorId"])
+	var fighter := Fighter.derive(opp["build"])
+	var row := Ui.hbox(box, 10)
+	var stage := FightStage.new()
+	stage.custom_minimum_size = Vector2(96, 140)
+	row.add_child(stage)
+	stage.show_one(opp["build"], "", "noon")
+	var v := Ui.expand(Ui.vbox(row, 3))
+	if main.compact:
+		Ui.label(v, w["name"], "H3")
+	Ui.label(v, str(w["era"]).to_upper(), "Tag")
+	Ui.rich(v, "[b]%s[/b] · %s" % [Ui.esc(w["passive"]["name"]), Ui.muted(w["passive"]["desc"])], 13)
+	Ui.label(v, "Carries %s kg · stamina ×%s" % [Ui.to_fixed(fighter.weight, 1), Ui.to_fixed(fighter.weight_mult, 2)], "SmallMuted")
+	if main.compact:
+		Ui.label(v, "Tap their gear for details.", "SmallMuted")
+
+
+## A champion's story, in a champion round.
+func _champion_note(box: Control) -> void:
+	var champ = Run.champion_round(_r)
+	if champ != null:
+		Ui.label(box, GameData.champions()[champ["id"]]["note"], "Note")
+
+
 # ── Compact (phone) layout ──────────────────────────────────────────────────
 
 ## Left: Market / Loadout / Tactics, one at a time. Right: the selected
@@ -451,14 +602,17 @@ func _event_card(parent: Control) -> void:
 
 
 func _build_compact() -> void:
-	if main.shop_tab == "tactics":
-		main.shop_pane = "tactics"
+	if main.shop_tab in ["tactics", "scout"]:
+		main.shop_pane = main.shop_tab
 		main.shop_tab = "item"
 	var cols := Ui.hbox(Ui.margin(self, main.pad()), 10)
 	var avail: float = main.size.x - main.pad() * 2 - 10
 	var left := Ui.expand(Ui.vbox(cols, 8), 1.7)
 	var head := Ui.hbox(left, 8)
-	pulse_targets["tip:tactics"] = Ui.segmented(head, [["Market", "market"], ["Loadout", "loadout"], ["Tactics", "tactics"]], main.shop_pane, main.set_shop_pane)
+	var panes := Ui.segmented(head, [["Market", "market"], ["Loadout", "loadout"], ["Tactics", "tactics"], ["Scout", "scout"]],
+		main.shop_pane, main.set_shop_pane)
+	pulse_targets["tip:tactics"] = panes
+	pulse_targets["tip:scout"] = panes.get_child(3)
 	Ui.spacer(head)
 	match main.shop_pane:
 		"market":
@@ -473,6 +627,9 @@ func _build_compact() -> void:
 			var fighter := Fighter.derive(Run.to_build(_r))
 			Ui.chip(head, "%s kg · ×%s" % [Ui.to_fixed(fighter.weight, 1), Ui.to_fixed(fighter.weight_mult, 2)],
 				Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		"scout":
+			var theirs := Fighter.derive(main.scout()["build"])
+			Ui.chip(head, "%s kg" % Ui.to_fixed(theirs.weight, 1), Ui.c("muted")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var body := Ui.scroll(left, 8)
 	match main.shop_pane:
 		"market":
@@ -489,6 +646,9 @@ func _build_compact() -> void:
 				_discovery(body, 3)
 		"loadout":
 			_loadout_body(body, 5 if avail * 1.7 / 2.7 >= 560 else 4)
+		"scout":
+			_scout_head(body)
+			_scout_gear(body, 5 if avail * 1.7 / 2.7 >= 560 else 4)
 		_:
 			_tactics_compact(body)
 
@@ -499,6 +659,11 @@ func _build_compact() -> void:
 	if main.shop_pane == "tactics":
 		# Item details don't matter while you set tactics: Plan B goes here.
 		_plan_b(details)
+	elif main.shop_pane == "scout" and not (main.shop_sel is Dictionary and main.shop_sel["kind"] == "foe"):
+		_scout_profile(details)
+		Ui.rich(details, _scout_text(main.scout()["build"]), 12)
+		Ui.label(details, Ui.champions_ahead(_r), "SmallMuted")
+		_champion_note(details)
 	else:
 		# The buy or sell button stays in view under the details.
 		_actions = Ui.vbox(card, 4)
@@ -550,18 +715,29 @@ func _fight_tip() -> String:
 
 
 func _inspector(col: VBoxContainer) -> void:
-	var tabs := Ui.segmented(col, [["Item", "item", "Details of what you selected (T)"], ["Tactics", "tactics", "How your warrior fights (T)"]],
-		main.shop_tab, main.set_shop_tab)
+	var tabs := Ui.segmented(col, [["Item", "item", "Details of what you selected (T)"], ["Tactics", "tactics", "How your warrior fights (T)"],
+		["Scout", "scout", "Who you fight next, and their build (S)"]], main.shop_tab, main.set_shop_tab)
 	for b in tabs.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pulse_targets["tip:tactics"] = tabs
+	pulse_targets["tip:scout"] = tabs.get_child(2)
 	var card := Ui.card(col, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var body := Ui.scroll(card, 8)
-	if main.shop_tab == "tactics":
-		_tactics(body)
-	else:
-		_item_details(body)
+	match main.shop_tab:
+		"tactics":
+			_tactics(body)
+		"scout":
+			_scout_head(body)
+			_scout_profile(body)
+			Ui.rich(body, _scout_text(main.scout()["build"]), 13)
+			_scout_rows(body)
+			if main.shop_sel is Dictionary and main.shop_sel["kind"] == "foe":
+				_item_details(body)
+			Ui.label(body, Ui.champions_ahead(_r), "SmallMuted")
+			_champion_note(body)
+		_:
+			_item_details(body)
 
 	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
 	clock_on(fight)
@@ -656,6 +832,14 @@ func _item_details(box: VBoxContainer) -> void:
 			_item_body(box, p["item"], 1)
 			var b := Ui.button(act, "Take it", func(): main.pick_discovery(s["i"]), "PrimaryButton")
 			b.disabled = _full(p)
+		"foe":
+			var e = _foe_entry(s["key"])
+			if e == null:
+				main.shop_sel = null
+				_item_details(box)
+				return
+			_item_head(box, e[0], e[1], "Theirs")
+			_item_body(box, e[0], e[1])
 		"synergy":
 			var found: Array = Fighter.build_synergies(Run.to_build(_r)).filter(func(x): return x["id"] == s["id"])
 			if found.is_empty():
@@ -844,6 +1028,11 @@ func on_key(k: Key) -> bool:
 				main.set_shop_pane("market" if main.shop_pane == "tactics" else "tactics")
 			else:
 				main.set_shop_tab("item" if main.shop_tab == "tactics" else "tactics")
+		KEY_S:
+			if main.compact:
+				main.set_shop_pane("market" if main.shop_pane == "scout" else "scout")
+			else:
+				main.set_shop_tab("item" if main.shop_tab == "scout" else "scout")
 		_:
 			return false
 	return true
