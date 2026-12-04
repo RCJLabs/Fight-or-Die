@@ -8,11 +8,21 @@ func build() -> void:
 	var won: bool = r["status"] == "won"
 	var w := GameData.warrior(r["warriorId"])
 	var compact: bool = main.compact
+	# Desktop: one column. Phone: the record, recruits and final build on the
+	# left, the rounds on the right, and the buttons pinned under both.
 	var page: VBoxContainer
+	var rounds_col: VBoxContainer
+	var outer: VBoxContainer
 	if compact:
-		page = Ui.scroll_page(self, 10)
+		outer = Ui.vbox(Ui.margin(self, main.pad()), 8)
+		var cols := Ui.hbox(outer, 12)
+		cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		page = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 8)
+		rounds_col = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 8)
 	else:
 		page = Ui.vbox(Ui.margin(self, 24), 16)
+		rounds_col = page
+		outer = page
 
 	var banner := Ui.panel()
 	var color := Ui.c("win") if won else Ui.c("loss")
@@ -21,14 +31,14 @@ func build() -> void:
 	sb.border_width_left = 6
 	banner.add_theme_stylebox_override("panel", sb)
 	page.add_child(banner)
-	var row := Ui.hbox(banner, 20)
+	var row := Ui.hbox(banner, 14 if compact else 20)
 	row.add_child(Ui.token(r["warriorId"], 48 if compact else 72))
 	var text := Ui.expand(Ui.vbox(row, 4))
 	var title := Ui.label(text, "Crowned Champion" if r.get("crowned", false) else ("Run complete" if won else "Run over"), "H1" if compact else "Display")
 	title.add_theme_color_override("font_color", color)
 	var n_rounds: int = r["history"].size()
 	Ui.label(text, "%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
-	var record := Ui.hbox(row, 28)
+	var record := Ui.hbox(row, 16 if compact else 28)
 	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
 		var v := Ui.vbox(record, 0)
 		var n := Ui.label(v, str(part[1]), "H1" if compact else "Display", false)
@@ -42,7 +52,7 @@ func build() -> void:
 	var recruited: Array = GameData.warrior_ids().filter(func(id): return main.profile["recruitedIn"].get(id) == seed)
 	var earned: Array = GameData.achievements().filter(func(a): return main.profile["achievements"].get(a["id"], "") == seed)
 	if not recruited.is_empty() or not earned.is_empty():
-		var rc := Ui.hbox(Ui.card(page, "Card", 6), 32)
+		var rc: Container = Ui.vbox(Ui.card(page, "Card", 6), 8) if compact else Ui.hbox(Ui.card(page, "Card", 6), 32)
 		if not recruited.is_empty():
 			var col := Ui.vbox(rc, 6)
 			Ui.label(col, "Recruited this run", "H3")
@@ -63,17 +73,17 @@ func build() -> void:
 			for a in earned:
 				Ui.chip(flow, a["name"], Ui.c("gold")).tooltip_text = a["desc"]
 
-	Ui.label(page, "Round by round", "H2")
+	Ui.label(rounds_col, "Round by round", "H2")
 	var rounds := HFlowContainer.new()
-	rounds.add_theme_constant_override("h_separation", 8)
-	rounds.add_theme_constant_override("v_separation", 8)
-	page.add_child(rounds)
+	rounds.add_theme_constant_override("h_separation", 6 if compact else 8)
+	rounds.add_theme_constant_override("v_separation", 6 if compact else 8)
+	rounds_col.add_child(rounds)
 	for h in r["history"]:
 		var oc: String = h["outcome"]
 		var tile := Ui.panel()
-		var tsb := UiTheme.box(Ui.c("card"), Ui.c({"win": "win", "loss": "loss"}.get(oc, "draw")), 10, 2, 10, 8)
+		var tsb := UiTheme.box(Ui.c("card"), Ui.c({"win": "win", "loss": "loss"}.get(oc, "draw")), 10, 2, 8 if compact else 10, 6 if compact else 8)
 		tile.add_theme_stylebox_override("panel", tsb)
-		tile.custom_minimum_size.x = 104
+		tile.custom_minimum_size.x = 100 if compact else 104
 		var opp = GameData.warriors().get(h.get("opponent"))
 		var champ = GameData.champions().get(h.get("champion", ""))
 		var opp_name: String = "?" if opp == null else opp["name"]
@@ -84,7 +94,7 @@ func build() -> void:
 		if champ != null:
 			tsb.border_width_left = 6
 		rounds.add_child(tile)
-		var v := Ui.vbox(tile, 4)
+		var v := Ui.vbox(tile, 2 if compact else 4)
 		var top := Ui.hbox(v, 6)
 		Ui.label(top, "R%d" % h["round"], "Tag", false)
 		Ui.spacer(top)
@@ -97,18 +107,22 @@ func build() -> void:
 		opp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		opp_label.clip_text = true
 		opp_label.custom_minimum_size.x = 60
-		Ui.label(v, "%s, %s t" % [h.get("method", "?"), JsText.js_num(h.get("ticks", 0))], "SmallMuted", false)
+		if not compact:
+			Ui.label(v, "%s, %s t" % [h.get("method", "?"), JsText.js_num(h.get("ticks", 0))], "SmallMuted", false)
 
 	Ui.label(page, "Final build", "H2")
 	var build := Ui.card(page, "Card", 4)
 	Ui.rich(build, Ui.gear_list(Run.to_build(r)), 14)
 
-	var grow := Control.new()
-	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(grow)
-	var actions := Ui.hbox(page, 12)
+	if not compact:
+		var grow := Control.new()
+		grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		page.add_child(grow)
+	var actions := Ui.hbox(outer, 10 if compact else 12)
 	var again := Ui.button(actions, "Draft a new run  →", func(): main.start_draft(), "PrimaryButton")
 	again.custom_minimum_size.x = 260
+	if compact:
+		again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	again.tooltip_text = "Enter"
 	if r.get("daily") != null:
 		Ui.button(actions, "Copy result", func(): main.copy_daily(r["daily"]), "GhostButton").tooltip_text = "To share: one square per round"
