@@ -53,6 +53,13 @@ var profile_path := "user://profile.json"
 var tips_on := true
 var tips_seen := {}
 var tips_path := "user://tips.json"
+## Your record with each warrior across runs: {warriorId: {runs, best,
+## crowns}}, best being the most wins in a run. UI only, like the daily;
+## saved at records_path. record_news: how the run that just ended compares
+## ({seed, prevBest, runs}), for the end screen.
+var records := {}
+var records_path := "user://records.json"
+var record_news := {}
 ## The armory's culture and selected item.
 var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id}
@@ -120,6 +127,7 @@ func _ready() -> void:
 		draft_seen = int(draft["turn"])
 	daily = Daily.load_from(daily_path)
 	profile = _load_profile()
+	_load_records()
 	_load_tips()
 	# Saves from before the clock: theirs starts now.
 	if run != null and run["status"] == "shopping" and run.get("deadline") == null:
@@ -532,6 +540,38 @@ func replay_tips() -> void:
 ## A control in the top bar a tip can point at.
 func bar_anchor(name: String) -> Control:
 	return _bar.anchor(name) if _bar != null else null
+
+
+func _load_records() -> void:
+	records = {}
+	if not FileAccess.file_exists(records_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(records_path))
+	if not (d is Dictionary) or not (d.get("warriors") is Dictionary):
+		return
+	for id in d["warriors"]:
+		var r = d["warriors"][id]
+		if GameData.warriors().has(id) and r is Dictionary:
+			records[id] = {"runs": int(r.get("runs", 0)), "best": int(r.get("best", 0)), "crowns": int(r.get("crowns", 0))}
+
+
+func save_records() -> void:
+	var f := FileAccess.open(records_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"version": 1, "warriors": records}))
+
+
+## A run just ended (won or out of lives): count it in the warrior's record.
+func _record_run(r: Dictionary) -> void:
+	var id: String = r["warriorId"]
+	var rec: Dictionary = records.get(id, {"runs": 0, "best": 0, "crowns": 0})
+	record_news = {"seed": Rng.seed_string(r["seed"]), "prevBest": int(rec["best"]), "runs": int(rec["runs"])}
+	rec["runs"] = int(rec["runs"]) + 1
+	rec["best"] = maxi(int(rec["best"]), int(r["wins"]))
+	if r.get("crowned", false):
+		rec["crowns"] = int(rec["crowns"]) + 1
+	records[id] = rec
+	save_records()
 
 
 func _load_tips() -> void:
@@ -1047,6 +1087,8 @@ func _resolve_round() -> Dictionary:
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
 	Run.record_result(r, outcome, {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"]})
 	save_run()
+	if r["status"] != "shopping":
+		_record_run(r)
 	if r.get("daily") != null:
 		daily["days"][r["daily"]] = Daily.record_of(r)
 		save_daily()

@@ -544,7 +544,7 @@ static func warrior_picker(host: Control, title: String, selected: String, on_pi
 ## and a warrior not yet recruited says so in one line too.
 ## explain: say how to recruit them (the draft leaves that to its tip).
 static func warrior_summary(parent: Node, profile: Dictionary, id: String, locked: bool, extra := "", fig := Vector2(96, 150),
-		explain := true) -> void:
+		explain := true, record := "") -> void:
 	var w := GameData.warrior(id)
 	var row := hbox(parent, 12)
 	row.add_child(figure(id, fig))
@@ -561,6 +561,22 @@ static func warrior_summary(parent: Node, profile: Dictionary, id: String, locke
 		var how := ("Beat them %s, as a rival or a champion. %s" % [times, extra]) if explain else extra
 		rich(info, "[color=%s][b]Not recruited[/b] (%d of %d wins).[/color] %s" % [hex("gold"), int(p["wins"]), int(p["need"]),
 			muted(esc(how.strip_edges()))], 13)
+	elif record != "":
+		rich(info, record, 13)
+
+
+## Your record with a warrior (Main.records) as a rich line: "Your record:
+## 3 runs · best 7 wins · crowned once". "" for a warrior not played yet.
+static func record_text(records: Dictionary, id: String) -> String:
+	var r = records.get(id)
+	if not (r is Dictionary) or int(r["runs"]) == 0:
+		return ""
+	var runs := int(r["runs"])
+	var parts: Array = ["%d run%s" % [runs, "" if runs == 1 else "s"], "best %d win%s" % [int(r["best"]), "" if int(r["best"]) == 1 else "s"]]
+	var crowns := int(r["crowns"])
+	if crowns > 0:
+		parts.append("[color=%s]crowned %s[/color]" % [hex("gold"), "once" if crowns == 1 else "%d times" % crowns])
+	return "[b]Your record[/b] %s" % muted(" · ").join(parts.map(func(x): return x if x.begins_with("[") else muted(x)))
 
 
 ## An item's stats as short lines: one per " | " group of describeItem.

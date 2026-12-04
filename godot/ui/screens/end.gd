@@ -38,6 +38,11 @@ func build() -> void:
 	title.add_theme_color_override("font_color", color)
 	var n_rounds: int = r["history"].size()
 	Ui.label(text, "%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
+	# A new best with this warrior (Main.records), when there was one to beat.
+	var news: Dictionary = main.record_news
+	if news.get("seed") == Rng.seed_string(r["seed"]) and int(news["runs"]) > 0 and int(r["wins"]) > int(news["prevBest"]):
+		var best := Ui.label(text, "New best: %d wins (was %d)." % [int(r["wins"]), int(news["prevBest"])], "Small")
+		best.add_theme_color_override("font_color", Ui.c("gold"))
 	var record := Ui.hbox(row, 16 if compact else 28)
 	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
 		var v := Ui.vbox(record, 0)

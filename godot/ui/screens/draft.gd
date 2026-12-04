@@ -68,7 +68,7 @@ func build() -> void:
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if compact:
 		Ui.warrior_summary(Ui.scroll(card, 8), main.profile, main.title_pick, _locked(main.draft, main.title_pick), "Rivals can still draft them.",
-			Vector2(96, 150) if main.size.x >= 900 else Vector2(70, 110), false)
+			Vector2(96, 150) if main.size.x >= 900 else Vector2(70, 110), false, Ui.record_text(main.records, main.title_pick))
 	else:
 		_detail(Ui.scroll(card, 8), main.title_pick)
 	var btn: Button
@@ -177,6 +177,8 @@ func _detail(body: VBoxContainer, id: String) -> void:
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
 	Ui.label(names, w["blurb"], "Small")
+	if Ui.record_text(main.records, id) != "":
+		Ui.rich(names, Ui.record_text(main.records, id), 13)
 	Ui.label(body, "Passive · " + w["passive"]["name"], "H3")
 	Ui.label(body, w["passive"]["desc"], "SmallMuted")
 	if _locked(main.draft, id):

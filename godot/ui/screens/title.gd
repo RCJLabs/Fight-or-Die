@@ -154,7 +154,7 @@ func _build_compact() -> void:
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# The welcome tip has the run's rules; the card is about the warrior.
 	Ui.warrior_summary(Ui.scroll(card, 8), main.profile, id, not Unlocks.is_unlocked(main.profile, id), _LOCKED_EXTRA,
-		Vector2(110, 170) if main.size.x >= 900 else Vector2(76, 120))
+		Vector2(110, 170) if main.size.x >= 900 else Vector2(76, 120), true, Ui.record_text(main.records, id))
 	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size.y = 48
 	pulse_targets["tip:start"] = start
@@ -177,6 +177,8 @@ func _detail(parent: Node, id: String) -> void:
 	Ui.label(info, w["blurb"])
 	if not Unlocks.is_unlocked(main.profile, id):
 		Ui.recruit_note(info, main.profile, id, _LOCKED_EXTRA)
+	elif Ui.record_text(main.records, id) != "":
+		Ui.rich(info, Ui.record_text(main.records, id), 15)
 
 	var cols := Ui.hbox(info, 24)
 	var passive := Ui.expand(Ui.vbox(cols, 4))

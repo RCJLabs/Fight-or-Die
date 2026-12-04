@@ -2581,10 +2581,14 @@ func _draw_banner(w: float, h: float) -> void:
 	if t < 0.0:
 		return
 	var a := clampf(t / 0.25, 0.0, 1.0)
-	var band_h := h * 0.22
+	# Sizes follow the stage's height, but not below what reads on a phone,
+	# whose stage is under 200 tall (the sub-line came out at 8 px).
+	var base_fs := maxf(h * 0.1, 22.0)
+	var sfs := int(maxf(h * 0.045, 12.0))
+	var band_h := maxf(h * 0.22, base_fs + sfs + 18.0)
 	var y := h * 0.18
 	draw_rect(Rect2(0, y, w, band_h), Color(0, 0, 0, 0.45 * a))
-	var fs := int(h * 0.1 * (1.0 + maxf(0.0, 0.25 - t) * 1.6))
+	var fs := int(base_fs * (1.0 + maxf(0.0, 0.25 - t) * 1.6))
 	var text: String = _banner["text"]
 	var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var c: Color = _banner["color"]
@@ -2594,6 +2598,5 @@ func _draw_banner(w: float, h: float) -> void:
 	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
 	var sub: String = _banner["sub"]
 	if sub != "":
-		var sfs := int(h * 0.045)
 		var sw := _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 		draw_string(_font, Vector2((w - sw) * 0.5, y + band_h * 0.85), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color(1, 1, 1, 0.9 * a))
