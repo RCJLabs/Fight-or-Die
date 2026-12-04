@@ -107,6 +107,8 @@ static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 		line += " Staggered!"
 	if e.get("entangled", false):
 		line += " Caught in the net!"
+	if e.get("thrown", false):
+		line += " Thrown to the ground!"
 	return "%s %s" % [draw, line] if draw != "" else line
 
 

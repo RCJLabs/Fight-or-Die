@@ -37,7 +37,7 @@ const MIN_EDGE := 0.5
 ## without one can't slip straight through it into the clinch.
 const CLOSING := {"slip": 0.5, "stop": 0.3}
 const RIPOSTE := {"accuracy": 0.12, "power": 1.15}
-## What the AI counts a tangled (staggered) opponent as worth, in damage.
+## What the AI counts a tangled or thrown (staggered) opponent as worth, in damage.
 const ENTANGLE_VALUE := 12.0
 const ATTACK_COST_MULT := 1.5
 const WOUND_THRESHOLDS := {
@@ -198,9 +198,23 @@ static func edge_of(c: Combatant, w: Dictionary) -> float:
 	return float(c.edge.get(w["id"], 1.0))
 
 
-## Chance a thrust that would hit armor finds a gap instead.
-static func gap_chance(att: Combatant, w: Dictionary) -> float:
-	return minf(0.8, 0.15 + float(w.get("gapFinding", 0.0)) + float(att.f.mods["gapFinding"]))
+## The clinch, where armored men wrestled and went for the gaps with a dagger.
+##   gap    added chance that a thrust in the clinch finds a gap in armor
+##   throw  chance that a blow landed in the clinch throws the opponent: they
+##          lose their next action, as in a net. Wrestling adds to it
+##          (mods.takedown).
+const CLINCH := {"gap": 0.2, "throw": 0.15}
+
+
+static func throw_chance(att: Combatant) -> float:
+	return CLINCH["throw"] + float(att.f.mods["takedown"])
+
+
+## Chance a thrust that would hit armor finds a gap instead (more often in
+## the clinch; band -1 = no band given).
+static func gap_chance(att: Combatant, w: Dictionary, band := -1) -> float:
+	return minf(0.8, 0.15 + float(w.get("gapFinding", 0.0)) + float(att.f.mods["gapFinding"])
+		+ (CLINCH["gap"] if band == GRAPPLE else 0.0))
 
 
 static func reduction(w: Dictionary, type: String, armor: Dictionary) -> float:
@@ -208,59 +222,61 @@ static func reduction(w: Dictionary, type: String, armor: Dictionary) -> float:
 
 
 ## Expected fraction of damage that gets past the armor at `loc`.
-static func pass_through(att: Combatant, def_c: Combatant, w: Dictionary, type: String, loc: String) -> float:
+static func pass_through(att: Combatant, def_c: Combatant, w: Dictionary, type: String, loc: String, band := -1) -> float:
 	var armor = def_c.f.armor.get(loc)
 	if armor == null:
 		return 1.0
-	var cov: float = float(armor["coverage"]) * (1 - (gap_chance(att, w) if type == "thrust" else 0.0))
+	var cov: float = float(armor["coverage"]) * (1 - (gap_chance(att, w, band) if type == "thrust" else 0.0))
 	return cov * (1 - reduction(w, type, armor)) + (1 - cov)
 
 
 ## The attack mode that does the most against this location's armor.
 ## Returns {attack, exp}; ties keep the first attack. Depends only on the two
-## Fighters, the weapon and the location, none of which change during a
-## fight, so results are cached on the attacking Fighter. Treat as read-only.
-static func best_attack(att: Combatant, def_c: Combatant, w: Dictionary, loc: String) -> Dictionary:
+## Fighters, the weapon, the location and whether it's the clinch (gaps), none
+## of which change during a fight, so results are cached on the attacking
+## Fighter. Treat as read-only.
+static func best_attack(att: Combatant, def_c: Combatant, w: Dictionary, loc: String, band := -1) -> Dictionary:
 	var by_opp: Dictionary = att.f.best_attack_cache
 	var opp_id := def_c.f.get_instance_id()
 	var by_weapon = by_opp.get(opp_id)
 	if by_weapon == null:
 		by_weapon = {}
 		by_opp[opp_id] = by_weapon
-	var wid: String = w["id"]
+	var wid: String = w["id"] + ("#clinch" if band == GRAPPLE else "")
 	var by_loc = by_weapon.get(wid)
 	if by_loc == null:
 		by_loc = {}
 		by_weapon[wid] = by_loc
 	var hit = by_loc.get(loc)
 	if hit == null:
-		hit = _best_attack_uncached(att, def_c, w, loc)
+		hit = _best_attack_uncached(att, def_c, w, loc, band)
 		by_loc[loc] = hit
 	return hit
 
 
 ## best_attack(att, def_c, w, loc).exp for every location, in LOCATIONS
 ## order. Cached on the attacking Fighter like best_attack.
-static func best_attack_exps(att: Combatant, def_c: Combatant, w: Dictionary) -> PackedFloat64Array:
+static func best_attack_exps(att: Combatant, def_c: Combatant, w: Dictionary, band := -1) -> PackedFloat64Array:
 	var opp_id := def_c.f.get_instance_id()
 	var by_weapon = att.f.best_attack_exps_cache.get(opp_id)
 	if by_weapon == null:
 		by_weapon = {}
 		att.f.best_attack_exps_cache[opp_id] = by_weapon
-	var exps = by_weapon.get(w["id"])
+	var key: String = w["id"] + ("#clinch" if band == GRAPPLE else "")
+	var exps = by_weapon.get(key)
 	if exps == null:
 		exps = PackedFloat64Array()
 		for loc in LOCATIONS:
-			exps.append(best_attack(att, def_c, w, loc)["exp"])
-		by_weapon[w["id"]] = exps
+			exps.append(best_attack(att, def_c, w, loc, band)["exp"])
+		by_weapon[key] = exps
 	return exps
 
 
-static func _best_attack_uncached(att: Combatant, def_c: Combatant, w: Dictionary, loc: String) -> Dictionary:
+static func _best_attack_uncached(att: Combatant, def_c: Combatant, w: Dictionary, loc: String, band: int) -> Dictionary:
 	var best = null
 	var best_exp := -1.0
 	for a in w["attacks"]:
-		var ex: float = float(a["power"]) * pass_through(att, def_c, w, a["type"], loc)
+		var ex: float = float(a["power"]) * pass_through(att, def_c, w, a["type"], loc, band)
 		if ex > best_exp:
 			best = a
 			best_exp = ex
@@ -354,7 +370,7 @@ static func expected_damage(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	# accuracy(att, w, band, loc) is the location-free accuracy plus
 	# LOCATION_ACCURACY[loc] as its last step, so this is the same double.
 	var acc_base := accuracy(att, w, band, null)
-	var exps := best_attack_exps(att, def_c, w)
+	var exps := best_attack_exps(att, def_c, w, band)
 	var ex := 0.0
 	var hit_avg := 0.0
 	for i in weights.size():
@@ -364,6 +380,8 @@ static func expected_damage(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	ex *= eff * power_mult(att) * edge_of(att, w) * (RIPOSTE["power"] if riposte else 1.0)
 	if float(w.get("entangles", 0.0)) > 0.0:
 		ex += hit_avg * eff * float(w["entangles"]) * ENTANGLE_VALUE
+	if band == GRAPPLE:
+		ex += hit_avg * throw_chance(att) * ENTANGLE_VALUE
 	if is_ranged(w):
 		ex /= 1 + float(w.get("reload", 0.0))
 		ex *= 1 - float(w.get("misfire", 0.0))

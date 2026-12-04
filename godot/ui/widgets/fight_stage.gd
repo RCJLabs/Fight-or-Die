@@ -769,6 +769,14 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			if e.get("stunned", false):
 				def.stunned = 1.8
 				_say(def, "Stunned", Color("#f2d16b"), 14, 40.0)
+	# A blow that lands in the clinch, even one turned by armor, can throw
+	# them: knocked half over, they lose their next action.
+	if e.get("thrown", false) and death == null:
+		_react(def, {"recoil": 14.0, "fall": 0.4}, 0.12, 0.5)
+		def.stunned = 1.8
+		_say(def, "Thrown!", Color("#f2d16b"), 15, 40.0)
+		_shake = maxf(_shake, 5.0)
+		_buzz(30)
 	if death != null:
 		_slow_motion()
 		_buzz(90)

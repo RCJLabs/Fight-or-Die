@@ -375,12 +375,12 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 				ev["fouled"] = true
 		return
 
-	var attack: Dictionary = Formulas.best_attack(att, def_c, w, loc)["attack"]
+	var attack: Dictionary = Formulas.best_attack(att, def_c, w, loc, band)["attack"]
 	var attack_type: String = attack["type"]
 	var armor = def_c.f.armor.get(loc)
 	var covered: bool = armor != null and rng.chance(armor["coverage"])
 	var gap := false
-	if covered and attack_type == "thrust" and rng.chance(Formulas.gap_chance(att, w)):
+	if covered and attack_type == "thrust" and rng.chance(Formulas.gap_chance(att, w, band)):
 		covered = false
 		gap = true
 	var red := Formulas.reduction(w, attack_type, armor) if covered else 0.0
@@ -418,6 +418,10 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	if float(w.get("entangles", 0.0)) > 0.0 and not def_c.dead and rng.chance(float(w["entangles"])):
 		def_c.stun_next = true
 		ev["entangled"] = true
+	# A blow landed in the clinch can throw them (Formulas.CLINCH): they lose their next action too.
+	if band == Formulas.GRAPPLE and not def_c.dead and not def_c.stun_next and rng.chance(Formulas.throw_chance(att)):
+		def_c.stun_next = true
+		ev["thrown"] = true
 	if def_c.dead:
 		def_c.death_cause = "killed"
 		ws["kills"] += 1

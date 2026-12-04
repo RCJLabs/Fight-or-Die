@@ -19,6 +19,7 @@ const ZERO_MODS := {
 	"power": 0.0, # damage multiplier, additive (+0.1 = +10%)
 	"firstStrike": 0.0,
 	"grapple": 0.0,
+	"takedown": 0.0,
 	"gapFinding": 0.0,
 	"staminaMax": 0.0,
 	"weightPenalty": 0.0,
