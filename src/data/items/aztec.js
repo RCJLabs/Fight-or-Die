@@ -18,7 +18,7 @@ export const AZTEC_ITEMS = [
     note: 'Spear-thrower that throws a long dart far harder than a hand throw.',
   },
   {
-    id: 'tlahuitolli', name: 'Tlahuītōlli', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 4,
+    id: 'tlahuitolli', name: 'Tlahuītōlli', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 3,
     hands: 2, weight: 1.2, bands: { far: 1, reach: 0.4 },
     attacks: [{ type: 'thrust', power: 20 }], accuracy: 0.55, speed: 6, stamina: 6, ammo: 10, reload: 0,
     note: 'Self bow, used mostly by archer units that opened the battle.',
@@ -50,7 +50,7 @@ export const AZTEC_ITEMS = [
   {
     id: 'great-macuahuitl', name: 'Two-handed macuahuitl', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 2, weight: 2.5, bands: { reach: 0.5, close: 1, grapple: 0.2 },
-    attacks: [{ type: 'cut', power: 35 }, { type: 'blunt', power: 17 }], accuracy: 0.68, speed: 5, stamina: 10,
+    attacks: [{ type: 'cut', power: 47 }, { type: 'blunt', power: 24 }], accuracy: 0.76, speed: 6, stamina: 8,
     brittle: 0.1,
     note: 'Large two-handed version. Spanish accounts describe it cutting deep. Most of those accounts concern unarmored targets or horses.',
   },

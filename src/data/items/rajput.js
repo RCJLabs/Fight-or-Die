@@ -17,7 +17,7 @@ export const RAJPUT_ITEMS = [
     note: 'Composite bow of horn, wood and sinew, often lacquered and painted.',
   },
   {
-    id: 'toradar', name: 'Toradar', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 7,
+    id: 'toradar', name: 'Toradar', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 6,
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.45,
@@ -82,7 +82,7 @@ export const RAJPUT_ITEMS = [
     note: '“Coat of a thousand nails”: padded fabric studded with rivets, sometimes with plates sewn inside.',
   },
   {
-    id: 'zirah-bagtar', name: 'Zirah bagtar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
+    id: 'zirah-bagtar', name: 'Zirah bagtar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'mail', coverage: 0.86, weight: 9,
     note: 'Mail coat set with small plates. Often worn with four large plates, the char-aina, on top.',
   },

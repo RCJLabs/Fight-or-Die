@@ -38,7 +38,7 @@ export const PERSIAN_ITEMS = [
     note: 'Short straight sword of Scythian origin, worn on the right hip.',
   },
   {
-    id: 'sagaris', name: 'Sagaris', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
+    id: 'sagaris', name: 'Sagaris', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 3,
     hands: 1, weight: 1.2, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 24 }, { type: 'thrust', power: 16 }], accuracy: 0.73, speed: 7, stamina: 7,
     penetration: 0.15,

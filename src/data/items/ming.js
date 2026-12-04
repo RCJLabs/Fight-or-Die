@@ -61,7 +61,8 @@ export const MING_ITEMS = [
   {
     id: 'changdao', name: 'Chángdāo', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 2, weight: 2, bands: { reach: 0.6, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'cut', power: 32 }, { type: 'thrust', power: 16 }], accuracy: 0.72, speed: 6, stamina: 9,
+    attacks: [{ type: 'cut', power: 42 }, { type: 'thrust', power: 24 }], accuracy: 0.78, speed: 7, stamina: 7,
+    penetration: 0.15,
     note: 'Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual.',
   },
 

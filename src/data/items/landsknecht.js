@@ -41,7 +41,8 @@ export const LANDSKNECHT_ITEMS = [
   {
     id: 'zweihander', name: 'Zweihänder', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 2, weight: 3.2, bands: { reach: 0.9, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 20 }], accuracy: 0.69, speed: 5, stamina: 11,
+    attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 24 }], accuracy: 0.72, speed: 5, stamina: 9,
+    penetration: 0.1,
     note: 'Huge two-handed sword. Men who carried it in the front rank earned double pay as Doppelsöldner.',
   },
 

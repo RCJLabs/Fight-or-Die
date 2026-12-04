@@ -36,7 +36,7 @@ export function describeItem(item, q = 1) {
       return `${m.name}: stops cut ${pct(m.cut)} · thrust ${pct(m.thrust)} · blunt ${pct(m.blunt)} | covers ${pct(cov)} | ${item.weight} kg`;
     }
     case 'shield':
-      return `+${pct(item.block + QUALITY_BONUS.block * k)} block when guarding (×1.5 vs missiles) · one-handed weapons only | ${item.weight} kg`;
+      return `+${pct(item.block + QUALITY_BONUS.block * k)} block when guarding (×1.5 vs missiles) · with a one-handed weapon in hand (a dagger will do) | ${item.weight} kg`;
     case 'perk':
     case 'relic':
       return item.effect;

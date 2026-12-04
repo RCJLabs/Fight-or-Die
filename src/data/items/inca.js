@@ -40,8 +40,8 @@ export const INCA_ITEMS = [
   },
   {
     id: 'macana', name: 'Macana', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 5,
-    hands: 2, weight: 2, bands: { reach: 0.4, close: 1, grapple: 0.1 },
-    attacks: [{ type: 'blunt', power: 31 }, { type: 'cut', power: 12 }], accuracy: 0.7, speed: 6, stamina: 8,
+    hands: 2, weight: 2, bands: { reach: 0.45, close: 1, grapple: 0.1 },
+    attacks: [{ type: 'blunt', power: 44 }, { type: 'cut', power: 17 }], accuracy: 0.77, speed: 7, stamina: 7,
     note: 'Two-handed sword-shaped club of hard palm wood. The Spanish used the name for many Native clubs.',
   },
   {

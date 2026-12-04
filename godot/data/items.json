@@ -173,7 +173,7 @@
   "kind": "weapon",
   "slot": "main",
   "tier": 3,
-  "cost": 6,
+  "cost": 5,
   "hands": 2,
   "weight": 2.5,
   "bands": {
@@ -1689,7 +1689,7 @@
   "kind": "weapon",
   "slot": "ranged",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "hands": 2,
   "weight": 1.2,
   "bands": {
@@ -1814,16 +1814,16 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 35
+    "power": 47
    },
    {
     "type": "blunt",
-    "power": 17
+    "power": 24
    }
   ],
-  "accuracy": 0.68,
-  "speed": 5,
-  "stamina": 10,
+  "accuracy": 0.76,
+  "speed": 6,
+  "stamina": 8,
   "brittle": 0.1,
   "note": "Large two-handed version. Spanish accounts describe it cutting deep. Most of those accounts concern unarmored targets or horses."
  },
@@ -2954,7 +2954,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 3,
-  "cost": 4,
+  "cost": 3,
   "material": "mail",
   "coverage": 0.84,
   "weight": 10,
@@ -3064,7 +3064,7 @@
   "kind": "weapon",
   "slot": "ranged",
   "tier": 3,
-  "cost": 7,
+  "cost": 6,
   "hands": 2,
   "weight": 4.5,
   "bands": {
@@ -3289,7 +3289,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "material": "mail",
   "coverage": 0.86,
   "weight": 9,
@@ -3583,16 +3583,17 @@
   "attacks": [
    {
     "type": "cut",
-    "power": 32
+    "power": 42
    },
    {
     "type": "thrust",
-    "power": 16
+    "power": 24
    }
   ],
-  "accuracy": 0.72,
-  "speed": 6,
-  "stamina": 9,
+  "accuracy": 0.78,
+  "speed": 7,
+  "stamina": 7,
+  "penetration": 0.15,
   "note": "Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual."
  },
  {
@@ -4173,7 +4174,7 @@
   "kind": "weapon",
   "slot": "main",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "hands": 1,
   "weight": 1.2,
   "bands": {
@@ -4765,12 +4766,13 @@
    },
    {
     "type": "thrust",
-    "power": 20
+    "power": 24
    }
   ],
-  "accuracy": 0.69,
+  "accuracy": 0.72,
   "speed": 5,
-  "stamina": 11,
+  "stamina": 9,
+  "penetration": 0.1,
   "note": "Huge two-handed sword. Men who carried it in the front rank earned double pay as Doppelsöldner."
  },
  {
@@ -6129,23 +6131,23 @@
   "hands": 2,
   "weight": 2,
   "bands": {
-   "reach": 0.4,
+   "reach": 0.45,
    "close": 1,
    "grapple": 0.1
   },
   "attacks": [
    {
     "type": "blunt",
-    "power": 31
+    "power": 44
    },
    {
     "type": "cut",
-    "power": 12
+    "power": 17
    }
   ],
-  "accuracy": 0.7,
-  "speed": 6,
-  "stamina": 8,
+  "accuracy": 0.77,
+  "speed": 7,
+  "stamina": 7,
   "note": "Two-handed sword-shaped club of hard palm wood. The Spanish used the name for many Native clubs."
  },
  {
@@ -6389,7 +6391,7 @@
   "kind": "weapon",
   "slot": "main",
   "tier": 2,
-  "cost": 4,
+  "cost": 3,
   "hands": 1,
   "weight": 1.2,
   "bands": {

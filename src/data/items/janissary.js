@@ -66,7 +66,7 @@ export const JANISSARY_ITEMS = [
     note: 'The janissary’s long uniform coat. Calling it padded armor is a liberty; it was cloth.',
   },
   {
-    id: 'zirh-gomlek', name: 'Mail-and-plate shirt', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 4,
+    id: 'zirh-gomlek', name: 'Mail-and-plate shirt', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 3,
     material: 'mail', coverage: 0.84, weight: 10,
     note: 'Mail set with small plates on the chest. Mostly cavalry and officers’ armor; few janissaries wore it.',
   },

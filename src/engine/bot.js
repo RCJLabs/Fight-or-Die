@@ -70,11 +70,15 @@ export function shownBy(run) {
   return run.warriorId;
 }
 
-/** Whether the loadout, with `item` in its slot, has a one-handed melee weapon (not a dagger) to hold a shield with. */
+/**
+ * Whether the loadout, with `item` in its slot, has a one-handed melee
+ * weapon to hold a shield with. A dagger will do: fighters guard with one
+ * in hand to free the shield (ai.js guardReady).
+ */
 function shieldHand(run, item) {
   return Object.entries(run.loadout).some(([slot, e]) => {
     const it = slot === item.slot ? item : e && ITEMS[e.id];
-    return it && it.hands === 1 && it.slot !== 'dagger' && it.slot !== 'ranged';
+    return it && it.hands === 1 && it.slot !== 'ranged';
   });
 }
 
@@ -198,7 +202,9 @@ function shopRound(run, rng, personality) {
     for (let i = 0; i < run.shop.length; i++) {
       const v = valueOf(run, i, rng, personality);
       if (v <= 1) continue;
-      const cost = Run.previewBuy(run, i).cost;
+      // What it really costs: a swap refunds what it replaces.
+      const p = Run.previewBuy(run, i);
+      const cost = p.cost - (p.refund ?? 0);
       if (!canSpend(run, personality, cost, v)) continue;
       // Smart bots buy the most value for their gold, not the most value.
       const score = smart ? 1 + (v - 1) / Math.max(1, cost) : v;

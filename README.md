@@ -237,7 +237,7 @@ From `RULES` in `src/engine/run.js`:
 - **Rival bots** (`src/engine/bot.js`, numbers in `src/data/bots.js`): three in four are smart, the rest buy at random. A smart bot runs an economy, as a TFT player does:
   - Through round 3 it spends freely, filling its kit. Then it banks the interest cap (15g; 25g with a war chest) and breaks the bank only for a strong buy: a weapon or armor for an empty slot, a perk, a relic. Upgrades, swaps, rerolls and market tiers wait for gold above the bank. From round 9 it spends the bank down.
   - It buys the most value for its gold, not the most value.
-  - It swaps gear only for a dearer item. An equipped item counts as its price plus a quarter of that for each star above ★ (`starValue`), since a star adds about a sixth more damage, not a second copy's worth. It won't swap to a weapon that leaves its shield nothing to pair with, or to an item that costs it a synergy breakpoint.
+  - It swaps gear only for a dearer item. An equipped item counts as its price plus a quarter of that for each star above ★ (`starValue`), since a star adds about a sixth more damage, not a second copy's worth. A swap costs the bot its price less the refund for what it replaces. It won't swap to a weapon that leaves its shield nothing to pair with (any one-handed weapon will do, a dagger included), or to an item that costs it a synergy breakpoint.
   - It issues a battle order only for the fight that's played (bots' other fights aren't simulated), picked for the matchup by the build you last fought with, which the whole lobby saw (before your first fight, by your warrior's starting kit). Reading your build instead of guessing from your warrior moves no warrior's score more than 0.9 points.
 
   Against the old greedy bot, which spends everything every round (`npm run sim -- bots`, 3,000 mirror pairs per round, both seatings, two seeds): 50% at round 3, 52% at round 5, 46–48% at round 7 while it holds 12g in the bank, then 54–56% at round 9 and 53–54% at rounds 11–13. Champions are still greedy drafts.
@@ -296,36 +296,36 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 53.3% | 55.3% | 52.4% |
-| Knight | 45.0% | 47.9% | 51.7% |
-| Viking | 52.4% | 49.6% | 48.7% |
-| Legionary | 48.3% | 52.7% | 54.9% |
-| Spartan | 46.2% | 46.5% | 47.4% |
-| Jaguar Warrior | 49.8% | 49.8% | 47.2% |
-| Mongol | 50.0% | 48.5% | 47.7% |
-| Zulu | 52.7% | 53.5% | 45.6% |
-| Celt | 47.9% | 46.3% | 50.1% |
-| Janissary | 46.0% | 49.7% | 48.9% |
-| Rajput | 48.7% | 47.7% | 48.5% |
-| Ming Soldier | 53.2% | 50.5% | 51.8% |
-| Egyptian | 50.0% | 47.8% | 48.0% |
-| Persian Immortal | 55.5% | 51.3% | 50.0% |
-| Mamluk | 43.9% | 49.5% | 52.4% |
-| Landsknecht | 47.4% | 49.4% | 48.0% |
-| Gladiator | 47.5% | 49.5% | 51.5% |
-| Hussite | 51.2% | 52.1% | 52.4% |
-| Māori Toa | 51.8% | 48.8% | 46.5% |
-| Comanche | 52.9% | 52.4% | 52.8% |
-| Inca | 55.6% | 51.7% | 53.0% |
-| Apache | 50.3% | 49.4% | 50.4% |
-| Spread (standard deviation) | 3.2 | 2.2 | 2.4 |
+| Samurai | 52.8% | 55.2% | 49.5% |
+| Knight | 44.9% | 48.7% | 52.7% |
+| Viking | 52.3% | 49.3% | 46.9% |
+| Legionary | 47.7% | 52.3% | 54.5% |
+| Spartan | 46.1% | 45.7% | 47.1% |
+| Jaguar Warrior | 49.8% | 50.4% | 50.0% |
+| Mongol | 49.4% | 47.4% | 47.9% |
+| Zulu | 52.8% | 52.2% | 46.3% |
+| Celt | 48.2% | 46.5% | 49.1% |
+| Janissary | 46.3% | 49.8% | 49.3% |
+| Rajput | 49.0% | 48.0% | 49.0% |
+| Ming Soldier | 52.7% | 50.6% | 49.4% |
+| Egyptian | 50.4% | 47.5% | 47.8% |
+| Persian Immortal | 56.1% | 51.2% | 51.1% |
+| Mamluk | 44.3% | 49.0% | 51.7% |
+| Landsknecht | 47.4% | 50.5% | 48.4% |
+| Gladiator | 47.8% | 49.6% | 52.0% |
+| Hussite | 52.0% | 53.6% | 52.3% |
+| Māori Toa | 51.0% | 48.1% | 46.8% |
+| Comanche | 51.8% | 50.7% | 52.4% |
+| Inca | 56.8% | 52.4% | 53.8% |
+| Apache | 50.1% | 51.0% | 52.1% |
+| Spread (standard deviation) | 3.2 | 2.3 | 2.4 |
 | Avg fight length | 8.3 ticks | 7.8 ticks | 7.2 ticks |
 
 Each warrior's score is based on about 3,500 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 350, which is ±5. Cells of the 22×22 matrix have under 100 fights each and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Inca, the Persian Immortal, the Samurai and the Ming Soldier lead early. The Legionary, the Inca, the Comanche and the Samurai lead late. The Mamluk, the Knight and the Janissary start weakest and recover to 49–52.5%. The Zulu (45.6%), the Māori (46.5%) and the Jaguar Warrior (47.2%) are weakest at round 9.
+The Inca, the Persian Immortal, the Samurai and the Ming Soldier lead early. The Legionary, the Inca, the Knight and the Comanche lead late. The Mamluk, the Knight and the Spartan start weakest; the Mamluk and the Knight recover to 51.7% and 52.7%. The Zulu (46.3%), the Māori (46.8%) and the Viking (46.9%) are weakest at round 9.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -368,12 +368,19 @@ Tried and dropped:
 - Lookahead at 50% weight: 51.0%, 50.6% and 51.0% against the old AI, but it moved warriors more (spread 3.8, 3.1 and 3.5) and left daggers worth 0–1.5.
 - Allowing only for the opponent's step from the range you stand at, not from every range: 47.8–49.6% against the old AI at full weight.
 
-The December 2026 price pass came with fairer swaps for bots (see Rival bots). They had counted a ★★ item at 1.6 times its price, so they seldom traded up. Counted fairly, they traded into dear items that turned out to be worth no more than cheap ones. `sim items` for every warrior at rounds 3, 6 and 9 (1,500 drafted builds each) found 21 items worth at least 1.5 points less, late, than a cheaper item for the same slot. The fixes:
-- Stronger: captured saber (Apache); bronze battle axe and liwi bolas (Inca; the bolas also 4g → 3g); jiàn and lángxiǎn (Ming Soldier); píšťala (Hussite); ṭabarzīn (Mamluk), which now also counts for the Mamluk panoply; nodachi and tanegashima (Samurai); kopis (Spartan); pata (Rajput); kılıç (Janissary); spatha (Legionary); tomahawk (Comanche); saber (Mongol).
-- Cheaper: mail byrnie 4g → 3g, Hussite mail shirt 5g → 3g, zirah bagtar 5g → 4g, iron lamellar 6g → 5g, leather lamellar 4g → 3g, mail-and-plate shirt 6g → 4g, Persian iron scale shirt 5g → 3g, yatağan 4g → 3g, Mongol saber 4g → 3g, zweihänder 7g → 5g. Mail and lamellar beat padding mostly against cuts and weigh more, so they're priced as the sidegrades they are.
+The December 2026 price pass came with fairer swaps for bots (see Rival bots). They had counted a ★★ item at 1.6 times its price and paid full price for a swap, refund aside, so they seldom traded up. Counted fairly, they traded into dear items that turned out to be worth no more than cheap ones. `sim items` for every warrior at rounds 3, 6 and 9 (1,500 drafted builds each) found them twice: 21 items at first, then seven more once bots traded up more readily. Fixed if worth at least 1.5 points less, late, than a cheaper item for the same slot:
+- Stronger: captured saber (Apache; also 4g → 3g); bronze battle axe, liwi bolas (also 4g → 3g) and macana (Inca); jiàn, lángxiǎn and chángdāo (Ming Soldier); two-handed macuahuitl (Jaguar Warrior); píšťala (Hussite); ṭabarzīn (Mamluk), which now also counts for the Mamluk panoply; nodachi (also 6g → 5g) and tanegashima (Samurai); kopis (Spartan); pata (Rajput); kılıç (Janissary); spatha (Legionary); tomahawk (Comanche); saber (Mongol; also 4g → 3g); zweihänder (Landsknecht; also 7g → 5g).
+- Cheaper: mail byrnie 4g → 3g, Hussite mail shirt 5g → 3g, zirah bagtar 5g → 3g, iron lamellar 6g → 5g, leather lamellar 4g → 3g, mail-and-plate shirt 6g → 3g, Persian iron scale shirt 5g → 3g, yatağan 4g → 3g, sagaris 4g → 3g, tlahuītōlli 4g → 3g, toradar 7g → 6g. Mail and lamellar beat padding mostly against cuts and weigh more, so they're priced as the sidegrades they are.
 - The Inca rose most, so the champi went from 27 to 25 blunt and Warachikuy from +4% to +3% accuracy.
 
-Spread 3.2, 2.2 and 2.4, against 3.1, 2.4 and 2.6 before; the round-9 range narrowed from 45.0–55.3% to 45.6–54.9%. The Ming Soldier gained most (+2.7 at round 6, +4.2 at round 9), then the Samurai (+3.4), the Inca (+2.4) and the Mamluk (+2.1) at round 9. The Persian Immortal, the Mongol and the Egyptian lost 2.7–3.0 at round 9, and the Knight 2.3 at round 6.
+Still over the line, and seldom held by bots: the mail byrnie, the mail-and-plate shirt, the píšťala and the Knight's longsword (2.0–2.6 points).
+
+Two-handers in shield pools had been worth 9–14 points less than the cheaper one-hander: the Inca's macana, the Jaguar Warrior's two-handed macuahuitl and the Ming Soldier's chángdāo. Taking one and dropping the shield is a mistake that no stats fix: in paired drafted fights at round 9, such a build scored 21–22 points below the one-hander with a shield, and with the stronger two-handers below it still scores 16–18 below. Kept, the shield still works, because the fighter guards with a one-handed weapon in hand, a dagger included (`guardReady` in the AI). So the two-handers gained a third or more power and some accuracy and speed, judged with the shield kept. At round 9 in `sim items`, the macana is worth +11.6 points (champi +12.1), the two-handed macuahuitl +11.0 (quauhololli +13.8, macuahuitl +10.9) and the chángdāo +4.0 (dāo +4.8). Bots count a dagger as a hand for the shield now, and the shield's description says a dagger will do.
+
+Spread 3.2, 2.3 and 2.4, against 3.1, 2.4 and 2.6 before; the round-9 range narrowed from 45.0–55.3% to 46.3–54.5%. The Inca gained most (+3.1 at round 6, +3.2 at round 9), then the Ming Soldier and the Hussite (+2.8 at round 6) and the Jaguar Warrior (+2.1 at round 9). The Egyptian lost 2.9 at round 9, the Mongol 2.5 and the Celt 2.4; the Legionary lost 2.4 at round 6 and the Zulu 3.6.
+
+Tried and dropped:
+- A two-hander's parry that grows with its stars and also works passively, as a shield's block does: 2–5 points for a two-hander without a shield, and it would have moved every warrior with a two-handed weapon.
 
 When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 
@@ -402,15 +409,14 @@ Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajp
 
   Events between rounds stretch this a little, because they make gold go further. Over two seeds of 20,000 drafted fights, the spread of warrior scores at round 9 is 4.0 points (standard deviation) with events and 3.4 without. Most of that comes from the veteran's half-price techniques. No warrior moves by more than 3 points; the Legionary, already on top, goes from 56.5% to 58.8%.
 
-  Market tiers and relics were the gold sinks. In the snapshot above, round 9 has the Zulu at 45.6% and the Māori at 46.5%, against 54.9% for the Legionary; the Comanche is at 52.8%, the Apache at 50.4% and the Inca at 53.0%.
-- **The Knight and Legionary scale steeply:** the Knight goes from 45.0% at round 3 to 51.7% at round 9, and the Legionary from 48.3% to 54.9%. Their plate arrives at tier 3. At round 9 the plate cuirass is worth 22 points over no torso armor, against 12 for the mail hauberk, and the lorica segmentata 11, against 8 for the lorica hamata (`sim items`).
+  Market tiers and relics were the gold sinks. In the snapshot above, round 9 has the Zulu at 46.3% and the Māori at 46.8%, against 54.5% for the Legionary; the Comanche is at 52.4%, the Apache at 52.1% and the Inca at 53.8%.
+- **The Knight and Legionary scale steeply:** the Knight goes from 44.9% at round 3 to 52.7% at round 9, and the Legionary from 47.7% to 54.5%. Their plate arrives at tier 3. At round 9 the plate cuirass is worth 21 points over no torso armor, against 9 for the mail hauberk, and the lorica segmentata 10, against 5.5 for the lorica hamata (`sim items`).
 - **Item outliers** (`sim items`, December 2026: every warrior at rounds 3, 6 and 9, 2,000 fights each). The drafts report's Δ mixes an item up with the builds that carry it. The Pākē cloak scores −16 by Δ at round 9, yet the swap shows it worth +4.9 over no torso armor, against +6.1 for the dearer kahu kurī. The swap finds:
   - **Main weapons are still the weakest weapon slot**, though the swords pass and the AI's lookahead made them worth having. A drafted build's main weapon is worth +7.8, +6.6 and +6.0 points over none at rounds 3, 6 and 9, against +13, +10 and +11 for its long weapon and +15, +16 and +19 for its shield.
   - **The clinch is a sideshow:** 2–4% of a fight's ticks. Daggers are worth 0.4–2.6 points, and the six wrestling perks little more.
-  - **Missile weapons are worth little to warriors who carry a long weapon:** they walk in to use it rather than shoot. The Landsknecht's arquebus is worth 1–5 points for 7g. The Janissary has no long weapon, and the tüfek is worth +22 to it at round 9.
+  - **Missile weapons are worth little to warriors who carry a long weapon:** they walk in to use it rather than shoot. The Landsknecht's arquebus is worth 0.5–4 points for 7g. The Janissary has no long weapon, and the tüfek is worth +22 to it at round 9.
   - **Thin pools lean on their tier-3 training:** at round 6, Ibutho veteran +15 and Close-order drill +14 for the Zulu (the swords pass trimmed the drill from +17), Toa about +19 for the Māori. Left alone otherwise, since those warriors are among the weakest late.
-  - **Two-handers in shield pools are worth less than the cheaper one-handed weapon:** at round 9, the Inca's macana (5g) by 14 points, the Ming Soldier's chángdāo (6g) by 10 and the Jaguar Warrior's two-handed macuahuitl (6g) by 9. Taking one means dropping the shield. In paired drafted fights, the two-hander without a shield scored 15–22 points below the one-handed weapon with one; the Knight's estoc, 2–10.
-  - **Bots weigh gear by price, not by what it does.** They'll now swap a 3g ★★ taiaha for a 4g tewhatewha, but tripling the taiaha buys more value per gold, so 84% of drafted Māori hold a ★★★ taiaha at round 9. The tewhatewha is worth 7–11 points more at the same stars.
+  - **Bots weigh gear by price, not by what it does.** Counting refunds, 34% of drafted Māori swap a cheap ★★ taiaha for the tewhatewha by round 9, up from 16%, but most still triple the taiaha: price can't tell them the tewhatewha is worth 7–11 points more at the same stars. The Māori's round-9 score moved 0.3 points, so the cost is smaller than that gap suggests.
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
 - **Fights are short:** 7.4 to 8.9 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.

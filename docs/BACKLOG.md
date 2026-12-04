@@ -115,15 +115,17 @@ the Godot port (see CLAUDE.md).
 - [ ] **Missiles for spear carriers** (S): warriors with a long weapon walk
   in to use it rather than shoot (Landsknecht arquebus worth 1–5 points for 7g).
 - [x] **Bots replace by value** (S): done with a price pass. A held item
-  counts as its price plus a quarter per star (`starValue`); no swap strands a
-  shield or costs a synergy breakpoint. `sim items` on every warrior found 21
-  dear items worth less than cheap ones; 15 weapons buffed, 10 items cheaper.
-  Spread 3.2/2.2/2.4. Māori still triple the taiaha rather than swap (value
-  per gold favors cheap upgrades).
-- [ ] **Two-handers in shield pools** (M): the macana, chángdāo and
-  two-handed macuahuitl are worth 9–14 points less than the cheaper
-  one-hander, because they cost the shield (shieldless 2H builds score 15–22
-  below 1H + shield). Untested: a rule change or a large buff.
+  counts as its price plus a quarter per star (`starValue`), a swap costs its
+  price less the refund, and no swap strands a shield or costs a synergy
+  breakpoint. `sim items` on every warrior found 28 dear items worth less
+  than cheap ones; 19 weapons buffed, 11 more items cheaper. Spread
+  3.2/2.3/2.4. 34% of Māori now swap to the tewhatewha (16% before); most
+  still triple the taiaha, which moved their score 0.3.
+- [x] **Two-handers in shield pools** (M): the macana, chángdāo and
+  two-handed macuahuitl gained a third or more power, judged with the shield
+  kept (the AI guards behind it with a dagger in hand); now level with the
+  one-handers in `sim items`. Dropping the shield still costs 16–18 points.
+  Bots count a dagger as a shield hand. A parry rule was tried: 2–5 points.
 - [ ] **Two-ply fight AI** (L): baits and feints.
 
 ## Progression

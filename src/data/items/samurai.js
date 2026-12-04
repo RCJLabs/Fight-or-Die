@@ -60,7 +60,7 @@ export const SAMURAI_ITEMS = [
     note: 'Iron-studded war club. It appears in medieval war tales and art; how widely it was actually used is debated.',
   },
   {
-    id: 'nodachi', name: 'Nodachi', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
+    id: 'nodachi', name: 'Nodachi', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 2, weight: 2.5, bands: { reach: 0.8, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 20 }], accuracy: 0.72, speed: 5, stamina: 9,
     penetration: 0.15,

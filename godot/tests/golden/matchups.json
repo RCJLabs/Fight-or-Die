@@ -1,6 +1,6 @@
 {"meta":{"about":"Aggregated matchups (end to end)."},
 "cases":[
 {"kind":"drafted","a":"roman","b":"spartan","opts":{"n":40,"round":6,"seed":"golden:m1"},"result":{"n":40,"wins":{"a":20,"b":20},"draws":0,"methods":{"bled out":5,"killed":35},"avgTicks":10.375,"killers":{"a":{"gladius":11,"hasta":6,"pugio":1},"b":{"dory":3,"xiphos":12,"encheiridion":2}}}},
-{"kind":"drafted","a":"samurai","b":"aztec","opts":{"n":40,"round":3,"seed":"golden:m2"},"result":{"n":40,"wins":{"a":20,"b":20},"draws":0,"methods":{"bled out":10,"killed":30},"avgTicks":10.225,"killers":{"a":{"tanto":2,"yumi":1,"katana":7,"naginata":1,"yari":3,"kanabo":2},"b":{"tepoztopilli":6,"tecpatl":2,"macuahuitl":3,"atlatl":2,"tlahuitolli":1}}}},
+{"kind":"drafted","a":"samurai","b":"aztec","opts":{"n":40,"round":3,"seed":"golden:m2"},"result":{"n":40,"wins":{"a":21,"b":19},"draws":0,"methods":{"bled out":10,"killed":30},"avgTicks":10.8,"killers":{"a":{"tanto":2,"yumi":1,"katana":8,"naginata":1,"yari":3,"kanabo":2},"b":{"tepoztopilli":6,"tecpatl":2,"macuahuitl":3,"atlatl":2}}}},
 {"kind":"iconic","a":"knight","b":"viking","opts":{"n":60,"seed":"golden:m3"},"result":{"n":60,"wins":{"a":55,"b":5},"draws":0,"methods":{"killed":45,"bled out":15},"avgTicks":12.1666666666667,"killers":{"a":{"poleaxe":32,"longsword":9},"b":{"viking-javelins":1,"viking-spear":2,"viking-sword":1}}}}
 ]}
