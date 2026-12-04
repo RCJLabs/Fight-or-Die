@@ -5,7 +5,10 @@ extends Screen
 ## pause / speed / skip, then the result and the breakdown. Tapping the
 ## stage pauses or plays it. On a phone the header drops the names (the
 ## stage shows them) and one button cycles the speed, so the controls are
-## fewer and bigger.
+## fewer and bigger. Nothing small scrolls there: while the fight plays the
+## box under the stage shows the latest exchange only, and afterwards a
+## summary that fits; the whole log and the breakdown open full screen
+## ("Log & stats").
 ## Keys: Space pause, 1/2/4 speed, Enter skip or continue.
 
 const TICK_SEC := 0.55
@@ -41,6 +44,14 @@ var _hud := {}
 var _auto_at := 0.0
 var _conts: Array[Button] = []
 var _cont_after: Button = null
+## Phone layout: the log's column, the summary that replaces it once the
+## fight is over, and the full-screen log and breakdown (null until opened).
+var _log_col: Control
+var _summary_col: Control
+var _details_btn: Button = null
+var _sheet: Control = null
+var _sheet_tab := "log"
+var _sheet_at := 0.0
 
 
 func build() -> void:
@@ -54,6 +65,8 @@ func build() -> void:
 				_events_at[e["t"]] = []
 			_events_at[e["t"]].append(e)
 	_lines = Report.log_lines(_result)
+	_cont_after = null
+	_sheet = null
 	_k = 0
 	_shown = 0
 	_music_level = 0
@@ -80,6 +93,11 @@ func build() -> void:
 		chip.tooltip_text = a["desc"]
 	# On a phone the result card's button is below the fold: this one shows
 	# in the header once the fight is over.
+	_details_btn = null
+	if compact:
+		_details_btn = Ui.button(head, "Log & stats", open_details, "SmallButton")
+		_details_btn.custom_minimum_size = Vector2(0, 46)
+		_details_btn.visible = false
 	_head_continue = Ui.button(head, "Continue  →", main.after_fight, "PrimaryButton")
 	_head_continue.visible = false
 	_controls = Ui.hbox(head, 8)
@@ -109,21 +127,28 @@ func build() -> void:
 	_stage(page, f)
 
 	var cols := Ui.hbox(page, 10 if compact else 16)
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# On a phone the stage takes what the box under it doesn't need.
+	cols.size_flags_vertical = Control.SIZE_FILL if compact else Control.SIZE_EXPAND_FILL
 	cols.size_flags_stretch_ratio = 1.0
 	var log_card := Ui.card(Ui.expand(Ui.vbox(cols, 0), 3.0), "Card", 0)
 	log_card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_card.get_parent().get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log_col = log_card.get_parent().get_parent()
+	_log_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
-	_log.scroll_following = true
+	# On a phone the box holds only the latest exchange: no scrolling.
+	_log.scroll_following = not compact
+	_log.scroll_active = not compact
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_log.add_theme_font_size_override("normal_font_size", 13 if compact else 14)
-	_log.add_theme_font_size_override("bold_font_size", 13 if compact else 14)
+	_log.add_theme_font_size_override("normal_font_size", 14)
+	_log.add_theme_font_size_override("bold_font_size", 14)
 	_log.add_theme_constant_override("line_separation", 3)
 	_log.tab_stops = PackedFloat32Array([30.0])
 	log_card.add_child(_log)
+	if compact:
+		# Three lines: most exchanges fit; longer ones drop the moves first.
+		_log.custom_minimum_size.y = 3 * (_log.get_theme_font("normal_font").get_height(14) + 3)
 
 	var side := Ui.expand(Ui.vbox(cols, 0), 2.0)
 	_side = side
@@ -135,7 +160,13 @@ func build() -> void:
 	_rival_card(_side_live, f)
 	_side_done = Ui.scroll(side, 10)
 	_side_done.get_parent().visible = false
-	_build_after(_side_done, f)
+	_summary_col = null
+	if compact:
+		_summary_col = Ui.expand(Ui.vbox(cols, 0))
+		_summary_col.visible = false
+		_build_summary(_summary_col, f)
+	else:
+		_build_after(_side_done, f)
 
 	_apply_tick({"band": 0, "a": {"blood": 100, "stamina": _result["staminaMax"]["a"]},
 		"b": {"blood": 100, "stamina": _result["staminaMax"]["b"]}}, false)
@@ -311,24 +342,55 @@ func _update_tick_label() -> void:
 
 
 func _reveal_lines(up_to_t: int) -> void:
-	var a_name: String = _result["names"]["a"]
-	var b_name: String = _result["names"]["b"]
+	var start := _shown
 	while _shown < _lines.size() and int(_lines[_shown]["t"]) <= up_to_t:
-		var l: Dictionary = _lines[_shown]
-		var raw: String = l["text"]
-		var text := Ui.esc(raw)
-		if l["type"] == "move":
-			text = "[color=%s]%s[/color]" % [Ui.hex("muted"), text]
-		elif l["type"] == "death" or l["type"] == "end":
-			text = "[b]%s[/b]" % text
-		elif raw.begins_with(a_name):
-			text = "[color=%s]%s[/color]" % [Ui.hex("side_a"), text]
-		elif raw.begins_with(b_name):
-			text = "[color=%s]%s[/color]" % [Ui.hex("side_b"), text]
-		var new_tick: bool = _shown == 0 or int(_lines[_shown - 1]["t"]) != int(l["t"])
-		var t_col := ("[color=%s]%d[/color]" % [Ui.hex("muted"), int(l["t"])]) if new_tick else ""
-		_log.append_text("%s\t%s\n" % [t_col, text])
+		if not main.compact:
+			_log.append_text(_line_bb(_shown))
 		_shown += 1
+	if main.compact and _shown > start:
+		_show_latest()
+
+
+## One log line in BBCode, with the tick's number before its first line.
+func _line_bb(i: int) -> String:
+	var l: Dictionary = _lines[i]
+	var raw: String = l["text"]
+	var text := Ui.esc(raw)
+	if l["type"] == "move":
+		text = "[color=%s]%s[/color]" % [Ui.hex("muted"), text]
+	elif l["type"] == "death" or l["type"] == "end":
+		text = "[b]%s[/b]" % text
+	elif raw.begins_with(_result["names"]["a"]):
+		text = "[color=%s]%s[/color]" % [Ui.hex("side_a"), text]
+	elif raw.begins_with(_result["names"]["b"]):
+		text = "[color=%s]%s[/color]" % [Ui.hex("side_b"), text]
+	var new_tick: bool = i == 0 or int(_lines[i - 1]["t"]) != int(l["t"])
+	var t_col := ("[color=%s]%d[/color]" % [Ui.hex("muted"), int(l["t"])]) if new_tick else ""
+	return "%s\t%s\n" % [t_col, text]
+
+
+## Phone: the box shows the latest tick's lines only. If they don't fit,
+## the moves go first, then the earliest lines.
+func _show_latest() -> void:
+	var t := int(_lines[_shown - 1]["t"])
+	var idx: Array[int] = []
+	var i := _shown - 1
+	while i >= 0 and int(_lines[i]["t"]) == t:
+		idx.push_front(i)
+		i -= 1
+	var room := _log.size.y
+	while true:
+		var bb := ""
+		for k in idx.size():
+			var line := _line_bb(idx[k])
+			if k == 0 and not line.begins_with("["):
+				line = ("[color=%s]%d[/color]" % [Ui.hex("muted"), t]) + line
+			bb += line
+		_log.text = bb.strip_edges(false, true)
+		if idx.size() <= 1 or room <= 0.0 or _log.get_content_height() <= room:
+			return
+		var moves := idx.filter(func(j): return _lines[j]["type"] == "move")
+		idx.erase(moves[0] if not moves.is_empty() else idx[0])
 
 
 func toggle_pause() -> void:
@@ -383,9 +445,14 @@ func _finish(snap: bool) -> void:
 	_update_tick_label()
 	_controls.visible = false
 	_head_continue.visible = main.compact
-	_side.visible = true
-	_side_live.get_parent().visible = false
-	_side_done.get_parent().visible = true
+	if main.compact:
+		_details_btn.visible = true
+		_log_col.visible = false
+		_summary_col.visible = true
+	else:
+		_side.visible = true
+		_side_live.get_parent().visible = false
+		_side_done.get_parent().visible = true
 	var f: Dictionary = main.fight
 	var first_look: bool = not f["revealed"]
 	f["revealed"] = true
@@ -431,7 +498,7 @@ func tip_shown(open: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _auto_at <= 0.0 or main.has_tip():
+	if _auto_at <= 0.0 or main.has_tip() or (_sheet != null and _sheet.visible):
 		return
 	var left := _auto_at - RunClock.now()
 	if left <= 0.0:
@@ -493,6 +560,109 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	Ui.label(box, "Ticks at each range: %s" % b["range"], "SmallMuted")
 	for fi in b["fighters"]:
 		_fighter_card(box, fi)
+
+
+## Phone: what the result card and the breakdown say, cut to what fits
+## under the stage without scrolling. The stage's banner has the headline.
+func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
+	var b := Report.breakdown(_result)
+	var outcome: String = f["outcome"]
+	var res := Ui.panel()
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 12, 8)
+	sb.border_color = Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw"))
+	sb.border_width_left = 5
+	res.add_theme_stylebox_override("panel", sb)
+	res.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(res)
+	pulse_targets["tip:result"] = res
+	var rb := Ui.vbox(res, 3)
+	if b["decisive"] != null:
+		Ui.rich(rb, "[b]Decisive blow:[/b] %s" % Ui.esc(b["decisive"]), 14)
+	else:
+		Ui.rich(rb, "[b]%s[/b]" % Ui.esc(b["headline"]), 14)
+	for fi in b["fighters"]:
+		Ui.rich(rb, "[color=%s][b]%s[/b][/color]   %s" % [Ui.hex("side_a" if fi["side"] == "a" else "side_b"), Ui.esc(fi["name"]),
+			Ui.muted("%d of %d blows landed · %d damage · %d blood left" % [fi["hits"], fi["attacks"], fi["damage"], fi["blood"]])], 13)
+	# Champion, recruiting and achievements: one line, in gold.
+	var news: Array[String] = []
+	if f["opponent"].get("champion") is Dictionary:
+		news.append(Ui.esc(Ui.champion_outcome(f["opponent"]["champion"], outcome)))
+	var rec: Dictionary = f.get("recruit", {})
+	if not rec.is_empty():
+		var who: String = GameData.warrior(rec["id"])["name"]
+		if rec["recruited"]:
+			news.append("Recruited: the %s joins your roster." % Ui.esc(who))
+		else:
+			news.append("%d of %d wins to recruit the %s." % [rec["wins"], rec["need"], Ui.esc(who)])
+	for id in f.get("earned", []):
+		news.append("Achievement: %s." % Ui.esc(main.achievement_name(id)))
+	if not news.is_empty():
+		var nl := Ui.rich(rb, "[color=%s]%s[/color]" % [Ui.hex("gold"), "  ".join(news)], 13)
+		pulse_targets["tip:recruit"] = nl
+		pulse_targets["tip:achievement"] = nl
+	var run: Dictionary = main.run
+	if run["status"] == "shopping" and run.has("lastIncome"):
+		var inc: Dictionary = run["lastIncome"]
+		var streak := int(inc.get("streak", 0))
+		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
+
+
+## Phone: the whole log, or the result and the breakdown, full screen.
+func open_details() -> void:
+	if _sheet == null:
+		var sheet := PanelContainer.new()
+		sheet.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("bg"), Color.TRANSPARENT, 0, 0, 0, 0))
+		sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(sheet)
+		Ui.fill(sheet)
+		_sheet = sheet
+	_sheet.visible = true
+	_sheet_at = RunClock.now()
+	_fill_sheet()
+
+
+## Closes the full-screen log; true if it was open (Back closes it first).
+func close_overlay() -> bool:
+	if _sheet == null or not _sheet.visible:
+		return false
+	_sheet.visible = false
+	if _auto_at > 0.0:
+		_auto_at += RunClock.now() - _sheet_at
+	return true
+
+
+func _fill_sheet() -> void:
+	for c in _sheet.get_children():
+		_sheet.remove_child(c)
+		c.queue_free()
+	var page := Ui.vbox(Ui.margin(_sheet, main.pad()), 8)
+	var head := Ui.hbox(page, 10)
+	Ui.segmented(head, [["Fight log", "log", ""], ["Breakdown", "stats", ""]], _sheet_tab, func(v):
+		_sheet_tab = str(v)
+		_fill_sheet())
+	Ui.spacer(head)
+	var close := Ui.button(head, "Close", func(): close_overlay(), "SmallButton")
+	close.custom_minimum_size = Vector2(84, 46)
+	var body := Ui.scroll(page, 10)
+	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if _sheet_tab == "log":
+		var bb := ""
+		for i in _lines.size():
+			bb += _line_bb(i)
+		var full := Ui.rich(Ui.card(body), bb.strip_edges(false, true), 14)
+		full.tab_stops = PackedFloat32Array([30.0])
+		full.add_theme_constant_override("line_separation", 3)
+		return
+	var b := Report.breakdown(_result)
+	var top := Ui.card(body, "Card", 2)
+	Ui.label(top, b["headline"], "H3")
+	if b["decisive"] != null:
+		Ui.label(top, "Decisive blow: %s" % b["decisive"], "Small")
+	Ui.label(top, "Ticks at each range: %s" % b["range"], "SmallMuted")
+	var row := Ui.hbox(body, 10)
+	for fi in b["fighters"]:
+		var col := Ui.expand(Ui.vbox(row, 0))
+		_fighter_card(col, fi)
 
 
 func _fighter_card(parent: Node, f: Dictionary) -> void:

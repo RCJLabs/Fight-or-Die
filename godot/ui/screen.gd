@@ -33,6 +33,12 @@ func clock_on(b: Button) -> void:
 	_clock_text = b.text
 
 
+## Closes something open over the screen (a full-screen panel); true if it
+## did. Back and Esc try this before leaving the screen.
+func close_overlay() -> bool:
+	return false
+
+
 ## A tip (TipOverlay) opened or closed over this screen. The fight screen
 ## holds its playback meanwhile.
 func tip_shown(_open: bool) -> void:

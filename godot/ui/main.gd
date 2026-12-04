@@ -571,6 +571,8 @@ func _notification(what: int) -> void:
 
 ## Esc / Android back: one step towards the title screen.
 func go_back() -> void:
+	if screen != null and screen.close_overlay():
+		return
 	match screen_name:
 		"fight":
 			if not fight["revealed"]:
