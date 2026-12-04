@@ -19,13 +19,16 @@ static func random_tactics(rng: Rng) -> Dictionary:
 
 
 ## How much a bot wants shop slot `i`. Above 1 = worth buying.
-static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String) -> float:
+static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String, now = null) -> float:
 	var p = Run.preview_buy(run, i)
 	if p == null or p["cost"] > run["gold"] or p["action"] == "perks-full" or p["action"] == "relics-full":
 		return 0.0
+	# A copy of an item it has just made ★★★ can't be bought.
+	if p["action"] == "upgrade" and int(p["toQ"]) > int(GameData.const_value("MAX_QUALITY")):
+		return 0.0
 	if personality == "random":
 		return rng.next() * 3
-	return _worth(run, p, rng, personality)
+	return _worth(run, p, rng, personality, now)
 
 
 ## Gold a smart bot keeps banked for interest (BOT_RULES): none in the
@@ -73,8 +76,9 @@ static func shown_by(run: Dictionary) -> Variant:
 	return run["warriorId"]
 
 
-## A bot's value for getting a previewed item (see _value_of).
-static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "greedy") -> float:
+## A bot's value for getting a previewed item (see _value_of). Gear is valued
+## by what it adds in a fight (GearValue), not by its price.
+static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "greedy", now = null) -> float:
 	var item: Dictionary = p["item"]
 	match p["action"]:
 		"learn":
@@ -85,15 +89,19 @@ static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "gre
 			# Shields are dead weight if every weapon is two-handed.
 			if item["kind"] == "shield" and not _shield_hand(run, item):
 				return 0.5 * rng.next()
-			return 3 + item["tier"] * 0.3 + rng.next()
+			return 3 + minf(1.0, maxf(0.0, GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": 1}, now))) + rng.next()
 		"upgrade":
-			return 1.4 + rng.next() * 0.6
+			return _gain_worth(GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": int(p["toQ"])}, now), rng, 0.6)
 		"replace":
 			if _bad_swap(run, item):
 				return 0.3 * rng.next()
-			var delta: float = item["cost"] - _held_value(p["replaces"])
-			return 1 + delta * 0.4 + rng.next() * 0.5 if delta > 0 else 0.3 * rng.next()
+			return _gain_worth(GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": 1}, now), rng, 0.5)
 	return 0.0
+
+
+## Worth of a change that makes the build `gain` stronger: none if it doesn't.
+static func _gain_worth(gain: float, rng: Rng, noise: float) -> float:
+	return 1 + float(GameData.bot_rules()["valueScale"]) * gain + rng.next() * noise if gain > 0 else 0.3 * rng.next()
 
 
 ## Whether the loadout, with `item` in its slot, has a one-handed melee
@@ -134,12 +142,6 @@ static func _bad_swap(run: Dictionary, item: Dictionary) -> bool:
 	return _synergy_tiers(run, swapped) < _synergy_tiers(run, run["loadout"])
 
 
-## What a bot counts an equipped item as worth, in gold: its price, and a
-## share of it per star (BOT_RULES.starValue).
-static func _held_value(entry: Dictionary) -> float:
-	return float(GameData.item(entry["id"])["cost"]) * (1.0 + float(GameData.bot_rules()["starValue"]) * (int(entry["q"]) - 1))
-
-
 ## Should the bot take the round's event offer? Greedy and smart bots take
 ## the good deals; random ones flip a coin.
 static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool:
@@ -153,7 +155,7 @@ static func _wants_event(run: Dictionary, rng: Rng, personality: String) -> bool
 	var p := Run.preview_item(run, ev["item"])
 	if p["action"] != "replace":
 		return true
-	return not _bad_swap(run, p["item"]) and p["item"]["cost"] > _held_value(p["replaces"])
+	return not _bad_swap(run, p["item"]) and GearValue.gear_gain(run, p["item"]["slot"], {"id": p["item"]["id"], "q": 1}) > 0
 
 
 ## Greedy bots shop one round at a time, so a relic that pays over many
@@ -228,8 +230,9 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 	for _guard in 30:
 		var best := -1
 		var best_v := 1.0
+		var now = null if personality == "random" else GearValue.strength(run["loadout"], run["warriorId"])
 		for i in run["shop"].size():
-			var v := _value_of(run, i, rng, personality)
+			var v := _value_of(run, i, rng, personality, now)
 			if v <= 1:
 				continue
 			# What it really costs: a swap refunds what it replaces.

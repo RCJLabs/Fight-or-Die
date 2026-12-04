@@ -541,6 +541,14 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = {"kind": "profileMigration", "saved": c["saved"], "migrated": Unlocks.migrate_profile(c["saved"])}
 			"achievements":
 				actual = _replay_achievements(c)
+			"gear":
+				var run := {"warriorId": c["warriorId"], "loadout": c["loadout"]}
+				var s := GearValue.strength(c["loadout"], c["warriorId"])
+				var gains: Array = []
+				for g in c["gains"]:
+					gains.append({"slot": g["slot"], "entry": g["entry"], "gain": GearValue.gear_gain(run, g["slot"], g["entry"])})
+				actual = {"kind": "gear", "warriorId": c["warriorId"], "gold": c["gold"], "loadout": c["loadout"],
+					"strength": {"dealt": s[0], "taken": s[1]}, "gains": gains}
 			_:
 				return "%s[%d]: unknown kind %s" % [stem, i, c["kind"]]
 		err = GoldenCompare.compare(c, actual, "%s[%d]" % [stem, i])

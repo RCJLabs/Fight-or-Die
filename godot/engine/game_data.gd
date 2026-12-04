@@ -39,6 +39,7 @@ static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
+static var _gear_values: Dictionary = {}
 static var _unlock_rules: Dictionary = {}
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
@@ -128,6 +129,8 @@ static func ensure_loaded() -> void:
 
 	var bd = load_json("bots.json")
 	_bot_rules = bd["rules"] if bd is Dictionary else {}
+	var gv = load_json("gear-values.json")
+	_gear_values = gv if gv is Dictionary else {}
 	var ud = load_json("unlocks.json")
 	_unlock_rules = ud["rules"] if ud is Dictionary else {}
 	var ad = load_json("achievements.json")
@@ -295,6 +298,13 @@ static func achievement_groups() -> Array:
 static func bot_rules() -> Dictionary:
 	ensure_loaded()
 	return _bot_rules
+
+
+## The bots' cached gear values (src/engine/gear-value.js gearTables):
+## {offense: {id: [per q: [4 ranges]]}, armor: {id: [per q: [3]]}, none: {location: [3]}}.
+static func gear_values() -> Dictionary:
+	ensure_loaded()
+	return _gear_values
 
 
 static func tactic_options() -> Dictionary:
