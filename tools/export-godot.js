@@ -475,6 +475,12 @@ function fightCases(pool) {
     cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:order:${id}`, { arena }));
   });
   cases.push(tracedFight({ ...orng.pick(pool), order: 'ambush' }, { ...orng.pick(pool), order: 'ambush' }, 'golden:order:both', {}));
+  // Drilled builds (DRILL): late drafts of thin pools, which have spare
+  // gold, against a pool build or each other (their own rng).
+  const drng = createRng('golden:drill');
+  const drilled = ['zulu', 'haudenosaunee', 'comanche'].map((w) => draftBot(w, 14, `golden:drill:${w}`, 'greedy').build);
+  if (!drilled.every((b) => b.drill)) throw new Error('drill cases: a late thin-pool draft did not drill');
+  drilled.forEach((A, j) => cases.push(tracedFight(A, j === 2 ? drilled[0] : drng.pick(pool), `golden:drill:${j}`, {})));
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.
   const seen = new Set();
   for (const c of cases) for (const f of featuresOf(c)) seen.add(f);
@@ -541,6 +547,7 @@ function draftCases() {
     'a smart bot orders for a ranged foe': smart.some((c) => c.build.order && ORDERS[c.build.order].bot.foe === 'ranged'),
     'a smart bot orders for a melee foe': smart.some((c) => c.build.order && ORDERS[c.build.order].bot.foe === 'melee'),
     'a smart bot issues a general order': smart.some((c) => c.build.order && ORDERS[c.build.order].bot.foe === 'any'),
+    'a bot drills': out.some((c) => c.build.drill),
   };
   for (const [what, ok] of Object.entries(need)) if (!ok) throw new Error(`draft cases: no case where ${what}`);
   return out;
@@ -770,6 +777,9 @@ function runScriptCases() {
       } else if (roll < 0.89) {
         op = ['setOrder', rng.pick([...ORDER_IDS, null, 'bogus'])];
         result = Run.setOrder(run, op[1]);
+      } else if (roll < 0.92) {
+        op = ['drill'];
+        result = Run.drill(run);
       } else {
         op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
         Run.recordResult(run, op[1]);

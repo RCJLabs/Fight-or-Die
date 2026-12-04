@@ -7,7 +7,7 @@
  * event from (run seed, round), so there's no RNG state to serialize.
  */
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
-import { GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
+import { DRILL, GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
 import { ORDERS } from '../data/orders.js';
@@ -74,6 +74,7 @@ export function migrate(run) {
   run.frozen ??= false;
   run.crowned ??= false;
   run.relics ??= [];
+  run.drill ??= 0;
   run.discoveries ??= [];
   run.discovered ??= 0;
   run.order ??= null;
@@ -154,6 +155,8 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     /** Beat the final champion (src/data/champions.js). */
     crowned: false,
     relics: [],
+    /** Levels of drill bought (DRILL in src/data/constants.js). */
+    drill: 0,
     /** The battle order issued for the next fight (src/data/orders.js), or null. */
     order: null,
     /** Pending choices, oldest first: { reason, from?, options: [itemId] }. */
@@ -394,6 +397,15 @@ export function reroll(run) {
   return { ok: true };
 }
 
+/** Buys a level of drill (DRILL): it stays with the warrior for the rest of the run. */
+export function drill(run) {
+  if (run.drill >= DRILL.maxLevel) return { ok: false, error: 'Fully drilled.' };
+  if (run.gold < DRILL.cost) return { ok: false, error: 'Not enough gold.' };
+  run.gold -= DRILL.cost;
+  run.drill++;
+  return { ok: true };
+}
+
 export function setTactic(run, key, value) {
   if (!TACTIC_OPTIONS[key]?.some((o) => o.id === value)) return { ok: false, error: 'Unknown tactic.' };
   run.tactics[key] = value;
@@ -450,6 +462,7 @@ export function toBuild(run) {
     tactics: structuredClone(run.tactics),
   };
   if (run.order) build.order = run.order;
+  if (run.drill) build.drill = run.drill;
   const loc = carriedWound(run);
   if (loc) build.wounds = { [loc]: EVENTS.wound.level };
   return build;

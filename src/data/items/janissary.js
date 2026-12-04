@@ -27,7 +27,7 @@ export const JANISSARY_ITEMS = [
   {
     id: 'yatagan', name: 'Yatağan', culture: C, kind: 'weapon', slot: 'main', tier: 1, cost: 3,
     hands: 1, weight: 0.9, bands: { reach: 0.2, close: 1, grapple: 0.4 },
-    attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 16 }], accuracy: 0.77, speed: 8, stamina: 6,
+    attacks: [{ type: 'cut', power: 27 }, { type: 'thrust', power: 16 }], accuracy: 0.77, speed: 8, stamina: 6,
     note: 'Short forward-curving sword with no guard, the typical janissary sidearm from the 16th century.',
   },
   {

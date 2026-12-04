@@ -36,3 +36,12 @@ export const SLOT_LABELS = {
 export const MAX_QUALITY = 3;
 /** Per quality level above 1. */
 export const QUALITY_BONUS = { power: 0.12, accuracy: 0.03, coverage: 0.04, block: 0.04 };
+/**
+ * Drill: a repeatable buy in the shop, for gold with nothing better to buy.
+ * Warriors with few slots or cheap pools (Zulu, Agojie, Comanche…) max out
+ * their gear by about round 10 and then banked 20–50g they couldn't spend,
+ * while armored pools still turned theirs into ★★★ armor: at round 15 the
+ * Legionary scored 62% and the Zulu 37%. Weak for its price, so gear comes
+ * first. Each level adds `mods`.
+ */
+export const DRILL = { cost: 5, maxLevel: 8, mods: { power: 0.02, defense: 0.015 } };

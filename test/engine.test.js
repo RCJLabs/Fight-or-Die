@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { GEAR_SLOTS } from '../src/data/constants.js';
+import { DRILL, GEAR_SLOTS } from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
-import { championOpponent, draftBot, opponentForRun, playRun, rivalOpponent } from '../src/engine/bot.js';
+import { championOpponent, draftBot, draftRun, maxedOut, opponentForRun, playRun, rivalOpponent } from '../src/engine/bot.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { UNLOCK_RULES } from '../src/data/unlocks.js';
@@ -246,6 +246,36 @@ test('run: a ★★★ masterwork of tier-2 gear discovers a free relic', () => 
   assert.ok(!run.discoveries[0].options.includes(run.relics[0]), 'held relics are not offered');
   assert.equal(Run.skipDiscovery(run).ok, true);
   assert.equal(run.discoveries.length, 0);
+});
+
+test('run: drill costs gold, stops at its cap, lasts the run and works in the fight', () => {
+  const run = Run.createRun('zulu', 'drill-test');
+  run.gold = DRILL.cost * (DRILL.maxLevel + 1) + 1;
+  for (let i = 0; i < DRILL.maxLevel; i++) assert.equal(Run.drill(run).ok, true);
+  assert.equal(run.drill, DRILL.maxLevel);
+  assert.equal(run.gold, DRILL.cost + 1);
+  assert.equal(Run.drill(run).ok, false, 'no level past the cap');
+  Run.recordResult(run, 'win');
+  assert.equal(run.drill, DRILL.maxLevel, 'kept from round to round');
+  const build = Run.toBuild(run);
+  assert.equal(build.drill, DRILL.maxLevel);
+  const plain = deriveFighter({ ...build, drill: 0 });
+  const drilled = deriveFighter(build);
+  for (const [k, v] of Object.entries(DRILL.mods)) assert.ok(Math.abs(drilled.mods[k] - plain.mods[k] - v * DRILL.maxLevel) < 1e-9, k);
+  const poor = Run.createRun('zulu', 'drill-test:poor');
+  poor.gold = DRILL.cost - 1;
+  assert.equal(Run.drill(poor).ok, false, 'not enough gold');
+  delete poor.drill;
+  Run.migrate(poor);
+  assert.equal(poor.drill, 0, 'old saves start undrilled');
+});
+
+test('bots drill only once nothing is left to buy', () => {
+  // A thin pool maxes out by round 14 and drills; a deep one is still buying gear at round 6.
+  const thin = draftRun('comanche', 14, 'drill-bot', 'greedy');
+  assert.ok(maxedOut(thin) && thin.drill > 0, 'a maxed-out bot drills');
+  const early = draftRun('knight', 6, 'drill-bot', 'greedy');
+  assert.ok(!maxedOut(early) && !early.drill, 'a bot with gear to buy does not');
 });
 
 test('run: a frozen shop keeps its offers for one round; rerolling unfreezes', () => {

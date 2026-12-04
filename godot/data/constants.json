@@ -18,6 +18,14 @@
   "the clinch"
  ],
  "CLOSE": 2,
+ "DRILL": {
+  "cost": 5,
+  "maxLevel": 8,
+  "mods": {
+   "power": 0.02,
+   "defense": 0.015
+  }
+ },
  "FAR": 0,
  "GEAR_SLOTS": [
   "ranged",

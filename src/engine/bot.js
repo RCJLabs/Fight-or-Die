@@ -6,6 +6,7 @@
  */
 import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
+import { DRILL, MAX_QUALITY } from '../data/constants.js';
 import { ITEMS, RELIC_IDS } from '../data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
@@ -234,6 +235,17 @@ function shopRound(run, rng, personality) {
     }
     break;
   }
+  // Nothing left to buy: spare gold goes into drill. Smart bots keep their bank.
+  if (maxedOut(run)) while (run.gold - DRILL.cost >= (smart ? bankTarget(run) : 0) && Run.drill(run).ok);
+}
+
+/**
+ * Nothing left to buy: the top market, every training slot full and every
+ * item held ★★★. Warriors with thin pools get here by about round 10.
+ */
+export function maxedOut(run) {
+  if (run.market < Run.RULES.maxMarket || run.perks.length < Run.RULES.maxPerks) return false;
+  return Object.values(run.loadout).every((e) => !e || e.q >= MAX_QUALITY);
 }
 
 /**

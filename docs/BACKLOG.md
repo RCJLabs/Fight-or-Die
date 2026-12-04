@@ -223,16 +223,25 @@ the Godot port (see CLAUDE.md).
   scores 45.1–55.0% at rounds 3, 6 and 9; the spread with all 34 is 2.7,
   1.9 and 2.2, against 3.0, 1.7 and 2.1 for the 26 on the same seeds
   (README, third wave). Full muster now takes bots a median of 40 runs.
-  - [ ] Follow-up (S): the Janissary lost 4.3 points at round 3 to the new
-    opponents (43.3%), the lowest there with the Mamluk (43.2%).
-- [ ] **Late rounds favor armor** (M): at round 15 the Legionary and the
-  Knight score 62–63% and the lightly armored 38–42% (Zulu, Persian,
+  - [x] Follow-up (S): the Janissary lost 4.3 points at round 3 to the new
+    opponents (43.3%), the lowest there with the Mamluk (43.2%). The
+    yatağan cuts at 27 (from 25): 45.1% on those seeds, beside the Mamluk
+    and the Knight (44.9%), and 49.3/49.0/49.1% at rounds 3, 6 and 9 on the
+    snapshot's. The Mamluk is still the lowest at round 3 (43.4%); it
+    recovers to 51.4% by round 9.
+- [x] **Late rounds favor armor** (M): at round 15 the Legionary and the
+  Knight scored 62–63% and the lightly armored 38–42% (Zulu, Persian,
   Shaolin Monk, Hawaiian Koa, Agojie, Tlingit, Haudenosaunee), against a
-  2–3 point spread at rounds 3–9. Runs seldom go past round 13, but final
-  champions are drafted at about round 15, so the easiest finals are the
-  light warriors' (Kekūhaupiʻo 50%, K’alyáan 53%) and the hardest the
-  armored (William Marshal 22%). Where the gap opens (★★★ armor, relics,
-  limb armor) needs `sim items` at rounds 12 and 15 first.
+  2–3 point spread at rounds 3–9. The cause was pool depth, not armor as
+  such: thin pools held every item ★★★ and every training by about round
+  10 and banked gold they couldn't spend. More stars, relic slots, armor
+  penetration and no limb armor all left the round-15 spread at 5.4–6.2.
+  Now a **drill** in the shop (5g a level, up to 8, +2% damage and +1.5%
+  defense each) takes that gold; bots drill only once nothing is left to
+  buy. Spread 4.8 → 3.4 at round 12 and 6.6 → 3.3 at round 15, range
+  43.8–57.3%; rounds 3–9 unchanged. Final champions carry four relics
+  (from six), so the final stays at 34%; by champion it ranges 23–46%
+  (from 22–53%) (README, Run rules).
 
 ## Housekeeping and release
 

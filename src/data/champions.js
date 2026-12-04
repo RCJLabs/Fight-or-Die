@@ -21,10 +21,11 @@ export const CHAMPION_RULES = {
   finalLead: 4,
   /**
    * The final champion carries this many relics: theirs, then war prizes.
-   * Late builds max out their pools, so relics are what make a final boss:
-   * with all six fight relics, drafted builds score 34–35%.
+   * Late builds max out their pools, so relics are what make a final boss.
+   * With all six fight relics drafted builds scored 34–35%; once champions
+   * drilled too (DRILL), 29%. With four, 34%.
    */
-  finalRelics: 6,
+  finalRelics: 4,
   /** Rival bots meet the loot champions too, beat them this often and take a relic. */
   botWinChance: 0.4,
 };

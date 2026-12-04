@@ -1,4 +1,4 @@
-import { GEAR_SLOTS, QUALITY_BONUS } from '../data/constants.js';
+import { DRILL, GEAR_SLOTS, QUALITY_BONUS } from '../data/constants.js';
 import { ARENAS } from '../data/arenas.js';
 import { ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
@@ -72,6 +72,7 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
   addMods(mods, warrior.passive.mods);
   for (const perkId of build.perks ?? []) addMods(mods, ITEMS[perkId]?.mods);
   for (const relicId of build.relics ?? []) addMods(mods, ITEMS[relicId]?.mods);
+  for (let i = 0; i < (build.drill ?? 0); i++) addMods(mods, DRILL.mods);
   for (const s of synergies) addMods(mods, s.mods);
   if (build.order && !ORDERS[build.order]) throw new Error(`Unknown order: ${build.order}`);
   if (build.order) addMods(mods, ORDERS[build.order].mods);
