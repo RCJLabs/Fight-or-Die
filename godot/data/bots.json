@@ -23,6 +23,7 @@
    "shieldHook": 0.24
   },
   "pathShare": 1,
+  "pathEarly": 1.5,
   "rerolls": 2,
   "marketMark": {
    "2": 3,

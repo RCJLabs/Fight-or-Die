@@ -58,6 +58,15 @@ export const BOT_RULES = {
    * 12 and +6.8 at 15, everyone +0.0/+0.1/+0.6 at rounds 9/12/15.
    */
   pathShare: 1,
+  /**
+   * A bot still buying gear looks ahead too, but its gold could buy other
+   * gear, so the drill it gives up counts this many times over (bot.js
+   * pathGain; 0 = only maxed-out bots look ahead). At 1.5, 58% of Māori
+   * hold the tewhatewha at round 9, from 41%, and score 0.4–1.4 points
+   * more at rounds 6–15; the whole field moves −0.05 to +0.17 (±0.2). At
+   * 1 the Māori gained more but the field lost 0.1–0.3; at 3 nothing moved.
+   */
+  pathEarly: 1.5,
   /** Rerolls a round, paid from gold above the bank (free rerolls don't count). */
   rerolls: 2,
   /**

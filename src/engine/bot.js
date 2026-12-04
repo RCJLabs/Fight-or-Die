@@ -124,7 +124,10 @@ function worth(run, p, rng, personality = 'greedy', now = undefined) {
     case 'replace': {
       if (badSwap(run, item)) return 0.3 * rng.next();
       let gain = gearGain(run, item.slot, { id: item.id, q: 1 }, now);
-      if (BOT_RULES.pathShare && maxedOut(run)) gain = Math.max(gain, BOT_RULES.pathShare * pathGain(run, item, p, now));
+      if (BOT_RULES.pathShare) {
+        const maxed = maxedOut(run);
+        if (maxed || BOT_RULES.pathEarly) gain = Math.max(gain, BOT_RULES.pathShare * pathGain(run, item, p, now, maxed ? 1 : BOT_RULES.pathEarly));
+      }
       return gainWorth(gain, rng, 0.5);
     }
     default:
@@ -133,15 +136,18 @@ function worth(run, p, rng, personality = 'greedy', now = undefined) {
 }
 
 /**
- * A build with nothing left to buy looks a step further than the shop in
- * front of it: what `item` would add once it's ★★★, less the drill that
- * the gold for three copies (less the refund for what it replaces) would
- * otherwise buy. A swap that loses now can win by then.
+ * A bot looks a step further than the shop in front of it: what `item`
+ * would add once it's ★★★, less the drill that the gold for three copies
+ * (less the refund for what it replaces) would otherwise buy. A swap that
+ * loses now can win by then. dear: for a bot still buying gear, its gold
+ * could buy other gear, so the drill counts this many times over, with no
+ * cap at the drill's top level (BOT_RULES.pathEarly).
  */
-function pathGain(run, item, p, now) {
+function pathGain(run, item, p, now, dear = 1) {
   now ??= strength(run.loadout, run.warriorId);
   const g3 = gearGain(run, item.slot, { id: item.id, q: MAX_QUALITY }, now);
-  const levels = Math.min(DRILL.maxLevel - run.drill, (MAX_QUALITY * item.cost - p.refund) / DRILL.cost);
+  const gold = (MAX_QUALITY * item.cost - p.refund) / DRILL.cost;
+  const levels = dear === 1 ? Math.min(DRILL.maxLevel - run.drill, gold) : dear * gold;
   if (levels <= 0) return g3;
   const drilled = strength(run.loadout, run.warriorId, DRILL.mods);
   return g3 - levels * ((drilled.dealt * now.taken) / (now.dealt * drilled.taken) - 1);
