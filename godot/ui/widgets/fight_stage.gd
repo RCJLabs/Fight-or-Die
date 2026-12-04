@@ -795,7 +795,7 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			if e.get("bleeding", false):
 				_blood(at, away, 10)
 				_say(def, "Bleeding", Color("#ff6a5a"), 13, 58.0)
-	# Signature effects of tier-3 gear.
+	# Signature effects of tier-2 and tier-3 gear.
 	if e.get("sundered", false) and death == null:
 		_sparks(at, away, 8)
 		_say(def, "Armor splits", Color("#f2a65a"), 13, 4.0)

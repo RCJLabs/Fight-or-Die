@@ -17,7 +17,8 @@ export const PERSIAN_ITEMS = [
   {
     id: 'persian-sling', name: 'Sling', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 3,
     hands: 2, weight: 0.4, bands: { far: 1, reach: 0.3 },
-    attacks: [{ type: 'blunt', power: 19 }], accuracy: 0.5, speed: 6, stamina: 5, ammo: 12, reload: 0,
+    attacks: [{ type: 'blunt', power: 19 }], accuracy: 0.55, speed: 6, stamina: 5, ammo: 12, reload: 0,
+    knockdown: 0.35,
     note: 'Persian armies used slingers widely. Xenophon complains their range outmatched his own troops’.',
   },
 
@@ -42,6 +43,7 @@ export const PERSIAN_ITEMS = [
     hands: 1, weight: 1.2, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 24 }, { type: 'thrust', power: 16 }], accuracy: 0.73, speed: 7, stamina: 7,
     penetration: 0.15,
+    sunder: 0.12,
     note: 'Light battle axe with a blade or hammer on one side and a spike on the other, from the steppe peoples.',
   },
   {
@@ -68,6 +70,7 @@ export const PERSIAN_ITEMS = [
   {
     id: 'persian-scale', name: 'Iron scale shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'lamellar', coverage: 0.86, weight: 8,
+    rank: 0.02,
     note: 'Herodotus says the Persians wore iron scale like fish scales under their tunics. The game counts it as lamellar.',
   },
   {

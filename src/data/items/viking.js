@@ -17,6 +17,7 @@ export const VIKING_ITEMS = [
     id: 'viking-bow', name: 'Yew bow', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 4,
     hands: 2, weight: 1.2, bands: { far: 1, reach: 0.4 },
     attacks: [{ type: 'thrust', power: 22 }], accuracy: 0.58, speed: 6, stamina: 6, ammo: 10, reload: 0,
+    bleed: 1,
     note: 'Bows and arrowheads are common Viking-age finds. Archery mattered more than the popular image suggests.',
   },
 
@@ -32,6 +33,7 @@ export const VIKING_ITEMS = [
     id: 'dane-axe', name: 'Dane axe', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 5,
     hands: 2, weight: 2.5, bands: { reach: 1, close: 0.9, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 35 }], accuracy: 0.7, speed: 6, stamina: 9,
+    sunder: 0.25,
     note: 'Long two-handed axe. Late Viking age. Famous in Anglo-Saxon huscarls’ hands at Hastings in 1066.',
   },
 
@@ -46,6 +48,7 @@ export const VIKING_ITEMS = [
     id: 'viking-sword', name: 'Sword', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 5,
     hands: 1, weight: 1.2, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 25 }, { type: 'thrust', power: 15 }], accuracy: 0.76, speed: 8, stamina: 7,
+    bleed: 2,
     note: 'Expensive and high-status. Many warriors never owned one.',
   },
   {
@@ -81,6 +84,7 @@ export const VIKING_ITEMS = [
   {
     id: 'byrnie', name: 'Mail byrnie', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'mail', coverage: 0.85, weight: 9,
+    fitted: 0.25,
     note: 'Mail shirt. Valuable enough that most fighters probably didn’t have one.',
   },
   {

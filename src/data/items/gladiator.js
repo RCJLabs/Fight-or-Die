@@ -60,7 +60,7 @@ export const GLADIATOR_ITEMS = [
     note: 'Tall curved rectangular shield like the legion’s.',
   },
   {
-    id: 'parmula', name: 'Parmula', culture: C, kind: 'shield', slot: 'shield', tier: 2, cost: 3,
+    id: 'parmula', name: 'Parmula', culture: C, kind: 'shield', slot: 'shield', tier: 1, cost: 2,
     block: 0.14, weight: 2,
     note: 'The thraex’s small square shield: less cover, much quicker.',
   },
@@ -79,6 +79,7 @@ export const GLADIATOR_ITEMS = [
   {
     id: 'galerus', name: 'Galerus', culture: C, kind: 'armor', slot: 'arms', tier: 2, cost: 3,
     material: 'bronze', coverage: 0.7, weight: 1.5,
+    rank: 0.01,
     note: 'The retiarius’s tall metal shoulder guard, his only real armor.',
   },
   {

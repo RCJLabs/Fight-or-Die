@@ -35,6 +35,7 @@ export const JANISSARY_ITEMS = [
     id: 'bozdogan', name: 'Bozdoğan', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.4, bands: { reach: 0.1, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 28 }], accuracy: 0.73, speed: 7, stamina: 7,
+    knockdown: 0.35,
     note: 'Flanged or ball-headed mace, also carried as a badge of command.',
   },
   {

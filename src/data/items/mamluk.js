@@ -35,6 +35,7 @@ export const MAMLUK_ITEMS = [
     id: 'dabbus', name: 'Dabbūs', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.4, bands: { reach: 0.1, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 29 }], accuracy: 0.73, speed: 7, stamina: 7,
+    knockdown: 0.18,
     note: 'Flanged mace, carried at the saddle against armored opponents.',
   },
   {
@@ -42,7 +43,7 @@ export const MAMLUK_ITEMS = [
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'blunt', power: 22 }], accuracy: 0.76, speed: 7, stamina: 7,
     penetration: 0.2,
-    sunder: 0.3,
+    sunder: 0.4,
     note: '“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it.',
   },
 
@@ -71,6 +72,7 @@ export const MAMLUK_ITEMS = [
   {
     id: 'kazaghand', name: 'Kazaghand', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
     material: 'mail', coverage: 0.87, weight: 8.5,
+    rank: 0.01,
     note: 'Mail hidden between layers of padded fabric, often faced with fine cloth. Crusader writers copied the idea.',
   },
   {

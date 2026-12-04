@@ -20,6 +20,7 @@ export const JOSEON_ITEMS = [
     hands: 2, weight: 1.2, bands: { far: 1, reach: 0.3 },
     attacks: [{ type: 'thrust', power: 20 }], accuracy: 0.6, speed: 6, stamina: 6, ammo: 12, reload: 0,
     penetration: 0.15,
+    bleed: 1,
     note: '“Baby arrows”: short darts shot through a half-tube laid along the bow. They flew farther and faster than a full arrow, and the enemy could not shoot them back.',
   },
   {
@@ -42,6 +43,7 @@ export const JOSEON_ITEMS = [
     id: 'pyeongon', name: 'Pyeongon', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 4,
     hands: 2, weight: 2.5, bands: { reach: 0.8, close: 1 },
     attacks: [{ type: 'blunt', power: 29 }], accuracy: 0.66, speed: 6, stamina: 8,
+    knockdown: 0.35,
     note: 'Long flail: a short iron-bound striker chained to a staff, used on foot and from horseback. It is recorded only in the manuals of the 1700s; the game lets the earlier soldier have it.',
   },
 
@@ -56,7 +58,7 @@ export const JOSEON_ITEMS = [
     id: 'ssangsudo', name: 'Ssangsudo', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 2, weight: 2, bands: { reach: 0.5, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 40 }, { type: 'thrust', power: 22 }], accuracy: 0.75, speed: 6, stamina: 8,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'Two-handed long sword, from the Japanese long sword by way of the Ming. Its drill is one of the six skills of the Muyejebo of 1598. The game lets its length keep men off.',
   },
 
@@ -76,6 +78,7 @@ export const JOSEON_ITEMS = [
   {
     id: 'dujeong-gap', name: 'Dujeong-gap', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
     material: 'lamellar', coverage: 0.88, weight: 7,
+    rank: 0.01,
     note: 'Brigandine: iron plates inside a cloth coat, held by rivets whose heads show outside, brass on officers’ coats. Most that survive are later than this soldier; the game counts it as lamellar.',
   },
   {

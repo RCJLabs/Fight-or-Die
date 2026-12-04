@@ -44,6 +44,7 @@ export const SAMURAI_ITEMS = [
     id: 'naginata', name: 'Naginata', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 5,
     hands: 2, weight: 3, bands: { reach: 1, close: 0.7 },
     attacks: [{ type: 'cut', power: 30 }, { type: 'thrust', power: 16 }], accuracy: 0.72, speed: 6, stamina: 9,
+    bleed: 2,
     note: 'Curved blade on a long shaft. Sweeping cuts that keep working as the range closes.',
   },
 
@@ -58,6 +59,7 @@ export const SAMURAI_ITEMS = [
     id: 'kanabo', name: 'Kanabō', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 5,
     hands: 2, weight: 4, bands: { reach: 0.4, close: 1, grapple: 0.2 },
     attacks: [{ type: 'blunt', power: 34 }], accuracy: 0.66, speed: 5, stamina: 8,
+    knockdown: 0.35,
     note: 'Iron-studded war club. It appears in medieval war tales and art; how widely it was actually used is debated.',
   },
   {
@@ -65,7 +67,7 @@ export const SAMURAI_ITEMS = [
     hands: 2, weight: 2.5, bands: { reach: 0.8, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 20 }], accuracy: 0.72, speed: 5, stamina: 9,
     penetration: 0.15,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated. The game lets its length keep men off.',
   },
 
@@ -82,6 +84,7 @@ export const SAMURAI_ITEMS = [
     hands: 1, weight: 0.5, bands: { close: 0.3, grapple: 1 },
     attacks: [{ type: 'thrust', power: 20 }], accuracy: 0.78, speed: 8, stamina: 5,
     gapFinding: 0.25, penetration: 0.2,
+    sunder: 0.12,
     note: '“Armor piercer.” A thick-spined tantō built to force its way through armor gaps.',
   },
 

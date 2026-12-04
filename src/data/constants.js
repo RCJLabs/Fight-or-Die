@@ -39,8 +39,10 @@ export const QUALITY_BONUS = { power: 0.12, accuracy: 0.03, coverage: 0.04, bloc
 
 /**
  * Signature effects: every tier-3 weapon, armor and shield has exactly one,
- * as an item field named by `key`, so a ★ tier-3 item can stand against a
- * ★★★ cheaper one (stars only make an item bigger). text: the item card's
+ * as an item field named by `key`, so a ★ item can stand against a ★★★ one
+ * of a lower tier (stars only make an item bigger). So does every tier-2
+ * one whose pool has a tier-1 item for its slot, with a smaller value: the
+ * full one if it needs it to stand against that item, about half if not. text: the item card's
  * line, where {pct} is the field's value as a percentage and {n} as a number.
  *   knockdown   chance a hit that does damage knocks the target down: they
  *               lose their next action, as in a net

@@ -46,6 +46,7 @@ export const ETHIOPIAN_ITEMS = [
     id: 'gorade', name: 'Gorade', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.2, bands: { reach: 0.3, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 14 }], accuracy: 0.77, speed: 8, stamina: 6,
+    bleed: 4,
     note: 'Gorade is Amharic for sword: a straight or gently curved blade, often imported and given an Ethiopian hilt.',
   },
 
@@ -80,6 +81,7 @@ export const ETHIOPIAN_ITEMS = [
   {
     id: 'eth-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 4,
     material: 'mail', coverage: 0.86, weight: 9,
+    fitted: 0.15,
     note: 'Nobles wore mail shirts in the wars of the 1500s. Few soldiers had any armor at all.',
   },
   {

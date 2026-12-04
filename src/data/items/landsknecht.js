@@ -29,6 +29,7 @@ export const LANDSKNECHT_ITEMS = [
     hands: 2, weight: 3, bands: { reach: 1, close: 0.8 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'thrust', power: 20 }], accuracy: 0.7, speed: 6, stamina: 9,
     penetration: 0.1,
+    sunder: 0.18,
     note: 'Axe blade, spike and hook on a two-metre haft. Halberdiers fought in the middle of the pike block.',
   },
 
@@ -44,7 +45,7 @@ export const LANDSKNECHT_ITEMS = [
     hands: 2, weight: 3.2, bands: { reach: 0.9, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 24 }], accuracy: 0.72, speed: 5, stamina: 9,
     penetration: 0.1,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'Huge two-handed sword. Men who carried it in the front rank earned double pay as Doppelsöldner.',
   },
 
@@ -66,6 +67,7 @@ export const LANDSKNECHT_ITEMS = [
   {
     id: 'half-armor', name: 'Half armor', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
     material: 'plate', coverage: 0.82, weight: 8,
+    fitted: 0.15,
     note: 'Breast- and backplate with tassets, the kit of front-rank men who could afford it.',
   },
   {

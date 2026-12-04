@@ -36,6 +36,7 @@ export const HAUDENOSAUNEE_ITEMS = [
     id: 'hau-hatchet', name: 'Trade hatchet', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 0.9, bands: { reach: 0.15, close: 1, grapple: 0.4 },
     attacks: [{ type: 'cut', power: 27 }, { type: 'blunt', power: 18 }], accuracy: 0.76, speed: 9, stamina: 5,
+    sunder: 0.25,
     note: 'Small iron axe bought from European traders: the tomahawk.',
   },
   {

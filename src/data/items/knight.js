@@ -27,6 +27,7 @@ export const KNIGHT_ITEMS = [
     hands: 2, weight: 2.5, bands: { reach: 1, close: 0.8, grapple: 0.2 },
     attacks: [{ type: 'blunt', power: 27 }, { type: 'cut', power: 24 }, { type: 'thrust', power: 21 }],
     accuracy: 0.68, speed: 6, stamina: 10, gapFinding: 0.1,
+    sunder: 0.18,
     note: 'The 15th-century knight’s favorite foot-combat weapon: hammer, axe and spike on a roughly 1.8 m shaft.',
   },
 
@@ -41,6 +42,7 @@ export const KNIGHT_ITEMS = [
     id: 'mace', name: 'Flanged mace', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.5, bands: { reach: 0.1, close: 1, grapple: 0.4 },
     attacks: [{ type: 'blunt', power: 27 }], accuracy: 0.7, speed: 7, stamina: 8,
+    sunder: 0.12,
     note: 'The flanges concentrate force to dent plate and drive trauma through it.',
   },
   {
@@ -48,6 +50,7 @@ export const KNIGHT_ITEMS = [
     hands: 2, weight: 1.5, bands: { reach: 0.45, close: 1, grapple: 0.5 },
     attacks: [{ type: 'cut', power: 26 }, { type: 'thrust', power: 23 }], accuracy: 0.74, speed: 7, stamina: 8,
     gapFinding: 0.1,
+    parry: 0.05,
     note: 'Two-handed sword. Against plate, fighters gripped the blade with one hand (“half-swording”) to steer the point.',
   },
   {
@@ -72,6 +75,7 @@ export const KNIGHT_ITEMS = [
     hands: 1, weight: 0.4, bands: { close: 0.3, grapple: 1 },
     attacks: [{ type: 'thrust', power: 20 }], accuracy: 0.78, speed: 8, stamina: 5,
     gapFinding: 0.25, penetration: 0.2,
+    sunder: 0.12,
     note: 'The standard 15th-century dagger for killing a man in armor: visor slits, armpits, groin.',
   },
 
@@ -102,6 +106,7 @@ export const KNIGHT_ITEMS = [
   {
     id: 'bascinet', name: 'Visored bascinet', culture: C, kind: 'armor', slot: 'head', tier: 2, cost: 4,
     material: 'plate', coverage: 0.9, weight: 3,
+    steady: true,
     note: 'Pointed helmet with a hinged visor. Vision and breathing suffer when it’s closed.',
   },
   {

@@ -21,6 +21,7 @@ export const AZTEC_ITEMS = [
     id: 'tlahuitolli', name: 'Tlahuītōlli', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 3,
     hands: 2, weight: 1.2, bands: { far: 1, reach: 0.4 },
     attacks: [{ type: 'thrust', power: 20 }], accuracy: 0.55, speed: 6, stamina: 6, ammo: 10, reload: 0,
+    bleed: 1,
     note: 'Self bow, used mostly by archer units that opened the battle.',
   },
 
@@ -45,6 +46,7 @@ export const AZTEC_ITEMS = [
     id: 'quauhololli', name: 'Quauhololli', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.6, bands: { reach: 0.1, close: 1, grapple: 0.4 },
     attacks: [{ type: 'blunt', power: 28 }], accuracy: 0.74, speed: 8, stamina: 7,
+    knockdown: 0.18,
     note: 'Club with a heavy wooden ball head. Stunning blows suited the goal of taking captives.',
   },
   {

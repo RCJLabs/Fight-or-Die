@@ -13,7 +13,7 @@ static func stars(q: int) -> String:
 	return "★".repeat(q)
 
 
-## JS signatureOf(item): a tier-3 item's signature effect (SIGNATURES), as
+## JS signatureOf(item): a tier-2 or tier-3 item's signature effect (SIGNATURES), as
 ## {key, name, text}, or null.
 static func signature_of(item: Dictionary) -> Variant:
 	for sig in GameData.const_value("SIGNATURES"):

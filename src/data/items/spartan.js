@@ -33,6 +33,7 @@ export const SPARTAN_ITEMS = [
     id: 'kopis', name: 'Kopis', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.1, bands: { reach: 0.15, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 29 }], accuracy: 0.75, speed: 8, stamina: 7,
+    bleed: 2,
     note: 'Forward-curved chopping sword, weighted toward the tip.',
   },
 

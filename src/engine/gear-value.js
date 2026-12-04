@@ -22,8 +22,8 @@
  *          bounds on the chance to hit, which seldom bind: so damage taken
  *          is linear in dodge and block, and each piece of armor sums up
  *          to three numbers.
- * Signature effects of tier-3 gear that neither counts (hold off, parry,
- * first blow, proof, steady, shield hook) multiply strength by their
+ * Signature effects that neither counts (hold off, parry, first blow,
+ * proof, steady, shield hook) multiply strength by their
  * measured worth (BOT_RULES.signatureValue); knockdown, bleed and sunder
  * are in expectedDamage, fitted and rank in dodge.
  * A swap or upgrade is worth the relative change in strength (gearGain), so

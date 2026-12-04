@@ -19,6 +19,7 @@ export const CELT_ITEMS = [
     id: 'celt-sling', name: 'Sling', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 3,
     hands: 2, weight: 0.4, bands: { far: 1, reach: 0.3 },
     attacks: [{ type: 'blunt', power: 19 }], accuracy: 0.5, speed: 6, stamina: 5, ammo: 12, reload: 0,
+    knockdown: 0.18,
     note: 'Iron Age hillforts such as Maiden Castle in Britain held stockpiles of tens of thousands of sling stones.',
   },
 

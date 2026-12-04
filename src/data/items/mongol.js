@@ -43,6 +43,7 @@ export const MONGOL_ITEMS = [
     id: 'mongol-mace', name: 'Flanged mace', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.4, bands: { reach: 0.1, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 27 }], accuracy: 0.73, speed: 7, stamina: 7,
+    sunder: 0.12,
     note: 'Maces and axes were common sidearms in Mongol armies, and the answer to an armored opponent.',
   },
 
@@ -71,6 +72,7 @@ export const MONGOL_ITEMS = [
   {
     id: 'leather-lamellar', name: 'Leather lamellar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'lamellar', coverage: 0.85, weight: 5.5,
+    rank: 0.01,
     note: 'Lacquered strips of hardened hide laced together, described by Plano Carpini. The game treats it as lamellar, a little generously.',
   },
   {

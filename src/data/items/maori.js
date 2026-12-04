@@ -34,7 +34,8 @@ export const MAORI_ITEMS = [
   {
     id: 'tewhatewha', name: 'Tewhatewha', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 4,
     hands: 2, weight: 2.2, bands: { reach: 1, close: 0.7 },
-    attacks: [{ type: 'blunt', power: 29 }], accuracy: 0.72, speed: 7, stamina: 7,
+    attacks: [{ type: 'blunt', power: 27 }], accuracy: 0.72, speed: 7, stamina: 7,
+    knockdown: 0.18,
     note: 'Long staff with an axe-shaped head, struck with the heavy straight edge. Also used by leaders to signal.',
   },
 
@@ -49,6 +50,7 @@ export const MAORI_ITEMS = [
     id: 'wahaika', name: 'Wahaika', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 0.9, bands: { close: 1, grapple: 0.6 },
     attacks: [{ type: 'blunt', power: 24 }, { type: 'cut', power: 14 }], accuracy: 0.79, speed: 9, stamina: 5,
+    knockdown: 0.18,
     note: 'Wooden patu with a notch on the back edge for catching an opponent’s weapon.',
   },
   {

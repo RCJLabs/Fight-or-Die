@@ -109,6 +109,7 @@
   "accuracy": 0.72,
   "speed": 6,
   "stamina": 9,
+  "bleed": 2,
   "note": "Curved blade on a long shaft. Sweeping cuts that keep working as the range closes."
  },
  {
@@ -165,6 +166,7 @@
   "accuracy": 0.66,
   "speed": 5,
   "stamina": 8,
+  "knockdown": 0.35,
   "note": "Iron-studded war club. It appears in medieval war tales and art; how widely it was actually used is debated."
  },
  {
@@ -196,7 +198,7 @@
   "speed": 5,
   "stamina": 9,
   "penetration": 0.15,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated. The game lets its length keep men off."
  },
  {
@@ -254,6 +256,7 @@
   "stamina": 5,
   "gapFinding": 0.25,
   "penetration": 0.2,
+  "sunder": 0.12,
   "note": "“Armor piercer.” A thick-spined tantō built to force its way through armor gaps."
  },
  {
@@ -468,6 +471,7 @@
   "speed": 6,
   "stamina": 10,
   "gapFinding": 0.1,
+  "sunder": 0.18,
   "note": "The 15th-century knight’s favorite foot-combat weapon: hammer, axe and spike on a roughly 1.8 m shaft."
  },
  {
@@ -524,6 +528,7 @@
   "accuracy": 0.7,
   "speed": 7,
   "stamina": 8,
+  "sunder": 0.12,
   "note": "The flanges concentrate force to dent plate and drive trauma through it."
  },
  {
@@ -555,6 +560,7 @@
   "speed": 7,
   "stamina": 8,
   "gapFinding": 0.1,
+  "parry": 0.05,
   "note": "Two-handed sword. Against plate, fighters gripped the blade with one hand (“half-swording”) to steer the point."
  },
  {
@@ -641,6 +647,7 @@
   "stamina": 5,
   "gapFinding": 0.25,
   "penetration": 0.2,
+  "sunder": 0.12,
   "note": "The standard 15th-century dagger for killing a man in armor: visor slits, armpits, groin."
  },
  {
@@ -706,6 +713,7 @@
   "material": "plate",
   "coverage": 0.9,
   "weight": 3,
+  "steady": true,
   "note": "Pointed helmet with a hinged visor. Vision and breathing suffer when it’s closed."
  },
  {
@@ -831,6 +839,7 @@
   "stamina": 6,
   "ammo": 10,
   "reload": 0,
+  "bleed": 1,
   "note": "Bows and arrowheads are common Viking-age finds. Archery mattered more than the popular image suggests."
  },
  {
@@ -887,6 +896,7 @@
   "accuracy": 0.7,
   "speed": 6,
   "stamina": 9,
+  "sunder": 0.25,
   "note": "Long two-handed axe. Late Viking age. Famous in Anglo-Saxon huscarls’ hands at Hastings in 1066."
  },
  {
@@ -943,6 +953,7 @@
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 7,
+  "bleed": 2,
   "note": "Expensive and high-status. Many warriors never owned one."
  },
  {
@@ -1042,6 +1053,7 @@
   "material": "mail",
   "coverage": 0.85,
   "weight": 9,
+  "fitted": 0.25,
   "note": "Mail shirt. Valuable enough that most fighters probably didn’t have one."
  },
  {
@@ -1517,6 +1529,7 @@
   "accuracy": 0.75,
   "speed": 8,
   "stamina": 7,
+  "bleed": 2,
   "note": "Forward-curved chopping sword, weighted toward the tip."
  },
  {
@@ -1724,6 +1737,7 @@
   "stamina": 6,
   "ammo": 10,
   "reload": 0,
+  "bleed": 1,
   "note": "Self bow, used mostly by archer units that opened the battle."
  },
  {
@@ -1811,6 +1825,7 @@
   "accuracy": 0.74,
   "speed": 8,
   "stamina": 7,
+  "knockdown": 0.18,
   "note": "Club with a heavy wooden ball head. Stunning blows suited the goal of taking captives."
  },
  {
@@ -2136,6 +2151,7 @@
   "accuracy": 0.73,
   "speed": 7,
   "stamina": 7,
+  "sunder": 0.12,
   "note": "Maces and axes were common sidearms in Mongol armies, and the answer to an armored opponent."
  },
  {
@@ -2204,6 +2220,7 @@
   "material": "lamellar",
   "coverage": 0.85,
   "weight": 5.5,
+  "rank": 0.01,
   "note": "Lacquered strips of hardened hide laced together, described by Plano Carpini. The game treats it as lamellar, a little generously."
  },
  {
@@ -2402,6 +2419,7 @@
   "accuracy": 0.77,
   "speed": 9,
   "stamina": 6,
+  "knockdown": 0.35,
   "note": "Knobkerrie: a hardwood club with a heavy knob, carried by almost every man and sometimes thrown."
  },
  {
@@ -2432,7 +2450,7 @@
   "accuracy": 0.77,
   "speed": 8,
   "stamina": 7,
-  "sunder": 0.3,
+  "sunder": 0.4,
   "note": "Crescent-bladed war axe. Less common than the spear, and often a mark of status. The game lets its crescent edge split armor."
  },
  {
@@ -2573,6 +2591,7 @@
   "stamina": 5,
   "ammo": 12,
   "reload": 0,
+  "knockdown": 0.18,
   "note": "Iron Age hillforts such as Maiden Castle in Britain held stockpiles of tens of thousands of sling stones."
  },
  {
@@ -2888,6 +2907,7 @@
   "accuracy": 0.73,
   "speed": 7,
   "stamina": 7,
+  "knockdown": 0.35,
   "note": "Flanged or ball-headed mace, also carried as a badge of command."
  },
  {
@@ -3205,6 +3225,7 @@
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 6,
+  "bleed": 2,
   "note": "Curved saber with a disc pommel that locks the hand. The common sword of north India."
  },
  {
@@ -3287,6 +3308,7 @@
   "accuracy": 0.84,
   "speed": 10,
   "stamina": 4,
+  "bleed": 2,
   "note": "“Tiger claws” hidden in the hand. Famous from Shivaji’s killing of Afzal Khan in 1659, a Maratha story."
  },
  {
@@ -3325,6 +3347,7 @@
   "material": "mail",
   "coverage": 0.86,
   "weight": 9,
+  "fitted": 0.25,
   "note": "Mail coat set with small plates. Often worn with four large plates, the char-aina, on top."
  },
  {
@@ -3451,6 +3474,7 @@
   "stamina": 6,
   "ammo": 10,
   "reload": 0,
+  "bleed": 1,
   "note": "Archery stayed part of the military exams through the whole dynasty."
  },
  {
@@ -3536,6 +3560,7 @@
   "accuracy": 0.76,
   "speed": 7,
   "stamina": 7,
+  "holdOff": 0.09,
   "note": "“Wolf brush”: a bamboo spear left with its branches, which tangle a sword stroke. Qi Jiguang used it against swordsmen."
  },
  {
@@ -3597,6 +3622,7 @@
   "speed": 8,
   "stamina": 6,
   "gapFinding": 0.1,
+  "parry": 0.09,
   "note": "Straight double-edged sword. By the Ming more an officer’s and gentleman’s weapon than a soldier’s."
  },
  {
@@ -3628,7 +3654,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.15,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual."
  },
  {
@@ -3697,6 +3723,7 @@
   "material": "lamellar",
   "coverage": 0.88,
   "weight": 8,
+  "rank": 0.01,
   "note": "Iron plates riveted inside a cloth coat, the standard Ming armor. The game counts it as lamellar."
  },
  {
@@ -3821,6 +3848,7 @@
   "stamina": 6,
   "ammo": 10,
   "reload": 0,
+  "bleed": 0.5,
   "note": "Arrived with the chariot from western Asia. Tutankhamun’s tomb held dozens of bows."
  },
  {
@@ -3903,6 +3931,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.15,
+  "sunder": 0.25,
   "note": "Narrow-bladed axe socketed onto the haft, made to bite through hide armor and shields."
  },
  {
@@ -3995,7 +4024,7 @@
   "stamina": 4,
   "gapFinding": 0.2,
   "penetration": 0.2,
-  "sunder": 0.3,
+  "sunder": 0.4,
   "note": "Tutankhamun was buried with a dagger forged from meteoric iron. Iron was rarer than gold; giving one to a soldier is a liberty. Iron against bronze: the game lets it split armor."
  },
  {
@@ -4034,6 +4063,7 @@
   "material": "bronze",
   "coverage": 0.85,
   "weight": 8,
+  "rank": 0.01,
   "note": "Bronze scales sewn on leather or linen, worn mostly by chariot crews who had no hand free for a shield."
  },
  {
@@ -4141,11 +4171,12 @@
     "power": 19
    }
   ],
-  "accuracy": 0.5,
+  "accuracy": 0.55,
   "speed": 6,
   "stamina": 5,
   "ammo": 12,
   "reload": 0,
+  "knockdown": 0.35,
   "note": "Persian armies used slingers widely. Xenophon complains their range outmatched his own troops’."
  },
  {
@@ -4233,6 +4264,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.15,
+  "sunder": 0.12,
   "note": "Light battle axe with a blade or hammer on one side and a spike on the other, from the steppe peoples."
  },
  {
@@ -4302,6 +4334,7 @@
   "material": "lamellar",
   "coverage": 0.86,
   "weight": 8,
+  "rank": 0.02,
   "note": "Herodotus says the Persians wore iron scale like fish scales under their tunics. The game counts it as lamellar."
  },
  {
@@ -4483,6 +4516,7 @@
   "accuracy": 0.73,
   "speed": 7,
   "stamina": 7,
+  "knockdown": 0.18,
   "note": "Flanged mace, carried at the saddle against armored opponents."
  },
  {
@@ -4514,7 +4548,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.2,
-  "sunder": 0.3,
+  "sunder": 0.4,
   "note": "“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it."
  },
  {
@@ -4583,6 +4617,7 @@
   "material": "mail",
   "coverage": 0.87,
   "weight": 8.5,
+  "rank": 0.01,
   "note": "Mail hidden between layers of padded fabric, often faced with fine cloth. Crusader writers copied the idea."
  },
  {
@@ -4754,6 +4789,7 @@
   "speed": 6,
   "stamina": 9,
   "penetration": 0.1,
+  "sunder": 0.18,
   "note": "Axe blade, spike and hook on a two-metre haft. Halberdiers fought in the middle of the pike block."
  },
  {
@@ -4815,7 +4851,7 @@
   "speed": 5,
   "stamina": 9,
   "penetration": 0.1,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "Huge two-handed sword. Men who carried it in the front rank earned double pay as Doppelsöldner."
  },
  {
@@ -4872,6 +4908,7 @@
   "material": "plate",
   "coverage": 0.82,
   "weight": 8,
+  "fitted": 0.15,
   "note": "Breast- and backplate with tassets, the kit of front-rank men who could afford it."
  },
  {
@@ -5124,8 +5161,8 @@
   "culture": "gladiator",
   "kind": "shield",
   "slot": "shield",
-  "tier": 2,
-  "cost": 3,
+  "tier": 1,
+  "cost": 2,
   "block": 0.14,
   "weight": 2,
   "note": "The thraex’s small square shield: less cover, much quicker."
@@ -5167,6 +5204,7 @@
   "material": "bronze",
   "coverage": 0.7,
   "weight": 1.5,
+  "rank": 0.01,
   "note": "The retiarius’s tall metal shoulder guard, his only real armor."
  },
  {
@@ -5280,6 +5318,7 @@
   "reload": 2,
   "misfire": 0.15,
   "penetration": 0.4,
+  "knockdown": 0.6,
   "note": "Early hand cannon. The word, meaning a pipe or whistle, is often given as the root of “pistol”."
  },
  {
@@ -5365,6 +5404,7 @@
   "speed": 7,
   "stamina": 8,
   "penetration": 0.1,
+  "holdOff": 0.09,
   "note": "Polearm with a long blade and a hook, probably descended from a farm tool."
  },
  {
@@ -5426,6 +5466,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.15,
+  "sunder": 0.12,
   "note": "Hammer head on one side, spike on the other: an answer to plate."
  },
  {
@@ -5494,6 +5535,7 @@
   "material": "mail",
   "coverage": 0.84,
   "weight": 9,
+  "fitted": 0.15,
   "note": "Older mail, often captured from crusader armies."
  },
  {
@@ -5657,12 +5699,13 @@
   "attacks": [
    {
     "type": "blunt",
-    "power": 29
+    "power": 27
    }
   ],
   "accuracy": 0.72,
   "speed": 7,
   "stamina": 7,
+  "knockdown": 0.18,
   "note": "Long staff with an axe-shaped head, struck with the heavy straight edge. Also used by leaders to signal."
  },
  {
@@ -5721,6 +5764,7 @@
   "accuracy": 0.79,
   "speed": 9,
   "stamina": 5,
+  "knockdown": 0.18,
   "note": "Wooden patu with a notch on the back edge for catching an opponent’s weapon."
  },
  {
@@ -5960,6 +6004,7 @@
   "accuracy": 0.76,
   "speed": 9,
   "stamina": 5,
+  "sunder": 0.25,
   "note": "Light trade axe with an iron head, also a tool."
  },
  {
@@ -6116,6 +6161,7 @@
   "ammo": 4,
   "reload": 0,
   "entangles": 0.6,
+  "knockdown": 0.5,
   "note": "Stones on cords, thrown to wrap around legs. Used for hunting, and against Spanish horses."
  },
  {
@@ -6197,6 +6243,7 @@
   "accuracy": 0.77,
   "speed": 7,
   "stamina": 7,
+  "knockdown": 0.35,
   "note": "Two-handed sword-shaped club of hard palm wood. The Spanish used the name for many Native clubs."
  },
  {
@@ -6228,7 +6275,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.3,
-  "sunder": 0.3,
+  "sunder": 0.4,
   "note": "Crescent or T-shaped bronze head. Inca smiths alloyed tin bronze at state workshops."
  },
  {
@@ -6463,6 +6510,7 @@
   "accuracy": 0.78,
   "speed": 9,
   "stamina": 6,
+  "bleed": 4,
   "note": "Spanish and Mexican swords taken in raids. Some were reused as lance heads."
  },
  {
@@ -6706,6 +6754,7 @@
   "accuracy": 0.77,
   "speed": 8,
   "stamina": 6,
+  "bleed": 2,
   "note": "Single-edged sword worn at the hip, named in 10th-century military manuals. Its exact shape is debated; the game draws it slightly curved."
  },
  {
@@ -6732,6 +6781,7 @@
   "accuracy": 0.71,
   "speed": 7,
   "stamina": 8,
+  "knockdown": 0.18,
   "note": "All-iron mace, a siderorabdion. Tenth-century Byzantine manuals list it among the arms of heavy troops."
  },
  {
@@ -6986,7 +7036,7 @@
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 6,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "Staff with iron caps on its ends. The game makes it the heavier, harder-hitting staff."
  },
  {
@@ -7014,6 +7064,7 @@
   "stamina": 6,
   "gapFinding": 0.1,
   "penetration": 0.15,
+  "holdOff": 0.07,
   "note": "The spear, called the king of weapons in Chinese martial writing."
  },
  {
@@ -7044,7 +7095,7 @@
   "accuracy": 0.74,
   "speed": 7,
   "stamina": 7,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "Staff with a flat spade blade at one end and a crescent at the other. Its link with fighting monks comes mostly from fiction and later martial arts."
  },
  {
@@ -7156,6 +7207,7 @@
   "material": "padded",
   "coverage": 0.85,
   "weight": 4,
+  "rank": 0.01,
   "note": "Quilted cotton coat of the kind Ming soldiers wore. Monks who went to war may have worn it; the record doesn’t say."
  },
  {
@@ -7329,6 +7381,7 @@
   "accuracy": 0.7,
   "speed": 6,
   "stamina": 9,
+  "sunder": 0.18,
   "note": "Axe, spike and hook on a long haft. In Spanish companies the sergeant carried one."
  },
  {
@@ -7389,6 +7442,7 @@
   "accuracy": 0.78,
   "speed": 8,
   "stamina": 6,
+  "parry": 0.09,
   "note": "Toledo’s swordsmiths were famous across Europe by the 16th century."
  },
  {
@@ -7688,6 +7742,7 @@
   "accuracy": 0.77,
   "speed": 8,
   "stamina": 6,
+  "bleed": 4,
   "note": "Heavy leaf-shaped blade of the Tausug of Sulu, made to cut through in one blow."
  },
  {
@@ -8007,6 +8062,7 @@
   "accuracy": 0.77,
   "speed": 8,
   "stamina": 6,
+  "bleed": 4,
   "note": "Gorade is Amharic for sword: a straight or gently curved blade, often imported and given an Ethiopian hilt."
  },
  {
@@ -8088,6 +8144,7 @@
   "material": "mail",
   "coverage": 0.86,
   "weight": 9,
+  "fitted": 0.15,
   "note": "Nobles wore mail shirts in the wars of the 1500s. Few soldiers had any armor at all."
  },
  {
@@ -8200,6 +8257,7 @@
   "ammo": 12,
   "reload": 0,
   "penetration": 0.15,
+  "bleed": 1,
   "note": "“Baby arrows”: short darts shot through a half-tube laid along the bow. They flew farther and faster than a full arrow, and the enemy could not shoot them back."
  },
  {
@@ -8284,6 +8342,7 @@
   "accuracy": 0.66,
   "speed": 6,
   "stamina": 8,
+  "knockdown": 0.35,
   "note": "Long flail: a short iron-bound striker chained to a staff, used on foot and from horseback. It is recorded only in the manuals of the 1700s; the game lets the earlier soldier have it."
  },
  {
@@ -8344,7 +8403,7 @@
   "accuracy": 0.75,
   "speed": 6,
   "stamina": 8,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "Two-handed long sword, from the Japanese long sword by way of the Ming. Its drill is one of the six skills of the Muyejebo of 1598. The game lets its length keep men off."
  },
  {
@@ -8383,6 +8442,7 @@
   "material": "lamellar",
   "coverage": 0.88,
   "weight": 7,
+  "rank": 0.01,
   "note": "Brigandine: iron plates inside a cloth coat, held by rivets whose heads show outside, brass on officers’ coats. Most that survive are later than this soldier; the game counts it as lamellar."
  },
  {
@@ -8497,6 +8557,7 @@
   "reload": 1,
   "misfire": 0.15,
   "penetration": 0.35,
+  "knockdown": 0.6,
   "note": "Flintlock bought from European traders on the coast. Most of the corps were musketeers."
  },
  {
@@ -8582,6 +8643,7 @@
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 6,
+  "knockdown": 0.18,
   "note": "Carved wooden war club."
  },
  {
@@ -8845,6 +8907,7 @@
   "accuracy": 0.72,
   "speed": 7,
   "stamina": 8,
+  "bleed": 2,
   "note": "Broad, straight, double-edged sword, widening toward the tip."
  },
  {
@@ -8871,7 +8934,7 @@
   "accuracy": 0.72,
   "speed": 7,
   "stamina": 7,
-  "sunder": 0.3,
+  "sunder": 0.4,
   "note": "Steel mace with a flanged or spiked head, of the Persian and Mughal kind. Flanges concentrate the blow to dent and split armor."
  },
  {
@@ -9104,6 +9167,7 @@
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 6,
+  "knockdown": 0.35,
   "note": "Flat club cut from a whale’s jawbone, with a sharp edge."
  },
  {
@@ -9274,6 +9338,7 @@
   "ammo": 3,
   "reload": 0,
   "entangles": 0.6,
+  "knockdown": 0.18,
   "note": "Tripping weapon: a weight of stone or wood on a long cord, thrown to wrap round the legs or the weapon, and then a pull to bring the man in."
  },
  {
@@ -9325,6 +9390,7 @@
   "speed": 7,
   "stamina": 8,
   "gapFinding": 0.05,
+  "holdOff": 0.05,
   "note": "Long spear of hard wood, 4 to 6 m, with no separate head."
  },
  {
@@ -9415,6 +9481,7 @@
   "speed": 10,
   "stamina": 4,
   "brittle": 0.08,
+  "bleed": 2,
   "note": "A few sharks’ teeth lashed to a small grip, held in the fist to rip in close."
  },
  {
@@ -9635,7 +9702,7 @@
   "speed": 5,
   "stamina": 9,
   "penetration": 0.1,
-  "holdOff": 0.12,
+  "holdOff": 0.14,
   "note": "The claidheamh mòr, the great two-handed sword of the 1500s. By the 1640s it was old-fashioned; the game lets the Highlander buy it. The game lets its reach keep men off."
  },
  {
@@ -9704,6 +9771,7 @@
   "material": "mail",
   "coverage": 0.84,
   "weight": 9,
+  "fitted": 0.25,
   "note": "Highland chiefs and the gallowglass wore mail shirts over padded coats into the 1600s; later almost none did."
  },
  {
@@ -9875,6 +9943,7 @@
   "accuracy": 0.76,
   "speed": 9,
   "stamina": 5,
+  "sunder": 0.25,
   "note": "Small iron axe bought from European traders: the tomahawk."
  },
  {

@@ -45,6 +45,7 @@ export const MORO_ITEMS = [
     id: 'barong', name: 'Barong', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.2, bands: { reach: 0.15, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 33 }, { type: 'thrust', power: 10 }], accuracy: 0.77, speed: 8, stamina: 6,
+    bleed: 4,
     note: 'Heavy leaf-shaped blade of the Tausug of Sulu, made to cut through in one blow.',
   },
   {

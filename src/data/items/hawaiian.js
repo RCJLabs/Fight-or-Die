@@ -20,6 +20,7 @@ export const HAWAIIAN_ITEMS = [
     hands: 1, weight: 1, bands: { far: 0.6, reach: 1, close: 0.4 },
     attacks: [{ type: 'blunt', power: 14 }], accuracy: 0.6, speed: 7, stamina: 5, ammo: 3, reload: 0,
     entangles: 0.6,
+    knockdown: 0.18,
     note: 'Tripping weapon: a weight of stone or wood on a long cord, thrown to wrap round the legs or the weapon, and then a pull to bring the man in.',
   },
 
@@ -35,6 +36,7 @@ export const HAWAIIAN_ITEMS = [
     hands: 2, weight: 4, bands: { reach: 1, close: 0.25 },
     attacks: [{ type: 'thrust', power: 25 }], accuracy: 0.7, speed: 7, stamina: 8,
     gapFinding: 0.05,
+    holdOff: 0.05,
     note: 'Long spear of hard wood, 4 to 6 m, with no separate head.',
   },
 
@@ -60,6 +62,7 @@ export const HAWAIIAN_ITEMS = [
     hands: 1, weight: 0.3, bands: { close: 0.4, grapple: 1 },
     attacks: [{ type: 'cut', power: 21 }, { type: 'thrust', power: 10 }], accuracy: 0.81, speed: 10, stamina: 4,
     brittle: 0.08,
+    bleed: 2,
     note: 'A few sharks’ teeth lashed to a small grip, held in the fist to rip in close.',
   },
 

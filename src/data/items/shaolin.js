@@ -30,20 +30,21 @@ export const SHAOLIN_ITEMS = [
     id: 'iron-staff', name: 'Iron-shod staff', culture: C, kind: 'weapon', slot: 'long', tier: 3, cost: 5,
     hands: 2, weight: 2.5, bands: { reach: 1, close: 0.9, grapple: 0.1 },
     attacks: [{ type: 'blunt', power: 29 }, { type: 'thrust', power: 15 }], accuracy: 0.76, speed: 8, stamina: 6,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'Staff with iron caps on its ends. The game makes it the heavier, harder-hitting staff.',
   },
   {
     id: 'monk-spear', name: 'Spear', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 4,
     hands: 2, weight: 2.5, bands: { reach: 1, close: 0.6 },
     attacks: [{ type: 'thrust', power: 30 }], accuracy: 0.74, speed: 8, stamina: 6, gapFinding: 0.1, penetration: 0.15,
+    holdOff: 0.07,
     note: 'The spear, called the king of weapons in Chinese martial writing.',
   },
   {
     id: 'monk-spade', name: 'Monk’s spade', culture: C, kind: 'weapon', slot: 'long', tier: 3, cost: 5,
     hands: 2, weight: 3, bands: { reach: 1, close: 0.9, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 34 }, { type: 'blunt', power: 28 }], accuracy: 0.74, speed: 7, stamina: 7,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'Staff with a flat spade blade at one end and a crescent at the other. Its link with fighting monks comes mostly from fiction and later martial arts.',
   },
 
@@ -78,6 +79,7 @@ export const SHAOLIN_ITEMS = [
   {
     id: 'monk-cotton-armor', name: 'Cotton armor', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'padded', coverage: 0.85, weight: 4,
+    rank: 0.01,
     note: 'Quilted cotton coat of the kind Ming soldiers wore. Monks who went to war may have worn it; the record doesn’t say.',
   },
 

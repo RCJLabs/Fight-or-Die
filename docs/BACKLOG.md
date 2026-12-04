@@ -291,8 +291,13 @@ the Godot port (see CLAUDE.md).
   adds +2% defense. Persian 45.8/45.5/45.2/44.8% -> 48.5/47.2/47.5/46.0%
   at rounds 6-15, Celt 42.5/43.5% -> 44.6/46.8% at 12-15; spread
   2.4/2.3/2.5/3.0/3.1.
-- [ ] **Tier-2 effects** (M): tier-2 items are still only bigger numbers.
-  Only if a ★ tier-2 item turns out not worth buying over a ★★★ tier-1 one.
+- [x] **Tier-2 effects** (M): a ★ tier-2 item was 2.7 points behind the
+  best ★★★ tier-1 item for its slot (14 of 69 by more than 5). Tier-2 items
+  with a tier-1 rival now carry a smaller effect, full where needed and
+  half where not: 1.5 behind, 48 of 69 within 2.5. The 33 with no rival
+  have none (on them it only buffed the warrior: spread 3.9 at round 12).
+  Tewhatewha blow 29 -> 27, parmula to tier 1 (2g), Persian sling 55%,
+  tier-3 hold off 14% and sunder 40%. Spread 2.6/2.6/2.6/3.2/3.2.
 
 ## Housekeeping and release
 

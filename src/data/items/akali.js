@@ -42,13 +42,14 @@ export const AKALI_ITEMS = [
     id: 'akali-khanda', name: 'Khanda', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.4, bands: { reach: 0.3, close: 1, grapple: 0.2 },
     attacks: [{ type: 'cut', power: 31 }, { type: 'thrust', power: 6 }], accuracy: 0.72, speed: 7, stamina: 8,
+    bleed: 2,
     note: 'Broad, straight, double-edged sword, widening toward the tip.',
   },
   {
     id: 'gurj', name: 'Gurj', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 1, weight: 2, bands: { reach: 0.15, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 32 }], accuracy: 0.72, speed: 7, stamina: 7,
-    sunder: 0.3,
+    sunder: 0.4,
     note: 'Steel mace with a flanged or spiked head, of the Persian and Mughal kind. Flanges concentrate the blow to dent and split armor.',
   },
 

@@ -5,7 +5,7 @@ import { MATERIALS } from '../data/materials.js';
 const pct = (x) => `${Math.round(x * 100)}%`;
 export const stars = (q) => '★'.repeat(q);
 
-/** A tier-3 item's signature effect (SIGNATURES), as { name, text }, or null. */
+/** A tier-2 or tier-3 item's signature effect (SIGNATURES), as { name, text }, or null. */
 export function signatureOf(item) {
   const sig = SIGNATURES.find((s) => item[s.key] !== undefined);
   if (!sig) return null;

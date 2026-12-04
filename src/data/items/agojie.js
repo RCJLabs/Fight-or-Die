@@ -20,6 +20,7 @@ export const AGOJIE_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 36 }], accuracy: 0.5, speed: 3, stamina: 3,
     ammo: 5, reload: 1, misfire: 0.15, penetration: 0.35,
+    knockdown: 0.6,
     note: 'Flintlock bought from European traders on the coast. Most of the corps were musketeers.',
   },
   {
@@ -42,6 +43,7 @@ export const AGOJIE_ITEMS = [
     id: 'agojie-club', name: 'War club', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.2, bands: { reach: 0.1, close: 1, grapple: 0.4 },
     attacks: [{ type: 'blunt', power: 28 }], accuracy: 0.76, speed: 8, stamina: 6,
+    knockdown: 0.18,
     note: 'Carved wooden war club.',
   },
   {

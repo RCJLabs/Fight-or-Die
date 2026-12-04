@@ -20,6 +20,7 @@ export const MING_ITEMS = [
     id: 'ming-bow', name: 'Composite bow', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 4,
     hands: 2, weight: 1.3, bands: { far: 1, reach: 0.4 },
     attacks: [{ type: 'thrust', power: 22 }], accuracy: 0.56, speed: 6, stamina: 6, ammo: 10, reload: 0,
+    bleed: 1,
     note: 'Archery stayed part of the military exams through the whole dynasty.',
   },
   {
@@ -42,6 +43,7 @@ export const MING_ITEMS = [
     id: 'langxian', name: 'Lángxiǎn', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 4,
     hands: 2, weight: 3.5, bands: { reach: 1, close: 0.7 },
     attacks: [{ type: 'thrust', power: 22 }, { type: 'cut', power: 13 }], accuracy: 0.76, speed: 7, stamina: 7,
+    holdOff: 0.09,
     note: '“Wolf brush”: a bamboo spear left with its branches, which tangle a sword stroke. Qi Jiguang used it against swordsmen.',
   },
 
@@ -57,6 +59,7 @@ export const MING_ITEMS = [
     hands: 1, weight: 1, bands: { reach: 0.3, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 23 }, { type: 'thrust', power: 23 }], accuracy: 0.78, speed: 8, stamina: 6,
     gapFinding: 0.1,
+    parry: 0.09,
     note: 'Straight double-edged sword. By the Ming more an officer’s and gentleman’s weapon than a soldier’s.',
   },
   {
@@ -64,7 +67,7 @@ export const MING_ITEMS = [
     hands: 2, weight: 2, bands: { reach: 0.6, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 42 }, { type: 'thrust', power: 24 }], accuracy: 0.78, speed: 7, stamina: 7,
     penetration: 0.15,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual.',
   },
 
@@ -93,6 +96,7 @@ export const MING_ITEMS = [
   {
     id: 'ming-brigandine', name: 'Brigandine', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
     material: 'lamellar', coverage: 0.88, weight: 8,
+    rank: 0.01,
     note: 'Iron plates riveted inside a cloth coat, the standard Ming armor. The game counts it as lamellar.',
   },
   {

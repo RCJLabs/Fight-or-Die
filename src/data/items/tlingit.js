@@ -38,6 +38,7 @@ export const TLINGIT_ITEMS = [
     id: 'whalebone-club', name: 'Whalebone club', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.3, bands: { reach: 0.15, close: 1, grapple: 0.4 },
     attacks: [{ type: 'blunt', power: 30 }, { type: 'cut', power: 15 }], accuracy: 0.76, speed: 8, stamina: 6,
+    knockdown: 0.35,
     note: 'Flat club cut from a whale’s jawbone, with a sharp edge.',
   },
 

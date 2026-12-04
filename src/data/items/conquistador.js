@@ -36,6 +36,7 @@ export const CONQUISTADOR_ITEMS = [
     id: 'conq-halberd', name: 'Halberd', culture: C, kind: 'weapon', slot: 'long', tier: 2, cost: 5,
     hands: 2, weight: 3, bands: { reach: 1, close: 0.8 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'thrust', power: 20 }], accuracy: 0.7, speed: 6, stamina: 9,
+    sunder: 0.18,
     note: 'Axe, spike and hook on a long haft. In Spanish companies the sergeant carried one.',
   },
 
@@ -50,6 +51,7 @@ export const CONQUISTADOR_ITEMS = [
     id: 'toledo-blade', name: 'Toledo blade', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 5,
     hands: 1, weight: 1.2, bands: { reach: 0.3, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 27 }, { type: 'thrust', power: 23 }], accuracy: 0.78, speed: 8, stamina: 6,
+    parry: 0.09,
     note: 'Toledo’s swordsmiths were famous across Europe by the 16th century.',
   },
 

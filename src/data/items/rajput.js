@@ -45,6 +45,7 @@ export const RAJPUT_ITEMS = [
     id: 'talwar', name: 'Talwar', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.1, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 27 }, { type: 'thrust', power: 12 }], accuracy: 0.76, speed: 8, stamina: 6,
+    bleed: 2,
     note: 'Curved saber with a disc pommel that locks the hand. The common sword of north India.',
   },
   {
@@ -67,6 +68,7 @@ export const RAJPUT_ITEMS = [
     id: 'bagh-nakh', name: 'Bagh nakh', culture: C, kind: 'weapon', slot: 'dagger', tier: 2, cost: 3,
     hands: 1, weight: 0.2, bands: { grapple: 1 },
     attacks: [{ type: 'cut', power: 20 }], accuracy: 0.84, speed: 10, stamina: 4,
+    bleed: 2,
     note: '“Tiger claws” hidden in the hand. Famous from Shivaji’s killing of Afzal Khan in 1659, a Maratha story.',
   },
 
@@ -86,6 +88,7 @@ export const RAJPUT_ITEMS = [
   {
     id: 'zirah-bagtar', name: 'Zirah bagtar', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'mail', coverage: 0.86, weight: 9,
+    fitted: 0.25,
     note: 'Mail coat set with small plates. Often worn with four large plates, the char-aina, on top.',
   },
   {

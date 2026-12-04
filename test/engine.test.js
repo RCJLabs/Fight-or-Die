@@ -273,11 +273,16 @@ test('run: drill costs gold, stops at its cap, lasts the run and works in the fi
   assert.equal(poor.drill, 0, 'old saves start undrilled');
 });
 
-test('every tier-3 weapon, armor and shield has one signature effect, and only those', () => {
+test('signature effects: one on every tier-3 item and on tier-2 items with a tier-1 rival, none elsewhere', () => {
+  const gear = (it) => ['weapon', 'armor', 'shield'].includes(it.kind);
+  // A tier-2 item needs an effect only to stand against a ★★★ tier-1 item
+  // for the same slot; with none in its pool, an effect would only buff it.
+  const rival = (it) => ALL_ITEMS.some((x) => gear(x) && x.tier === 1 && x.culture === it.culture && x.slot === it.slot);
   for (const it of ALL_ITEMS) {
-    if (!['weapon', 'armor', 'shield'].includes(it.kind)) continue;
+    if (!gear(it)) continue;
     const sigs = SIGNATURES.filter((s) => it[s.key] !== undefined).map((s) => s.key);
-    assert.equal(sigs.length, it.tier === 3 ? 1 : 0, `${it.id} (tier ${it.tier}): ${sigs.join(', ') || 'none'}`);
+    const want = it.tier === 3 || (it.tier === 2 && rival(it)) ? 1 : 0;
+    assert.equal(sigs.length, want, `${it.id} (tier ${it.tier}): ${sigs.join(', ') || 'none'}`);
   }
   for (const w of WARRIOR_IDS) {
     const c = WARRIORS[w].culture;
@@ -330,7 +335,7 @@ test('signature effects work in the fight', () => {
     }
   });
   watchFights(withGear('akali', { main: 'gurj' }), withGear('knight', {}), 150, 'sig:sunder', (f, evs) => {
-    for (const e of evs) if (e.sundered) assert.ok(f.b.wear[e.loc] > 0), mark('sunder');
+    for (const e of evs) if (e.sundered) assert.ok((e.who === 'a' ? f.b : f.a).wear[e.loc] > 0), mark('sunder');
   });
   // Steady helmets never stun.
   watchFights(withGear('viking', {}), withGear('persian', { head: 'persian-helm' }), 200, 'sig:steady', (f, evs) => {

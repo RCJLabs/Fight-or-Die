@@ -18,6 +18,7 @@ export const EGYPTIAN_ITEMS = [
     id: 'egypt-composite-bow', name: 'Composite bow', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 5,
     hands: 2, weight: 1.2, bands: { far: 1, reach: 0.5 },
     attacks: [{ type: 'thrust', power: 25 }], accuracy: 0.57, speed: 6, stamina: 6, ammo: 10, reload: 0,
+    bleed: 0.5,
     note: 'Arrived with the chariot from western Asia. Tutankhamun’s tomb held dozens of bows.',
   },
 
@@ -40,6 +41,7 @@ export const EGYPTIAN_ITEMS = [
     id: 'egypt-axe', name: 'Piercing axe', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.3, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 26 }], accuracy: 0.73, speed: 7, stamina: 7, penetration: 0.15,
+    sunder: 0.25,
     note: 'Narrow-bladed axe socketed onto the haft, made to bite through hide armor and shields.',
   },
   {
@@ -63,7 +65,7 @@ export const EGYPTIAN_ITEMS = [
     hands: 1, weight: 0.4, bands: { close: 0.3, grapple: 1 },
     attacks: [{ type: 'thrust', power: 20 }, { type: 'cut', power: 14 }], accuracy: 0.8, speed: 9, stamina: 4,
     gapFinding: 0.2, penetration: 0.2,
-    sunder: 0.3,
+    sunder: 0.4,
     note: 'Tutankhamun was buried with a dagger forged from meteoric iron. Iron was rarer than gold; giving one to a soldier is a liberty. Iron against bronze: the game lets it split armor.',
   },
 
@@ -83,6 +85,7 @@ export const EGYPTIAN_ITEMS = [
   {
     id: 'egypt-scale', name: 'Bronze scale coat', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 5,
     material: 'bronze', coverage: 0.85, weight: 8,
+    rank: 0.01,
     note: 'Bronze scales sewn on leather or linen, worn mostly by chariot crews who had no hand free for a shield.',
   },
   {

@@ -92,19 +92,21 @@ Each warrior has 11–19 items across three tiers. Every item has a historical `
 
 **Signature effects:** every tier-3 weapon, armor and shield has one effect of its own (`SIGNATURES` in `src/data/constants.js`), shown last on its card. Stars only make an item bigger; the effect is what makes a ★ tier-3 item worth buying over a ★★★ cheaper one (see the signature pass under Snapshot). The Spartan's bronze cuirass, the Gladiator's sica and the Tlingit's slat armor moved up to tier 3, so every warrior has some.
 
-| Effect | What it does | Items |
-|---|---|---|
-| Knockdown | A hit that does damage knocks the target down 80% of the time (the gunstock club 50%): they lose their next action. | The 18 guns, the gunstock club |
-| Hold off | In hand at polearm or sword range, blows at the wielder land 12% less: its length keeps them off. | Nodachi, chángdāo, zweihänder, ssangsudo, claymore, iron-shod staff, monk's spade |
-| Bleed | A hit that gets through bleeds 5 more blood a turn for the rest of the fight (the Mongol's war bow 1.5). It stacks. | Two-handed macuahuitl, kılıç, cavalry saber, sica, kampilan, razor, Mongol war bow |
-| Sunder | A hit on armor splits it: the armor there stops 30% less of that blow and every later one. It stacks. | Isizenze, meteoric iron dagger, ṭabarzīn, Inca bronze battle axe, gurj |
-| Parry | +12% defense when guarding with it in hand. | Ulfberht sword, spatha, champion's sword, pata, royal khopesh |
-| First blow | Its first blow at sword range strikes first, with +20% accuracy, like a trained first strike but not harder. | Estoc, mere pounamu |
-| Proof | Stops the first shot or arrow that would get through it. Proof armor was tested by shooting at it. | Tōsei-gusoku, plate cuirass, Conquistador's breastplate, char aina, slat armor |
-| Fitted | Half its weight doesn't count. | Birka lamellar, lorica segmentata, bronze cuirass, iron lamellar, mail-and-plate shirt, jawshan, klibanion, plate-and-mail coat |
-| Rank | Blows at the wearer land 3% less. | Jaguar tlahuiztli, kahu kurī, ʻahu ʻula, Ethiopian silver-mounted shield |
-| Steady | Head blows don't stun the wearer. | The Persian's and the Inca's bronze helmets |
-| Shield hook | The wearer's one-handed blows get past half of the opponent's shield. | Zulu white war shield |
+A tier-2 item has a smaller effect when its pool also has a tier-1 item for its slot, so a ★ tier-2 item can stand against that item at ★★★: the full tier-2 value where it needs it, about half where it already stood close. Tier-2 items with no tier-1 rival in their slot, such as most arm guards and greaves, have none: there an effect would only make their warrior stronger.
+
+| Effect | What it does (tier 3) | Tier 3 | Tier 2 |
+|---|---|---|---|
+| Knockdown | A hit that does damage knocks the target down 80% of the time (the gunstock club 50%): they lose their next action. | The 18 guns, the gunstock club | Píšťala, trade musket 60%; liwi bolas 50%; kanabō, iwisa, bozdoğan, macana, pyeongon, whalebone club, Persian sling 35%; quauhololli, dabbūs, tewhatewha, wahaika, iron mace, Agojie war club, Celt sling, pīkoi 18% |
+| Hold off | In hand at polearm or sword range, blows at the wielder land 14% less: its length keeps them off. | Nodachi, chángdāo, zweihänder, ssangsudo, claymore, iron-shod staff, monk's spade | Lángxiǎn, sudlice 9%; Shaolin spear 7%; pololu 5% |
+| Bleed | A hit that gets through bleeds 5 more blood a turn for the rest of the fight (the Mongol's war bow 1.5). It stacks. | Two-handed macuahuitl, kılıç, cavalry saber, sica, kampilan, razor, Mongol war bow | Captured saber, barong, gorade 4; naginata, Viking sword, kopis, talwar, bagh nakh, paramērion, khanda, shark-tooth knife 2; yew bow, tlahuītōlli, Ming composite bow, pyeonjeon 1; Egyptian composite bow 0.5 |
+| Sunder | A hit on armor splits it: the armor there stops 40% less of that blow and every later one. It stacks. | Isizenze, meteoric iron dagger, ṭabarzīn, Inca bronze battle axe, gurj | Dane axe, piercing axe, tomahawk, trade hatchet 25%; poleaxe, both halberds 18%; yoroi-dōshi, rondel dagger, both flanged maces, sagaris, war hammer 12% |
+| Parry | +12% defense when guarding with it in hand. | Ulfberht sword, spatha, champion's sword, pata, royal khopesh | Jiàn, Toledo blade 9%; longsword 5% |
+| First blow | Its first blow at sword range strikes first, with +20% accuracy, like a trained first strike but not harder. | Estoc, mere pounamu | – |
+| Proof | Stops the first shot or arrow that would get through it. Proof armor was tested by shooting at it. | Tōsei-gusoku, plate cuirass, Conquistador's breastplate, char aina, slat armor | – |
+| Fitted | Half its weight doesn't count. | Birka lamellar, lorica segmentata, bronze cuirass, iron lamellar, mail-and-plate shirt, jawshan, klibanion, plate-and-mail coat | Mail byrnie, zirah bagtar, Highland mail shirt 25%; half armor, Hussite and Ethiopian mail shirts 15% |
+| Rank | Blows at the wearer land 3% less. | Jaguar tlahuiztli, kahu kurī, ʻahu ʻula, Ethiopian silver-mounted shield | Persian iron scale shirt 2%; leather lamellar, Ming brigandine, bronze scale coat, kazaghand, galerus, cotton armor, dujeong-gap 1% |
+| Steady | Head blows don't stun the wearer. | The Persian's and the Inca's bronze helmets | Visored bascinet |
+| Shield hook | The wearer's one-handed blows get past half of the opponent's shield. | Zulu white war shield | – |
 
 ## Layout
 
@@ -186,7 +188,7 @@ test/                   node --test
   - **Obsidian** edges (macuahuitl), and sharks' teeth (the Hawaiian leiomano), chip on metal armor and lose power, down to a floor of 50%. They don't chip on cloth.
   - The Ethiopian **shotel** hooks round shields: only half a shield's block counts against it (`hooksShield`).
   - **Iaijutsu** gives a first-strike draw-cut.
-  - **Signature effects** of tier-3 gear (under Warriors): knockdowns, bleeding cuts, split armor, armor proof against the first shot, and more. The fight log and the fight screen call them out.
+  - **Signature effects** of tier-3 and most tier-2 gear (under Warriors): knockdowns, bleeding cuts, split armor, armor proof against the first shot, and more. The fight log and the fight screen call them out.
 - **Tactics:** the player's only in-fight input. They steer the AI:
   - range preference: hold / balanced / press
   - target location
@@ -253,7 +255,7 @@ From `RULES` in `src/engine/run.js`:
 - **Champions** (`src/data/champions.js`), after TFT's PvE rounds and a final boss: 34 famous fighters, one for each warrior, such as Miyamoto Musashi, William Marshal, Harald Hardrada and Jan Žižka, each with a historical note. A run draws three from its seed, never of your own warrior, and the shop shows who's ahead.
   - **Loot rounds** (4 and 8): a champion takes the rival's place. Win and you choose one of three relics, free; lose or draw and nothing happens: no life, no loss, no change to your streak, no spoils or wound. Rivals keep their turn order around these rounds, and rival bots beat a loot champion 40% of the time and take a relic too.
   - **The final champion:** your 10th win brings one more shop, then the final champion. Win and you're crowned Champion; lose and the run still ends as a 10-win finish.
-  - **Strength:** a champion is a greedy bot draft a round ahead of you (the final one, four), carrying their signature relic, and drilling like any bot. The final champion also carries three more fight relics, drawn from the seed (`finalRelics`), since late builds max out their pools. Drafted builds score 40% against the round-4 champion, 41% at round 8 and 34% against the final one (two seeds of 6,000 fights). By champion, the final ranges from 25–28% (Te Rauparaha's Māori Toa, Tanzong's Shaolin Monk, Ras Alula's Ethiopian, William Marshal's Knight) to 41–42% (Maharana Pratap's Rajput, Harald Hardrada's Viking, Manco Inca's Inca). Shaka's Zulu went from 52% to 32% once bots with nothing left to buy looked ahead (see Rival bots), and Tanzong's Shaolin Monk from 46% to 27% once they counted every signature effect. It follows the warriors' own strength late in a run, as before the drill, but the range was 22–53%: Kekūhaupiʻo's Hawaiian went from 50% to 38%. With all six fight relics, as before, the drill would have made the final 29%. Shaka, Jan Žižka and Sultan Kudarat (35%) are the hardest loot champions at round 4.
+  - **Strength:** a champion is a greedy bot draft a round ahead of you (the final one, four), carrying their signature relic, and drilling like any bot. The final champion also carries three more fight relics, drawn from the seed (`finalRelics`), since late builds max out their pools. Drafted builds score 41% against the round-4 champion, 42% at round 8 and 34% against the final one (two seeds of 6,000 fights). By champion, the final ranges from 25–27% (William Marshal's Knight, Ras Alula's Ethiopian, Te Rauparaha's Māori Toa, Cassius Scaeva's Legionary, Tanzong's Shaolin Monk) to 42–44% (Nawi's Agojie, Manco Inca's Inca, Maharana Pratap's Rajput). Shaka's Zulu went from 52% to 32% once bots with nothing left to buy looked ahead (see Rival bots), and Tanzong's Shaolin Monk from 46% to 27% once they counted every signature effect. It follows the warriors' own strength late in a run, as before the drill, but the range was 22–53%: Kekūhaupiʻo's Hawaiian went from 50% to 38%. With all six fight relics, as before, the drill would have made the final 29%. Vercingetorix (34%), Gwak Jae-u, Tanzong and Shaka (36%) are the hardest loot champions at round 4.
 
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
@@ -271,7 +273,7 @@ From `RULES` in `src/engine/run.js`:
 
   They're checked after each fight and each shop action, and saved with the roster. A gold toast and the fight result announce them; the end screen lists the run's; the title screen opens the full list.
 
-  `npm run sim -- achievements` plays bot careers (smart bots in your seat, recruiting as they go; `playRun` in `src/engine/bot.js`) to show how hard each one is. Over 40 careers of 50 runs, the share of single runs that earn each: First blood 98%, Masterwork 97%, Relic hunter 86%, Champion's bane 65%, Swift 25%, By a hair 21%, Matched set 16%, On a roll 15%, Unscathed 15%, Twice the spoils 13%, Ten victories 12%, Treasury 6% (bots drill with what they'd have banked past 30g; 13% before the drill), Crowned 5%, Last life 5%, Flawless 0.1%. Bots never rush the market, so Rare goods is a strategy goal they don't meet; reaching tier 4 at all happens in 89% of runs. Five banners took bots a median of 36 runs and Full muster 34 (26 before the third wave; 75% of 50-run careers get there): with a champion for every warrior, any of them can be recruited by beating its champion.
+  `npm run sim -- achievements` plays bot careers (smart bots in your seat, recruiting as they go; `playRun` in `src/engine/bot.js`) to show how hard each one is. Over 40 careers of 50 runs, the share of single runs that earn each: First blood 98%, Masterwork 96%, Relic hunter 84%, Champion's bane 62%, Swift 25%, By a hair 21%, Matched set 16%, On a roll 15%, Unscathed 15%, Twice the spoils 14%, Ten victories 12%, Treasury 6% (bots drill with what they'd have banked past 30g; 13% before the drill), Crowned 5%, Last life 6%, Flawless 0.3%. Bots never rush the market, so Rare goods is a strategy goal they don't meet; reaching tier 4 at all happens in 89% of runs. Five banners took bots a median of 32 runs and Full muster 36 (26 before the third wave; 78% of 50-run careers get there): with a champion for every warrior, any of them can be recruited by beating its champion.
 - **Records** (Godot): each warrior's runs, best win count and crowns, kept in `user://records.json` beside the daily (UI only; runs from before December 2026 aren't counted). The title and draft cards show it, and the end screen notes a new best.
 - **Opponents:** the five rivals from your draft, met in pick order and cycling. Each rival is one bot shopping with the same rules round after round, so a rival met again in round 6 has grown from the build you saw in round 1. Saves from before the draft meet a random bot each round.
 - **Scouting** (Godot): the shop's Scout tab shows who you fight next and the build they'll bring, as TFT lets you look at an opponent's board: gear and stars (empty slots too), training, relics, synergies, tactics and battle order, plus the champions still ahead. It's exact: rival bots shop before the round opens and know only the build you last fought with, so nothing you buy changes what you'll meet.
@@ -342,48 +344,48 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 51.7% | 55.9% | 55.2% |
-| Knight | 47.5% | 51.2% | 55.0% |
-| Viking | 50.9% | 50.0% | 49.5% |
-| Legionary | 51.6% | 52.4% | 52.0% |
-| Spartan | 46.6% | 50.5% | 49.8% |
-| Jaguar Warrior | 49.3% | 49.5% | 52.5% |
-| Mongol | 47.7% | 45.8% | 49.0% |
-| Zulu | 47.5% | 50.0% | 45.9% |
-| Celt | 49.3% | 48.9% | 49.6% |
-| Janissary | 47.2% | 52.5% | 49.3% |
-| Rajput | 50.1% | 48.5% | 46.5% |
-| Ming Soldier | 49.8% | 48.5% | 48.2% |
-| Egyptian | 47.7% | 48.0% | 45.0% |
-| Persian Immortal | 53.3% | 48.5% | 47.2% |
-| Mamluk | 45.5% | 47.7% | 51.1% |
-| Landsknecht | 49.2% | 54.5% | 52.8% |
-| Gladiator | 45.9% | 47.6% | 48.5% |
-| Hussite | 49.0% | 48.8% | 49.8% |
-| Māori Toa | 51.7% | 52.0% | 52.5% |
-| Comanche | 53.2% | 49.5% | 51.1% |
-| Inca | 52.5% | 47.4% | 46.5% |
-| Apache | 49.1% | 48.7% | 51.8% |
-| Varangian | 51.1% | 48.4% | 49.2% |
-| Shaolin Monk | 56.8% | 53.9% | 54.1% |
-| Conquistador | 50.2% | 50.5% | 49.8% |
-| Moro | 50.7% | 50.5% | 49.8% |
-| Ethiopian | 50.6% | 50.0% | 53.0% |
-| Joseon Soldier | 53.2% | 48.8% | 49.2% |
-| Agojie | 50.5% | 47.7% | 47.5% |
-| Akali | 47.3% | 48.5% | 50.1% |
-| Tlingit | 49.5% | 50.3% | 48.1% |
-| Hawaiian Koa | 48.7% | 55.5% | 49.8% |
-| Highlander | 51.9% | 48.7% | 49.5% |
-| Haudenosaunee | 53.3% | 50.3% | 51.5% |
-| Spread (standard deviation) | 2.4 | 2.3 | 2.5 |
+| Samurai | 52.2% | 56.6% | 55.0% |
+| Knight | 46.2% | 50.5% | 55.3% |
+| Viking | 50.7% | 50.6% | 47.6% |
+| Legionary | 50.5% | 50.6% | 52.0% |
+| Spartan | 46.5% | 49.1% | 50.0% |
+| Jaguar Warrior | 48.5% | 47.7% | 50.8% |
+| Mongol | 47.1% | 45.3% | 48.7% |
+| Zulu | 47.5% | 50.8% | 45.5% |
+| Celt | 49.4% | 49.6% | 49.0% |
+| Janissary | 47.0% | 50.5% | 49.0% |
+| Rajput | 50.7% | 50.3% | 46.0% |
+| Ming Soldier | 51.1% | 48.5% | 50.2% |
+| Egyptian | 48.5% | 47.6% | 46.4% |
+| Persian Immortal | 53.0% | 49.0% | 47.7% |
+| Mamluk | 44.4% | 48.5% | 50.9% |
+| Landsknecht | 48.9% | 55.4% | 50.7% |
+| Gladiator | 46.5% | 45.0% | 48.8% |
+| Hussite | 49.0% | 49.5% | 47.9% |
+| Māori Toa | 51.5% | 53.2% | 52.7% |
+| Comanche | 53.4% | 48.8% | 51.0% |
+| Inca | 52.9% | 47.9% | 46.1% |
+| Apache | 51.7% | 52.4% | 53.0% |
+| Varangian | 50.5% | 47.8% | 47.4% |
+| Shaolin Monk | 56.8% | 55.2% | 55.8% |
+| Conquistador | 50.5% | 50.5% | 52.4% |
+| Moro | 49.4% | 50.5% | 49.5% |
+| Ethiopian | 50.0% | 49.8% | 52.2% |
+| Joseon Soldier | 53.8% | 49.3% | 50.8% |
+| Agojie | 51.4% | 47.6% | 46.5% |
+| Akali | 46.5% | 47.8% | 48.9% |
+| Tlingit | 49.6% | 50.1% | 52.2% |
+| Hawaiian Koa | 49.5% | 54.6% | 50.2% |
+| Highlander | 51.6% | 48.5% | 50.0% |
+| Haudenosaunee | 53.5% | 50.2% | 51.0% |
+| Spread (standard deviation) | 2.6 | 2.6 | 2.6 |
 | Avg fight length | 7.6 ticks | 7.2 ticks | 6.8 ticks |
 
 Each warrior's score is based on about 2,400 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 240, which is ±5. Cells of the 34×34 matrix have about 35 fights each per seed and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias. Every targeting choice scores within 48–52% too, since leg wounds gained a dodge and power penalty (legs had been a trap at 45%), and tempo and range preference are balanced.
 
-The Shaolin Monk (56.8%), the Persian Immortal and the Haudenosaunee lead early. The Samurai (55.3%), the Knight and the Shaolin Monk lead at round 9. The Mamluk (45.5%) and the Gladiator start weakest. The Egyptian (45.0%), the Zulu and the Rajput are weakest at round 9. Past round 9 the drill (under Run rules) keeps most thin pools in the game: at round 15 warriors score 44.3% (the Agojie) to 55.9% (the Knight), with a spread of 3.1.
+The Shaolin Monk (56.8%), the Joseon Soldier and the Haudenosaunee lead early. The Shaolin Monk (55.8%), the Knight and the Samurai lead at round 9. The Mamluk (44.4%), the Knight and the Akali start weakest. The Zulu (45.6%), the Rajput and the Inca are weakest at round 9. Past round 9 the drill (under Run rules) keeps most thin pools in the game: at round 15 warriors score 43.6% (the Agojie) to 56.5% (the Knight), with a spread of 3.2.
 
 Bots that value gear by what it does in a fight (see Rival bots) widened the spread from 2.3 to 3.0 at round 9 and from 3.3 to 3.9 at round 15, December 2026. Pools whose best buys are dear gained: guns for the Samurai, the Conquistador, the Hussite and the Landsknecht (+4–5 at round 9), whose bots had held bows. The Zulu (−3 at round 9, −7 at round 15) and the Shaolin Monk (−4 and −5) lost. For the Zulu that's partly the model: it prefers the Zulu's throwing spears to its trade musket, which wins 8 points more in paired fights.
 
@@ -408,6 +410,14 @@ Then a pass on the known gaps (December 2026):
 The spread went from 2.8 to 2.5 at round 3 and from 3.5 to 3.2 at round 12 (2.4, 2.6 and 3.3 at rounds 6, 9 and 15, from 2.4, 2.5 and 3.2), and the range at round 3 from 43.9–57.4% to 45.6–57.0%.
 
 Then the two weakest pools late (December 2026). The Persian Immortal's passive was mostly +10 max stamina, which is worth under a point; it now gives +4% defense, from +2%. The Celt's mail shirt was the worst mail in the game, 80% coverage for 5g against 85% for 4g for the Roman mail that Varro says came from the Gauls; it's now 85% for 4g, and the Celt's passive adds +2% defense to its +6% damage. The Persian went from 51.4/45.8/45.5/45.2/44.8% to 53.3/48.5/47.2/47.5/46.0% at rounds 3, 6, 9, 12 and 15, and the Celt from 45.6/47.3/47.2/42.5/43.5% to 49.3/48.9/49.6/44.6/46.8%. Better mail alone lifted the Celt only late, and the defense alone only early. A ranged-accuracy passive for the Persian lifted round 3 most. The spread fell at every round, to 2.4, 2.3, 2.5, 3.0 and 3.1.
+
+Then tier-2 effects (December 2026). A ★ tier-2 item was worth 2.7 points less on average than the best ★★★ tier-1 item for its slot, and 14 of 69 were more than 5 points behind, so tier 2 was seldom an upgrade. Tier-2 items whose pool has a tier-1 item for their slot now carry a signature effect too, smaller than tier 3's: the full tier-2 value where the item needs it to stand against that item, about half where it already stood within 2.5 points (Signature effects, under Warriors). Measured as for tier 3, the gap fell to 1.5 points: 48 of 69 items are within 2.5 points (37 before) and 10 are more than 5 behind.
+- The other 33 tier-2 items, such as most arm guards and greaves, have no tier-1 rival. With an effect on every tier-2 item, the spread went from 3.0 to 3.9 at round 12: the Highlander, whose bots held exactly the same gear as before, rose 7 points on the effects of its axe, bonnet and mail. On an item with no cheaper rival an effect only buffs its warrior, so those 33 have none.
+- Even an 18% knockdown on the Māori's tewhatewha tipped their bots onto it, and a ★★★ tewhatewha beat a ★★★ taiaha by 8 points. Its blow went from 29 to 27, which put the Māori back where they were (53.2% over rounds 6–12, from 53.0%).
+- The thraex's parmula, a small shield 13 points behind the scutum whatever its effect, became a 2g tier-1 item. The Persian's sling went from 50% to 55% accuracy, level with the Persian bow.
+- Stronger ★★★ tier-2 items raised the bar for tier 3. Hold off went from 12% to 14% and sunder from 30% to 40%, and 45 of 63 tier-3 items are within 2.5 points of the best ★★★ lower-tier item (51 before).
+
+Over two seeds of 20,000 drafted fights per round the spread went from 2.4/2.3/2.5/3.0/3.1 to 2.6/2.6/2.6/3.2/3.2 at rounds 3, 6, 9, 12 and 15. The Inca, the Agojie and the Celt, whose tier-2 items are few or weak, fell about a point late; champions and achievements barely moved.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -554,7 +564,8 @@ Iconic kit value (items and training) ranges from the Knight's 36g down to the M
 ## Known gaps
 
 - **Balance numbers reflect bot drafting.** Three bots in four run an economy (see Rival bots), but they're heuristics, and the rest buy at random. Real players will find stronger builds. Treat the report as a smoke test, not a verdict.
-- **The bots' gear model misses 7% of clear choices.** Measured against paired fights in drafted builds (every slot, each item at ★ and ★★★, rounds 9 and 12, 300 builds per warrior), it picks the winner in 576 of the 619 pairs that differ by 5 points or more (December 2026; 501 of 562 before the signature pass). Most misses are main weapons (32 of 43): it overrates heavy cutting blades, such as the Ethiopian's gorade over the shotel (by up to 14 points), the Ming changdao and the Rajput's pata, and underrates the Zulu's isizenze. Other range weights or speed values, a field of ★★ or ★★★ builds, or a shield that doesn't count behind a two-hander all did as well or worse (92.4–93.2%). The trade musket and the jubba it once misjudged are now within 5 points of what it prefers.
+- **The bots' gear model misses 7% of clear choices.** Measured against paired fights in drafted builds (every slot, each item at ★ and ★★★, rounds 9 and 12, 300 builds per warrior), it picks the winner in 588 of the 631 pairs that differ by 5 points or more (December 2026, with tier-2 effects; 576 of 619 before them, 501 of 562 before the signature pass). Most misses are main weapons (33 of 43): it overrates heavy cutting blades, such as the Ethiopian's gorade over the shotel (by up to 14 points), the Ming changdao and the Highlander's claymore, and underrates the Zulu's isizenze. Other range weights or speed values, a field of ★★ or ★★★ builds, or a shield that doesn't count behind a two-hander all did as well or worse (92.4–93.2%). The trade musket and the jubba it once misjudged are now within 5 points of what it prefers.
+- **Four tier-2 items lose to a tier-1 rival even at ★★★**, by 3.5–7 points, so their effects don't close the gap: the gorade to the shotel, which gets past half a shield; the liwi bolas to the waraka's 14 stones; the macana, two-handed, to the champi and the Inca's shield; the trade hatchet to the ball-headed club. They're side-grades for now.
 - **Four pools have no dagger** (Inca, Māori, Persian, Zulu): their sources give them none. They fight in the clinch with short main weapons; the akinakes and the iklwa grapple at 60% to make up for it. Since the Persian's passive and the Celt's mail were fixed, the Persian scores 46–49% from round 6 on, and the Māori, with no dagger either, 52–55%: the dagger isn't the whole story.
 - **Stamina is a minor stat.** Fights of 7–8 ticks push anyone into exhaustion in only 11–12% of drafted fights, so +10 max stamina is worth under 1 point and stays a rider on other bonuses. Fatigue that bites earlier would change that, at the cost of a full rebalance; the footwork pass chose footwork dodges instead (see Snapshot).
 - **Fights are short:** 6.7 to 7.6 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.

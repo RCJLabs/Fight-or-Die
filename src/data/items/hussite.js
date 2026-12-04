@@ -21,6 +21,7 @@ export const HUSSITE_ITEMS = [
     hands: 2, weight: 3, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 38 }], accuracy: 0.5, speed: 3, stamina: 3,
     ammo: 5, reload: 2, misfire: 0.15, penetration: 0.4,
+    knockdown: 0.6,
     note: 'Early hand cannon. The word, meaning a pipe or whistle, is often given as the root of “pistol”.',
   },
   {
@@ -44,6 +45,7 @@ export const HUSSITE_ITEMS = [
     hands: 2, weight: 3, bands: { reach: 1, close: 0.6 },
     attacks: [{ type: 'thrust', power: 24 }, { type: 'cut', power: 18 }], accuracy: 0.71, speed: 7, stamina: 8,
     penetration: 0.1,
+    holdOff: 0.09,
     note: 'Polearm with a long blade and a hook, probably descended from a farm tool.',
   },
 
@@ -59,6 +61,7 @@ export const HUSSITE_ITEMS = [
     hands: 1, weight: 1.4, bands: { reach: 0.15, close: 1, grapple: 0.3 },
     attacks: [{ type: 'blunt', power: 27 }, { type: 'thrust', power: 15 }], accuracy: 0.72, speed: 7, stamina: 7,
     penetration: 0.15,
+    sunder: 0.12,
     note: 'Hammer head on one side, spike on the other: an answer to plate.',
   },
 
@@ -87,6 +90,7 @@ export const HUSSITE_ITEMS = [
   {
     id: 'hussite-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 2,
     material: 'mail', coverage: 0.84, weight: 9,
+    fitted: 0.15,
     note: 'Older mail, often captured from crusader armies.',
   },
   {

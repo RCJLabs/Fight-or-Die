@@ -44,7 +44,7 @@ export const HIGHLANDER_ITEMS = [
     hands: 2, weight: 2.8, bands: { reach: 0.8, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 40 }, { type: 'thrust', power: 24 }], accuracy: 0.73, speed: 5, stamina: 9,
     penetration: 0.1,
-    holdOff: 0.12,
+    holdOff: 0.14,
     note: 'The claidheamh mòr, the great two-handed sword of the 1500s. By the 1640s it was old-fashioned; the game lets the Highlander buy it. The game lets its reach keep men off.',
   },
 
@@ -73,6 +73,7 @@ export const HIGHLANDER_ITEMS = [
   {
     id: 'highland-mail', name: 'Mail shirt', culture: C, kind: 'armor', slot: 'torso', tier: 2, cost: 3,
     material: 'mail', coverage: 0.84, weight: 9,
+    fitted: 0.25,
     note: 'Highland chiefs and the gallowglass wore mail shirts over padded coats into the 1600s; later almost none did.',
   },
   {

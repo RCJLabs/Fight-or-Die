@@ -43,12 +43,14 @@ export const VARANGIAN_ITEMS = [
     id: 'paramerion', name: 'Paramērion', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.2, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 12 }], accuracy: 0.77, speed: 8, stamina: 6,
+    bleed: 2,
     note: 'Single-edged sword worn at the hip, named in 10th-century military manuals. Its exact shape is debated; the game draws it slightly curved.',
   },
   {
     id: 'siderorabdion', name: 'Iron mace', culture: C, kind: 'weapon', slot: 'main', tier: 2, cost: 4,
     hands: 1, weight: 1.5, bands: { reach: 0.1, close: 1, grapple: 0.4 },
     attacks: [{ type: 'blunt', power: 28 }], accuracy: 0.71, speed: 7, stamina: 8,
+    knockdown: 0.18,
     note: 'All-iron mace, a siderorabdion. Tenth-century Byzantine manuals list it among the arms of heavy troops.',
   },
 
