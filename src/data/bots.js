@@ -39,6 +39,16 @@ export const BOT_RULES = {
   valueAmmo: 3,
   valueSpeed: 0.05,
   valueScale: 10,
+  /**
+   * Signature effects that a build's damage dealt and taken don't count,
+   * as the share of strength each adds per unit of the item's field (a
+   * boolean counts 1): hold off 0.12 makes a build 8.8% stronger. Measured
+   * in paired fights, each effect's items at ★ with and without it in their
+   * warriors' drafted builds at rounds 9 and 12, then converted at 36 points
+   * of win rate per unit of log strength, the slope of win rate on strength
+   * over the other items measured there.
+   */
+  signatureValue: { holdOff: 0.74, parry: 0.3, firstBlow: 0.075, proof: 0.07, steady: 0.035, shieldHook: 0.24 },
   /** Rerolls a round, paid from gold above the bank (free rerolls don't count). */
   rerolls: 2,
   /**

@@ -25,6 +25,8 @@ static var _qb_block := 0.0
 static var _offense := {}
 static var _armor := {}
 static var _none := {}
+## BOT_RULES.signatureValue: effect key -> share of strength per unit.
+static var _sig_value := {}
 
 
 static func _init_data() -> void:
@@ -39,6 +41,7 @@ static func _init_data() -> void:
 	_offense = gv["offense"]
 	_armor = gv["armor"]
 	_none = gv["none"]
+	_sig_value = GameData.bot_rules()["signatureValue"]
 
 
 ## The warrior's passive mods over zero (JS passiveMods).
@@ -80,26 +83,35 @@ static func strength(loadout: Dictionary, warrior_id: String) -> PackedFloat64Ar
 				best = float(o[b])
 		dealt += float(_bands_w[b]) * best
 	var pm := _passive_mods(warrior_id)
+	var se = loadout.get("shield")
+	var shield_on: bool = se != null and _shield_hand(loadout)
 	var weight := 0.0
 	var rank := 0.0
+	# Signature effects the rest doesn't count, at their measured worth.
+	var sig := 1.0
 	for slot in _gear_slots:
 		var e = loadout.get(slot)
-		if e != null:
-			var item := GameData.item(e["id"])
-			weight += Fighter.item_weight(item)
-			rank += float(item.get("rank", 0.0))
+		if e == null:
+			continue
+		var item := GameData.item(e["id"])
+		weight += Fighter.item_weight(item)
+		rank += float(item.get("rank", 0.0))
+		if slot == "shield" and not shield_on:
+			continue
+		for key in _sig_value:
+			if item.has(key):
+				sig *= 1 + float(_sig_value[key]) * float(item[key])
 	var burden := maxf(0.2, 1 + float(pm["weightPenalty"]))
 	var dodge := maxf(0, 0.12 - (weight * burden) / 250) + Formulas.FOOTWORK_DODGE * float(pm["mobility"]) + float(pm["defense"]) + rank
 	var sh := 0.0
-	var se = loadout.get("shield")
-	if se != null and _shield_hand(loadout):
+	if shield_on:
 		sh = float(GameData.item(se["id"])["block"]) + _qb_block * (int(se["q"]) - 1) + float(pm["block"])
 	var taken := 0.0
 	for loc in _LOCATIONS:
 		var e = loadout.get(loc)
 		var a: Array = _armor[e["id"]][int(e["q"]) - 1] if e != null else _none[loc]
 		taken += float(a[0]) - dodge * float(a[1]) - sh * float(a[2])
-	return PackedFloat64Array([dealt, taken])
+	return PackedFloat64Array([dealt * sig, taken])
 
 
 ## The relative change in the run's fight strength from putting `entry`

@@ -22,6 +22,10 @@
  *          bounds on the chance to hit, which seldom bind: so damage taken
  *          is linear in dodge and block, and each piece of armor sums up
  *          to three numbers.
+ * Signature effects of tier-3 gear that neither counts (hold off, parry,
+ * first blow, proof, steady, shield hook) multiply strength by their
+ * measured worth (BOT_RULES.signatureValue); knockdown, bleed and sunder
+ * are in expectedDamage, fitted and rank in dodge.
  * A swap or upgrade is worth the relative change in strength (gearGain), so
  * a star is worth what it adds to that item: +12% damage on a weapon used
  * at the build's main range, a little more coverage on a helmet.
@@ -203,22 +207,29 @@ export function strength(loadout, warriorId) {
     dealt += W[b] * best;
   }
   const pm = passiveMods(warriorId);
+  const shieldOn = !!loadout.shield && shieldHand(loadout);
+  const SV = BOT_RULES.signatureValue;
   let weight = 0;
   let rank = 0;
+  // Signature effects the rest doesn't count, at their measured worth.
+  let sig = 1;
   for (const slot of GEAR_SLOTS) {
     const e = loadout[slot];
     if (!e) continue;
-    weight += itemWeight(ITEMS[e.id]);
-    rank += ITEMS[e.id].rank ?? 0;
+    const it = ITEMS[e.id];
+    weight += itemWeight(it);
+    rank += it.rank ?? 0;
+    if (slot === 'shield' && !shieldOn) continue;
+    for (const key in SV) if (it[key] !== undefined) sig *= 1 + SV[key] * Number(it[key]);
   }
   const dodge = Math.max(0, 0.12 - (weight * F.weightBurden({ mods: pm })) / 250) + F.FOOTWORK_DODGE * pm.mobility + pm.defense + rank;
-  const sh = loadout.shield && shieldHand(loadout) ? ITEMS[loadout.shield.id].block + QUALITY_BONUS.block * (loadout.shield.q - 1) + pm.block : 0;
+  const sh = shieldOn ? ITEMS[loadout.shield.id].block + QUALITY_BONUS.block * (loadout.shield.q - 1) + pm.block : 0;
   let taken = 0;
   for (const loc of LOCATIONS) {
     const a = armorOf(loadout[loc] ?? null, loc);
     taken += a[0] - dodge * a[1] - sh * a[2];
   }
-  return { dealt, taken };
+  return { dealt: dealt * sig, taken };
 }
 
 /**

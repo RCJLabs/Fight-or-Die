@@ -268,6 +268,11 @@ the Godot port (see CLAUDE.md).
   at rounds 3/6/9 and 3.5/3.7 at rounds 12/15 (from 2.8/2.0/3.0 and
   3.4/3.9); Haudenosaunee, Tlingit, Māori and Hawaiian +2.5–4 at round 15,
   Moro, Ming and Hussite −2.6–3.9 (README, Signature effects and Snapshot).
+- [x] **Bots see every signature effect** (S): the six that damage and
+  dodge don't count multiply a build's strength by their measured worth
+  (`signatureValue`, 36 win-rate points per unit of log strength). Against
+  a fixed field, +1.1/+1.0/+0.4/+1.0 at rounds 6/9/12/15 for the warriors
+  with such items; Zulu +3–6 (white shield), Shaolin +6–7, Māori +3.
 - [ ] **Tier-2 effects** (M): tier-2 items are still only bigger numbers.
   Only if a ★ tier-2 item turns out not worth buying over a ★★★ tier-1 one.
 
