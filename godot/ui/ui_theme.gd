@@ -29,6 +29,8 @@ const WARRIOR_COLORS := {
 	"mamluk": Color("#d8a828"), "landsknecht": Color("#c8406e"), "gladiator": Color("#7a7a30"), "hussite": Color("#6a4a3a"),
 	"maori": Color("#1f9a6a"), "comanche": Color("#9a5a2a"), "inca": Color("#e05a3a"), "apache": Color("#6a7a8a"),
 	"varangian": Color("#5a2a6a"), "shaolin": Color("#e08a20"), "conquistador": Color("#7a1a1a"), "moro": Color("#3a9a3a"),
+	"ethiopian": Color("#7a8a1a"), "joseon": Color("#3f86c0"), "agojie": Color("#2a4ab0"), "akali": Color("#26248a"),
+	"tlingit": Color("#3aa098"), "hawaiian": Color("#d02a2a"), "highlander": Color("#24404a"), "haudenosaunee": Color("#9a3a8a"),
 }
 const BAR_A := Color("#8a3a2c")
 const BAR_B := Color("#2f4f6b")
