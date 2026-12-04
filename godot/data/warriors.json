@@ -796,5 +796,152 @@
    "target": "any",
    "tempo": "balanced"
   }
+ },
+ {
+  "id": "varangian",
+  "name": "Varangian",
+  "culture": "varangian",
+  "era": "Byzantium, c. 988–1204",
+  "blurb": "The emperor’s axe-bearing guard: Norsemen, Rus’ and later Englishmen in Byzantine armor. Heavier than a Viking, and hits harder with the long axe.",
+  "passive": {
+   "name": "Imperial guard",
+   "desc": "+4% damage, +3% defense.",
+   "mods": {
+    "power": 0.04,
+    "defense": 0.03
+   }
+  },
+  "startingKit": {
+   "long": "varangian-spear",
+   "main": "spathion",
+   "shield": "kite-shield"
+  },
+  "iconicKit": {
+   "long": "varangian-axe",
+   "main": "spathion",
+   "dagger": "varangian-seax",
+   "shield": "kite-shield",
+   "head": "varangian-helm",
+   "torso": "lorikion"
+  },
+  "iconicPerks": [
+   "guard-oath"
+  ],
+  "iconicTactics": {
+   "range": "balanced",
+   "target": "any",
+   "tempo": "balanced"
+  }
+ },
+ {
+  "id": "shaolin",
+  "name": "Shaolin Monk",
+  "culture": "shaolin",
+  "era": "Ming China, c. 1500–1644",
+  "blurb": "A staff fighter in almost no armor. Tireless and quick on the feet: strong at staff range, and holds up in the clinch with bare hands.",
+  "passive": {
+   "name": "Monastic discipline",
+   "desc": "+15 max stamina, better footwork, +3% defense.",
+   "mods": {
+    "staminaMax": 15,
+    "mobility": 0.07,
+    "defense": 0.03
+   }
+  },
+  "startingKit": {
+   "long": "shaolin-staff",
+   "main": "short-staff",
+   "dagger": "shaolin-quan",
+   "torso": "monk-robe"
+  },
+  "iconicKit": {
+   "long": "shaolin-staff",
+   "main": "monk-dao",
+   "dagger": "shaolin-quan",
+   "torso": "monk-robe"
+  },
+  "iconicPerks": [
+   "staff-method"
+  ],
+  "iconicTactics": {
+   "range": "balanced",
+   "target": "any",
+   "tempo": "balanced"
+  }
+ },
+ {
+  "id": "conquistador",
+  "name": "Conquistador",
+  "culture": "conquistador",
+  "era": "Spain in the Americas, c. 1492–1572",
+  "blurb": "Sword, round shield and steel helmet, with a crossbow or arquebus to open. Strong at sword range and well protected.",
+  "passive": {
+   "name": "Toledo steel",
+   "desc": "+3% damage, +1% accuracy.",
+   "mods": {
+    "power": 0.03,
+    "accuracy": 0.01
+   }
+  },
+  "startingKit": {
+   "main": "conq-sword",
+   "shield": "rodela",
+   "torso": "escaupil"
+  },
+  "iconicKit": {
+   "ranged": "ballesta",
+   "long": "conq-pike",
+   "main": "toledo-blade",
+   "dagger": "conq-dagger",
+   "shield": "rodela",
+   "head": "morion",
+   "torso": "escaupil"
+  },
+  "iconicPerks": [
+   "rodelero-drill"
+  ],
+  "iconicTactics": {
+   "range": "press",
+   "target": "any",
+   "tempo": "balanced"
+  }
+ },
+ {
+  "id": "moro",
+  "name": "Moro",
+  "culture": "moro",
+  "era": "Southern Philippines, c. 1500–1900",
+  "blurb": "Kris and kalasag, with the long kampilan for two hands. Lightly armored until late; fast and deadly at sword range.",
+  "passive": {
+   "name": "Island warrior",
+   "desc": "+10 max stamina, +4% damage, better footwork.",
+   "mods": {
+    "staminaMax": 10,
+    "power": 0.04,
+    "mobility": 0.04
+   }
+  },
+  "startingKit": {
+   "main": "kris",
+   "shield": "kalasag",
+   "torso": "moro-jacket"
+  },
+  "iconicKit": {
+   "ranged": "moro-javelins",
+   "long": "moro-spear",
+   "main": "kris",
+   "dagger": "gunong",
+   "shield": "kalasag",
+   "head": "moro-helmet",
+   "torso": "baju-lamina"
+  },
+  "iconicPerks": [
+   "silat"
+  ],
+  "iconicTactics": {
+   "range": "press",
+   "target": "any",
+   "tempo": "balanced"
+  }
  }
 ]

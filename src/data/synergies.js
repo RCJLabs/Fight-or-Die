@@ -311,6 +311,43 @@ export const SYNERGIES = [
     mods: { accuracy: 0.03, mobility: 0.05 },
     parts: { ranged: ['apache-bow', 'apache-rifle'], dagger: ['apache-knife'] },
   },
+  {
+    id: 'axe-bearers',
+    name: 'Axe-bearers',
+    warriors: ['varangian'],
+    req: 'Broad axe, a mail shirt or klibanion, and a conical helmet.',
+    effect: '+5% damage, +2% defense.',
+    mods: { power: 0.05, defense: 0.02 },
+    partial: [{ need: 2, mods: { power: 0.03 }, effect: '+3% damage.' }],
+    parts: { long: ['varangian-axe'], torso: ['lorikion', 'klibanion'], head: ['varangian-helm'] },
+  },
+  {
+    id: 'staff-and-fist',
+    name: 'Staff and fist',
+    warriors: ['shaolin'],
+    req: 'A staff and Shaolin boxing.',
+    effect: '+4% accuracy, +3% defense.',
+    mods: { accuracy: 0.04, defense: 0.03 },
+    parts: { long: ['shaolin-staff', 'iron-staff'], dagger: ['shaolin-quan'] },
+  },
+  {
+    id: 'rodelero',
+    name: 'Rodelero',
+    warriors: ['conquistador'],
+    req: 'Sword or Toledo blade, and rodela.',
+    effect: '+3% defense, +2% accuracy.',
+    mods: { defense: 0.03, accuracy: 0.02 },
+    parts: { main: ['conq-sword', 'toledo-blade'], shield: ['rodela'] },
+  },
+  {
+    id: 'kris-and-kalasag',
+    name: 'Kris and kalasag',
+    warriors: ['moro'],
+    req: 'Kris and kalasag.',
+    effect: '+4% damage, +2% defense.',
+    mods: { power: 0.04, defense: 0.02 },
+    parts: { main: ['kris'], shield: ['kalasag'] },
+  },
 ];
 
 for (const s of SYNERGIES) {

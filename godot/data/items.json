@@ -6518,6 +6518,1292 @@
   "note": "Leaders such as Cochise, Victorio and Geronimo held out for years against two armies."
  },
  {
+  "id": "varangian-bow",
+  "name": "Composite bow",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.56,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Byzantine military manuals wanted foot soldiers able to shoot. How much the Guard itself used the bow is not recorded; the game gives it the army’s bow."
+ },
+ {
+  "id": "varangian-spear",
+  "name": "Spear",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   },
+   {
+    "type": "cut",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Broad-bladed spear, used one-handed behind a shield in the northern way."
+ },
+ {
+  "id": "varangian-axe",
+  "name": "Broad axe",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 5,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.9,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 36
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 6,
+  "stamina": 9,
+  "note": "The long two-handed axe was the Guard’s mark: Byzantine writers, Anna Komnene among them, call the guardsmen axe-bearers."
+ },
+ {
+  "id": "spathion",
+  "name": "Spathion",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 7,
+  "note": "Straight double-edged sword, the Byzantine descendant of the Roman spatha."
+ },
+ {
+  "id": "paramerion",
+  "name": "Paramērion",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 28
+   },
+   {
+    "type": "thrust",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.77,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Single-edged sword worn at the hip, named in 10th-century military manuals. Its exact shape is debated; the game draws it slightly curved."
+ },
+ {
+  "id": "siderorabdion",
+  "name": "Iron mace",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.5,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 28
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 7,
+  "stamina": 8,
+  "note": "All-iron mace, a siderorabdion. Tenth-century Byzantine manuals list it among the arms of heavy troops."
+ },
+ {
+  "id": "varangian-seax",
+  "name": "Seax",
+  "culture": "varangian",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.5,
+  "bands": {
+   "close": 0.5,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 16
+   },
+   {
+    "type": "thrust",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 5,
+  "gapFinding": 0.1,
+  "note": "Single-edged knife of the north."
+ },
+ {
+  "id": "kite-shield",
+  "name": "Kite shield",
+  "culture": "varangian",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.17,
+  "weight": 4,
+  "note": "Long almond-shaped shield, in use in Byzantium as in the west by the 11th century. It covers the leading leg better than a round one."
+ },
+ {
+  "id": "kavadion",
+  "name": "Padded coat",
+  "culture": "varangian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.85,
+  "weight": 3.5,
+  "note": "Thick quilted coat, worn alone or under armor. Byzantine manuals call it a kabadion."
+ },
+ {
+  "id": "lorikion",
+  "name": "Mail shirt",
+  "culture": "varangian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 4,
+  "material": "mail",
+  "coverage": 0.87,
+  "weight": 9,
+  "note": "Mail shirt, a lorikion to the Byzantines. Imperial pay put good armor within a guardsman’s reach."
+ },
+ {
+  "id": "klibanion",
+  "name": "Klibanion",
+  "culture": "varangian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "lamellar",
+  "coverage": 0.88,
+  "weight": 9,
+  "note": "Sleeveless cuirass of iron lames laced together, the Byzantine heavy soldier’s armor."
+ },
+ {
+  "id": "varangian-helm",
+  "name": "Conical helmet",
+  "culture": "varangian",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.72,
+  "weight": 2,
+  "note": "Conical iron helmet with a nasal or a mail curtain, common across Europe and Byzantium in the 11th century."
+ },
+ {
+  "id": "varangian-arm-guards",
+  "name": "Splinted arm guards",
+  "culture": "varangian",
+  "kind": "armor",
+  "slot": "arms",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.62,
+  "weight": 1.5,
+  "note": "Byzantine heavy troops wore splinted or lamellar arm defenses. Whether guardsmen did is not known; the game lets them."
+ },
+ {
+  "id": "varangian-greaves",
+  "name": "Splinted greaves",
+  "culture": "varangian",
+  "kind": "armor",
+  "slot": "legs",
+  "tier": 2,
+  "cost": 3,
+  "material": "lamellar",
+  "coverage": 0.6,
+  "weight": 2,
+  "note": "Leg guards of splints or scales. Byzantine heavy troops had them; whether guardsmen did is not known."
+ },
+ {
+  "id": "guard-oath",
+  "name": "Oath of service",
+  "culture": "varangian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "staminaMax": 10,
+   "defense": 0.03
+  },
+  "effect": "+10 max stamina, +3% defense.",
+  "note": "Guardsmen swore an oath to the emperor and were paid well for it. Byzantine writers praise their loyalty."
+ },
+ {
+  "id": "english-exiles",
+  "name": "Exiles of 1066",
+  "culture": "varangian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.08,
+   "staminaMax": 5
+  },
+  "effect": "+8% damage, +5 max stamina.",
+  "note": "After the Norman conquest of 1066 many English warriors made their way to Constantinople. By the 12th century the Guard was largely English."
+ },
+ {
+  "id": "on-the-walls",
+  "name": "On the walls",
+  "culture": "varangian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.04
+  },
+  "effect": "+10% damage, +4% defense.",
+  "note": "In 1203 the crusader Villehardouin saw English and Danes with axes holding the walls of Constantinople against the Fourth Crusade."
+ },
+ {
+  "id": "monk-crossbow",
+  "name": "Crossbow",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 3.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 30
+   }
+  ],
+  "accuracy": 0.58,
+  "speed": 3,
+  "stamina": 4,
+  "ammo": 8,
+  "reload": 1,
+  "penetration": 0.2,
+  "note": "Crossbows were everywhere in Ming China. Nothing records monk soldiers carrying them; the game gives the monk a ranged weapon."
+ },
+ {
+  "id": "shaolin-staff",
+  "name": "Staff",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 1.8,
+  "bands": {
+   "reach": 1,
+   "close": 0.9,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 22
+   },
+   {
+    "type": "thrust",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 9,
+  "stamina": 5,
+  "note": "Shaolin’s own weapon. The general Yu Dayou went to the monastery in 1561 to see its staff fighting."
+ },
+ {
+  "id": "iron-staff",
+  "name": "Iron-shod staff",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 3,
+  "cost": 5,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.9,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 29
+   },
+   {
+    "type": "thrust",
+    "power": 15
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Staff with iron caps on its ends. The game makes it the heavier, harder-hitting staff."
+ },
+ {
+  "id": "monk-spear",
+  "name": "Spear",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 30
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.1,
+  "penetration": 0.15,
+  "note": "The spear, called the king of weapons in Chinese martial writing."
+ },
+ {
+  "id": "monk-spade",
+  "name": "Monk’s spade",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 3,
+  "cost": 5,
+  "hands": 2,
+  "weight": 3,
+  "bands": {
+   "reach": 1,
+   "close": 0.9,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 34
+   },
+   {
+    "type": "blunt",
+    "power": 28
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Staff with a flat spade blade at one end and a crescent at the other. Its link with fighting monks comes mostly from fiction and later martial arts."
+ },
+ {
+  "id": "monk-dao",
+  "name": "Broadsword",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Single-edged saber, the dāo, the common sword of Ming China."
+ },
+ {
+  "id": "short-staff",
+  "name": "Short staff",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.8,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.5
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 20
+   },
+   {
+    "type": "thrust",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 10,
+  "stamina": 4,
+  "note": "A short cudgel for close quarters. The game gives it to the monk as a sidearm."
+ },
+ {
+  "id": "shaolin-quan",
+  "name": "Shaolin boxing",
+  "culture": "shaolin",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0,
+  "bands": {
+   "close": 0.4,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.82,
+  "speed": 10,
+  "stamina": 4,
+  "note": "Empty hands. Shaolin boxing is recorded from the late Ming and grew famous under the Qing; the game lets it fight in the clinch."
+ },
+ {
+  "id": "monk-robe",
+  "name": "Monk’s robe",
+  "culture": "shaolin",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 1,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 1.5,
+  "note": "Layered cotton robe. Not armor at all; the game lets it soften a blow."
+ },
+ {
+  "id": "monk-cotton-armor",
+  "name": "Cotton armor",
+  "culture": "shaolin",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.85,
+  "weight": 4,
+  "note": "Quilted cotton coat of the kind Ming soldiers wore. Monks who went to war may have worn it; the record doesn’t say."
+ },
+ {
+  "id": "staff-method",
+  "name": "Shaolin staff method",
+  "culture": "shaolin",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.05
+  },
+  "effect": "+5% accuracy.",
+  "note": "Cheng Zongyou’s Exposition of the Original Shaolin Staff Method, from the early 1600s, sets out the monastery’s staff fighting in illustrated postures."
+ },
+ {
+  "id": "shuaijiao",
+  "name": "Wrestling",
+  "culture": "shaolin",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "grapple": 0.1,
+   "defense": 0.03
+  },
+  "effect": "+3% defense; +10% accuracy in the clinch, and better at holding or escaping it.",
+  "note": "Chinese wrestling, shuāijiāo, is old and was practiced across the empire. The game lets the monk know it."
+ },
+ {
+  "id": "monk-soldiers",
+  "name": "Monk soldiers",
+  "culture": "shaolin",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.06,
+   "defense": 0.02
+  },
+  "effect": "+6% damage, +2% defense.",
+  "note": "In the 1550s monk soldiers, some from Shaolin, fought the wokou pirates raiding China’s southeast coast."
+ },
+ {
+  "id": "thirteen-monks",
+  "name": "Thirteen monks",
+  "culture": "shaolin",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.04
+  },
+  "effect": "+10% damage, +4% defense.",
+  "note": "A stele of 728 at the monastery records that its monks helped the future Emperor Taizong against Wang Shichong in 621. Legend made them thirteen monks armed with staffs."
+ },
+ {
+  "id": "ballesta",
+  "name": "Crossbow",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 32
+   }
+  ],
+  "accuracy": 0.6,
+  "speed": 3,
+  "stamina": 4,
+  "ammo": 8,
+  "reload": 1,
+  "penetration": 0.25,
+  "note": "Crossbowmen marched with Cortés in 1519, beside a smaller number of arquebusiers."
+ },
+ {
+  "id": "conq-arquebus",
+  "name": "Arquebus",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 7,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 44
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.5,
+  "note": "Matchlock gun. Few came with the first expeditions; slow to load, and the powder had to be kept dry."
+ },
+ {
+  "id": "conq-pike",
+  "name": "Pike",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "reach": 1,
+   "close": 0.3
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 24
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 7,
+  "stamina": 7,
+  "gapFinding": 0.05,
+  "note": "Long pike. Before facing Narváez’s horsemen in 1520, Cortés had pikes made by Chinantec allies, with copper heads."
+ },
+ {
+  "id": "conq-halberd",
+  "name": "Halberd",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 3,
+  "bands": {
+   "reach": 1,
+   "close": 0.8
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 32
+   },
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 6,
+  "stamina": 9,
+  "note": "Axe, spike and hook on a long haft. In Spanish companies the sergeant carried one."
+ },
+ {
+  "id": "conq-sword",
+  "name": "Sword",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 24
+   },
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.77,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Cut-and-thrust sword. The espada ropera, a sword worn with everyday clothes, probably gave English the word “rapier”."
+ },
+ {
+  "id": "toledo-blade",
+  "name": "Toledo blade",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 5,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   },
+   {
+    "type": "thrust",
+    "power": 23
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Toledo’s swordsmiths were famous across Europe by the 16th century."
+ },
+ {
+  "id": "conq-dagger",
+  "name": "Dagger",
+  "culture": "conquistador",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 17
+   },
+   {
+    "type": "cut",
+    "power": 11
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.12,
+  "note": "Long double-edged dagger worn at the belt."
+ },
+ {
+  "id": "adarga",
+  "name": "Adarga",
+  "culture": "conquistador",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 2,
+  "block": 0.14,
+  "weight": 2,
+  "note": "Light heart-shaped shield of layered hide, taken over from the Moors of Granada. Mostly a horseman’s shield."
+ },
+ {
+  "id": "rodela",
+  "name": "Rodela",
+  "culture": "conquistador",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.17,
+  "weight": 4,
+  "note": "Round shield, often of steel. Spain’s rodeleros, sword-and-shield men, fought among the pikes in Italy, and many of Cortés’s men fought the same way."
+ },
+ {
+  "id": "escaupil",
+  "name": "Escaupil",
+  "culture": "conquistador",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.88,
+  "weight": 3.5,
+  "note": "Quilted cotton armor, copied from the Aztecs’ ichcahuipilli. Many Spaniards took to it: cooler than steel, and good against arrows and darts."
+ },
+ {
+  "id": "conq-mail",
+  "name": "Mail shirt",
+  "culture": "conquistador",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "mail",
+  "coverage": 0.86,
+  "weight": 9,
+  "note": "Mail shirt, worn by the better-off men. Heavy and hot in the tropics."
+ },
+ {
+  "id": "peto",
+  "name": "Breastplate",
+  "culture": "conquistador",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "plate",
+  "coverage": 0.84,
+  "weight": 9,
+  "note": "Steel breastplate and backplate. Expensive, and rare among the rank and file."
+ },
+ {
+  "id": "morion",
+  "name": "Morion",
+  "culture": "conquistador",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.7,
+  "weight": 2,
+  "note": "Crested steel helmet with an upturned brim. It came in around the middle of the century, after the conquests of Mexico and Peru; earlier men wore sallets and open helmets. The game uses the famous shape."
+ },
+ {
+  "id": "rodelero-drill",
+  "name": "Sword and shield",
+  "culture": "conquistador",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "block": 0.05,
+   "accuracy": 0.01
+  },
+  "effect": "+5% shield block, +1% accuracy.",
+  "note": "Machiavelli tells how Spanish sword-and-shield men got in under the German pikes at Ravenna in 1512."
+ },
+ {
+  "id": "long-march",
+  "name": "The long march",
+  "culture": "conquistador",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "staminaMax": 10,
+   "defense": 0.03
+  },
+  "effect": "+10 max stamina, +3% defense.",
+  "note": "Cortés’s men marched from the coast over the mountains to Tenochtitlan, and Pizarro’s climbed into the Andes."
+ },
+ {
+  "id": "santiago",
+  "name": "Santiago!",
+  "culture": "conquistador",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.12,
+   "staminaMax": 5
+  },
+  "effect": "+12% damage, +5 max stamina.",
+  "note": "The Spanish war cry called on Saint James, Spain’s patron saint. Some chroniclers told of the saint riding with them in battle."
+ },
+ {
+  "id": "moro-javelins",
+  "name": "Throwing spears",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 25
+   }
+  ],
+  "accuracy": 0.57,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 3,
+  "reload": 0,
+  "penetration": 0.1,
+  "note": "Light spears to throw before closing in. The game gives the Moro a few."
+ },
+ {
+  "id": "moro-musket",
+  "name": "Musket",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 40
+   }
+  ],
+  "accuracy": 0.48,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 4,
+  "reload": 1,
+  "penetration": 0.4,
+  "note": "Guns came to the sultanates by trade and capture, and their smiths cast bronze swivel guns, lantaka."
+ },
+ {
+  "id": "moro-spear",
+  "name": "Spear",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "Spear with a broad iron head, used with a shield."
+ },
+ {
+  "id": "kris",
+  "name": "Kris",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.35
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 8,
+  "stamina": 6,
+  "note": "The Moro kris, or kalis: a sword-length blade, straight or wavy, longer and heavier than the daggers of Java. Made to cut as well as thrust."
+ },
+ {
+  "id": "barong",
+  "name": "Barong",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.15,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 33
+   },
+   {
+    "type": "thrust",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.77,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Heavy leaf-shaped blade of the Tausug of Sulu, made to cut through in one blow."
+ },
+ {
+  "id": "kampilan",
+  "name": "Kampilan",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 1,
+  "weight": 1.8,
+  "bands": {
+   "reach": 0.5,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 40
+   },
+   {
+    "type": "thrust",
+    "power": 15
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 7,
+  "stamina": 7,
+  "penetration": 0.1,
+  "note": "Long single-edged sword with a pronged tip, the war sword of the Maranao and Maguindanao. Its hilt takes two hands; the game lets it fight in one, with a shield."
+ },
+ {
+  "id": "gunong",
+  "name": "Gunong",
+  "culture": "moro",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 17
+   },
+   {
+    "type": "cut",
+    "power": 11
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.12,
+  "note": "Small straight dagger, worn tucked in the waistband."
+ },
+ {
+  "id": "taming",
+  "name": "Taming",
+  "culture": "moro",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 2,
+  "block": 0.15,
+  "weight": 2.5,
+  "note": "Round shield of wood or woven rattan."
+ },
+ {
+  "id": "kalasag",
+  "name": "Kalasag",
+  "culture": "moro",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.19,
+  "weight": 4.5,
+  "note": "Tall, narrow wooden shield, carved and painted, that covers most of the body."
+ },
+ {
+  "id": "moro-jacket",
+  "name": "Padded jacket",
+  "culture": "moro",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.82,
+  "weight": 3,
+  "note": "Quilted cloth jacket, worn alone or under mail."
+ },
+ {
+  "id": "baju-lamina",
+  "name": "Plate-and-mail coat",
+  "culture": "moro",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "mail",
+  "coverage": 0.88,
+  "weight": 8.5,
+  "note": "Coat of brass or carabao-horn plates joined with mail, worn by datus and their warriors."
+ },
+ {
+  "id": "moro-helmet",
+  "name": "Brass helmet",
+  "culture": "moro",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 3,
+  "material": "bronze",
+  "coverage": 0.7,
+  "weight": 2,
+  "note": "Brass helmet copied from the Spanish morion, often with a mail curtain. The game counts brass as bronze."
+ },
+ {
+  "id": "silat",
+  "name": "Silat",
+  "culture": "moro",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.05
+  },
+  "effect": "+5% accuracy.",
+  "note": "The Tausug and their neighbors practice silat, the fighting art shared across the Malay world."
+ },
+ {
+  "id": "sea-raiders",
+  "name": "Sea raiders",
+  "culture": "moro",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.04,
+   "accuracy": 0.03
+  },
+  "effect": "+4% damage, +3% accuracy.",
+  "note": "Iranun and Tausug fleets raided the coasts of the Philippines and beyond in the 18th and 19th centuries."
+ },
+ {
+  "id": "datu-retinue",
+  "name": "Datu’s retinue",
+  "culture": "moro",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.04
+  },
+  "effect": "+10% damage, +4% defense.",
+  "note": "A datu led his own followers to war. The sultanates of Sulu and Maguindanao held off Spain for more than three centuries."
+ },
+ {
   "culture": "relic",
   "kind": "relic",
   "slot": "relic",

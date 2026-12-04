@@ -703,6 +703,15 @@ function achievementCases() {
   const close = Run.createRun('zulu', 'golden:ach:close');
   Object.assign(close, { wins: 10, losses: 4, lives: 1, status: 'won' });
   check(Unlocks.createProfile(), close, { outcome: 'win', blood: 3, ticks: 14 });
+  // A matched set: four synergies at once (full harness, white harness,
+  // sword and board, clinch fighter), which bot careers reach only by luck.
+  const matched = Run.createRun('knight', 'golden:ach:matched');
+  matched.loadout = kitToLoadout({
+    main: 'arming-sword', dagger: 'rondel-dagger', shield: 'heater-shield',
+    head: 'bascinet', torso: 'plate-cuirass', arms: 'vambraces', legs: 'greaves',
+  });
+  matched.perks = ['ringen'];
+  check(Unlocks.createProfile(), matched, null);
   const missing = ACHIEVEMENT_IDS.filter((id) => !cases.some((c) => c.earned.includes(id)));
   if (missing.length) throw new Error(`achievement cases never earn: ${missing.join(', ')}`);
   return cases;

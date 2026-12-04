@@ -182,8 +182,20 @@ the Godot port (see CLAUDE.md).
     armor and max out their pools by round 9 (build value 51–71g against
     78–89g). They needed gold sinks open to every warrior: market tiers and
     relics now give them that.
-- [ ] **Second wave of warriors** (L): e.g. Varangian, Shaolin, Swiss
-  pikeman.
+- [x] **Second wave of warriors** (L): the Varangian, Shaolin Monk,
+  Conquistador and Moro, recruited like the rest of the first wave. Each
+  scores 47.5–55.3% at rounds 3, 6 and 9; the spread with all 26 is 3.1,
+  2.0 and 2.2 (README, Snapshot).
+  - [ ] Follow-up: champions for them (none yet; five of the first 22 warriors
+    have none either).
+- [ ] **Footwork and stamina do almost nothing** (M): taking "better
+  footwork" out of the Māori's or Comanche's passive, or +10 max stamina out
+  of the Apache's, changes at most 4 winners in 1,500 drafted fights (0.1
+  points, December 2026). Footwork only decides contested steps and clinch
+  escapes; 7–8 tick fights seldom exhaust anyone. Passives, perks and the
+  Skirmisher synergy that give them are paying for nothing, and the Māori's
+  whole passive is footwork. Either make them matter in the fight model or
+  replace them, then rebalance.
 
 ## Housekeeping and release
 

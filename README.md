@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: the Godot 4 client is the main version**, with Windows and Android debug builds. It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The browser version in this repo is the original prototype: the same engine and rules, without those. 22 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). No PWA shell, real opponents or backend yet.
+**Status: the Godot 4 client is the main version**, with Windows and Android debug builds. It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The browser version in this repo is the original prototype: the same engine and rules, without those. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). No PWA shell, real opponents or backend yet.
 
 ## Run it
 
@@ -75,6 +75,10 @@ Browsers won't load ES modules from `file://`, so this bundles everything into o
 | Comanche | Lords of the plains: better footwork, +2% ranged accuracy | Short bow, War club, Buffalo-hide shield | Bow and hide shield (short bow and buffalo-hide shield) |
 | Inca | Imperial levy: +10 max stamina, +3% accuracy, +3% defense | Warak’a, Champi, Quilted cotton tunic | Sling and champi (warak’a sling and champi) |
 | Apache | Desert endurance: +10 max stamina, better footwork, +1% defense | Mulberry bow, War club, Knife | Desert raider (a bow or rifle and a knife) |
+| Varangian | Imperial guard: +4% damage, +3% defense | Spear, Spathion, Kite shield | Axe-bearers (broad axe, a mail shirt or klibanion, and a conical helmet) |
+| Shaolin Monk | Monastic discipline: +15 max stamina, better footwork, +3% defense | Staff, Short staff, Shaolin boxing, Monk’s robe | Staff and fist (a staff or iron-shod staff, and Shaolin boxing) |
+| Conquistador | Toledo steel: +3% damage, +1% accuracy | Sword, Rodela, Escaupil | Rodelero (a sword or Toledo blade, and a rodela) |
+| Moro | Island warrior: +10 max stamina, +4% damage, better footwork | Kris, Kalasag, Padded jacket | Kris and kalasag |
 
 Each warrior has 11–19 items across three tiers. Every item has a historical `note`, and the notes flag the liberties taken.
 
@@ -190,7 +194,7 @@ From `RULES` in `src/engine/run.js`:
 
     Over two seeds of 20,000 drafted fights, the round-9 spread of warrior scores stays at 2.7 (2.8 before relics), and rounds 3 and 6 don't change. The thin pools gain: the Zulu goes from 46.0% to 47.7%, the Māori from 48.3% to 51.0% and the Comanche from 47.5% to 50.0%. The Legionary edges up from 56.7% to 57.4%, and the Hussite drops from 49.6% to 46.0%. The fight relics lift their holders 1–4 points. The run relics score below their holders' average for bots, which shop one round at a time and value them low.
 - **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on or take up a breakpoint (+), or drop or take down one (−).
-  - **Breakpoints**, after TFT's trait tiers: seven signature sets pay part of their bonus before they're complete. Two of the jaguar regalia give +3% damage, and all three +6% damage and +3% defense. The same goes for the Samurai's bow, spear and sword, the Spartan's hoplite panoply (2 of 4), the Celt's noble war gear, the Rajput's khanda and dhal, the Persian's spara and bow, and the Knight's white harness (3 plates of 4, −10% weight stamina). The strongest warriors' sets have none, like TFT's unique traits. The shop shows each breakpoint (`Jaguar regalia (2)`).
+  - **Breakpoints**, after TFT's trait tiers: eight signature sets pay part of their bonus before they're complete. Two of the jaguar regalia give +3% damage, and all three +6% damage and +3% defense. The same goes for the Samurai's bow, spear and sword, the Spartan's hoplite panoply (2 of 4), the Celt's noble war gear, the Rajput's khanda and dhal, the Persian's spara and bow, the Varangian's axe-bearers (2 of 3, +3% damage), and the Knight's white harness (3 plates of 4, −10% weight stamina). The strongest warriors' sets have none, like TFT's unique traits. The shop shows each breakpoint (`Jaguar regalia (2)`).
 
     Partial sets are common early: at round 3 they're active in about 1,400 of 8,000 drafted builds. They barely move balance. Over two seeds of 20,000 drafted fights, no warrior moves more than 0.7 points, and the spread of warrior scores stays at 3.0, 2.8 and 2.8 at rounds 3, 6 and 9.
 - **Battlefields:** from round 2, each fight is on a battlefield drawn from the run seed, shown in the shop before you buy (`src/data/arenas.js`). Its effects apply to both fighters:
@@ -219,7 +223,7 @@ From `RULES` in `src/engine/run.js`:
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
-- **Unlocks** (Godot; numbers in `src/data/unlocks.js`): you start with 12 warriors, the game's first wave (Samurai, Knight, Viking, Legionary, Spartan, Jaguar Warrior, Mongol, Zulu, Celt, Janissary, Rajput, Ming Soldier). To recruit one of the other 10, beat it twice, as a rival or as a champion's warrior, over any number of runs (`src/engine/unlocks.js`). Fights the game plays while you're away count too.
+- **Unlocks** (Godot; numbers in `src/data/unlocks.js`): you start with 12 warriors, the game's first wave (Samurai, Knight, Viking, Legionary, Spartan, Jaguar Warrior, Mongol, Zulu, Celt, Janissary, Rajput, Ming Soldier). To recruit one of the other 14, the rest of the first wave and the second wave (Varangian, Shaolin Monk, Conquistador, Moro), beat it twice, as a rival or as a champion's warrior, over any number of runs (`src/engine/unlocks.js`). Fights the game plays while you're away count too.
   - The draft still offers warriors from the whole roster, and rivals can pick any of them. You can't pick one you haven't recruited, so a draft always offers at least six you can: one more than the rivals who might pick before you. It swaps them in without extra random draws, so with every warrior recruited the draft is the same as before.
   - The daily challenge offers every warrior, recruited or not, so everyone plays the same draft.
   - The title screen fades the warriors still to recruit and shows your progress; the fight result says how close you are; the end screen lists who the run recruited. The roster is saved apart from runs (`user://profile.json`).
@@ -296,36 +300,40 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 51.9% | 55.1% | 50.3% |
-| Knight | 44.7% | 49.9% | 52.0% |
-| Viking | 54.7% | 50.2% | 45.8% |
-| Legionary | 48.1% | 52.5% | 53.7% |
-| Spartan | 46.9% | 49.4% | 49.2% |
-| Jaguar Warrior | 48.9% | 50.3% | 48.8% |
-| Mongol | 49.8% | 48.0% | 49.0% |
-| Zulu | 53.1% | 54.7% | 48.2% |
-| Celt | 50.1% | 47.9% | 49.1% |
-| Janissary | 45.7% | 50.6% | 52.0% |
-| Rajput | 48.2% | 47.5% | 50.4% |
-| Ming Soldier | 52.8% | 50.2% | 50.2% |
-| Egyptian | 50.4% | 47.0% | 46.5% |
-| Persian Immortal | 56.1% | 50.9% | 50.7% |
-| Mamluk | 44.8% | 48.1% | 50.4% |
-| Landsknecht | 46.8% | 51.8% | 50.9% |
-| Gladiator | 47.6% | 46.7% | 50.2% |
-| Hussite | 53.0% | 51.5% | 52.9% |
-| Māori Toa | 50.4% | 47.7% | 45.4% |
-| Comanche | 51.4% | 51.1% | 51.1% |
-| Inca | 55.5% | 50.7% | 51.6% |
-| Apache | 49.0% | 47.8% | 51.6% |
-| Spread (standard deviation) | 3.2 | 2.3 | 2.1 |
-| Avg fight length | 8.3 ticks | 7.7 ticks | 7.0 ticks |
+| Samurai | 53.0% | 55.4% | 51.9% |
+| Knight | 44.4% | 48.5% | 51.2% |
+| Viking | 52.5% | 48.8% | 46.3% |
+| Legionary | 48.3% | 52.1% | 53.1% |
+| Spartan | 46.0% | 49.9% | 49.7% |
+| Jaguar Warrior | 47.7% | 50.4% | 49.7% |
+| Mongol | 46.7% | 48.1% | 50.3% |
+| Zulu | 51.8% | 53.0% | 49.1% |
+| Celt | 50.0% | 49.1% | 48.4% |
+| Janissary | 48.1% | 51.4% | 54.2% |
+| Rajput | 48.0% | 49.0% | 48.8% |
+| Ming Soldier | 51.2% | 51.8% | 50.6% |
+| Egyptian | 49.0% | 44.9% | 47.0% |
+| Persian Immortal | 52.9% | 51.1% | 49.6% |
+| Mamluk | 44.7% | 48.9% | 51.6% |
+| Landsknecht | 46.6% | 51.5% | 48.3% |
+| Gladiator | 46.2% | 47.2% | 50.5% |
+| Hussite | 51.8% | 50.0% | 52.5% |
+| Māori Toa | 51.0% | 48.7% | 44.3% |
+| Comanche | 51.3% | 49.3% | 50.9% |
+| Inca | 55.2% | 51.9% | 51.9% |
+| Apache | 49.3% | 48.1% | 52.0% |
+| Varangian | 50.5% | 50.7% | 50.4% |
+| Shaolin Monk | 54.4% | 48.9% | 47.5% |
+| Conquistador | 55.3% | 51.2% | 50.4% |
+| Moro | 54.2% | 50.4% | 49.5% |
+| Spread (standard deviation) | 3.1 | 2.0 | 2.2 |
+| Avg fight length | 8.2 ticks | 7.6 ticks | 6.9 ticks |
 
-Each warrior's score is based on about 3,500 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 350, which is ±5. Cells of the 22×22 matrix have under 100 fights each and swing ±10 between seeds. Don't tune off a single cell.
+Each warrior's score is based on about 3,000 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 300, which is ±5. Cells of the 26×26 matrix have about 60 fights each per seed and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Persian Immortal, the Inca and the Viking lead early. The Legionary, the Hussite, the Knight and the Janissary lead late. The Knight, the Mamluk and the Janissary start weakest and recover to 50.4–52%. The Māori (45.4%), the Viking (45.8%) and the Egyptian (46.5%) are weakest at round 9.
+The Conquistador, the Inca, the Shaolin Monk and the Moro lead early. The Janissary, the Legionary and the Hussite lead late. The Knight and the Mamluk start weakest and recover to 51–52%. The Māori (44.3%), the Viking (46.3%) and the Egyptian (47.0%) are weakest at round 9.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -397,6 +405,15 @@ The gun warriors rose (Hussite and Samurai +5.5 at round 9, Landsknecht +3.2), a
 
 Spread 3.2, 2.3 and 2.1, against 3.2, 2.3 and 2.4 before the pass; the round-9 range went from 46.3–54.5% to 45.4–53.7%. The new AI cost the macana some of the price pass's gain: at round 9 it's worth +7.0 to the champi's +12.9 (+11.6 to +12.1 before).
 
+The second wave (December 2026) added four warriors, recruited like the rest: the Varangian, the Shaolin Monk, the Conquistador and the Moro. As first written they scored 46.1/48.1/50.7%, 55.5/44.5/38.7%, 56.8/52.9/49.0% and 56.5/50.3/48.4% at rounds 3, 6 and 9. `sim items` found why:
+- **Stamina and footwork perks did nothing.** The Shaolin's Monk soldiers (+10 max stamina, better footwork) changed no fight's winner in 1,500 at any round, and the Moro's Sea raiders and the Conquistador's Long march were worth 0.0–1.7 points. Bots bought them anyway. They now give damage, accuracy or defense and are worth 3–6. The same holds for the old warriors (see Known gaps).
+- **Upgrades worth less than the starter:** the Shaolin's spear and monk's spade were 9–12 points below its 3g staff. Both are stronger, and an iron-shod staff is its tier-3 upgrade.
+- **A two-hander in a shield pool:** the Moro's kampilan scored below no main weapon at round 9 (−1.5). It's one-handed now (the note says so) and worth +4.0 to the kris' +6.4.
+- **The Varangian's axe** was tier 2, out of reach early. It's tier 1, and the Varangian starts with spear, sword and shield like the Viking.
+- **Early strength trimmed:** the Conquistador's passive, sword-and-shield drill, crossbow and rodela; the Moro's starting spear and kalasag; the Shaolin's passive and staff.
+
+They now score 50.5/50.7/50.4% (Varangian), 54.4/48.9/47.5% (Shaolin Monk), 55.3/51.2/50.4% (Conquistador) and 54.2/50.4/49.5% (Moro). With all 26 the spread is 3.1, 2.0 and 2.2 (3.2, 2.3 and 2.1 for the 22 before). New opponents moved some old warriors 2–3 points: the Persian, Mongol and Viking lost 2–3 at round 3, the Landsknecht 2.6 at round 9, and the Janissary gained 2.2 at round 9.
+
 When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 
 - two-handed blows bypass 60% of shield block, and two-handed guards parry
@@ -428,16 +445,18 @@ Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajp
 - **The Knight and Legionary scale steeply:** the Knight goes from 44.7% at round 3 to 52.0% at round 9, and the Legionary from 48.1% to 53.7%. Their plate arrives at tier 3. At round 9 the plate cuirass is worth 21 points over no torso armor, against 9 for the mail hauberk, and the lorica segmentata 10.5, against 6 for the lorica hamata (`sim items`).
 - **Item outliers** (`sim items`, December 2026: every warrior at rounds 3, 6 and 9, 2,000 fights each). The drafts report's Δ mixes an item up with the builds that carry it. The Pākē cloak scores −16 by Δ at round 9, yet the swap shows it worth +4.9 over no torso armor, against +6.1 for the dearer kahu kurī. The swap finds:
   - **Main weapons are still the weakest weapon slot**, though the swords pass and the AI's lookahead made them worth having. A drafted build's main weapon is worth +7.8, +6.6 and +6.0 points over none at rounds 3, 6 and 9, against +13, +10 and +11 for its long weapon and +15, +16 and +19 for its shield.
-  - **The clinch is a sideshow:** 2–4% of a fight's ticks. Daggers are worth 0.4–2.6 points, and the six wrestling perks little more.
+  - **The clinch is a sideshow:** 2–4% of a fight's ticks. Daggers are worth 0.4–2.6 points, and the wrestling perks little more.
   - **Javelins are an extra, not a weapon to fight with.** At polearm range, where they hit hardest, the warrior's own spear is better, so they're thrown while the opponent closes: 5–7 points for the Spartan's, Celt's and Viking's. The pilum, which fouls shields, is worth 11. Guns are fired before closing since the missiles pass; the Janissary, who has no long weapon, gets the most from them (the tüfek +26 at round 9).
   - **Thin pools lean on their tier-3 training:** at round 6, Ibutho veteran +15 and Close-order drill +14 for the Zulu (the swords pass trimmed the drill from +17), Toa about +19 for the Māori. Left alone otherwise, since those warriors are among the weakest late.
   - **Bots weigh gear by price, not by what it does.** Counting refunds, 34% of drafted Māori swap a cheap ★★ taiaha for the tewhatewha by round 9, up from 16%, but most still triple the taiaha: price can't tell them the tewhatewha is worth 7–11 points more at the same stars. The Māori's round-9 score moved 0.3 points, so the cost is smaller than that gap suggests.
+- **Footwork and stamina are worth almost nothing.** Taking "better footwork" out of the Māori's or Comanche's passive, or +10 max stamina out of the Apache's, changes the winner of at most 4 in 1,500 drafted fights at rounds 3 and 9 (0.1 points). Footwork only decides contested steps and clinch escapes, which are rare, and fights of 7–8 ticks seldom run a fighter out of stamina. The Māori's passive is footwork alone, which may be part of why it's weakest late. See `docs/BACKLOG.md`.
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
 - **Fights are short:** 7.4 to 8.9 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.
 - **Historical liberties**, flagged in each item's `note`:
   - knight crossbow (not knightly)
   - heater shield alongside plate (anachronistic)
+  - second wave: the Shaolin Monk's crossbow and monk’s spade, the Varangian's bow and limb armor, the Conquistador's morion (a few decades late) and a one-handed kampilan
   - every warrior spans several centuries of gear
   - the two-handed-vs-shield rule is a simplification
   - Aztec gear is the least certain, since the sources are mostly post-conquest Spanish accounts and codices. Worth a review by someone who knows the material.

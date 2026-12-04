@@ -2,6 +2,7 @@ import { APACHE_ITEMS } from './apache.js';
 import { AZTEC_ITEMS } from './aztec.js';
 import { CELT_ITEMS } from './celt.js';
 import { COMANCHE_ITEMS } from './comanche.js';
+import { CONQUISTADOR_ITEMS } from './conquistador.js';
 import { EGYPTIAN_ITEMS } from './egyptian.js';
 import { GLADIATOR_ITEMS } from './gladiator.js';
 import { HUSSITE_ITEMS } from './hussite.js';
@@ -13,11 +14,14 @@ import { MAMLUK_ITEMS } from './mamluk.js';
 import { MAORI_ITEMS } from './maori.js';
 import { MING_ITEMS } from './ming.js';
 import { MONGOL_ITEMS } from './mongol.js';
+import { MORO_ITEMS } from './moro.js';
 import { PERSIAN_ITEMS } from './persian.js';
 import { RAJPUT_ITEMS } from './rajput.js';
 import { ROMAN_ITEMS } from './roman.js';
 import { SAMURAI_ITEMS } from './samurai.js';
+import { SHAOLIN_ITEMS } from './shaolin.js';
 import { SPARTAN_ITEMS } from './spartan.js';
+import { VARANGIAN_ITEMS } from './varangian.js';
 import { VIKING_ITEMS } from './viking.js';
 import { RELIC_ITEMS } from './relics.js';
 import { ZULU_ITEMS } from './zulu.js';
@@ -45,6 +49,10 @@ export const ALL_ITEMS = [
   ...COMANCHE_ITEMS,
   ...INCA_ITEMS,
   ...APACHE_ITEMS,
+  ...VARANGIAN_ITEMS,
+  ...SHAOLIN_ITEMS,
+  ...CONQUISTADOR_ITEMS,
+  ...MORO_ITEMS,
   ...RELIC_ITEMS,
 ];
 export const ITEMS = Object.fromEntries(ALL_ITEMS.map((i) => [i.id, i]));
