@@ -19,6 +19,10 @@ const NO_OFFENSE_PENALTY := 2.5
 const AI_TUNING := {
 	"caution": {"patient": 0.7, "balanced": 0.6, "relentless": 0.5},
 	"horizon": 2,
+	## How much each range's score allows for the opponent's likely next step
+	## from there. Without it, sword range looked safe against a fighter with
+	## only a dagger, who steps from it straight into the clinch.
+	"lookahead": 0.3,
 	"moveThreshold": 1.5,
 	"moveNoise": 0.5,
 	"risk": {"patient": 1.2, "balanced": 1.0, "relentless": 0.8},
@@ -107,6 +111,19 @@ static func _move_gain(score: Array, band: int, dir: int, attack_now: float, T: 
 		gain = maxf(gain, (score[b] - score[band]) * T["horizon"] - steps * attack_now)
 		b += dir
 	return gain
+
+
+## Each range's score, allowing that from there the opponent may take the
+## fight a band their way: a range looks safe only if they'd stay in it.
+static func _lookahead(score: Array, opp_score: Array, theirs: Array, T: Dictionary) -> Array:
+	var k: float = T.get("lookahead", 0.0)
+	if k == 0.0:
+		return score
+	var out: Array = []
+	for b in score.size():
+		var d := _opponent_direction(opp_score, b, theirs[b], T)
+		out.append(score[b] + k * (score[b + d] - score[b]) if d != 0 else score[b])
+	return out
 
 
 ## Which way the opponent probably wants to move (-1, 0, +1).
@@ -285,14 +302,10 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 		theirs.append(_exp_or_zero(opp_best[b]))
 	var here = me_best[band]
 	var attack_now := _attack_value(me, here)
-	var opp_dir := _opponent_direction(
-		_band_scores(theirs, mine, opp.tactics, T),
-		band,
-		_attack_value(opp, opp_best[band]),
-		T,
-	)
+	var opp_score := _band_scores(theirs, mine, opp.tactics, T)
+	var opp_dir := _opponent_direction(opp_score, band, _attack_value(opp, opp_best[band]), T)
 
-	var act := _choose(me, opp, band, rng, T, mine, theirs, here, attack_now, opp_dir,
+	var act := _choose(me, opp, band, rng, T, mine, theirs, here, attack_now, opp_dir, opp_score,
 		me_table[band], opp_table[band], opp_best[band])
 	# act.weapon ?? act.ready ?? here?.w ?? me.ready
 	var ready = act.get("weapon")
@@ -312,11 +325,11 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 
 
 static func _choose(me: Combatant, opp: Combatant, band: int, rng: Rng, T: Dictionary,
-		mine: Array, theirs: Array, here, attack_now: float, opp_dir: int,
+		mine: Array, theirs: Array, here, attack_now: float, opp_dir: int, opp_score: Array,
 		me_neutral: PackedFloat64Array, opp_neutral: PackedFloat64Array, opp_best_here) -> Dictionary:
 	# 1. Movement, shield up if there is one.
 	if me.stamina >= Formulas.move_cost(me) + 5:
-		var score := _band_scores(mine, theirs, me.tactics, T)
+		var score := _lookahead(_band_scores(mine, theirs, me.tactics, T), opp_score, theirs, T)
 		var dir := 0
 		var best: float = T["moveThreshold"]
 		for d in [-1, 1]:
