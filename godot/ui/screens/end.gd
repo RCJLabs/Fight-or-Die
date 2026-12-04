@@ -17,7 +17,7 @@ func build() -> void:
 		outer = Ui.vbox(Ui.margin(self, main.pad()), 8)
 		var cols := Ui.hbox(outer, 12)
 		cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		page = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 8)
+		page = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 6)
 		rounds_col = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 8)
 	else:
 		page = Ui.vbox(Ui.margin(self, 24), 16)
@@ -26,7 +26,7 @@ func build() -> void:
 
 	var banner := Ui.panel()
 	var color := Ui.c("win") if won else Ui.c("loss")
-	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 12, 1, 20, 16)
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("line"), 12, 1, 14 if compact else 20, 8 if compact else 16)
 	sb.border_color = color
 	sb.border_width_left = 6
 	banner.add_theme_stylebox_override("panel", sb)

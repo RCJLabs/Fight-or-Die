@@ -419,6 +419,11 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
 - Exclude `tests/*` from export presets so the 3 MB of fixtures don't ship.
 - Check that `data/*.json` is included in exports (add `*.json` to the non-resource export filter if not).
 
+**Phone layouts (December 2026):**
+- `Main.compact` is on below 980 × 560 layout units. A 20:9 phone in landscape is about 978 × 440; a 16:9 one about 782 × 440. Fake either on desktop with `-- --phone=1200x540` or `-- --phone=960x540`.
+- On a 20:9 phone no small box scrolls. Lists still do (the roster, the armory's items, achievements); boxes inside a screen are cut to fit: the fight's latest-exchange box and summary, the shop's item card with its button pinned, the warrior cards (`Ui.warrior_summary`). 16:9 phones still scroll a few of them by up to about 60 units.
+- What doesn't fit opens full screen instead: the fight's log and breakdown ("Log & stats") and the warrior picker (`Ui.warrior_picker`, lab and armory). Back and Esc close these first (`Screen.close_overlay`).
+
 **Unverified:**
 - mobile-browser performance of the web export
 - whether C# web export has been added since this was written (irrelevant with GDScript)
