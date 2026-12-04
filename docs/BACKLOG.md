@@ -129,7 +129,15 @@ the Godot port (see CLAUDE.md).
   kept (the AI guards behind it with a dagger in hand); now level with the
   one-handers in `sim items`. Dropping the shield still costs 16–18 points.
   Bots count a dagger as a shield hand. A parry rule was tried: 2–5 points.
-- [ ] **Two-ply fight AI** (L): baits and feints.
+- [ ] **Two-ply fight AI** (L): baits and feints. Not recommended for now.
+  A headroom probe (December 2026: 600 decisions per round, forced plans
+  played out 60 times, picked on one set of rollouts and scored on another)
+  found the AI within 0.3–0.7 points of win chance of the best one-tick move,
+  and two-tick plans worth 0.6–0.9 more at rounds 6 and 9 (±0.5), none at
+  round 3. The gain is spread over one-off moments: forced "guard, then
+  strike" lost 3.1 ±0.3 points to the AI's own choice over 7,000 states, in
+  every situation, and `riposteFollow` peaks at its current 1 (0.5–2 swept in
+  `ai-lab duel`). Expect 1–3 duel points for the effort, and much slower sims.
 
 ## Progression
 
