@@ -398,6 +398,16 @@ test('bots drill only once nothing is left to buy', () => {
   assert.ok(!maxedOut(early) && !early.drill, 'a bot with gear to buy does not');
 });
 
+test('a bot with nothing left to buy swaps to gear that wins once it is ★★★', () => {
+  // A ★ isizenze is weaker than a ★★★ iklwa, a ★★★ one stronger (by 7
+  // points at round 15 in paired fights): Zulu with nothing else to buy
+  // make the swap, where they used to drill and keep the iklwa.
+  const zulu = { warriorId: 'zulu', loadout: { main: { id: 'iklwa', q: 3 }, ranged: { id: 'isijula', q: 3 }, shield: { id: 'white-shield', q: 3 } } };
+  assert.ok(gearGain(zulu, 'main', { id: 'isizenze', q: 1 }) < 0 && gearGain(zulu, 'main', { id: 'isizenze', q: 3 }) > 0);
+  const held = Array.from({ length: 10 }, (_, i) => draftBot('zulu', 15, `path${i}`, 'smart').build.loadout.main.id);
+  assert.ok(held.filter((id) => id === 'isizenze').length >= 7, held.join(' '));
+});
+
 test('run: a frozen shop keeps its offers for one round; rerolling unfreezes', () => {
   const run = Run.createRun('viking', 'freeze');
   Run.buy(run, 0);

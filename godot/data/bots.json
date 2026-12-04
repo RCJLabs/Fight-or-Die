@@ -22,6 +22,7 @@
    "steady": 0.035,
    "shieldHook": 0.24
   },
+  "pathShare": 1,
   "rerolls": 2,
   "marketMark": {
    "2": 3,

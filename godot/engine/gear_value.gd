@@ -67,8 +67,8 @@ static func _shield_hand(loadout: Dictionary) -> bool:
 
 
 ## [dealt, taken]: damage per tick the loadout deals and takes against the
-## field (JS strength).
-static func strength(loadout: Dictionary, warrior_id: String) -> PackedFloat64Array:
+## field (JS strength). extra: {power, defense} on top, as drill gives.
+static func strength(loadout: Dictionary, warrior_id: String, extra = null) -> PackedFloat64Array:
 	_init_data()
 	var offs: Array = []
 	for slot in _weapon_slots:
@@ -103,6 +103,9 @@ static func strength(loadout: Dictionary, warrior_id: String) -> PackedFloat64Ar
 				sig *= 1 + float(_sig_value[key]) * float(item[key])
 	var burden := maxf(0.2, 1 + float(pm["weightPenalty"]))
 	var dodge := maxf(0, 0.12 - (weight * burden) / 250) + Formulas.FOOTWORK_DODGE * float(pm["mobility"]) + float(pm["defense"]) + rank
+	if extra != null:
+		dodge += float(extra["defense"])
+		sig *= 1 + float(extra["power"])
 	var sh := 0.0
 	if shield_on:
 		sh = float(GameData.item(se["id"])["block"]) + _qb_block * (int(se["q"]) - 1) + float(pm["block"])

@@ -49,6 +49,15 @@ export const BOT_RULES = {
    * over the other items measured there.
    */
   signatureValue: { holdOff: 0.74, parry: 0.3, firstBlow: 0.075, proof: 0.07, steady: 0.035, shieldHook: 0.24 },
+  /**
+   * A bot with nothing left to buy (bot.js maxedOut) values a swap by this
+   * share of what the new item would add at ★★★ less the drill its gold
+   * would have bought (bot.js pathGain), if that's more than what it adds
+   * now. Without it, a ★★★ iklwa never makes way for an isizenze, which
+   * starts weaker at ★. Against a fixed field: Zulu +1.5 points at round
+   * 12 and +6.8 at 15, everyone +0.0/+0.1/+0.6 at rounds 9/12/15.
+   */
+  pathShare: 1,
   /** Rerolls a round, paid from gold above the bank (free rerolls don't count). */
   rerolls: 2,
   /**

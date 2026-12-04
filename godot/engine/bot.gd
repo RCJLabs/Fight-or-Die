@@ -95,8 +95,28 @@ static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "gre
 		"replace":
 			if _bad_swap(run, item):
 				return 0.3 * rng.next()
-			return _gain_worth(GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": 1}, now), rng, 0.5)
+			var gain := GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": 1}, now)
+			var share := float(GameData.bot_rules().get("pathShare", 0.0))
+			if share != 0 and maxed_out(run):
+				gain = maxf(gain, share * _path_gain(run, item, p, now))
+			return _gain_worth(gain, rng, 0.5)
 	return 0.0
+
+
+## A build with nothing left to buy looks a step further (JS pathGain): what
+## `item` would add once it's ★★★, less the drill that the gold for three
+## copies (less the refund for what it replaces) would otherwise buy.
+static func _path_gain(run: Dictionary, item: Dictionary, p: Dictionary, now) -> float:
+	if now == null:
+		now = GearValue.strength(run["loadout"], run["warriorId"])
+	var top := int(GameData.const_value("MAX_QUALITY"))
+	var g3 := GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": top}, now)
+	var drill: Dictionary = GameData.const_value("DRILL")
+	var levels := minf(float(int(drill["maxLevel"]) - int(run["drill"])), float(top * int(item["cost"]) - int(p["refund"])) / float(drill["cost"]))
+	if levels <= 0:
+		return g3
+	var drilled := GearValue.strength(run["loadout"], run["warriorId"], drill["mods"])
+	return g3 - levels * ((drilled[0] * now[1]) / (now[0] * drilled[1]) - 1)
 
 
 ## Worth of a change that makes the build `gain` stronger: none if it doesn't.

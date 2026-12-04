@@ -192,8 +192,11 @@ function shieldHand(loadout) {
   return false;
 }
 
-/** { dealt, taken }: damage per tick the loadout deals and takes against the field. */
-export function strength(loadout, warriorId) {
+/**
+ * { dealt, taken }: damage per tick the loadout deals and takes against the
+ * field. extra: { power, defense } on top, as drill gives.
+ */
+export function strength(loadout, warriorId, extra = null) {
   const W = BOT_RULES.valueBands;
   let dealt = 0;
   for (let b = 0; b < BANDS.length; b++) {
@@ -222,7 +225,11 @@ export function strength(loadout, warriorId) {
     if (slot === 'shield' && !shieldOn) continue;
     for (const key in SV) if (it[key] !== undefined) sig *= 1 + SV[key] * Number(it[key]);
   }
-  const dodge = Math.max(0, 0.12 - (weight * F.weightBurden({ mods: pm })) / 250) + F.FOOTWORK_DODGE * pm.mobility + pm.defense + rank;
+  let dodge = Math.max(0, 0.12 - (weight * F.weightBurden({ mods: pm })) / 250) + F.FOOTWORK_DODGE * pm.mobility + pm.defense + rank;
+  if (extra) {
+    dodge += extra.defense;
+    sig *= 1 + extra.power;
+  }
   const sh = shieldOn ? ITEMS[loadout.shield.id].block + QUALITY_BONUS.block * (loadout.shield.q - 1) + pm.block : 0;
   let taken = 0;
   for (const loc of LOCATIONS) {

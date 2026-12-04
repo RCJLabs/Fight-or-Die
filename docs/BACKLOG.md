@@ -273,6 +273,11 @@ the Godot port (see CLAUDE.md).
   (`signatureValue`, 36 win-rate points per unit of log strength). Against
   a fixed field, +1.1/+1.0/+0.4/+1.0 at rounds 6/9/12/15 for the warriors
   with such items; Zulu +3–6 (white shield), Shaolin +6–7, Māori +3.
+- [x] **Zulu late game** (S): bots with nothing left to buy look ahead to
+  an item's ★★★ worth less the drill its gold would buy (`pathShare`), so
+  a ★★★ iklwa makes way for an isizenze. Zulu 44.5/43.1/39.6% →
+  45.6/45.5/49.9% at rounds 9/12/15; spread 3.7 → 3.2 at round 15. The
+  model still undervalues the trade musket (2–3 points in paired fights).
 - [ ] **Tier-2 effects** (M): tier-2 items are still only bigger numbers.
   Only if a ★ tier-2 item turns out not worth buying over a ★★★ tier-1 one.
 

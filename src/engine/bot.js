@@ -121,12 +121,30 @@ function worth(run, p, rng, personality = 'greedy', now = undefined) {
       return 3 + Math.min(1, Math.max(0, gearGain(run, item.slot, { id: item.id, q: 1 }, now))) + rng.next();
     case 'upgrade':
       return gainWorth(gearGain(run, item.slot, { id: item.id, q: p.toQ }, now), rng, 0.6);
-    case 'replace':
+    case 'replace': {
       if (badSwap(run, item)) return 0.3 * rng.next();
-      return gainWorth(gearGain(run, item.slot, { id: item.id, q: 1 }, now), rng, 0.5);
+      let gain = gearGain(run, item.slot, { id: item.id, q: 1 }, now);
+      if (BOT_RULES.pathShare && maxedOut(run)) gain = Math.max(gain, BOT_RULES.pathShare * pathGain(run, item, p, now));
+      return gainWorth(gain, rng, 0.5);
+    }
     default:
       return 0;
   }
+}
+
+/**
+ * A build with nothing left to buy looks a step further than the shop in
+ * front of it: what `item` would add once it's ★★★, less the drill that
+ * the gold for three copies (less the refund for what it replaces) would
+ * otherwise buy. A swap that loses now can win by then.
+ */
+function pathGain(run, item, p, now) {
+  now ??= strength(run.loadout, run.warriorId);
+  const g3 = gearGain(run, item.slot, { id: item.id, q: MAX_QUALITY }, now);
+  const levels = Math.min(DRILL.maxLevel - run.drill, (MAX_QUALITY * item.cost - p.refund) / DRILL.cost);
+  if (levels <= 0) return g3;
+  const drilled = strength(run.loadout, run.warriorId, DRILL.mods);
+  return g3 - levels * ((drilled.dealt * now.taken) / (now.dealt * drilled.taken) - 1);
 }
 
 /** Worth of a change that makes the build `gain` stronger: none if it doesn't (bot.js worth). */
