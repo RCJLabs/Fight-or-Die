@@ -7811,6 +7811,2139 @@
   "note": "A datu led his own followers to war. The sultanates of Sulu and Maguindanao held off Spain for more than three centuries."
  },
  {
+  "id": "eth-javelins",
+  "name": "Throwing spears",
+  "culture": "ethiopian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "far": 0.8,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 24
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 3,
+  "reload": 0,
+  "penetration": 0.1,
+  "note": "Light spears carried with the shield, thrown before closing in."
+ },
+ {
+  "id": "eth-musket",
+  "name": "Musket",
+  "culture": "ethiopian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 40
+   }
+  ],
+  "accuracy": 0.48,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 4,
+  "reload": 1,
+  "misfire": 0.15,
+  "penetration": 0.4,
+  "note": "Portuguese musketeers came in 1541 to fight Adal. Guns stayed scarce for centuries; then emperors bought them by the thousand, and at Adwa in 1896 some 80,000 men carried rifles."
+ },
+ {
+  "id": "tor",
+  "name": "Ṭor",
+  "culture": "ethiopian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "The spear, the commonest weapon of an Ethiopian army. In Amharic the same word, ṭor, also means war and army."
+ },
+ {
+  "id": "shotel",
+  "name": "Shotel",
+  "culture": "ethiopian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 23
+   },
+   {
+    "type": "cut",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 8,
+  "stamina": 6,
+  "hooksShield": 0.5,
+  "note": "Sickle-curved sword. It is often said the curve was made to reach round a shield and strike the man behind it; how it was really used is little recorded. The game lets only half a shield’s block count against it."
+ },
+ {
+  "id": "gorade",
+  "name": "Gorade",
+  "culture": "ethiopian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 28
+   },
+   {
+    "type": "thrust",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.77,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Gorade is Amharic for sword: a straight or gently curved blade, often imported and given an Ethiopian hilt."
+ },
+ {
+  "id": "eth-knife",
+  "name": "Curved knife",
+  "culture": "ethiopian",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 17
+   },
+   {
+    "type": "cut",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.1,
+  "note": "A curved knife worn at the belt, like the jile of the Afar of the lowlands."
+ },
+ {
+  "id": "gasha",
+  "name": "Gasha",
+  "culture": "ethiopian",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.18,
+  "weight": 3,
+  "note": "Round, domed shield of hippopotamus hide, often embossed."
+ },
+ {
+  "id": "silver-gasha",
+  "name": "Silver-mounted shield",
+  "culture": "ethiopian",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 3,
+  "cost": 5,
+  "block": 0.21,
+  "weight": 3.5,
+  "note": "A hide shield faced with velvet and mounted in silver or silver-gilt, a mark of rank."
+ },
+ {
+  "id": "lamd",
+  "name": "Lämd",
+  "culture": "ethiopian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 1.5,
+  "note": "Cape of lion skin, later of velvet trimmed with lion’s mane, given by the emperor to his nobles. It protects little."
+ },
+ {
+  "id": "eth-mail",
+  "name": "Mail shirt",
+  "culture": "ethiopian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 4,
+  "material": "mail",
+  "coverage": 0.86,
+  "weight": 9,
+  "note": "Nobles wore mail shirts in the wars of the 1500s. Few soldiers had any armor at all."
+ },
+ {
+  "id": "anfarro",
+  "name": "Anfarro",
+  "culture": "ethiopian",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 1,
+  "note": "Headdress of lion’s mane, an honor the emperor gave to great warriors. It protects little."
+ },
+ {
+  "id": "gugs",
+  "name": "Gugs",
+  "culture": "ethiopian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.04
+  },
+  "effect": "+4% accuracy.",
+  "note": "A mounted game of mock combat: riders hurl blunt lances at each other and catch them on their shields."
+ },
+ {
+  "id": "fukera",
+  "name": "Fukera",
+  "culture": "ethiopian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.08,
+   "accuracy": 0.02
+  },
+  "effect": "+8% damage, +2% accuracy.",
+  "note": "The warrior’s boast before battle, called out before his lord: who he is, and what he will do. War songs, shilela, were sung too."
+ },
+ {
+  "id": "chewa",
+  "name": "Chewa",
+  "culture": "ethiopian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.04
+  },
+  "effect": "+10% damage, +4% defense.",
+  "note": "The chewa regiments: warriors granted land in return for service, strongest in the medieval empire. One still fought at Adwa."
+ },
+ {
+  "id": "gakgung",
+  "name": "Gakgung",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1,
+  "bands": {
+   "far": 1,
+   "reach": 0.4
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.57,
+  "speed": 7,
+  "stamina": 5,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Small, strongly recurved bow of water-buffalo horn, bamboo, wood and sinew. Archery was the Korean soldier’s first skill."
+ },
+ {
+  "id": "pyeonjeon",
+  "name": "Pyeonjeon",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 1.2,
+  "bands": {
+   "far": 1,
+   "reach": 0.3
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.6,
+  "speed": 6,
+  "stamina": 6,
+  "ammo": 12,
+  "reload": 0,
+  "penetration": 0.15,
+  "note": "“Baby arrows”: short darts shot through a half-tube laid along the bow. They flew farther and faster than a full arrow, and the enemy could not shoot them back."
+ },
+ {
+  "id": "jochong",
+  "name": "Jochong",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 7,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 44
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.45,
+  "note": "Matchlock musket. Korea began making them during the Imjin War, from captured Japanese guns and with the help of Japanese prisoners."
+ },
+ {
+  "id": "dangpa",
+  "name": "Dangpa",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   },
+   {
+    "type": "cut",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Trident from the Ming general Qi Jiguang’s manual, taken into Korea’s Muyejebo of 1598 to hold off Japanese swordsmen."
+ },
+ {
+  "id": "pyeongon",
+  "name": "Pyeongon",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 0.8,
+   "close": 1
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 29
+   }
+  ],
+  "accuracy": 0.66,
+  "speed": 6,
+  "stamina": 8,
+  "note": "Long flail: a short iron-bound striker chained to a staff, used on foot and from horseback. It is recorded only in the manuals of the 1700s; the game lets the earlier soldier have it."
+ },
+ {
+  "id": "hwando",
+  "name": "Hwando",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 25
+   },
+   {
+    "type": "thrust",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "The Joseon army’s single-edged sword, worn from the belt."
+ },
+ {
+  "id": "ssangsudo",
+  "name": "Ssangsudo",
+  "culture": "joseon",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 2,
+  "weight": 2,
+  "bands": {
+   "reach": 0.5,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 40
+   },
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 6,
+  "stamina": 8,
+  "note": "Two-handed long sword, from the Japanese long sword by way of the Ming. Its drill is one of the six skills of the Muyejebo of 1598."
+ },
+ {
+  "id": "deungpae",
+  "name": "Deungpae",
+  "culture": "joseon",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 2,
+  "block": 0.16,
+  "weight": 2.5,
+  "note": "Round shield of woven rattan, from the same Ming manual."
+ },
+ {
+  "id": "joseon-coat",
+  "name": "Quilted coat",
+  "culture": "joseon",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.82,
+  "weight": 3,
+  "note": "Soldiers without a brigandine fought in quilted cotton coats."
+ },
+ {
+  "id": "dujeong-gap",
+  "name": "Dujeong-gap",
+  "culture": "joseon",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 5,
+  "material": "lamellar",
+  "coverage": 0.88,
+  "weight": 7,
+  "note": "Brigandine: iron plates inside a cloth coat, held by rivets whose heads show outside, brass on officers’ coats. Most that survive are later than this soldier; the game counts it as lamellar."
+ },
+ {
+  "id": "tugu",
+  "name": "Tugu",
+  "culture": "joseon",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.7,
+  "weight": 2,
+  "note": "Iron helmet with a tall plume, and cloth flaps over the ears and neck."
+ },
+ {
+  "id": "mugwa",
+  "name": "Mugwa",
+  "culture": "joseon",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "rangedAccuracy": 0.06,
+   "accuracy": 0.02
+  },
+  "effect": "+6% ranged accuracy, +2% accuracy.",
+  "note": "The military examinations. Archery on foot and on horseback was at their heart."
+ },
+ {
+  "id": "muyejebo",
+  "name": "Muyejebo",
+  "culture": "joseon",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "accuracy": 0.03,
+   "defense": 0.03
+  },
+  "effect": "+3% accuracy, +3% defense.",
+  "note": "Korea’s manual of six close-combat skills, compiled in 1598 from Ming drill after the first Japanese invasion."
+ },
+ {
+  "id": "uibyeong",
+  "name": "Uibyeong",
+  "culture": "joseon",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.03
+  },
+  "effect": "+10% damage, +3% defense.",
+  "note": "The “righteous armies”: volunteer bands raised by scholars, monks and local men when the royal army broke in 1592."
+ },
+ {
+  "id": "agojie-bow",
+  "name": "Bow",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 1,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 19
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 7,
+  "stamina": 5,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Archers were one of the corps, but by the 1800s most of the women carried guns."
+ },
+ {
+  "id": "agojie-musket",
+  "name": "Trade musket",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 5,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 36
+   }
+  ],
+  "accuracy": 0.5,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 5,
+  "reload": 1,
+  "misfire": 0.15,
+  "penetration": 0.35,
+  "note": "Flintlock bought from European traders on the coast. Most of the corps were musketeers."
+ },
+ {
+  "id": "agojie-rifle",
+  "name": "Repeating rifle",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 8,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "far": 1,
+   "reach": 0.7
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 38
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 4,
+  "stamina": 3,
+  "ammo": 8,
+  "reload": 1,
+  "penetration": 0.4,
+  "note": "Before the war with France, King Béhanzin bought repeating rifles, Winchesters among them, from German traders."
+ },
+ {
+  "id": "agojie-cutlass",
+  "name": "Cutlass",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   },
+   {
+    "type": "thrust",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 9,
+  "stamina": 6,
+  "note": "Short heavy blade, of trade or local make, carried with the musket."
+ },
+ {
+  "id": "agojie-club",
+  "name": "War club",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 28
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Carved wooden war club."
+ },
+ {
+  "id": "agojie-razor",
+  "name": "Razor",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 2,
+  "weight": 2,
+  "bands": {
+   "reach": 0.4,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 40
+   },
+   {
+    "type": "thrust",
+    "power": 8
+   }
+  ],
+  "accuracy": 0.74,
+  "speed": 6,
+  "stamina": 8,
+  "note": "The “reapers”, nyekplehento, carried huge folding razors: accounts give the blade as anything from 45 to 90 cm. The game makes it two-handed."
+ },
+ {
+  "id": "agojie-knife",
+  "name": "Knife",
+  "culture": "agojie",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 13
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.1,
+  "note": "Fighting knife worn at the belt."
+ },
+ {
+  "id": "agojie-tunic",
+  "name": "Tunic",
+  "culture": "agojie",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 1,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 1,
+  "note": "The uniform: a sleeveless tunic, knee-length shorts and a cartridge belt. It is not armor; the game lets the cloth turn a little."
+ },
+ {
+  "id": "thorn-drill",
+  "name": "Thorn-wall drill",
+  "culture": "agojie",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.02,
+   "mobility": 0.05
+  },
+  "effect": "+2% accuracy, better footwork (+2% dodge).",
+  "note": "In 1861 a missionary watched them storm a wall of thorny acacia barefoot, as practice for assaulting towns."
+ },
+ {
+  "id": "hand-to-hand",
+  "name": "Hand to hand",
+  "culture": "agojie",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "defense": 0.04,
+   "grapple": 0.1,
+   "takedown": 0.3
+  },
+  "effect": "+4% defense. Clinch: +10% accuracy, +30% throw chance; better at holding or escaping it.",
+  "note": "In 1892 at Adegon they met a French bayonet charge hand to hand; a French marine wrote that they flung themselves on the bayonets."
+ },
+ {
+  "id": "gbeto",
+  "name": "Gbeto",
+  "culture": "agojie",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "rangedAccuracy": 0.05,
+   "defense": 0.08
+  },
+  "effect": "+10% damage, +5% ranged accuracy, +8% defense.",
+  "note": "The elephant hunters, a corps of their own. Some historians think the women soldiers began with them."
+ },
+ {
+  "id": "chakram",
+  "name": "Chakram",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.4,
+  "bands": {
+   "far": 0.6,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 21
+   }
+  ],
+  "accuracy": 0.56,
+  "speed": 7,
+  "stamina": 5,
+  "ammo": 4,
+  "reload": 0,
+  "note": "Flat steel ring sharpened on its outer edge, thrown with a spin. Akalis carried several on their tall turbans."
+ },
+ {
+  "id": "akali-matchlock",
+  "name": "Matchlock",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 4.5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 44
+   }
+  ],
+  "accuracy": 0.54,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 6,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.45,
+  "note": "Long Indian matchlock. Ranjit Singh’s infantry later carried flintlocks, drilled by European officers."
+ },
+ {
+  "id": "barchha",
+  "name": "Barchha",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 2.5,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 23
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Spear with a long steel head, used on foot and on horseback."
+ },
+ {
+  "id": "tulwar",
+  "name": "Tulwar",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.1,
+  "bands": {
+   "reach": 0.25,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   },
+   {
+    "type": "thrust",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "The curved sword of north India, and the commonest Sikh sword."
+ },
+ {
+  "id": "akali-khanda",
+  "name": "Khanda",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.4,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.2
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 31
+   },
+   {
+    "type": "thrust",
+    "power": 6
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 8,
+  "note": "Broad, straight, double-edged sword, widening toward the tip."
+ },
+ {
+  "id": "gurj",
+  "name": "Gurj",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 0.15,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 32
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Steel mace with a flanged or spiked head, of the Persian and Mughal kind."
+ },
+ {
+  "id": "akali-katar",
+  "name": "Katar",
+  "culture": "akali",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.6,
+  "bands": {
+   "close": 0.4,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.78,
+  "speed": 9,
+  "stamina": 5,
+  "gapFinding": 0.2,
+  "penetration": 0.15,
+  "note": "Punch dagger gripped by a crossbar, so the blade drives straight from the fist."
+ },
+ {
+  "id": "akali-dhal",
+  "name": "Dhal",
+  "culture": "akali",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.19,
+  "weight": 3,
+  "note": "Round shield of hide or steel with four bosses."
+ },
+ {
+  "id": "dastar-bunga",
+  "name": "Dastar bunga",
+  "culture": "akali",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.72,
+  "weight": 1.5,
+  "note": "The towering Akali turban, wound round steel quoits and chains that also guard the head."
+ },
+ {
+  "id": "akali-mail",
+  "name": "Mail shirt",
+  "culture": "akali",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 3,
+  "material": "mail",
+  "coverage": 0.86,
+  "weight": 8,
+  "note": "Mail of riveted rings, worn by Sikh horsemen. Many Akalis went without."
+ },
+ {
+  "id": "char-aina",
+  "name": "Char aina",
+  "culture": "akali",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 6,
+  "material": "plate",
+  "coverage": 0.84,
+  "weight": 10,
+  "note": "“Four mirrors”: steel plates on the chest, back and sides, worn over mail. The game counts the whole as plate."
+ },
+ {
+  "id": "gatka",
+  "name": "Gatka",
+  "culture": "akali",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.05
+  },
+  "effect": "+5% accuracy.",
+  "note": "The Sikh martial art, in which wooden sticks stand in for swords."
+ },
+ {
+  "id": "misl-raiders",
+  "name": "Misl raiders",
+  "culture": "akali",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.04,
+   "mobility": 0.05
+  },
+  "effect": "+4% damage, better footwork (+2% dodge).",
+  "note": "In the 18th century the Sikh confederacies, the misls, fought the Afghan invaders as light horsemen who struck and rode away."
+ },
+ {
+  "id": "khalsa-army",
+  "name": "Khalsa army",
+  "culture": "akali",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.04
+  },
+  "effect": "+10% damage, +4% defense.",
+  "note": "Ranjit Singh’s army, drilled by European officers from 1822. Britain beat it only in two hard-fought wars, in 1845–46 and 1848–49."
+ },
+ {
+  "id": "tlingit-bow",
+  "name": "Bow",
+  "culture": "tlingit",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 1,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 20
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 7,
+  "stamina": 5,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Wooden bow, used in war until guns replaced it."
+ },
+ {
+  "id": "tlingit-spear",
+  "name": "Spear",
+  "culture": "tlingit",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 2,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.71,
+  "speed": 8,
+  "stamina": 6,
+  "gapFinding": 0.05,
+  "note": "War spear with a head of bone, copper or iron."
+ },
+ {
+  "id": "tlingit-club",
+  "name": "War club",
+  "culture": "tlingit",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 25
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Club of hard wood or stone, often carved with the owner’s crest."
+ },
+ {
+  "id": "whalebone-club",
+  "name": "Whalebone club",
+  "culture": "tlingit",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.15,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 30
+   },
+   {
+    "type": "cut",
+    "power": 15
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Flat club cut from a whale’s jawbone, with a sharp edge."
+ },
+ {
+  "id": "double-dagger",
+  "name": "Double dagger",
+  "culture": "tlingit",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.6,
+  "bands": {
+   "close": 0.6,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 22
+   },
+   {
+    "type": "cut",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 5,
+  "gapFinding": 0.15,
+  "note": "Fighting dagger of iron or copper with a blade at both ends of the grip, the upper one short, and a strap to bind it to the wrist."
+ },
+ {
+  "id": "hide-tunic",
+  "name": "Hide tunic",
+  "culture": "tlingit",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 2,
+  "material": "padded",
+  "coverage": 0.86,
+  "weight": 3,
+  "note": "Tunic of thick moose or elk hide, sometimes two or three layers. The game counts hide as padding."
+ },
+ {
+  "id": "slat-armor",
+  "name": "Slat armor",
+  "culture": "tlingit",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 4,
+  "material": "wood",
+  "coverage": 0.9,
+  "weight": 5.5,
+  "note": "Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives."
+ },
+ {
+  "id": "war-helmet",
+  "name": "War helmet",
+  "culture": "tlingit",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 3,
+  "material": "wood",
+  "coverage": 0.8,
+  "weight": 2.5,
+  "note": "Carved from one block of wood in the shape of a crest animal or a face, with a wooden collar over the throat and lower face."
+ },
+ {
+  "id": "winter-bathing",
+  "name": "Winter bathing",
+  "culture": "tlingit",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "defense": 0.03,
+   "staminaMax": 5
+  },
+  "effect": "+3% defense, +5 max stamina.",
+  "note": "Boys and young men bathed in the winter sea and were switched with branches as they came out, to make them hard."
+ },
+ {
+  "id": "surprise-raid",
+  "name": "Surprise raid",
+  "culture": "tlingit",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "firstStrike": 1
+  },
+  "effect": "First main-weapon attack at sword range: strikes first, +20% accuracy, +30% power.",
+  "note": "War parties came by canoe and struck by surprise."
+ },
+ {
+  "id": "war-leader",
+  "name": "Clan war leader",
+  "culture": "tlingit",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.09
+  },
+  "effect": "+10% damage, +9% defense.",
+  "note": "Each clan went to war under its own leaders, to avenge its dead."
+ },
+ {
+  "id": "maa",
+  "name": "Maʻa",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 0.4,
+  "bands": {
+   "far": 1,
+   "reach": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 19
+   }
+  ],
+  "accuracy": 0.52,
+  "speed": 6,
+  "stamina": 5,
+  "ammo": 12,
+  "reload": 0,
+  "note": "Sling of braided fiber, with stones ground smooth into an egg shape."
+ },
+ {
+  "id": "pikoi",
+  "name": "Pīkoi",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 2,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1,
+  "bands": {
+   "far": 0.6,
+   "reach": 1,
+   "close": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.6,
+  "speed": 7,
+  "stamina": 5,
+  "ammo": 3,
+  "reload": 0,
+  "entangles": 0.6,
+  "note": "Tripping weapon: a weight of stone or wood on a long cord, thrown to wrap round the legs or the weapon, and then a pull to bring the man in."
+ },
+ {
+  "id": "ihe",
+  "name": "ʻIhe",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.8,
+  "bands": {
+   "reach": 1,
+   "close": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   }
+  ],
+  "accuracy": 0.72,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Short spear of hard wood, thrown or thrust."
+ },
+ {
+  "id": "pololu",
+  "name": "Pololu",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 4,
+  "bands": {
+   "reach": 1,
+   "close": 0.25
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 25
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 7,
+  "stamina": 8,
+  "gapFinding": 0.05,
+  "note": "Long spear of hard wood, 4 to 6 m, with no separate head."
+ },
+ {
+  "id": "leiomano",
+  "name": "Leiomano",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 0.8,
+  "bands": {
+   "close": 0.8,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 30
+   },
+   {
+    "type": "blunt",
+    "power": 16
+   }
+  ],
+  "accuracy": 0.79,
+  "speed": 9,
+  "stamina": 5,
+  "brittle": 0.08,
+  "note": "Short club of hard wood edged with sharks’ teeth, which cut like knives but chip on metal. Short enough to use at grips."
+ },
+ {
+  "id": "pahoa",
+  "name": "Pāhoa",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.12,
+  "note": "Dagger of hard wood, sometimes set with sharks’ teeth, for the clinch."
+ },
+ {
+  "id": "shark-knife",
+  "name": "Shark-tooth knife",
+  "culture": "hawaiian",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 2,
+  "cost": 3,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.4,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 21
+   },
+   {
+    "type": "thrust",
+    "power": 10
+   }
+  ],
+  "accuracy": 0.81,
+  "speed": 10,
+  "stamina": 4,
+  "brittle": 0.08,
+  "note": "A few sharks’ teeth lashed to a small grip, held in the fist to rip in close."
+ },
+ {
+  "id": "mahiole",
+  "name": "Mahiole",
+  "culture": "hawaiian",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 3,
+  "material": "padded",
+  "coverage": 0.65,
+  "weight": 1,
+  "note": "Crested helmet of wicker covered in feathers, worn by chiefs in battle. It said who you were more than it protected you."
+ },
+ {
+  "id": "ahu-ula",
+  "name": "ʻAhu ʻula",
+  "culture": "hawaiian",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 3,
+  "cost": 4,
+  "material": "padded",
+  "coverage": 0.7,
+  "weight": 2,
+  "note": "Feather cloak of the high chiefs, worn into battle: tens of thousands of feathers knotted onto a dense fiber net, which may have turned a glancing blow. The game says it does."
+ },
+ {
+  "id": "lua",
+  "name": "Lua",
+  "culture": "hawaiian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "grapple": 0.12,
+   "takedown": 0.4
+  },
+  "effect": "Clinch: +12% accuracy, +40% throw chance; better at holding or escaping it.",
+  "note": "The Hawaiian art of fighting with the hands: locks, throws and bone-breaking, taught to chiefs and warriors."
+ },
+ {
+  "id": "spear-dodging",
+  "name": "Spear dodging",
+  "culture": "hawaiian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "mobility": 0.15
+  },
+  "effect": "Better footwork (+6% dodge).",
+  "note": "Warriors trained to dodge, parry or catch spears thrown at them. Kamehameha was famed for it."
+ },
+ {
+  "id": "kamehameha-army",
+  "name": "Kamehameha’s army",
+  "culture": "hawaiian",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.11
+  },
+  "effect": "+10% damage, +11% defense.",
+  "note": "The army that unified the islands, from the Big Island to Oʻahu in 1795; Kauaʻi submitted in 1810."
+ },
+ {
+  "id": "highland-pistol",
+  "name": "Pistol",
+  "culture": "highlander",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1,
+  "bands": {
+   "far": 0.4,
+   "reach": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 34
+   }
+  ],
+  "accuracy": 0.55,
+  "speed": 5,
+  "stamina": 3,
+  "ammo": 2,
+  "reload": 2,
+  "misfire": 0.1,
+  "penetration": 0.3,
+  "note": "All-steel pistol of the kind made at Doune, fired once in the charge and sometimes thrown after."
+ },
+ {
+  "id": "highland-musket",
+  "name": "Firelock",
+  "culture": "highlander",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 40
+   }
+  ],
+  "accuracy": 0.5,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 4,
+  "reload": 1,
+  "misfire": 0.1,
+  "penetration": 0.4,
+  "note": "Flintlock musket. In the charge it was fired once, close, then dropped for the sword."
+ },
+ {
+  "id": "lochaber-axe",
+  "name": "Lochaber axe",
+  "culture": "highlander",
+  "kind": "weapon",
+  "slot": "long",
+  "tier": 2,
+  "cost": 4,
+  "hands": 2,
+  "weight": 3,
+  "bands": {
+   "reach": 1,
+   "close": 0.8
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 32
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.7,
+  "speed": 6,
+  "stamina": 9,
+  "note": "Long-bladed axe on a pole, often with a hook at the top."
+ },
+ {
+  "id": "broadsword",
+  "name": "Broadsword",
+  "culture": "highlander",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 4,
+  "hands": 1,
+  "weight": 1.3,
+  "bands": {
+   "reach": 0.3,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 28
+   },
+   {
+    "type": "thrust",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.77,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Basket-hilted broadsword: a straight blade with a steel cage over the hand. By the 1700s it was called the claymore too."
+ },
+ {
+  "id": "claymore",
+  "name": "Claymore",
+  "culture": "highlander",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 2,
+  "weight": 2.8,
+  "bands": {
+   "reach": 0.8,
+   "close": 1,
+   "grapple": 0.1
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 40
+   },
+   {
+    "type": "thrust",
+    "power": 24
+   }
+  ],
+  "accuracy": 0.73,
+  "speed": 5,
+  "stamina": 9,
+  "penetration": 0.1,
+  "note": "The claidheamh mòr, the great two-handed sword of the 1500s. By the 1640s it was old-fashioned; the game lets the Highlander buy it."
+ },
+ {
+  "id": "dirk",
+  "name": "Dirk",
+  "culture": "highlander",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.5,
+  "bands": {
+   "close": 0.4,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 18
+   },
+   {
+    "type": "cut",
+    "power": 12
+   }
+  ],
+  "accuracy": 0.79,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.12,
+  "note": "Long Highland dagger, held in the targe hand so the man could stab past its rim."
+ },
+ {
+  "id": "targe",
+  "name": "Targe",
+  "culture": "highlander",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 3,
+  "block": 0.18,
+  "weight": 3.5,
+  "note": "Round shield of wood covered in leather and studded with brass nails, sometimes with a spike at the center."
+ },
+ {
+  "id": "belted-plaid",
+  "name": "Belted plaid",
+  "culture": "highlander",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 1,
+  "material": "padded",
+  "coverage": 0.6,
+  "weight": 2.5,
+  "note": "The féileadh mòr, a long wool plaid belted round the body. It protected little, and men threw it off to charge."
+ },
+ {
+  "id": "highland-mail",
+  "name": "Mail shirt",
+  "culture": "highlander",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 2,
+  "cost": 3,
+  "material": "mail",
+  "coverage": 0.84,
+  "weight": 9,
+  "note": "Highland chiefs and the gallowglass wore mail shirts over padded coats into the 1600s; later almost none did."
+ },
+ {
+  "id": "steel-bonnet",
+  "name": "Steel bonnet",
+  "culture": "highlander",
+  "kind": "armor",
+  "slot": "head",
+  "tier": 2,
+  "cost": 3,
+  "material": "plate",
+  "coverage": 0.68,
+  "weight": 2,
+  "note": "Plain iron helmet, worn by some chiefs and gentlemen."
+ },
+ {
+  "id": "backhold",
+  "name": "Backhold wrestling",
+  "culture": "highlander",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "grapple": 0.12,
+   "takedown": 0.3
+  },
+  "effect": "Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.",
+  "note": "Wrestling chest to chest with the hands locked behind the other’s back, a contest at Scottish gatherings."
+ },
+ {
+  "id": "broadsword-school",
+  "name": "Broadsword school",
+  "culture": "highlander",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "accuracy": 0.03,
+   "defense": 0.03
+  },
+  "effect": "+3% accuracy, +3% defense.",
+  "note": "Fencing masters taught the broadsword. One, the Highland-born soldier Donald McBane, published his Expert Sword-Man’s Companion in 1728."
+ },
+ {
+  "id": "prestonpans",
+  "name": "Prestonpans",
+  "culture": "highlander",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.12,
+   "defense": 0.04
+  },
+  "effect": "+12% damage, +4% defense.",
+  "note": "In 1745 the Jacobite Highlanders’ charge broke the government army at Prestonpans in minutes."
+ },
+ {
+  "id": "hau-bow",
+  "name": "Bow",
+  "culture": "haudenosaunee",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 1,
+  "cost": 3,
+  "hands": 2,
+  "weight": 1,
+  "bands": {
+   "far": 1,
+   "reach": 0.5
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 21
+   }
+  ],
+  "accuracy": 0.56,
+  "speed": 7,
+  "stamina": 5,
+  "ammo": 10,
+  "reload": 0,
+  "note": "Hickory or ash bow, the main missile until guns came."
+ },
+ {
+  "id": "hau-musket",
+  "name": "Trade musket",
+  "culture": "haudenosaunee",
+  "kind": "weapon",
+  "slot": "ranged",
+  "tier": 3,
+  "cost": 6,
+  "hands": 2,
+  "weight": 5,
+  "bands": {
+   "far": 1,
+   "reach": 0.6
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 40
+   }
+  ],
+  "accuracy": 0.48,
+  "speed": 3,
+  "stamina": 3,
+  "ammo": 4,
+  "reload": 1,
+  "misfire": 0.15,
+  "penetration": 0.4,
+  "note": "The Mohawk bought guns from Dutch traders at Fort Orange; by 1643 a Jesuit counted about 300 among them."
+ },
+ {
+  "id": "ball-club",
+  "name": "Ball-headed club",
+  "culture": "haudenosaunee",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 1,
+  "cost": 3,
+  "hands": 1,
+  "weight": 1.2,
+  "bands": {
+   "reach": 0.1,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 26
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 8,
+  "stamina": 6,
+  "note": "Club carved from one piece of maple, the ball often cut from a burl, at the end of a curved shaft."
+ },
+ {
+  "id": "hau-hatchet",
+  "name": "Trade hatchet",
+  "culture": "haudenosaunee",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 2,
+  "cost": 4,
+  "hands": 1,
+  "weight": 0.9,
+  "bands": {
+   "reach": 0.15,
+   "close": 1,
+   "grapple": 0.4
+  },
+  "attacks": [
+   {
+    "type": "cut",
+    "power": 27
+   },
+   {
+    "type": "blunt",
+    "power": 18
+   }
+  ],
+  "accuracy": 0.76,
+  "speed": 9,
+  "stamina": 5,
+  "note": "Small iron axe bought from European traders: the tomahawk."
+ },
+ {
+  "id": "gunstock-club",
+  "name": "Gunstock club",
+  "culture": "haudenosaunee",
+  "kind": "weapon",
+  "slot": "main",
+  "tier": 3,
+  "cost": 5,
+  "hands": 1,
+  "weight": 1.4,
+  "bands": {
+   "reach": 0.2,
+   "close": 1,
+   "grapple": 0.3
+  },
+  "attacks": [
+   {
+    "type": "blunt",
+    "power": 30
+   },
+   {
+    "type": "cut",
+    "power": 22
+   }
+  ],
+  "accuracy": 0.75,
+  "speed": 7,
+  "stamina": 7,
+  "note": "Club shaped like a musket’s stock, with an iron blade set into the angle."
+ },
+ {
+  "id": "hau-knife",
+  "name": "Knife",
+  "culture": "haudenosaunee",
+  "kind": "weapon",
+  "slot": "dagger",
+  "tier": 1,
+  "cost": 2,
+  "hands": 1,
+  "weight": 0.3,
+  "bands": {
+   "close": 0.3,
+   "grapple": 1
+  },
+  "attacks": [
+   {
+    "type": "thrust",
+    "power": 16
+   },
+   {
+    "type": "cut",
+    "power": 14
+   }
+  ],
+  "accuracy": 0.8,
+  "speed": 9,
+  "stamina": 4,
+  "gapFinding": 0.1,
+  "note": "Iron trade knife, worn in a sheath at the neck or belt."
+ },
+ {
+  "id": "hau-shield",
+  "name": "Shield",
+  "culture": "haudenosaunee",
+  "kind": "shield",
+  "slot": "shield",
+  "tier": 1,
+  "cost": 2,
+  "block": 0.16,
+  "weight": 3.5,
+  "note": "Shield of wood or hide, given up once guns made it useless."
+ },
+ {
+  "id": "hau-slat-armor",
+  "name": "Slat armor",
+  "culture": "haudenosaunee",
+  "kind": "armor",
+  "slot": "torso",
+  "tier": 1,
+  "cost": 3,
+  "material": "wood",
+  "coverage": 0.84,
+  "weight": 5.5,
+  "note": "Wooden slats laced together with cord. In 1609 Champlain killed two Mohawk chiefs through it with one arquebus shot."
+ },
+ {
+  "id": "lacrosse",
+  "name": "Lacrosse",
+  "culture": "haudenosaunee",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 1,
+  "cost": 3,
+  "mods": {
+   "accuracy": 0.02,
+   "staminaMax": 10
+  },
+  "effect": "+2% accuracy, +10 max stamina.",
+  "note": "The Creator’s Game, played across whole fields by hundreds at once. It hardened men for war."
+ },
+ {
+  "id": "war-trail",
+  "name": "War trail",
+  "culture": "haudenosaunee",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mods": {
+   "power": 0.04,
+   "mobility": 0.05
+  },
+  "effect": "+4% damage, better footwork (+2% dodge).",
+  "note": "War parties travelled hundreds of kilometers on foot and by canoe to strike."
+ },
+ {
+  "id": "pine-tree-chief",
+  "name": "Pine Tree Chief",
+  "culture": "haudenosaunee",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 5,
+  "mods": {
+   "power": 0.1,
+   "defense": 0.08
+  },
+  "effect": "+10% damage, +8% defense.",
+  "note": "A man raised to lead by his own deeds rather than by his clan’s title."
+ },
+ {
   "culture": "relic",
   "kind": "relic",
   "slot": "relic",

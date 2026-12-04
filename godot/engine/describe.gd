@@ -42,6 +42,8 @@ static func describe_item(item: Dictionary, q := 1) -> String:
 				extra.append("chips on metal −%s" % pct(item["brittle"]))
 			if item.get("foulsShield", false):
 				extra.append("fouls shields")
+			if float(item.get("hooksShield", 0.0)) > 0.0:
+				extra.append("hooks round shields %s" % pct(item["hooksShield"]))
 			if float(item.get("entangles", 0.0)) > 0.0:
 				extra.append("entangles %s" % pct(item["entangles"]))
 			return " | ".join([

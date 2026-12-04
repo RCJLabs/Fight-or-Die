@@ -157,7 +157,9 @@ static func _shield_block(def_c: Combatant, w: Dictionary, band: int, ready) -> 
 		return 0.0
 	if is_ranged(w):
 		return float(def_c.f.shield["block"]) * 1.5
-	return float(def_c.f.shield["block"]) * (SHIELD["vsTwoHanded"] if w.get("hands") == 2 else 1.0)
+	# `hooksShield`: a blade made to reach round a shield (the shotel) gets
+	# past that share of its block.
+	return float(def_c.f.shield["block"]) * (SHIELD["vsTwoHanded"] if w.get("hands") == 2 else 1.0) * (1.0 - float(w.get("hooksShield", 0.0)))
 
 
 ## Share of the shield's block that applies when not actively guarding.

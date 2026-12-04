@@ -43,11 +43,13 @@ static func _grapple_perk(it: Dictionary) -> bool:
 	return (0.0 if mods == null else float(mods.get("grapple", 0.0))) > 0
 
 
-## Declarative signatures (JS `parts`): how many slots hold one of their items.
+## Declarative signatures (JS `parts`): how many slots hold one of their
+## items; `perks` counts a training from its list.
 static func _parts_have(parts: Dictionary, ctx: Dictionary) -> int:
 	var have := 0
 	for slot in parts:
-		if _is_one_of(ctx, slot, parts[slot]):
+		var ids: Array = parts[slot]
+		if (ctx["perks"].any(func(p): return ids.has(p)) if slot == "perks" else _is_one_of(ctx, slot, ids)):
 			have += 1
 	return have
 

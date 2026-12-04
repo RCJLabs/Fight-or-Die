@@ -83,7 +83,9 @@ export const shieldInPlay = (c, band, ready = c.ready) => shieldUsable(c, ready)
 function shieldBlock(def, w, band, ready) {
   if (!shieldInPlay(def, band, ready)) return 0;
   if (isRanged(w)) return def.f.shield.block * 1.5;
-  return def.f.shield.block * (w.hands === 2 ? SHIELD.vsTwoHanded : 1);
+  // `hooksShield`: a blade made to reach round a shield (the shotel) gets
+  // past that share of its block.
+  return def.f.shield.block * (w.hands === 2 ? SHIELD.vsTwoHanded : 1) * (1 - (w.hooksShield ?? 0));
 }
 
 /**

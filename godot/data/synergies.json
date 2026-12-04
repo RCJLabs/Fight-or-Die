@@ -225,7 +225,7 @@
      "mongol-mace"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -252,7 +252,7 @@
      "white-shield"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -289,7 +289,7 @@
      "celt-mail"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -315,7 +315,7 @@
      "kilij"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -352,7 +352,7 @@
      "katar"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -377,7 +377,7 @@
      "dao"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -404,7 +404,7 @@
      "royal-khopesh"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -440,7 +440,7 @@
      "persian-spear"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -471,7 +471,7 @@
      "jawshan"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -497,7 +497,7 @@
      "ls-halberd"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -525,7 +525,7 @@
      "glad-pugio"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -552,7 +552,7 @@
      "murmillo-helm"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -579,7 +579,7 @@
      "pavise"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -606,7 +606,7 @@
      "mere-pounamu"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -633,7 +633,7 @@
      "mere-pounamu"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -658,7 +658,7 @@
      "buffalo-shield"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -683,7 +683,7 @@
      "champi"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -708,7 +708,7 @@
      "apache-knife"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -745,7 +745,7 @@
      "varangian-helm"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -771,7 +771,7 @@
      "shaolin-quan"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -797,7 +797,7 @@
      "rodela"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   },
   {
@@ -822,7 +822,271 @@
      "kalasag"
     ]
    },
-   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length })",
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "shotel-and-gasha",
+   "name": "Shotel and gasha",
+   "warriors": [
+    "ethiopian"
+   ],
+   "req": "Shotel, and a gasha or silver-mounted shield.",
+   "effect": "+3% accuracy, +3% defense.",
+   "mods": {
+    "accuracy": 0.03,
+    "defense": 0.03
+   },
+   "need": 2,
+   "partial": null,
+   "parts": {
+    "main": [
+     "shotel"
+    ],
+    "shield": [
+     "gasha",
+     "silver-gasha"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "bow-and-trident",
+   "name": "Bow and trident",
+   "warriors": [
+    "joseon"
+   ],
+   "req": "Gakgung or pyeonjeon, and dangpa.",
+   "effect": "+4% ranged accuracy, +2% defense.",
+   "mods": {
+    "rangedAccuracy": 0.04,
+    "defense": 0.02
+   },
+   "need": 2,
+   "partial": null,
+   "parts": {
+    "ranged": [
+     "gakgung",
+     "pyeonjeon"
+    ],
+    "long": [
+     "dangpa"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "musket-and-cutlass",
+   "name": "Musket and cutlass",
+   "warriors": [
+    "agojie"
+   ],
+   "req": "Trade musket or rifle, and cutlass or razor.",
+   "effect": "+4% damage, +4% ranged accuracy.",
+   "mods": {
+    "power": 0.04,
+    "rangedAccuracy": 0.04
+   },
+   "need": 2,
+   "partial": null,
+   "parts": {
+    "ranged": [
+     "agojie-musket",
+     "agojie-rifle"
+    ],
+    "main": [
+     "agojie-cutlass",
+     "agojie-razor"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "akali-array",
+   "name": "Quoits and steel",
+   "warriors": [
+    "akali"
+   ],
+   "req": "Chakram, tulwar or khanda, and dastar bunga.",
+   "effect": "+4% damage, +3% accuracy.",
+   "mods": {
+    "power": 0.04,
+    "accuracy": 0.03
+   },
+   "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "power": 0.02
+     },
+     "effect": "+2% damage."
+    }
+   ],
+   "parts": {
+    "ranged": [
+     "chakram"
+    ],
+    "main": [
+     "tulwar",
+     "akali-khanda"
+    ],
+    "head": [
+     "dastar-bunga"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "war-garb",
+   "name": "War garb",
+   "warriors": [
+    "tlingit"
+   ],
+   "req": "Slat armor and war helmet.",
+   "effect": "+5% armor coverage.",
+   "mods": {
+    "coverage": 0.05
+   },
+   "need": 2,
+   "partial": null,
+   "parts": {
+    "torso": [
+     "slat-armor"
+    ],
+    "head": [
+     "war-helmet"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "dagger-and-club",
+   "name": "Dagger and club",
+   "warriors": [
+    "tlingit"
+   ],
+   "req": "Double dagger, and a war club or whalebone club.",
+   "effect": "+3% accuracy. Clinch: +4% accuracy.",
+   "mods": {
+    "accuracy": 0.03,
+    "grapple": 0.04
+   },
+   "need": 2,
+   "partial": null,
+   "parts": {
+    "main": [
+     "tlingit-club",
+     "whalebone-club"
+    ],
+    "dagger": [
+     "double-dagger"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "leiomano-and-lua",
+   "name": "Leiomano and lua",
+   "warriors": [
+    "hawaiian"
+   ],
+   "req": "Leiomano and lua training.",
+   "effect": "+4% damage. Clinch: +4% accuracy.",
+   "mods": {
+    "power": 0.04,
+    "grapple": 0.04
+   },
+   "need": 2,
+   "partial": null,
+   "parts": {
+    "main": [
+     "leiomano"
+    ],
+    "perks": [
+     "lua"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "targe-and-dirk",
+   "name": "Broadsword, targe and dirk",
+   "warriors": [
+    "highlander"
+   ],
+   "req": "Broadsword, targe and dirk.",
+   "effect": "+3% accuracy, +3% defense.",
+   "mods": {
+    "accuracy": 0.03,
+    "defense": 0.03
+   },
+   "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "accuracy": 0.02
+     },
+     "effect": "+2% accuracy."
+    }
+   ],
+   "parts": {
+    "main": [
+     "broadsword"
+    ],
+    "shield": [
+     "targe"
+    ],
+    "dagger": [
+     "dirk"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
+   "possibleSource": null
+  },
+  {
+   "id": "club-shield-slats",
+   "name": "Club, shield and slats",
+   "warriors": [
+    "haudenosaunee"
+   ],
+   "req": "Ball-headed or gunstock club, shield and slat armor.",
+   "effect": "+3% damage, +4% defense.",
+   "mods": {
+    "power": 0.03,
+    "defense": 0.04
+   },
+   "need": 3,
+   "partial": [
+    {
+     "need": 2,
+     "mods": {
+      "defense": 0.02
+     },
+     "effect": "+2% defense."
+    }
+   ],
+   "parts": {
+    "main": [
+     "ball-club",
+     "gunstock-club"
+    ],
+    "shield": [
+     "hau-shield"
+    ],
+    "torso": [
+     "hau-slat-armor"
+    ]
+   },
+   "progressSource": "(ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length })",
    "possibleSource": null
   }
  ]

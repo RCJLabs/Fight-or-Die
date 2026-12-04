@@ -214,6 +214,25 @@ the Godot port (see CLAUDE.md).
   tunic, and the Shaolin Monk's staff hits for 21, from 22. Round-3 spread
   3.1 → 2.5, range 45.2–54.2%; rounds 6 and 9 barely moved (README,
   round-3 pass).
+- [x] **Third wave of warriors** (L): the Ethiopian, Joseon Soldier, Agojie,
+  Akali, Tlingit, Hawaiian Koa, Highlander and Haudenosaunee, recruited like
+  the rest, each with a champion (Ras Alula, Gwak Jae-u, Nawi, Akali Phula
+  Singh, K’alyáan, Kekūhaupiʻo, Alasdair Mac Colla, Joseph Brant). New
+  rules: the shotel hooks round shields (`hooksShield`), wooden armor
+  (`wood`), and signature sets can count a training (`parts.perks`). Each
+  scores 45.1–55.0% at rounds 3, 6 and 9; the spread with all 34 is 2.7,
+  1.9 and 2.2, against 3.0, 1.7 and 2.1 for the 26 on the same seeds
+  (README, third wave). Full muster now takes bots a median of 40 runs.
+  - [ ] Follow-up (S): the Janissary lost 4.3 points at round 3 to the new
+    opponents (43.3%), the lowest there with the Mamluk (43.2%).
+- [ ] **Late rounds favor armor** (M): at round 15 the Legionary and the
+  Knight score 62–63% and the lightly armored 38–42% (Zulu, Persian,
+  Shaolin Monk, Hawaiian Koa, Agojie, Tlingit, Haudenosaunee), against a
+  2–3 point spread at rounds 3–9. Runs seldom go past round 13, but final
+  champions are drafted at about round 15, so the easiest finals are the
+  light warriors' (Kekūhaupiʻo 50%, K’alyáan 53%) and the hardest the
+  armored (William Marshal 22%). Where the gap opens (★★★ armor, relics,
+  limb armor) needs `sim items` at rounds 12 and 15 first.
 
 ## Housekeeping and release
 

@@ -13,4 +13,7 @@ export const MATERIALS = {
   lamellar: { name: 'Lamellar', cut: 0.7, thrust: 0.5, blunt: 0.35, metal: true },
   bronze: { name: 'Bronze', cut: 0.8, thrust: 0.65, blunt: 0.35, metal: true },
   plate: { name: 'Plate', cut: 0.9, thrust: 0.8, blunt: 0.4, metal: true },
+  // Slats and rods of hard wood laced with cord (Tlingit, Haudenosaunee).
+  // Good against arrows and knives; a club's blow still carries through.
+  wood: { name: 'Wood', cut: 0.65, thrust: 0.5, blunt: 0.25, metal: false },
 };

@@ -22,6 +22,7 @@ export function describeItem(item, q = 1) {
       if (item.penetration) extra.push(`pierce ${pct(item.penetration)}`);
       if (item.brittle) extra.push(`chips on metal −${pct(item.brittle)}`);
       if (item.foulsShield) extra.push('fouls shields');
+      if (item.hooksShield) extra.push(`hooks round shields ${pct(item.hooksShield)}`);
       if (item.entangles) extra.push(`entangles ${pct(item.entangles)}`);
       return [
         bands,

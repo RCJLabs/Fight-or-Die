@@ -11,6 +11,9 @@
  *              applies; the full set (progress' need) gives mods/effect.
  *              The strongest warriors' sets have none, like TFT's
  *              unique traits.
+ *   parts      a signature's pieces, { slot: [item ids] }, in place of
+ *              progress: each slot holding one of its ids counts one.
+ *              `perks` counts a training from its list.
  */
 import { ARMOR_SLOTS } from './constants.js';
 import { ITEMS } from './items/index.js';
@@ -348,12 +351,97 @@ export const SYNERGIES = [
     mods: { power: 0.04, defense: 0.02 },
     parts: { main: ['kris'], shield: ['kalasag'] },
   },
+  {
+    id: 'shotel-and-gasha',
+    name: 'Shotel and gasha',
+    warriors: ['ethiopian'],
+    req: 'Shotel, and a gasha or silver-mounted shield.',
+    effect: '+3% accuracy, +3% defense.',
+    mods: { accuracy: 0.03, defense: 0.03 },
+    parts: { main: ['shotel'], shield: ['gasha', 'silver-gasha'] },
+  },
+  {
+    id: 'bow-and-trident',
+    name: 'Bow and trident',
+    warriors: ['joseon'],
+    req: 'Gakgung or pyeonjeon, and dangpa.',
+    effect: '+4% ranged accuracy, +2% defense.',
+    mods: { rangedAccuracy: 0.04, defense: 0.02 },
+    parts: { ranged: ['gakgung', 'pyeonjeon'], long: ['dangpa'] },
+  },
+  {
+    id: 'musket-and-cutlass',
+    name: 'Musket and cutlass',
+    warriors: ['agojie'],
+    req: 'Trade musket or rifle, and cutlass or razor.',
+    effect: '+4% damage, +4% ranged accuracy.',
+    mods: { power: 0.04, rangedAccuracy: 0.04 },
+    parts: { ranged: ['agojie-musket', 'agojie-rifle'], main: ['agojie-cutlass', 'agojie-razor'] },
+  },
+  {
+    id: 'akali-array',
+    name: 'Quoits and steel',
+    warriors: ['akali'],
+    req: 'Chakram, tulwar or khanda, and dastar bunga.',
+    effect: '+4% damage, +3% accuracy.',
+    mods: { power: 0.04, accuracy: 0.03 },
+    partial: [{ need: 2, mods: { power: 0.02 }, effect: '+2% damage.' }],
+    parts: { ranged: ['chakram'], main: ['tulwar', 'akali-khanda'], head: ['dastar-bunga'] },
+  },
+  {
+    id: 'war-garb',
+    name: 'War garb',
+    warriors: ['tlingit'],
+    req: 'Slat armor and war helmet.',
+    effect: '+5% armor coverage.',
+    mods: { coverage: 0.05 },
+    parts: { torso: ['slat-armor'], head: ['war-helmet'] },
+  },
+  {
+    id: 'dagger-and-club',
+    name: 'Dagger and club',
+    warriors: ['tlingit'],
+    req: 'Double dagger, and a war club or whalebone club.',
+    effect: '+3% accuracy. Clinch: +4% accuracy.',
+    mods: { accuracy: 0.03, grapple: 0.04 },
+    parts: { main: ['tlingit-club', 'whalebone-club'], dagger: ['double-dagger'] },
+  },
+  {
+    id: 'leiomano-and-lua',
+    name: 'Leiomano and lua',
+    warriors: ['hawaiian'],
+    req: 'Leiomano and lua training.',
+    effect: '+4% damage. Clinch: +4% accuracy.',
+    mods: { power: 0.04, grapple: 0.04 },
+    parts: { main: ['leiomano'], perks: ['lua'] },
+  },
+  {
+    id: 'targe-and-dirk',
+    name: 'Broadsword, targe and dirk',
+    warriors: ['highlander'],
+    req: 'Broadsword, targe and dirk.',
+    effect: '+3% accuracy, +3% defense.',
+    mods: { accuracy: 0.03, defense: 0.03 },
+    partial: [{ need: 2, mods: { accuracy: 0.02 }, effect: '+2% accuracy.' }],
+    parts: { main: ['broadsword'], shield: ['targe'], dagger: ['dirk'] },
+  },
+  {
+    id: 'club-shield-slats',
+    name: 'Club, shield and slats',
+    warriors: ['haudenosaunee'],
+    req: 'Ball-headed or gunstock club, shield and slat armor.',
+    effect: '+3% damage, +4% defense.',
+    mods: { power: 0.03, defense: 0.04 },
+    partial: [{ need: 2, mods: { defense: 0.02 }, effect: '+2% defense.' }],
+    parts: { main: ['ball-club', 'gunstock-club'], shield: ['hau-shield'], torso: ['hau-slat-armor'] },
+  },
 ];
 
 for (const s of SYNERGIES) {
   if (!s.parts) continue;
   const parts = Object.entries(s.parts);
-  s.progress = (ctx) => ({ have: parts.filter(([slot, ids]) => isOneOf(ctx, slot, ids)).length, need: parts.length });
+  const holds = (ctx, slot, ids) => (slot === 'perks' ? ctx.perks.some((p) => ids.includes(p)) : isOneOf(ctx, slot, ids));
+  s.progress = (ctx) => ({ have: parts.filter(([slot, ids]) => holds(ctx, slot, ids)).length, need: parts.length });
 }
 
 const possibleCache = new Map();

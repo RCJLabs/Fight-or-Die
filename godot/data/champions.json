@@ -243,6 +243,78 @@
     "wootz-steel"
    ],
    "note": "Sultan of Maguindanao (c. 1581–1671) who fought Spain for decades. When Governor Corcuera took his capital, Lamitan, in 1637, Kudarat was wounded, escaped into the mountains and fought on."
+  },
+  {
+   "id": "alula",
+   "name": "Ras Alula",
+   "warriorId": "ethiopian",
+   "relics": [
+    "battle-standard"
+   ],
+   "note": "Ras Alula Engida (c. 1847–1897) rose from humble birth to hold the northern frontier for Emperor Yohannes IV. At Dogali in 1887 his army destroyed an Italian column; he fought again at Adwa in 1896."
+  },
+  {
+   "id": "gwak",
+   "name": "Gwak Jae-u",
+   "warriorId": "joseon",
+   "relics": [
+    "three-quivers"
+   ],
+   "note": "A scholar (1552–1617) who raised one of the first righteous armies days after Japan invaded in 1592. He fought in a red robe, and was called the Red-Robed General."
+  },
+  {
+   "id": "nawi",
+   "name": "Nawi",
+   "warriorId": "agojie",
+   "relics": [
+    "three-quivers"
+   ],
+   "note": "The last known veteran of Dahomey’s women soldiers, who died in 1979. In 1978 she told a Beninese historian she had fought the French in 1892."
+  },
+  {
+   "id": "phula",
+   "name": "Akali Phula Singh",
+   "warriorId": "akali",
+   "relics": [
+    "wootz-steel"
+   ],
+   "note": "Leader of the Nihangs and head of the Akal Takht (1761–1823), who fought in Ranjit Singh’s wars. He was killed in battle against the Afghans at Nowshera in 1823."
+  },
+  {
+   "id": "kalyaan",
+   "name": "K’alyáan",
+   "warriorId": "tlingit",
+   "relics": [
+    "armorers-mark"
+   ],
+   "note": "War leader of the Kiks.ádi at Sitka. He fought the Russians in 1802, and in 1804 led the clans against their assault and broke its right flank. His raven helmet went back to the Kiks.ádi in 2026."
+  },
+  {
+   "id": "kekuhaupio",
+   "name": "Kekūhaupiʻo",
+   "warriorId": "hawaiian",
+   "relics": [
+    "fight-book"
+   ],
+   "note": "The warrior who taught the young Kamehameha the spear, lua and wrestling (died 1780s). In 1775 Kamehameha saved him in battle at Kalaeokaʻīlio."
+  },
+  {
+   "id": "maccolla",
+   "name": "Alasdair Mac Colla",
+   "warriorId": "highlander",
+   "relics": [
+    "wootz-steel"
+   ],
+   "note": "Highland soldier (c. 1610–1647) who fought for Montrose in the civil wars. Some historians credit him with the Highland charge. He was shot after surrendering in Ireland in 1647."
+  },
+  {
+   "id": "brant",
+   "name": "Joseph Brant",
+   "warriorId": "haudenosaunee",
+   "relics": [
+    "reliquary"
+   ],
+   "note": "Thayendanegea (1743–1807), Mohawk war leader who fought for Britain in the American Revolution. He also translated the Gospel of Mark into Mohawk."
   }
  ]
 }
