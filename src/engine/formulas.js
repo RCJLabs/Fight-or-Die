@@ -17,6 +17,15 @@ export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 export const isExhausted = (c) => c.stamina < EXHAUSTED_BELOW;
 
+/**
+ * Dodge per point of footwork (mods.mobility): "better footwork" at 0.05
+ * makes you 2% harder to hit.
+ */
+export const FOOTWORK_DODGE = 0.4;
+
+/** How much carried weight burdens a fighter (stamina and dodge): 1, less for those trained to it. */
+export const weightBurden = (f) => Math.max(0.2, 1 + f.mods.weightPenalty);
+
 export const weaponEff = (w, band) => w.bands[BANDS[band]] ?? 0;
 
 export const isRanged = (w) => w.slot === 'ranged';
@@ -39,11 +48,13 @@ export function accuracy(att, w, band, loc) {
 }
 
 /**
- * Dodge from being light on your feet. Heavy armor erodes it; leg wounds cut
- * it even for those in heavy armor (below zero: easier to hit than standing).
+ * Dodge from being light on your feet. Heavy armor erodes it, less for those
+ * trained to carry it (weightBurden); footwork adds to it; leg wounds cut it
+ * even for those in heavy armor (below zero: easier to hit than standing).
  */
 export function passiveDefense(def) {
-  let d = Math.max(0, 0.12 - def.f.weight / 250) - def.wounds.legs * 0.06 + def.f.mods.defense;
+  let d = Math.max(0, 0.12 - (def.f.weight * weightBurden(def.f)) / 250) + FOOTWORK_DODGE * def.f.mods.mobility;
+  d += def.f.mods.defense - def.wounds.legs * 0.06;
   if (isExhausted(def)) d -= 0.08;
   return d;
 }

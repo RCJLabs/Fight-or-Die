@@ -30,7 +30,7 @@ export const WARRIORS = {
     culture: 'knight',
     era: 'Western Europe, c. 1350–1500',
     blurb: 'Heavily armored foot combatant. Weak at range. Wins by closing in and finding the gaps.',
-    passive: { name: 'Trained in harness', desc: 'Carried weight costs 15% less stamina.', mods: { weightPenalty: -0.15 } },
+    passive: { name: 'Trained in harness', desc: 'Carried weight costs 15% less stamina and dodge.', mods: { weightPenalty: -0.15 } },
     startingKit: { main: 'arming-sword', dagger: 'bollock-dagger', shield: 'heater-shield', head: 'mail-coif', torso: 'mail-hauberk' },
     iconicKit: {
       long: 'poleaxe', main: 'longsword', dagger: 'rondel-dagger',
@@ -45,7 +45,7 @@ export const WARRIORS = {
     culture: 'viking',
     era: 'Scandinavia, c. 793–1066',
     blurb: 'Spear, shield and axe. Lightly armored and flexible at every range, at its best behind a shield.',
-    passive: { name: 'Seafarer', desc: '+10 max stamina, better footwork, +4% damage.', mods: { staminaMax: 10, mobility: 0.05, power: 0.04 } },
+    passive: { name: 'Seafarer', desc: '+10 max stamina, better footwork (+2% dodge), +4% damage.', mods: { staminaMax: 10, mobility: 0.05, power: 0.04 } },
     startingKit: { long: 'viking-spear', main: 'bearded-axe', shield: 'round-shield' },
     iconicKit: {
       ranged: 'viking-javelins', long: 'viking-spear', main: 'viking-sword', dagger: 'seax',
@@ -60,7 +60,7 @@ export const WARRIORS = {
     culture: 'roman',
     era: 'Rome, c. 100 BC–AD 200',
     blurb: 'A pilum volley, then shield and short sword up close. A drilled professional built for formation fighting.',
-    passive: { name: 'Professional soldier', desc: 'Carried weight costs 10% less stamina.', mods: { weightPenalty: -0.1 } },
+    passive: { name: 'Professional soldier', desc: 'Carried weight costs 10% less stamina and dodge.', mods: { weightPenalty: -0.1 } },
     startingKit: { main: 'gladius', dagger: 'pugio', shield: 'scutum', torso: 'lorica-hamata' },
     iconicKit: {
       ranged: 'pilum', main: 'gladius', dagger: 'pugio', shield: 'scutum',
@@ -75,7 +75,7 @@ export const WARRIORS = {
     culture: 'spartan',
     era: 'Sparta, c. 650–371 BC',
     blurb: 'Hoplite with spear and great shield, strongest at polearm range behind the aspis. The short sword is a backup.',
-    passive: { name: 'Agoge', desc: '+10 max stamina.', mods: { staminaMax: 10 } },
+    passive: { name: 'Agoge', desc: '+10 max stamina, +3% defense.', mods: { staminaMax: 10, defense: 0.03 } },
     startingKit: { long: 'dory', main: 'xiphos', shield: 'aspis' },
     iconicKit: {
       long: 'dory', main: 'xiphos', dagger: 'encheiridion', shield: 'aspis',
@@ -111,7 +111,7 @@ export const WARRIORS = {
     blurb: 'A horse archer fighting on foot. The most arrows in the game and good footwork. Keep the distance and shoot.',
     passive: {
       name: 'Born in the saddle',
-      desc: '+5% ranged accuracy, +3 arrows, better footwork.',
+      desc: '+5% ranged accuracy, +3 arrows, better footwork (+2% dodge).',
       mods: { rangedAccuracy: 0.05, ammo: 3, mobility: 0.05 },
     },
     startingKit: { ranged: 'mongol-bow', main: 'mongol-saber', torso: 'deel' },
@@ -130,8 +130,8 @@ export const WARRIORS = {
     blurb: 'No armor, a tall cowhide shield and a stabbing spear. The fastest fighter in the game. Rush in and finish it close.',
     passive: {
       name: 'Amabutho',
-      desc: 'Much better footwork, +3% defense.',
-      mods: { mobility: 0.1, defense: 0.03 },
+      desc: 'Much better footwork (+3% dodge).',
+      mods: { mobility: 0.075 },
     },
     startingKit: { main: 'iklwa', shield: 'isihlangu' },
     iconicKit: { ranged: 'isijula', main: 'iklwa', shield: 'isihlangu' },
@@ -210,7 +210,7 @@ export const WARRIORS = {
     blurb: 'An archer with a bronze khopesh. Light and quick, deadly at range, thin on armor up close.',
     passive: {
       name: 'Pharaoh’s archers',
-      desc: '+6% ranged accuracy, better footwork.',
+      desc: '+6% ranged accuracy, better footwork (+2% dodge).',
       mods: { rangedAccuracy: 0.06, mobility: 0.05 },
     },
     startingKit: { ranged: 'egypt-self-bow', main: 'khopesh', shield: 'egypt-shield' },
@@ -257,7 +257,7 @@ export const WARRIORS = {
     culture: 'landsknecht',
     era: 'Holy Roman Empire, c. 1486–1600',
     blurb: 'Mercenary with pike or halberd, a two-handed sword for double pay, and an arquebus late on. Long reach, no shield.',
-    passive: { name: 'Mercenary', desc: '+10 max stamina.', mods: { staminaMax: 10 } },
+    passive: { name: 'Mercenary', desc: '+10 max stamina, +3% damage.', mods: { staminaMax: 10, power: 0.03 } },
     startingKit: { long: 'pike', main: 'katzbalger', torso: 'slashed-doublet' },
     iconicKit: {
       long: 'ls-halberd', main: 'zweihander', dagger: 'ls-dagger',
@@ -299,7 +299,7 @@ export const WARRIORS = {
     culture: 'maori',
     era: 'Aotearoa New Zealand, c. 1500–1840',
     blurb: 'No shield and almost no armor: taiaha staff at reach, short patu clubs up close, and superb footwork.',
-    passive: { name: 'Taiaha footwork', desc: 'Better footwork.', mods: { mobility: 0.06 } },
+    passive: { name: 'Taiaha footwork', desc: 'Better footwork (+2% dodge).', mods: { mobility: 0.05 } },
     startingKit: { long: 'taiaha', main: 'patu' },
     iconicKit: { long: 'taiaha', main: 'patu', torso: 'pake' },
     iconicPerks: ['mau-rakau'],
@@ -311,7 +311,7 @@ export const WARRIORS = {
     culture: 'comanche',
     era: 'Comanchería, c. 1750–1875',
     blurb: 'Fast short bow with plenty of arrows, a lance and a hardened buffalo-hide shield. Shoots, moves, shoots again.',
-    passive: { name: 'Lords of the plains', desc: 'Better footwork, +2% ranged accuracy.', mods: { mobility: 0.07, rangedAccuracy: 0.02 } },
+    passive: { name: 'Lords of the plains', desc: 'Better footwork (+1% dodge).', mods: { mobility: 0.025 } },
     startingKit: { ranged: 'comanche-bow', main: 'comanche-club', shield: 'buffalo-shield' },
     iconicKit: {
       ranged: 'comanche-bow', long: 'comanche-lance', main: 'comanche-club', dagger: 'comanche-knife',
@@ -341,7 +341,7 @@ export const WARRIORS = {
     culture: 'apache',
     era: 'Apachería, c. 1700–1886',
     blurb: 'Bow, war club and knife; tireless and light. Strikes first from ambush, and late on carries a repeating rifle.',
-    passive: { name: 'Desert endurance', desc: '+10 max stamina, better footwork, +1% defense.', mods: { staminaMax: 10, mobility: 0.06, defense: 0.01 } },
+    passive: { name: 'Desert endurance', desc: '+10 max stamina, better footwork (+2% dodge).', mods: { staminaMax: 10, mobility: 0.05 } },
     startingKit: { ranged: 'apache-bow', main: 'apache-club', dagger: 'apache-knife' },
     iconicKit: {
       ranged: 'apache-bow', long: 'apache-lance', main: 'apache-club', dagger: 'apache-knife',
@@ -373,7 +373,7 @@ export const WARRIORS = {
     culture: 'shaolin',
     era: 'Ming China, c. 1500–1644',
     blurb: 'A staff fighter in almost no armor. Tireless and quick on the feet: strong at staff range, and holds up in the clinch with bare hands.',
-    passive: { name: 'Monastic discipline', desc: '+15 max stamina, better footwork, +3% defense.', mods: { staminaMax: 15, mobility: 0.07, defense: 0.03 } },
+    passive: { name: 'Monastic discipline', desc: '+15 max stamina, better footwork (+3% dodge).', mods: { staminaMax: 15, mobility: 0.075 } },
     startingKit: { long: 'shaolin-staff', main: 'short-staff', dagger: 'shaolin-quan', torso: 'monk-robe' },
     iconicKit: { long: 'shaolin-staff', main: 'monk-dao', dagger: 'shaolin-quan', torso: 'monk-robe' },
     iconicPerks: ['staff-method'],
@@ -400,7 +400,7 @@ export const WARRIORS = {
     culture: 'moro',
     era: 'Southern Philippines, c. 1500–1900',
     blurb: 'Kris and kalasag, and later the long kampilan. Lightly armored until late; fast and deadly at sword range.',
-    passive: { name: 'Island warrior', desc: '+10 max stamina, +4% damage, better footwork.', mods: { staminaMax: 10, power: 0.04, mobility: 0.04 } },
+    passive: { name: 'Island warrior', desc: '+10 max stamina, +4% damage, better footwork (+2% dodge).', mods: { staminaMax: 10, power: 0.04, mobility: 0.05 } },
     startingKit: { main: 'kris', shield: 'kalasag', torso: 'moro-jacket' },
     iconicKit: {
       ranged: 'moro-javelins', long: 'moro-spear', main: 'kris', dagger: 'gunong',

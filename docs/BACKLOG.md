@@ -188,14 +188,15 @@ the Godot port (see CLAUDE.md).
   2.0 and 2.2 (README, Snapshot).
   - [ ] Follow-up: champions for them (none yet; five of the first 22 warriors
     have none either).
-- [ ] **Footwork and stamina do almost nothing** (M): taking "better
+- [x] **Footwork and stamina do almost nothing** (M): taking "better
   footwork" out of the Māori's or Comanche's passive, or +10 max stamina out
   of the Apache's, changes at most 4 winners in 1,500 drafted fights (0.1
   points, December 2026). Footwork only decides contested steps and clinch
-  escapes; 7–8 tick fights seldom exhaust anyone. Passives, perks and the
-  Skirmisher synergy that give them are paying for nothing, and the Māori's
-  whole passive is footwork. Either make them matter in the fight model or
-  replace them, then rebalance.
+  escapes; 7–8 tick fights seldom exhaust anyone. Done (December 2026):
+  footwork adds dodge (`FOOTWORK_DODGE`), weight training cuts the dodge that
+  armor weight costs, stamina-only passives and perks gained a real stat, and
+  every footwork source was re-sized. Spread 3.1/1.6/2.0. Fatigue that starts
+  earlier was tried and left out (README, footwork pass).
 
 ## Housekeeping and release
 

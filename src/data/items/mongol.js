@@ -96,7 +96,7 @@ export const MONGOL_ITEMS = [
   },
   {
     id: 'feigned-retreat', name: 'Feigned retreat', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { mobility: 0.1, rangedAccuracy: 0.04 }, effect: 'Better footwork, +4% ranged accuracy.',
+    mods: { mobility: 0.05, rangedAccuracy: 0.04 }, effect: 'Better footwork (+2% dodge), +4% ranged accuracy.',
     note: 'Falling back to draw an enemy out of formation, then turning on them. On foot it becomes footwork.',
   },
   {

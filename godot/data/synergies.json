@@ -36,9 +36,9 @@
    "name": "Skirmisher",
    "warriors": null,
    "req": "A ranged weapon and 12 kg or less carried.",
-   "effect": "Better footwork, +2 ammunition.",
+   "effect": "Better footwork (+2% dodge), +2 ammunition.",
    "mods": {
-    "mobility": 0.1,
+    "mobility": 0.05,
     "ammo": 2
    },
    "need": 2,
@@ -95,9 +95,9 @@
     "knight"
    ],
    "req": "Plate on all four locations.",
-   "effect": "Fitted plate: carried weight costs 20% less stamina, +2% coverage.",
+   "effect": "Fitted plate: carried weight costs 10% less stamina and dodge, +2% coverage.",
    "mods": {
-    "weightPenalty": -0.2,
+    "weightPenalty": -0.1,
     "coverage": 0.02
    },
    "need": 4,
@@ -105,9 +105,9 @@
     {
      "need": 3,
      "mods": {
-      "weightPenalty": -0.1
+      "weightPenalty": -0.05
      },
-     "effect": "Carried weight costs 10% less stamina."
+     "effect": "Carried weight costs 5% less stamina and dodge."
     }
    ],
    "parts": null,
@@ -506,10 +506,10 @@
     "gladiator"
    ],
    "req": "Net, trident and dagger.",
-   "effect": "+4% accuracy, better footwork.",
+   "effect": "+4% accuracy, better footwork (+2% dodge).",
    "mods": {
     "accuracy": 0.04,
-    "mobility": 0.06
+    "mobility": 0.05
    },
    "need": 3,
    "partial": null,
@@ -588,10 +588,9 @@
     "maori"
    ],
    "req": "A taiaha or tewhatewha, and a patu, wahaika or mere.",
-   "effect": "+4% accuracy, better footwork.",
+   "effect": "+4% accuracy.",
    "mods": {
-    "accuracy": 0.04,
-    "mobility": 0.05
+    "accuracy": 0.04
    },
    "need": 2,
    "partial": null,
@@ -693,10 +692,9 @@
     "apache"
    ],
    "req": "A bow or rifle and a knife.",
-   "effect": "+3% accuracy, better footwork.",
+   "effect": "+3% accuracy.",
    "mods": {
-    "accuracy": 0.03,
-    "mobility": 0.05
+    "accuracy": 0.03
    },
    "need": 2,
    "partial": null,

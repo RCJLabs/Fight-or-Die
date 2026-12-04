@@ -92,7 +92,7 @@ export const SPARTAN_ITEMS = [
   },
   {
     id: 'othismos', name: 'Othismos', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { power: 0.06, mobility: 0.05 }, effect: '+6% damage, better footwork.',
+    mods: { power: 0.04, mobility: 0.05 }, effect: '+4% damage, better footwork (+2% dodge).',
     note: 'The “push” of the phalanx. Whether it was a literal shoving match is one of the field’s long-running debates.',
   },
 ];

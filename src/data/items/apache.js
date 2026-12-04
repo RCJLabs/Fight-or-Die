@@ -82,7 +82,7 @@ export const APACHE_ITEMS = [
   },
   {
     id: 'apache-war-leader', name: 'War leader', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { power: 0.07, mobility: 0.05, defense: 0.05 }, effect: '+7% damage, better footwork, +5% defense.',
+    mods: { power: 0.07, mobility: 0.05, defense: 0.02 }, effect: '+7% damage, better footwork (+2% dodge), +2% defense.',
     note: 'Leaders such as Cochise, Victorio and Geronimo held out for years against two armies.',
   },
 ];

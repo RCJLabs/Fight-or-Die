@@ -737,10 +737,10 @@
   "tier": 1,
   "cost": 3,
   "mods": {
-   "weightPenalty": -0.4,
+   "weightPenalty": -0.25,
    "staminaMax": 15
   },
-  "effect": "Carried weight costs 40% less stamina; +15 max stamina.",
+  "effect": "Carried weight costs 25% less stamina and dodge; +15 max stamina.",
   "note": "A full harness weighed roughly 15–25 kg, spread over the whole body. Trained wearers could run, climb and get up off the ground."
  },
  {
@@ -1377,9 +1377,9 @@
   "cost": 4,
   "mods": {
    "staminaMax": 15,
-   "weightPenalty": -0.25
+   "weightPenalty": -0.15
   },
-  "effect": "+15 max stamina; carried weight costs 25% less stamina.",
+  "effect": "+15 max stamina; carried weight costs 15% less stamina and dodge.",
   "note": "Legionaries marched long distances carrying their kit, earning the nickname “Marius’ mules”."
  },
  {
@@ -1391,9 +1391,10 @@
   "tier": 3,
   "cost": 5,
   "mods": {
-   "staminaMax": 10
+   "staminaMax": 10,
+   "defense": 0.02
   },
-  "effect": "+10 max stamina.",
+  "effect": "+10 max stamina, +2% defense.",
   "note": "Enlistment ran around 20–25 years. A veteran had seen everything."
  },
  {
@@ -1651,10 +1652,10 @@
   "tier": 3,
   "cost": 5,
   "mods": {
-   "power": 0.06,
+   "power": 0.04,
    "mobility": 0.05
   },
-  "effect": "+6% damage, better footwork.",
+  "effect": "+4% damage, better footwork (+2% dodge).",
   "note": "The “push” of the phalanx. Whether it was a literal shoving match is one of the field’s long-running debates."
  },
  {
@@ -2249,10 +2250,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "mobility": 0.1,
+   "mobility": 0.05,
    "rangedAccuracy": 0.04
   },
-  "effect": "Better footwork, +4% ranged accuracy.",
+  "effect": "Better footwork (+2% dodge), +4% ranged accuracy.",
   "note": "Falling back to draw an enemy out of formation, then turning on them. On foot it becomes footwork."
  },
  {
@@ -2747,10 +2748,10 @@
   "cost": 5,
   "mods": {
    "power": 0.15,
-   "mobility": 0.08,
+   "mobility": 0.05,
    "defense": -0.02
   },
-  "effect": "+15% damage, better footwork, −2% defense.",
+  "effect": "+15% damage, better footwork (+2% dodge), −2% defense.",
   "note": "Polybius says the Gaesatae fought naked in the front rank at Telamon, 225 BC. He was writing about an enemy."
  },
  {
@@ -4038,11 +4039,11 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "mobility": 0.08,
+   "mobility": 0.05,
    "accuracy": 0.04,
-   "defense": 0.03
+   "defense": 0.02
   },
-  "effect": "Better footwork, +4% accuracy, +3% defense.",
+  "effect": "Better footwork (+2% dodge), +4% accuracy, +2% defense.",
   "note": "The Medjay, originally Nubian desert people, served as scouts and later as an elite police force."
  },
  {
@@ -4612,9 +4613,9 @@
   "cost": 4,
   "mods": {
    "rangedAccuracy": 0.08,
-   "mobility": 0.04
+   "mobility": 0.05
   },
-  "effect": "+8% ranged accuracy, better footwork.",
+  "effect": "+8% ranged accuracy, better footwork (+2% dodge).",
   "note": "Shooting at a gourd on a tall pole while riding past, a test of skill and showmanship."
  },
  {
@@ -6259,11 +6260,10 @@
   "tier": 2,
   "cost": 4,
   "mods": {
-   "mobility": 0.1,
-   "staminaMax": 5,
-   "defense": 0.02
+   "mobility": 0.05,
+   "staminaMax": 5
   },
-  "effect": "Better footwork, +5 max stamina, +2% defense.",
+  "effect": "Better footwork (+2% dodge), +5 max stamina.",
   "note": "Relay runners on the road network carried messages hundreds of kilometres a day."
  },
  {
@@ -6512,9 +6512,9 @@
   "mods": {
    "power": 0.07,
    "mobility": 0.05,
-   "defense": 0.05
+   "defense": 0.02
   },
-  "effect": "+7% damage, better footwork, +5% defense.",
+  "effect": "+7% damage, better footwork (+2% dodge), +2% defense.",
   "note": "Leaders such as Cochise, Victorio and Geronimo held out for years against two armies."
  },
  {
@@ -7813,9 +7813,9 @@
   "cost": 7,
   "mods": {
    "staminaMax": 15,
-   "defense": 0.02
+   "defense": 0.04
   },
-  "effect": "+15 max stamina, +2% defense.",
+  "effect": "+15 max stamina, +4% defense.",
   "note": "Armies fought under standards, and losing one was a disgrace: a Roman legion’s eagle, a medieval banner, a Mongol horsetail tug. Men rallied to them when a fight turned."
  },
  {

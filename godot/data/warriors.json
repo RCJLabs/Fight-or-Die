@@ -46,7 +46,7 @@
   "blurb": "Heavily armored foot combatant. Weak at range. Wins by closing in and finding the gaps.",
   "passive": {
    "name": "Trained in harness",
-   "desc": "Carried weight costs 15% less stamina.",
+   "desc": "Carried weight costs 15% less stamina and dodge.",
    "mods": {
     "weightPenalty": -0.15
    }
@@ -84,7 +84,7 @@
   "blurb": "Spear, shield and axe. Lightly armored and flexible at every range, at its best behind a shield.",
   "passive": {
    "name": "Seafarer",
-   "desc": "+10 max stamina, better footwork, +4% damage.",
+   "desc": "+10 max stamina, better footwork (+2% dodge), +4% damage.",
    "mods": {
     "staminaMax": 10,
     "mobility": 0.05,
@@ -122,7 +122,7 @@
   "blurb": "A pilum volley, then shield and short sword up close. A drilled professional built for formation fighting.",
   "passive": {
    "name": "Professional soldier",
-   "desc": "Carried weight costs 10% less stamina.",
+   "desc": "Carried weight costs 10% less stamina and dodge.",
    "mods": {
     "weightPenalty": -0.1
    }
@@ -159,9 +159,10 @@
   "blurb": "Hoplite with spear and great shield, strongest at polearm range behind the aspis. The short sword is a backup.",
   "passive": {
    "name": "Agoge",
-   "desc": "+10 max stamina.",
+   "desc": "+10 max stamina, +3% defense.",
    "mods": {
-    "staminaMax": 10
+    "staminaMax": 10,
+    "defense": 0.03
    }
   },
   "startingKit": {
@@ -232,7 +233,7 @@
   "blurb": "A horse archer fighting on foot. The most arrows in the game and good footwork. Keep the distance and shoot.",
   "passive": {
    "name": "Born in the saddle",
-   "desc": "+5% ranged accuracy, +3 arrows, better footwork.",
+   "desc": "+5% ranged accuracy, +3 arrows, better footwork (+2% dodge).",
    "mods": {
     "rangedAccuracy": 0.05,
     "ammo": 3,
@@ -270,10 +271,9 @@
   "blurb": "No armor, a tall cowhide shield and a stabbing spear. The fastest fighter in the game. Rush in and finish it close.",
   "passive": {
    "name": "Amabutho",
-   "desc": "Much better footwork, +3% defense.",
+   "desc": "Much better footwork (+3% dodge).",
    "mods": {
-    "mobility": 0.1,
-    "defense": 0.03
+    "mobility": 0.075
    }
   },
   "startingKit": {
@@ -450,7 +450,7 @@
   "blurb": "An archer with a bronze khopesh. Light and quick, deadly at range, thin on armor up close.",
   "passive": {
    "name": "Pharaoh’s archers",
-   "desc": "+6% ranged accuracy, better footwork.",
+   "desc": "+6% ranged accuracy, better footwork (+2% dodge).",
    "mods": {
     "rangedAccuracy": 0.06,
     "mobility": 0.05
@@ -560,9 +560,10 @@
   "blurb": "Mercenary with pike or halberd, a two-handed sword for double pay, and an arquebus late on. Long reach, no shield.",
   "passive": {
    "name": "Mercenary",
-   "desc": "+10 max stamina.",
+   "desc": "+10 max stamina, +3% damage.",
    "mods": {
-    "staminaMax": 10
+    "staminaMax": 10,
+    "power": 0.03
    }
   },
   "startingKit": {
@@ -665,9 +666,9 @@
   "blurb": "No shield and almost no armor: taiaha staff at reach, short patu clubs up close, and superb footwork.",
   "passive": {
    "name": "Taiaha footwork",
-   "desc": "Better footwork.",
+   "desc": "Better footwork (+2% dodge).",
    "mods": {
-    "mobility": 0.06
+    "mobility": 0.05
    }
   },
   "startingKit": {
@@ -696,10 +697,9 @@
   "blurb": "Fast short bow with plenty of arrows, a lance and a hardened buffalo-hide shield. Shoots, moves, shoots again.",
   "passive": {
    "name": "Lords of the plains",
-   "desc": "Better footwork, +2% ranged accuracy.",
+   "desc": "Better footwork (+1% dodge).",
    "mods": {
-    "mobility": 0.07,
-    "rangedAccuracy": 0.02
+    "mobility": 0.025
    }
   },
   "startingKit": {
@@ -768,11 +768,10 @@
   "blurb": "Bow, war club and knife; tireless and light. Strikes first from ambush, and late on carries a repeating rifle.",
   "passive": {
    "name": "Desert endurance",
-   "desc": "+10 max stamina, better footwork, +1% defense.",
+   "desc": "+10 max stamina, better footwork (+2% dodge).",
    "mods": {
     "staminaMax": 10,
-    "mobility": 0.06,
-    "defense": 0.01
+    "mobility": 0.05
    }
   },
   "startingKit": {
@@ -841,11 +840,10 @@
   "blurb": "A staff fighter in almost no armor. Tireless and quick on the feet: strong at staff range, and holds up in the clinch with bare hands.",
   "passive": {
    "name": "Monastic discipline",
-   "desc": "+15 max stamina, better footwork, +3% defense.",
+   "desc": "+15 max stamina, better footwork (+3% dodge).",
    "mods": {
     "staminaMax": 15,
-    "mobility": 0.07,
-    "defense": 0.03
+    "mobility": 0.075
    }
   },
   "startingKit": {
@@ -914,11 +912,11 @@
   "blurb": "Kris and kalasag, and later the long kampilan. Lightly armored until late; fast and deadly at sword range.",
   "passive": {
    "name": "Island warrior",
-   "desc": "+10 max stamina, +4% damage, better footwork.",
+   "desc": "+10 max stamina, +4% damage, better footwork (+2% dodge).",
    "mods": {
     "staminaMax": 10,
     "power": 0.04,
-    "mobility": 0.04
+    "mobility": 0.05
    }
   },
   "startingKit": {

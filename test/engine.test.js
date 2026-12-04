@@ -410,6 +410,17 @@ test('skirmisher depends on carried weight', () => {
   assert.equal(deriveFighter(light).weapons.find((w) => w.id === 'atlatl').ammo, ITEMS.atlatl.ammo + 2);
 });
 
+test('footwork and training in armor make a fighter harder to hit', () => {
+  // The same light kit: the Zulu's passive is footwork, the Aztec's isn't.
+  const dodge = (w, loadout, perks = []) => F.passiveDefense(createCombatant(deriveFighter(build(w, loadout, perks)), 'a'));
+  const zulu = deriveFighter(build('zulu', { main: 'iklwa' }));
+  assert.ok(zulu.mods.mobility > 0);
+  assert.ok(Math.abs(dodge('zulu', { main: 'iklwa' }) - F.FOOTWORK_DODGE * zulu.mods.mobility - dodge('aztec', { main: 'iklwa' }) + WARRIORS.aztec.passive.mods.defense) < 1e-9);
+  // Plate erodes dodge; a knight raised in armor keeps more of it.
+  const plate = { main: 'arming-sword', head: 'bascinet', torso: 'plate-cuirass', arms: 'vambraces', legs: 'greaves' };
+  assert.ok(dodge('knight', plate, ['conditioning']) > dodge('knight', plate));
+});
+
 test('shields do nothing in the clinch', () => {
   const c = createCombatant(deriveFighter(build('roman', { main: 'gladius', shield: 'scutum' })), 'a');
   c.action = { type: 'guard' };

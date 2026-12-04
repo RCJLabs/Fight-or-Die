@@ -96,7 +96,7 @@ export const MAMLUK_ITEMS = [
   },
   {
     id: 'qabaq', name: 'Qabaq shooting', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { rangedAccuracy: 0.08, mobility: 0.04 }, effect: '+8% ranged accuracy, better footwork.',
+    mods: { rangedAccuracy: 0.08, mobility: 0.05 }, effect: '+8% ranged accuracy, better footwork (+2% dodge).',
     note: 'Shooting at a gourd on a tall pole while riding past, a test of skill and showmanship.',
   },
   {

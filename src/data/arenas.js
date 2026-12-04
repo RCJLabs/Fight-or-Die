@@ -32,7 +32,7 @@ export const ARENAS = {
   mud: {
     id: 'mud',
     name: 'Mud',
-    desc: 'Carried weight costs 40% more stamina; worse footwork.',
+    desc: 'Carried weight costs 40% more stamina and dodge; worse footwork (−2% dodge).',
     weight: 1,
     mods: { weightPenalty: 0.4, mobility: -0.05 },
     note: 'At Agincourt (1415) French men-at-arms crossed a ploughed, rain-soaked field and reached the English line exhausted.',
@@ -57,7 +57,7 @@ export const ARENAS = {
   heat: {
     id: 'heat',
     name: 'Desert heat',
-    desc: '−15 max stamina; carried weight costs 30% more stamina.',
+    desc: '−15 max stamina; carried weight costs 30% more stamina and dodge.',
     weight: 1,
     mods: { staminaMax: -15, weightPenalty: 0.3 },
     note: 'At Hattin (1187) the crusader army, cut off from water in July heat, was worn down before the battle was decided.',

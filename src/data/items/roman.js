@@ -88,12 +88,12 @@ export const ROMAN_ITEMS = [
   },
   {
     id: 'forced-march', name: 'Forced march', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { staminaMax: 15, weightPenalty: -0.25 }, effect: '+15 max stamina; carried weight costs 25% less stamina.',
+    mods: { staminaMax: 15, weightPenalty: -0.15 }, effect: '+15 max stamina; carried weight costs 15% less stamina and dodge.',
     note: 'Legionaries marched long distances carrying their kit, earning the nickname “Marius’ mules”.',
   },
   {
     id: 'veteran', name: 'Veteran of the legion', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 5,
-    mods: { staminaMax: 10 }, effect: '+10 max stamina.',
+    mods: { staminaMax: 10, defense: 0.02 }, effect: '+10 max stamina, +2% defense.',
     note: 'Enlistment ran around 20–25 years. A veteran had seen everything.',
   },
 ];

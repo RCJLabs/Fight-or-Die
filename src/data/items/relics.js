@@ -14,7 +14,7 @@ const relic = (r) => ({ culture: C, kind: 'relic', slot: 'relic', tier: 4, ...r 
 export const RELIC_ITEMS = [
   relic({
     id: 'battle-standard', name: 'Battle standard', cost: 7,
-    mods: { staminaMax: 15, defense: 0.02 }, effect: '+15 max stamina, +2% defense.',
+    mods: { staminaMax: 15, defense: 0.04 }, effect: '+15 max stamina, +4% defense.',
     note: 'Armies fought under standards, and losing one was a disgrace: a Roman legion’s eagle, a medieval banner, a Mongol horsetail tug. Men rallied to them when a fight turned.',
   }),
   relic({

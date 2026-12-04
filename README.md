@@ -54,31 +54,31 @@ Browsers won't load ES modules from `file://`, so this bundles everything into o
 | Warrior | Passive | Starting kit | Signature synergy |
 |---|---|---|---|
 | Samurai | Way of horse and bow: +5% ranged accuracy, +5% defense, +10 max stamina | Katana, Tantō, Dō-maru | Bow, spear and sword (ranged weapon, polearm and main weapon all equipped) |
-| Knight | Trained in harness: carried weight costs 15% less stamina | Arming sword, Bollock dagger, Heater shield, Mail coif, Mail hauberk | White harness (plate on all four locations) |
-| Viking | Seafarer: +10 max stamina, better footwork, +4% damage | Spear, Bearded axe, Round shield | Shield and spear (spear and round shield) |
-| Legionary | Professional soldier: carried weight costs 10% less stamina | Gladius, Pugio, Scutum, Lorica hamata | Legionary kit (pilum, gladius or spatha, and scutum) |
-| Spartan | Agoge: +10 max stamina | Dory, Xiphos, Aspis | Hoplite panoply (dory, aspis, a cuirass and a Corinthian helmet) |
+| Knight | Trained in harness: carried weight costs 15% less stamina and dodge | Arming sword, Bollock dagger, Heater shield, Mail coif, Mail hauberk | White harness (plate on all four locations) |
+| Viking | Seafarer: +10 max stamina, better footwork (+2% dodge), +4% damage | Spear, Bearded axe, Round shield | Shield and spear (spear and round shield) |
+| Legionary | Professional soldier: carried weight costs 10% less stamina and dodge | Gladius, Pugio, Scutum, Lorica hamata | Legionary kit (pilum, gladius or spatha, and scutum) |
+| Spartan | Agoge: +10 max stamina, +3% defense | Dory, Xiphos, Aspis | Hoplite panoply (dory, aspis, a cuirass and a Corinthian helmet) |
 | Jaguar Warrior | Taker of captives: +8% accuracy in the clinch, +4% defense | Macuahuitl, Chimalli, Ichcahuipilli | Jaguar regalia (a macuahuitl, chimalli and jaguar helmet) |
-| Mongol | Born in the saddle: +5% ranged accuracy, +3 arrows, better footwork | Composite bow, Saber, Quilted deel | Bow and saber (a Mongol bow and a saber or mace) |
-| Zulu | Amabutho: much better footwork, +3% defense | Iklwa, Isihlangu | Shield and iklwa (an iklwa or isizenze, and an isihlangu or white war shield) |
+| Mongol | Born in the saddle: +5% ranged accuracy, +3 arrows, better footwork (+2% dodge) | Composite bow, Saber, Quilted deel | Bow and saber (a Mongol bow and a saber or mace) |
+| Zulu | Amabutho: much better footwork (+3% dodge) | Iklwa, Isihlangu | Shield and iklwa (an iklwa or isizenze, and an isihlangu or white war shield) |
 | Celt | Warrior aristocracy: +6% damage | Broad spear, La Tène longsword, Oval shield | Noble war gear (a La Tène or champion’s sword, oval shield and mail) |
 | Janissary | Kapıkulu: +6% ranged accuracy | Turkish bow, Yatağan, Dolama coat | Fire and steel (tüfek, and a yatağan or kılıç) |
 | Rajput | Born to the sword: +4% damage, +1% accuracy | Khanda, Katar, Chilta hazar masha | Khanda and dhal (a khanda or talwar, a dhal and a katar) |
 | Ming Soldier | Drilled squad: +3% accuracy | Crossbow, Dāo, Cotton armor | Rattan shield and saber (a rattan shield and a dāo) |
-| Egyptian | Pharaoh’s archers: +6% ranged accuracy, better footwork | Self bow, Khopesh, Hide shield | Bow and khopesh (a bow and a khopesh) |
+| Egyptian | Pharaoh’s archers: +6% ranged accuracy, better footwork (+2% dodge) | Self bow, Khopesh, Hide shield | Bow and khopesh (a bow and a khopesh) |
 | Persian Immortal | The Immortals: +10 max stamina, +2% defense | Composite bow, Short spear, Spara | Spara and bow (a bow, a spara and a short spear) |
 | Mamluk | Furūsiyya: +2% ranged accuracy | Composite bow, Sword, Quilted jubba | Mamluk panoply (bow, a sword or dabbūs, and a kazaghand or jawshan) |
-| Landsknecht | Mercenary: +10 max stamina | Pike, Katzbalger, Slashed doublet | Pike and shot (arquebus, and a pike or halberd) |
+| Landsknecht | Mercenary: +10 max stamina, +3% damage | Pike, Katzbalger, Slashed doublet | Pike and shot (arquebus, and a pike or halberd) |
 | Gladiator | Showman: +3% accuracy | Rete, Fuscina, Pugio | Retiarius (net, trident and dagger); Murmillo (gladius, murmillo shield and helmet) |
 | Hussite | Wagon fort: +4% ranged accuracy, +5 max stamina | Crossbow, War flail, Gambeson | Pavise and gun (a pavise and a crossbow or gun) |
-| Māori Toa | Taiaha footwork: better footwork | Taiaha, Patu | Taiaha and patu (a taiaha or tewhatewha, and a patu, wahaika or mere); Musket Wars (a musket and a patu, wahaika or mere) |
-| Comanche | Lords of the plains: better footwork, +2% ranged accuracy | Short bow, War club, Buffalo-hide shield | Bow and hide shield (short bow and buffalo-hide shield) |
+| Māori Toa | Taiaha footwork: better footwork (+2% dodge) | Taiaha, Patu | Taiaha and patu (a taiaha or tewhatewha, and a patu, wahaika or mere); Musket Wars (a musket and a patu, wahaika or mere) |
+| Comanche | Lords of the plains: better footwork (+1% dodge) | Short bow, War club, Buffalo-hide shield | Bow and hide shield (short bow and buffalo-hide shield) |
 | Inca | Imperial levy: +10 max stamina, +3% accuracy, +3% defense | Warak’a, Champi, Quilted cotton tunic | Sling and champi (warak’a sling and champi) |
-| Apache | Desert endurance: +10 max stamina, better footwork, +1% defense | Mulberry bow, War club, Knife | Desert raider (a bow or rifle and a knife) |
+| Apache | Desert endurance: +10 max stamina, better footwork (+2% dodge) | Mulberry bow, War club, Knife | Desert raider (a bow or rifle and a knife) |
 | Varangian | Imperial guard: +4% damage, +3% defense | Spear, Spathion, Kite shield | Axe-bearers (broad axe, a mail shirt or klibanion, and a conical helmet) |
-| Shaolin Monk | Monastic discipline: +15 max stamina, better footwork, +3% defense | Staff, Short staff, Shaolin boxing, Monk’s robe | Staff and fist (a staff or iron-shod staff, and Shaolin boxing) |
+| Shaolin Monk | Monastic discipline: +15 max stamina, better footwork (+3% dodge) | Staff, Short staff, Shaolin boxing, Monk’s robe | Staff and fist (a staff or iron-shod staff, and Shaolin boxing) |
 | Conquistador | Toledo steel: +3% damage, +1% accuracy | Sword, Rodela, Escaupil | Rodelero (a sword or Toledo blade, and a rodela) |
-| Moro | Island warrior: +10 max stamina, +4% damage, better footwork | Kris, Kalasag, Padded jacket | Kris and kalasag |
+| Moro | Island warrior: +10 max stamina, +4% damage, better footwork (+2% dodge) | Kris, Kalasag, Padded jacket | Kris and kalasag |
 
 Each warrior has 11–19 items across three tiers. Every item has a historical `note`, and the notes flag the liberties taken.
 
@@ -131,7 +131,7 @@ test/                   node --test
 ## How a fight works
 
 - **Range bands:** long range → polearm range → sword range → the clinch. Fights start at long range. Each weapon has an effectiveness (0–100%) per band.
-- **Simultaneous ticks:** both fighters choose an action (attack, reload, advance, retreat, guard, recover) and a weapon to hold, from the same state, without seeing the other's choice. Attacks resolve at the current range, faster weapon first, then movement. When both move in opposite directions, it becomes a footwork contest decided by mobility. Carried weight and leg wounds reduce mobility.
+- **Simultaneous ticks:** both fighters choose an action (attack, reload, advance, retreat, guard, recover) and a weapon to hold, from the same state, without seeing the other's choice. Attacks resolve at the current range, faster weapon first, then movement. When both move in opposite directions, it becomes a footwork contest decided by mobility. Carried weight and leg wounds reduce mobility. Contests are rare (about one fight in a hundred), so footwork's main effect is dodge (below).
 - **Getting inside** (`CLOSING` in `src/engine/formulas.js`):
   - A long weapon's blow that misses at polearm range leaves its point out of line. Half the time, the fighter it missed slips past it to sword range, if they'd rather fight there and weren't moving anyway.
   - A blow that lands stops 30% of rushes from sword range into the clinch.
@@ -143,8 +143,9 @@ test/                   node --test
   - Arm wounds weaken and spoil attacks (−12% power and −8% accuracy per level). Leg wounds cost dodge (−6% per level, even in heavy armor), power (−10% per level) and footwork.
   - Level 3 on arms or legs disables the limb: a disabled leg can't step reliably or escape a clinch.
   - Wounds bleed every tick. Heavy head hits can stagger.
-- **Stamina:** attacks cost 1.5× their listed stamina (`ATTACK_COST_MULT`). Attacks and movement both scale up with carried weight. Below 25 stamina you're exhausted, which hurts accuracy, power, defense and footwork. About a third of fights now push someone into exhaustion.
+- **Stamina:** attacks cost 1.5× their listed stamina (`ATTACK_COST_MULT`). Attacks and movement both scale up with carried weight. Below 25 stamina you're exhausted, which hurts accuracy, power, defense and footwork. Fights are short, so only 11–12% of drafted fights push anyone into exhaustion (December 2026), and +10 max stamina is worth under 1 point of win rate.
 - **Defense:**
+  - **Dodge:** an unarmored fighter is 12% harder to hit. Carried weight wears that down, to nothing at 30 kg (`passiveDefense`). Training to carry it ("carried weight costs 15% less stamina and dodge") makes the weight count for less, and footwork adds to it: "better footwork" is +2% dodge (`FOOTWORK_DODGE`: 0.4 per point of `mobility`).
   - Guarding raises defense and stamina regen.
   - Attacking straight out of a guard is a **riposte**: +12% accuracy, ×1.15 power.
   - Attacking leaves you slightly more open.
@@ -164,7 +165,7 @@ test/                   node --test
     Tactics are a small lever, and a switch is smaller still, because it acts only on the part of the fight after it fires. In paired drafted fights at round 6 (300 per warrior, both seatings), changing tempo from the start moves a warrior's win rate by about 1 point on average and up to about 4. The best switches move it by under 1 on average and up to about 2. Rival bots don't use switches.
   - **Battle orders** (`src/data/orders.js`), after Battlegrounds' tavern spells: before each fight you may issue one order, for gold, and it holds for that fight only. Changing it refunds the old one, and the fight log says what it did. You know your next rival's warrior, so you can choose for the matchup:
     - Ambush (3g): the fight opens at sword range, with no volleys first (Teutoburg, AD 9).
-    - Night raid (3g): they fight with 20 less max stamina (Târgoviște, 1462).
+    - Night raid (3g): they fight with 20 less max stamina and 2% less accuracy (Târgoviște, 1462).
     - Battle fury (2g): +10% damage, −4% defense (the Gaesatae at Telamon, 225 BC).
     - Stakes (2g, ranged weapons only): +6% ranged accuracy (Agincourt, 1415).
     - Scouts (2g): +3% accuracy (Mongol scouting screens).
@@ -189,21 +190,21 @@ From `RULES` in `src/engine/run.js`:
   - Buying an item you own upgrades it (★ to ★★★).
   - Buying into an occupied slot sells the old item for half.
   - 3 training slots and 2 relic slots.
-- **Relics** (`src/data/items/relics.js`): rare items open to every warrior, like TFT's artifacts and Battlegrounds' trinkets. Six help in the fight: wootz steel (+8% damage), a reliquary (+4% defense), a fight book (+5% accuracy), a battle standard (+15 max stamina, +2% defense), a Milanese armorer's mark (+8% armor coverage) and three quivers (+3 missiles, +3% ranged accuracy). Three help the run: a war chest (interest up to +5g), plunder rights (+2g after a win) and a quartermaster (the first reroll each round is free).
+- **Relics** (`src/data/items/relics.js`): rare items open to every warrior, like TFT's artifacts and Battlegrounds' trinkets. Six help in the fight: wootz steel (+8% damage), a reliquary (+4% defense), a fight book (+5% accuracy), a battle standard (+15 max stamina, +4% defense), a Milanese armorer's mark (+8% armor coverage) and three quivers (+3 missiles, +3% ranged accuracy). Three help the run: a war chest (interest up to +5g), plunder rights (+2g after a win) and a quartermaster (the first reroll each round is free).
   - **Masterworks:** topping a tier-2 or tier-3 item up to ★★★, by buying it or through the smith, discovers a relic, free: pick one of three, as Battlegrounds' triples do. The choice takes the market's place in the shop until you pick or skip it. Tier-1 gear earns none, because cheap triples favoured small item pools, which triple fastest. In the sims, free gear as the reward raised round 3's spread from 3.0 to 4.9 (from the tier above) or 3.4 (same tier), and relics from tier-1 triples raised it to 3.5.
 
     Over two seeds of 20,000 drafted fights, the round-9 spread of warrior scores stays at 2.7 (2.8 before relics), and rounds 3 and 6 don't change. The thin pools gain: the Zulu goes from 46.0% to 47.7%, the Māori from 48.3% to 51.0% and the Comanche from 47.5% to 50.0%. The Legionary edges up from 56.7% to 57.4%, and the Hussite drops from 49.6% to 46.0%. The fight relics lift their holders 1–4 points. The run relics score below their holders' average for bots, which shop one round at a time and value them low.
 - **Synergies:** set bonuses. Each warrior has four generic ones and one signature. Shop cards show which synergies a purchase would switch on or take up a breakpoint (+), or drop or take down one (−).
-  - **Breakpoints**, after TFT's trait tiers: eight signature sets pay part of their bonus before they're complete. Two of the jaguar regalia give +3% damage, and all three +6% damage and +3% defense. The same goes for the Samurai's bow, spear and sword, the Spartan's hoplite panoply (2 of 4), the Celt's noble war gear, the Rajput's khanda and dhal, the Persian's spara and bow, the Varangian's axe-bearers (2 of 3, +3% damage), and the Knight's white harness (3 plates of 4, −10% weight stamina). The strongest warriors' sets have none, like TFT's unique traits. The shop shows each breakpoint (`Jaguar regalia (2)`).
+  - **Breakpoints**, after TFT's trait tiers: eight signature sets pay part of their bonus before they're complete. Two of the jaguar regalia give +3% damage, and all three +6% damage and +3% defense. The same goes for the Samurai's bow, spear and sword, the Spartan's hoplite panoply (2 of 4), the Celt's noble war gear, the Rajput's khanda and dhal, the Persian's spara and bow, the Varangian's axe-bearers (2 of 3, +3% damage), and the Knight's white harness (3 plates of 4: carried weight costs 5% less stamina and dodge). The strongest warriors' sets have none, like TFT's unique traits. The shop shows each breakpoint (`Jaguar regalia (2)`).
 
     Partial sets are common early: at round 3 they're active in about 1,400 of 8,000 drafted builds. They barely move balance. Over two seeds of 20,000 drafted fights, no warrior moves more than 0.7 points, and the spread of warrior scores stays at 3.0, 2.8 and 2.8 at rounds 3, 6 and 9.
 - **Battlefields:** from round 2, each fight is on a battlefield drawn from the run seed, shown in the shop before you buy (`src/data/arenas.js`). Its effects apply to both fighters:
   - Open field: none (the most common).
   - Rain: firearms misfire 20% more, −5% ranged accuracy.
-  - Mud: carried weight costs 40% more stamina, worse footwork.
+  - Mud: carried weight costs 40% more stamina and dodge, worse footwork (−2% dodge).
   - Forest: −7% ranged accuracy, −8% accuracy with polearms.
   - Night: −12% ranged accuracy, −2% accuracy.
-  - Desert heat: −15 max stamina, carried weight costs 30% more stamina.
+  - Desert heat: −15 max stamina, carried weight costs 30% more stamina and dodge.
 
   The fight AI accounts for them, but rival bots don't yet shop for them.
 - **Events between rounds:** from round 2, about 2 rounds in 5 open with an event, drawn from the run seed (`src/data/events.js`). Offers wait in the shop until you take them or the round ends:
@@ -300,40 +301,40 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 53.0% | 55.4% | 51.9% |
-| Knight | 44.4% | 48.5% | 51.2% |
-| Viking | 52.5% | 48.8% | 46.3% |
-| Legionary | 48.3% | 52.1% | 53.1% |
-| Spartan | 46.0% | 49.9% | 49.7% |
-| Jaguar Warrior | 47.7% | 50.4% | 49.7% |
-| Mongol | 46.7% | 48.1% | 50.3% |
-| Zulu | 51.8% | 53.0% | 49.1% |
-| Celt | 50.0% | 49.1% | 48.4% |
-| Janissary | 48.1% | 51.4% | 54.2% |
-| Rajput | 48.0% | 49.0% | 48.8% |
-| Ming Soldier | 51.2% | 51.8% | 50.6% |
-| Egyptian | 49.0% | 44.9% | 47.0% |
-| Persian Immortal | 52.9% | 51.1% | 49.6% |
-| Mamluk | 44.7% | 48.9% | 51.6% |
-| Landsknecht | 46.6% | 51.5% | 48.3% |
-| Gladiator | 46.2% | 47.2% | 50.5% |
-| Hussite | 51.8% | 50.0% | 52.5% |
-| Māori Toa | 51.0% | 48.7% | 44.3% |
-| Comanche | 51.3% | 49.3% | 50.9% |
-| Inca | 55.2% | 51.9% | 51.9% |
-| Apache | 49.3% | 48.1% | 52.0% |
-| Varangian | 50.5% | 50.7% | 50.4% |
-| Shaolin Monk | 54.4% | 48.9% | 47.5% |
-| Conquistador | 55.3% | 51.2% | 50.4% |
-| Moro | 54.2% | 50.4% | 49.5% |
-| Spread (standard deviation) | 3.1 | 2.0 | 2.2 |
-| Avg fight length | 8.2 ticks | 7.6 ticks | 6.9 ticks |
+| Samurai | 51.4% | 53.3% | 49.4% |
+| Knight | 45.5% | 49.6% | 51.9% |
+| Viking | 52.9% | 49.2% | 46.6% |
+| Legionary | 46.7% | 53.1% | 54.5% |
+| Spartan | 48.1% | 50.7% | 51.7% |
+| Jaguar Warrior | 47.5% | 48.9% | 48.9% |
+| Mongol | 48.2% | 49.6% | 51.1% |
+| Zulu | 51.8% | 53.5% | 48.8% |
+| Celt | 48.9% | 49.0% | 48.2% |
+| Janissary | 47.7% | 50.9% | 52.7% |
+| Rajput | 47.4% | 48.0% | 46.6% |
+| Ming Soldier | 49.7% | 50.1% | 48.5% |
+| Egyptian | 50.5% | 48.9% | 50.2% |
+| Persian Immortal | 52.8% | 51.4% | 49.6% |
+| Mamluk | 43.8% | 47.0% | 51.4% |
+| Landsknecht | 47.0% | 51.0% | 48.0% |
+| Gladiator | 46.7% | 48.7% | 51.2% |
+| Hussite | 49.7% | 48.3% | 50.1% |
+| Māori Toa | 53.1% | 51.2% | 48.3% |
+| Comanche | 52.6% | 51.0% | 51.3% |
+| Inca | 55.7% | 51.0% | 52.8% |
+| Apache | 51.1% | 49.6% | 52.5% |
+| Varangian | 48.6% | 48.5% | 48.9% |
+| Shaolin Monk | 55.0% | 49.4% | 49.5% |
+| Conquistador | 53.0% | 49.2% | 47.5% |
+| Moro | 55.0% | 49.1% | 50.1% |
+| Spread (standard deviation) | 3.1 | 1.6 | 2.0 |
+| Avg fight length | 8.4 ticks | 8.0 ticks | 7.2 ticks |
 
 Each warrior's score is based on about 3,000 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 300, which is ±5. Cells of the 26×26 matrix have about 60 fights each per seed and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Conquistador, the Inca, the Shaolin Monk and the Moro lead early. The Janissary, the Legionary and the Hussite lead late. The Knight and the Mamluk start weakest and recover to 51–52%. The Māori (44.3%), the Viking (46.3%) and the Egyptian (47.0%) are weakest at round 9.
+The Inca, the Shaolin Monk and the Moro lead early. The Legionary, the Inca and the Janissary lead late. The Mamluk and the Knight start weakest and recover to 51–52%. The Rajput and the Viking (46.6%) and the Conquistador (47.5%) are weakest at round 9.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -406,13 +407,21 @@ The gun warriors rose (Hussite and Samurai +5.5 at round 9, Landsknecht +3.2), a
 Spread 3.2, 2.3 and 2.1, against 3.2, 2.3 and 2.4 before the pass; the round-9 range went from 46.3–54.5% to 45.4–53.7%. The new AI cost the macana some of the price pass's gain: at round 9 it's worth +7.0 to the champi's +12.9 (+11.6 to +12.1 before).
 
 The second wave (December 2026) added four warriors, recruited like the rest: the Varangian, the Shaolin Monk, the Conquistador and the Moro. As first written they scored 46.1/48.1/50.7%, 55.5/44.5/38.7%, 56.8/52.9/49.0% and 56.5/50.3/48.4% at rounds 3, 6 and 9. `sim items` found why:
-- **Stamina and footwork perks did nothing.** The Shaolin's Monk soldiers (+10 max stamina, better footwork) changed no fight's winner in 1,500 at any round, and the Moro's Sea raiders and the Conquistador's Long march were worth 0.0–1.7 points. Bots bought them anyway. They now give damage, accuracy or defense and are worth 3–6. The same holds for the old warriors (see Known gaps).
+- **Stamina and footwork perks did nothing.** The Shaolin's Monk soldiers (+10 max stamina, better footwork) changed no fight's winner in 1,500 at any round, and the Moro's Sea raiders and the Conquistador's Long march were worth 0.0–1.7 points. Bots bought them anyway. They now give damage, accuracy or defense and are worth 3–6. The same held for the old warriors (see the footwork pass below).
 - **Upgrades worth less than the starter:** the Shaolin's spear and monk's spade were 9–12 points below its 3g staff. Both are stronger, and an iron-shod staff is its tier-3 upgrade.
 - **A two-hander in a shield pool:** the Moro's kampilan scored below no main weapon at round 9 (−1.5). It's one-handed now (the note says so) and worth +4.0 to the kris' +6.4.
 - **The Varangian's axe** was tier 2, out of reach early. It's tier 1, and the Varangian starts with spear, sword and shield like the Viking.
 - **Early strength trimmed:** the Conquistador's passive, sword-and-shield drill, crossbow and rodela; the Moro's starting spear and kalasag; the Shaolin's passive and staff.
 
 They now score 50.5/50.7/50.4% (Varangian), 54.4/48.9/47.5% (Shaolin Monk), 55.3/51.2/50.4% (Conquistador) and 54.2/50.4/49.5% (Moro). With all 26 the spread is 3.1, 2.0 and 2.2 (3.2, 2.3 and 2.1 for the 22 before). New opponents moved some old warriors 2–3 points: the Persian, Mongol and Viking lost 2–3 at round 3, the Landsknecht 2.6 at round 9, and the Janissary gained 2.2 at round 9.
+
+The footwork pass (December 2026) made footwork and weight training count. In paired fights (1,500 per round, one side given the bonus), +0.07 footwork changed no winners and +10 max stamina was worth 0.5–0.9 points, against about 2.5 for +3% defense. Footwork only decided contested steps (about one fight in a hundred) and clinch escapes, and weight training only cut stamina costs. Now:
+- **Footwork is dodge:** each point of `mobility` from passives, perks and sets adds 0.4 to dodge, so "better footwork" (0.05) is +2% dodge, worth about as much as +2% defense.
+- **Weight training is dodge too:** "carried weight costs 15% less stamina" now also makes armor weight wear down 15% less dodge. The Knight's and the Legionary's passives had done almost nothing; 15% is worth about 1.8 points.
+- **Fatigue is unchanged.** Starting it at 85 stamina instead of 25 would have made +10 max stamina worth about 2 points, but it moved many warriors 2–5 points and widened the spread, so it was left out. Passives that were only stamina got a second stat: the Spartan's Agoge +3% defense, the Landsknecht's Mercenary +3% damage. The Legionary's Veteran of the legion gained +2% defense, the battle standard 2% more defense, and the night raid order costs the foe 2% accuracy too (worth about +4 points to whoever issues it, from about +2).
+- **Re-sized so each warrior lands near where it was:** where a bonus had paired dead footwork with real defense, the footwork replaced the defense (Zulu, Shaolin Monk, Apache, Medjay scout, Chaski runner, Apache war leader). Skirmisher went from 0.1 to 0.05 footwork, Feigned retreat from 0.1 to 0.05, Gaesatae from 0.08 to 0.05, the Comanche's passive to 0.025 without its ranged accuracy, and the Taiaha and patu and Desert raider sets lost their footwork. Raised in armor went from −40% to −25% weight, Forced march from −25% to −15%, the white harness from −20% to −10%, and Othismos from +6% to +4% damage.
+
+Before re-sizing, real footwork took the spread from 3.1/2.0/2.2 to 5.1/3.8/3.7: the Apache, Zulu, Māori, Comanche, Inca, Shaolin Monk and Egyptian gained 3–9 points. After it the spread is 3.1, 1.6 and 2.0, and the round-9 range 46.6–54.5% (44.3–54.2% before). The Māori went from 44.3% to 48.3% at round 9, and the Egyptian from 44.9% to 48.9% at round 6. Fights got about 0.3 ticks longer.
 
 When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 
@@ -449,7 +458,7 @@ Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajp
   - **Javelins are an extra, not a weapon to fight with.** At polearm range, where they hit hardest, the warrior's own spear is better, so they're thrown while the opponent closes: 5–7 points for the Spartan's, Celt's and Viking's. The pilum, which fouls shields, is worth 11. Guns are fired before closing since the missiles pass; the Janissary, who has no long weapon, gets the most from them (the tüfek +26 at round 9).
   - **Thin pools lean on their tier-3 training:** at round 6, Ibutho veteran +15 and Close-order drill +14 for the Zulu (the swords pass trimmed the drill from +17), Toa about +19 for the Māori. Left alone otherwise, since those warriors are among the weakest late.
   - **Bots weigh gear by price, not by what it does.** Counting refunds, 34% of drafted Māori swap a cheap ★★ taiaha for the tewhatewha by round 9, up from 16%, but most still triple the taiaha: price can't tell them the tewhatewha is worth 7–11 points more at the same stars. The Māori's round-9 score moved 0.3 points, so the cost is smaller than that gap suggests.
-- **Footwork and stamina are worth almost nothing.** Taking "better footwork" out of the Māori's or Comanche's passive, or +10 max stamina out of the Apache's, changes the winner of at most 4 in 1,500 drafted fights at rounds 3 and 9 (0.1 points). Footwork only decides contested steps and clinch escapes, which are rare, and fights of 7–8 ticks seldom run a fighter out of stamina. The Māori's passive is footwork alone, which may be part of why it's weakest late. See `docs/BACKLOG.md`.
+- **Stamina is a minor stat.** Fights of 7–8 ticks push anyone into exhaustion in only 11–12% of drafted fights, so +10 max stamina is worth under 1 point and stays a rider on other bonuses. Fatigue that bites earlier would change that, at the cost of a full rebalance (see the footwork pass under Snapshot).
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.
 - **Fights are short:** 7.4 to 8.9 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo.

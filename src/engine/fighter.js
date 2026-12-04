@@ -6,6 +6,7 @@ import { ORDERS } from '../data/orders.js';
 import { synergyStatus } from '../data/synergies.js';
 import { DEFAULT_TACTICS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
+import { weightBurden } from './formulas.js';
 
 const ZERO_MODS = {
   accuracy: 0, // all attacks
@@ -120,7 +121,7 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
     tactics: { ...DEFAULT_TACTICS, ...build.tactics },
     staminaMax: 100 + mods.staminaMax,
     // Stamina cost multiplier from carried weight. 25 kg ≈ 1.5× before perks.
-    weightMult: 1 + (weight / 50) * Math.max(0.2, 1 + mods.weightPenalty),
+    weightMult: 1 + (weight / 50) * weightBurden({ mods }),
     // Footwork: used for range contests and escaping a clinch.
     baseMobility: 1 - weight / 50 + mods.mobility,
   };

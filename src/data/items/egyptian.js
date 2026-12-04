@@ -97,7 +97,7 @@ export const EGYPTIAN_ITEMS = [
   },
   {
     id: 'medjay', name: 'Medjay scout', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4,
-    mods: { mobility: 0.08, accuracy: 0.04, defense: 0.03 }, effect: 'Better footwork, +4% accuracy, +3% defense.',
+    mods: { mobility: 0.05, accuracy: 0.04, defense: 0.02 }, effect: 'Better footwork (+2% dodge), +4% accuracy, +2% defense.',
     note: 'The Medjay, originally Nubian desert people, served as scouts and later as an elite police force.',
   },
   {

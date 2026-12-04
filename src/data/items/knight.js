@@ -116,7 +116,7 @@ export const KNIGHT_ITEMS = [
   // ── Training ────────────────────────────────────────────
   {
     id: 'conditioning', name: 'Raised in armor', culture: C, kind: 'perk', slot: 'perk', tier: 1, cost: 3,
-    mods: { weightPenalty: -0.4, staminaMax: 15 }, effect: 'Carried weight costs 40% less stamina; +15 max stamina.',
+    mods: { weightPenalty: -0.25, staminaMax: 15 }, effect: 'Carried weight costs 25% less stamina and dodge; +15 max stamina.',
     note: 'A full harness weighed roughly 15–25 kg, spread over the whole body. Trained wearers could run, climb and get up off the ground.',
   },
   {
