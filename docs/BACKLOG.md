@@ -112,8 +112,11 @@ the Godot port (see CLAUDE.md).
   ahead (opponents see a clinch coming), which lifted the Rajput's swords
   above nothing: main +7.8/+6.6/+6.0, below nothing for 1/3/2 warriors.
   Seven more items retuned; spread 3.1/2.4/2.6.
-- [ ] **Missiles for spear carriers** (S): warriors with a long weapon walk
-  in to use it rather than shoot (Landsknecht arquebus worth 1–5 points for 7g).
+- [x] **Missiles for spear carriers** (S): the AI counts a loaded shot in
+  full (`loadedShot`) and doesn't step when the opponent is closing anyway
+  (`meetHalfway`): duel 50.3/51.1/51.7%. Arquebus +4/+1/+4 → +5/+3/+9;
+  javelins buffed for the Spartan, Celt and Viking (+5–7 now), guns trimmed
+  for the Samurai and Hussite. Spread 3.2/2.3/2.1.
 - [x] **Bots replace by value** (S): done with a price pass. A held item
   counts as its price plus a quarter per star (`starValue`), a swap costs its
   price less the refund, and no swap strands a shield or costs a synergy

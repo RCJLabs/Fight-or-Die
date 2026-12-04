@@ -250,7 +250,7 @@ The result is recorded when the fight starts, so closing the tab mid-playback do
 
 Both fighters run the same AI (`src/engine/ai.js`); tactics are the player's only input. Each tick it does two things.
 
-1. **Footwork.** It scores each range by expected damage dealt minus damage taken, with a small bias for the range preference. It moves only when the better range, held for about 2 ticks, outweighs the attacks it gives up walking there. That gain is scaled by the chance the move works: the opponent may contest it, a clinch may be hard to escape, a leg may be crippled. Each range's score also allows, at 30% weight, for where the opponent would take the fight from there (`lookahead`): sword range isn't safe against a fighter with only a dagger, who steps from it into the clinch.
+1. **Footwork.** It scores each range by expected damage dealt minus damage taken, with a small bias for the range preference. It moves only when the better range, held for about 2 ticks, outweighs the attacks it gives up walking there. Among those, a loaded gun or crossbow counts its whole shot, not its share spread over the reload (`loadedShot`), so it's fired before the fighter closes. That gain is scaled by the chance the move works: the opponent may contest it, a clinch may be hard to escape, a leg may be crippled. It's also scaled by what the move adds: an opponent already closing in brings the fight to that range anyway, so the fighter stands and shoots while they come (`meetHalfway`). Each range's score also allows, at 30% weight, for where the opponent would take the fight from there (`lookahead`): sword range isn't safe against a fighter with only a dagger, who steps from it into the clinch.
 2. **Attack, guard, recover or reload,** whichever is worth most this tick, measured in damage:
    - damage dealt with each usable weapon, given the opponent's likely action
    - minus damage taken, weighted by the tempo's risk, with or without the shield depending on the weapon in hand
@@ -296,36 +296,36 @@ The Lab runs N fights between two warriors in one of two modes:
 
 | | Round 3 | Round 6 | Round 9 |
 |---|---|---|---|
-| Samurai | 52.8% | 55.2% | 49.5% |
-| Knight | 44.9% | 48.7% | 52.7% |
-| Viking | 52.3% | 49.3% | 46.9% |
-| Legionary | 47.7% | 52.3% | 54.5% |
-| Spartan | 46.1% | 45.7% | 47.1% |
-| Jaguar Warrior | 49.8% | 50.4% | 50.0% |
-| Mongol | 49.4% | 47.4% | 47.9% |
-| Zulu | 52.8% | 52.2% | 46.3% |
-| Celt | 48.2% | 46.5% | 49.1% |
-| Janissary | 46.3% | 49.8% | 49.3% |
-| Rajput | 49.0% | 48.0% | 49.0% |
-| Ming Soldier | 52.7% | 50.6% | 49.4% |
-| Egyptian | 50.4% | 47.5% | 47.8% |
-| Persian Immortal | 56.1% | 51.2% | 51.1% |
-| Mamluk | 44.3% | 49.0% | 51.7% |
-| Landsknecht | 47.4% | 50.5% | 48.4% |
-| Gladiator | 47.8% | 49.6% | 52.0% |
-| Hussite | 52.0% | 53.6% | 52.3% |
-| Māori Toa | 51.0% | 48.1% | 46.8% |
-| Comanche | 51.8% | 50.7% | 52.4% |
-| Inca | 56.8% | 52.4% | 53.8% |
-| Apache | 50.1% | 51.0% | 52.1% |
-| Spread (standard deviation) | 3.2 | 2.3 | 2.4 |
-| Avg fight length | 8.3 ticks | 7.8 ticks | 7.2 ticks |
+| Samurai | 51.9% | 55.1% | 50.3% |
+| Knight | 44.7% | 49.9% | 52.0% |
+| Viking | 54.7% | 50.2% | 45.8% |
+| Legionary | 48.1% | 52.5% | 53.7% |
+| Spartan | 46.9% | 49.4% | 49.2% |
+| Jaguar Warrior | 48.9% | 50.3% | 48.8% |
+| Mongol | 49.8% | 48.0% | 49.0% |
+| Zulu | 53.1% | 54.7% | 48.2% |
+| Celt | 50.1% | 47.9% | 49.1% |
+| Janissary | 45.7% | 50.6% | 52.0% |
+| Rajput | 48.2% | 47.5% | 50.4% |
+| Ming Soldier | 52.8% | 50.2% | 50.2% |
+| Egyptian | 50.4% | 47.0% | 46.5% |
+| Persian Immortal | 56.1% | 50.9% | 50.7% |
+| Mamluk | 44.8% | 48.1% | 50.4% |
+| Landsknecht | 46.8% | 51.8% | 50.9% |
+| Gladiator | 47.6% | 46.7% | 50.2% |
+| Hussite | 53.0% | 51.5% | 52.9% |
+| Māori Toa | 50.4% | 47.7% | 45.4% |
+| Comanche | 51.4% | 51.1% | 51.1% |
+| Inca | 55.5% | 50.7% | 51.6% |
+| Apache | 49.0% | 47.8% | 51.6% |
+| Spread (standard deviation) | 3.2 | 2.3 | 2.1 |
+| Avg fight length | 8.3 ticks | 7.7 ticks | 7.0 ticks |
 
 Each warrior's score is based on about 3,500 fights, so differences under 2 points are noise. A single 4,000-fight run gives each warrior only about 350, which is ±5. Cells of the 22×22 matrix have under 100 fights each and swing ±10 between seeds. Don't tune off a single cell.
 
 Mirror matches with iconic kits sit at 48–52% (2,000 fights each), so there's no side bias.
 
-The Inca, the Persian Immortal, the Samurai and the Ming Soldier lead early. The Legionary, the Inca, the Knight and the Comanche lead late. The Mamluk, the Knight and the Spartan start weakest; the Mamluk and the Knight recover to 51.7% and 52.7%. The Zulu (46.3%), the Māori (46.8%) and the Viking (46.9%) are weakest at round 9.
+The Persian Immortal, the Inca and the Viking lead early. The Legionary, the Hussite, the Knight and the Janissary lead late. The Knight, the Mamluk and the Janissary start weakest and recover to 50.4–52%. The Māori (45.4%), the Viking (45.8%) and the Egyptian (46.5%) are weakest at round 9.
 
 The December 2026 item pass (`sim items`, then this snapshot) changed nine items: duds of weak warriors, and the best armor of the two strongest late. It took the round-9 spread from 3.0 to 2.5 points and its range from 45.4–58.1% to 45.9–55.6%; rounds 3 and 6 barely moved:
 - Flintlocks reload in one tick, not two (Zulu trade musket, Māori musket, Comanche trade rifle). The AI now fires them before closing: the Zulu's musket went from +0.6 to +3.1 points over no missile weapon at round 9, the Comanche's rifle from +4.9 to +9.3. Zulu +2.4 at round 9, Comanche +2.6.
@@ -373,7 +373,7 @@ The December 2026 price pass came with fairer swaps for bots (see Rival bots). T
 - Cheaper: mail byrnie 4g → 3g, Hussite mail shirt 5g → 3g, zirah bagtar 5g → 3g, iron lamellar 6g → 5g, leather lamellar 4g → 3g, mail-and-plate shirt 6g → 3g, Persian iron scale shirt 5g → 3g, yatağan 4g → 3g, sagaris 4g → 3g, tlahuītōlli 4g → 3g, toradar 7g → 6g. Mail and lamellar beat padding mostly against cuts and weigh more, so they're priced as the sidegrades they are.
 - The Inca rose most, so the champi went from 27 to 25 blunt and Warachikuy from +4% to +3% accuracy.
 
-Still over the line, and seldom held by bots: the mail byrnie, the mail-and-plate shirt, the píšťala and the Knight's longsword (2.0–2.6 points).
+Still over the line, and seldom held by bots: the mail byrnie, the mail-and-plate shirt and the Knight's longsword (2.0–3.2 points), and since the missiles pass the macana (below).
 
 Two-handers in shield pools had been worth 9–14 points less than the cheaper one-hander: the Inca's macana, the Jaguar Warrior's two-handed macuahuitl and the Ming Soldier's chángdāo. Taking one and dropping the shield is a mistake that no stats fix: in paired drafted fights at round 9, such a build scored 21–22 points below the one-hander with a shield, and with the stronger two-handers below it still scores 16–18 below. Kept, the shield still works, because the fighter guards with a one-handed weapon in hand, a dagger included (`guardReady` in the AI). So the two-handers gained a third or more power and some accuracy and speed, judged with the shield kept. At round 9 in `sim items`, the macana is worth +11.6 points (champi +12.1), the two-handed macuahuitl +11.0 (quauhololli +13.8, macuahuitl +10.9) and the chángdāo +4.0 (dāo +4.8). Bots count a dagger as a hand for the shield now, and the shield's description says a dagger will do.
 
@@ -381,6 +381,21 @@ Spread 3.2, 2.3 and 2.4, against 3.1, 2.4 and 2.6 before; the round-9 range narr
 
 Tried and dropped:
 - A two-hander's parry that grows with its stars and also works passively, as a shield's block does: 2–5 points for a two-hander without a shield, and it would have moved every warrior with a two-handed weapon.
+
+The December 2026 missiles pass took on warriors who carry a long weapon and walked in to use it rather than shoot: the Landsknecht's arquebus was worth 0.5–4 points for 7g. Two AI flaws made shooting look cheap to give up:
+- A loaded gun's shot counted as a third of its damage, because expected damage spreads a shot over the ticks it takes to reload. That's right for choosing where to fight, wrong for a shot ready now. Now a loaded missile counts its whole shot (`loadedShot`).
+- A step counted in full even when the opponent was stepping the same way, which closes the range whether you move or not. Now it counts for what it adds (`meetHalfway`).
+
+In `ai-lab duel` the new AI beats the old one 50.3%, 51.1% and 51.7% at rounds 3, 6 and 9 (12,000 games each, ±0.9); each change alone gained less. Missile weapons are worth more, firearms most. Values at rounds 3, 6 and 9 (`sim items`, before → after, rebalance included):
+- Landsknecht arquebus +4.2/+0.5/+3.8 → +5.2/+2.7/+9.0; Māori musket +2.1/+0.9/+0.6 → +3.5/+3.6/+4.0; Rajput toradar +1.2/+3.4/+5.3 → +4.3/+9.4/+8.0; Zulu trade musket +6.1/+2.9/+6.9 → +9.0/+8.3/+8.7.
+- Javelins hit hardest at polearm range, where the warrior's own spear is better, so they're thrown while the opponent closes. The AI change helped them less; the rebalance below did most: Spartan javelins +0.6/+1.3/+3.1 → +7.2/+6.1/+6.8, Celt gaesum +1.4/0.0/+3.2 → +7.4/+3.3/+6.1, Viking throwing spears +2.9/+3.6/+2.8 → +7.4/+6.8/+4.8.
+
+The gun warriors rose (Hussite and Samurai +5.5 at round 9, Landsknecht +3.2), and the Viking, Spartan, Mongol and Celt lost 1.7–2.7; the spread went to 3.3, 3.0 and 3.2. The rebalance:
+- Trimmed: tanegashima 46 → 44 power, accuracy 60% → 52%, misfire 8% → 10% (Samurai); píšťala back to 38 power, 50% accuracy and 15% misfire, now 4g; hákovnice accuracy 58% → 50%; Hussite crossbow 60% → 56%.
+- Stronger: Spartan javelins 22 → 28 power, 55% → 62% accuracy, some penetration; gaesum (Celt) 24 → 26, 54% → 57%; Viking throwing spears 24 → 26, 55% → 58%, and the yew bow 55% → 58%; the Mongol war bow & heavy arrows 53% → 58%.
+- Hussite mail shirt 3g → 2g.
+
+Spread 3.2, 2.3 and 2.1, against 3.2, 2.3 and 2.4 before the pass; the round-9 range went from 46.3–54.5% to 45.4–53.7%. The new AI cost the macana some of the price pass's gain: at round 9 it's worth +7.0 to the champi's +12.9 (+11.6 to +12.1 before).
 
 When the AI learned to use shields and armor properly (with six warriors then), the Legionary went to 74% and the Samurai fell to 26% by round 9. The rebalance that followed:
 
@@ -409,12 +424,12 @@ Iconic kit value ranges from the Knight's 35g down to the Māori Toa's 10g (Rajp
 
   Events between rounds stretch this a little, because they make gold go further. Over two seeds of 20,000 drafted fights, the spread of warrior scores at round 9 is 4.0 points (standard deviation) with events and 3.4 without. Most of that comes from the veteran's half-price techniques. No warrior moves by more than 3 points; the Legionary, already on top, goes from 56.5% to 58.8%.
 
-  Market tiers and relics were the gold sinks. In the snapshot above, round 9 has the Zulu at 46.3% and the Māori at 46.8%, against 54.5% for the Legionary; the Comanche is at 52.4%, the Apache at 52.1% and the Inca at 53.8%.
-- **The Knight and Legionary scale steeply:** the Knight goes from 44.9% at round 3 to 52.7% at round 9, and the Legionary from 47.7% to 54.5%. Their plate arrives at tier 3. At round 9 the plate cuirass is worth 21 points over no torso armor, against 9 for the mail hauberk, and the lorica segmentata 10, against 5.5 for the lorica hamata (`sim items`).
+  Market tiers and relics were the gold sinks. In the snapshot above, round 9 has the Zulu at 48.2% and the Māori at 45.4%, against 53.7% for the Legionary; the Comanche is at 51.1%, the Apache at 51.6% and the Inca at 51.6%.
+- **The Knight and Legionary scale steeply:** the Knight goes from 44.7% at round 3 to 52.0% at round 9, and the Legionary from 48.1% to 53.7%. Their plate arrives at tier 3. At round 9 the plate cuirass is worth 21 points over no torso armor, against 9 for the mail hauberk, and the lorica segmentata 10.5, against 6 for the lorica hamata (`sim items`).
 - **Item outliers** (`sim items`, December 2026: every warrior at rounds 3, 6 and 9, 2,000 fights each). The drafts report's Δ mixes an item up with the builds that carry it. The Pākē cloak scores −16 by Δ at round 9, yet the swap shows it worth +4.9 over no torso armor, against +6.1 for the dearer kahu kurī. The swap finds:
   - **Main weapons are still the weakest weapon slot**, though the swords pass and the AI's lookahead made them worth having. A drafted build's main weapon is worth +7.8, +6.6 and +6.0 points over none at rounds 3, 6 and 9, against +13, +10 and +11 for its long weapon and +15, +16 and +19 for its shield.
   - **The clinch is a sideshow:** 2–4% of a fight's ticks. Daggers are worth 0.4–2.6 points, and the six wrestling perks little more.
-  - **Missile weapons are worth little to warriors who carry a long weapon:** they walk in to use it rather than shoot. The Landsknecht's arquebus is worth 0.5–4 points for 7g. The Janissary has no long weapon, and the tüfek is worth +22 to it at round 9.
+  - **Javelins are an extra, not a weapon to fight with.** At polearm range, where they hit hardest, the warrior's own spear is better, so they're thrown while the opponent closes: 5–7 points for the Spartan's, Celt's and Viking's. The pilum, which fouls shields, is worth 11. Guns are fired before closing since the missiles pass; the Janissary, who has no long weapon, gets the most from them (the tüfek +26 at round 9).
   - **Thin pools lean on their tier-3 training:** at round 6, Ibutho veteran +15 and Close-order drill +14 for the Zulu (the swords pass trimmed the drill from +17), Toa about +19 for the Māori. Left alone otherwise, since those warriors are among the weakest late.
   - **Bots weigh gear by price, not by what it does.** Counting refunds, 34% of drafted Māori swap a cheap ★★ taiaha for the tewhatewha by round 9, up from 16%, but most still triple the taiaha: price can't tell them the tewhatewha is worth 7–11 points more at the same stars. The Māori's round-9 score moved 0.3 points, so the cost is smaller than that gap suggests.
 - **Targeting** is now within 48–52% for every choice (December 2026, after leg wounds gained a dodge and power penalty; legs had been a trap at 45%). Tempo and range preference are balanced too.

@@ -43,15 +43,15 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 46
+    "power": 44
    }
   ],
-  "accuracy": 0.6,
+  "accuracy": 0.52,
   "speed": 3,
   "stamina": 3,
   "ammo": 6,
   "reload": 2,
-  "misfire": 0.08,
+  "misfire": 0.1,
   "penetration": 0.5,
   "note": "Matchlock arquebus, copied from Portuguese guns after 1543. Slow to reload and can misfire, but punches through armor."
  },
@@ -788,14 +788,15 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 24
+    "power": 26
    }
   ],
-  "accuracy": 0.55,
+  "accuracy": 0.58,
   "speed": 6,
   "stamina": 6,
   "ammo": 3,
   "reload": 0,
+  "penetration": 0.1,
   "note": "Light spears thrown before closing in. They show up in saga battle descriptions and in graves."
  },
  {
@@ -818,7 +819,7 @@
     "power": 22
    }
   ],
-  "accuracy": 0.55,
+  "accuracy": 0.58,
   "speed": 6,
   "stamina": 6,
   "ammo": 10,
@@ -1412,14 +1413,15 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 22
+    "power": 28
    }
   ],
-  "accuracy": 0.55,
+  "accuracy": 0.62,
   "speed": 6,
   "stamina": 6,
   "ammo": 3,
   "reload": 0,
+  "penetration": 0.15,
   "note": "Light troops threw them. A heavily armed hoplite rarely did. Included for options."
  },
  {
@@ -2026,7 +2028,7 @@
     "power": 29
    }
   ],
-  "accuracy": 0.53,
+  "accuracy": 0.58,
   "speed": 5,
   "stamina": 8,
   "ammo": 8,
@@ -2512,14 +2514,15 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 24
+    "power": 26
    }
   ],
-  "accuracy": 0.54,
+  "accuracy": 0.57,
   "speed": 6,
   "stamina": 6,
   "ammo": 3,
   "reload": 0,
+  "penetration": 0.1,
   "note": "Heavy iron javelin. Greek and Roman writers name it as a typical Gaulish weapon."
  },
  {
@@ -5201,7 +5204,7 @@
     "power": 33
    }
   ],
-  "accuracy": 0.6,
+  "accuracy": 0.56,
   "speed": 3,
   "stamina": 4,
   "ammo": 8,
@@ -5216,7 +5219,7 @@
   "kind": "weapon",
   "slot": "ranged",
   "tier": 2,
-  "cost": 5,
+  "cost": 4,
   "hands": 2,
   "weight": 3,
   "bands": {
@@ -5226,15 +5229,15 @@
   "attacks": [
    {
     "type": "thrust",
-    "power": 44
+    "power": 38
    }
   ],
-  "accuracy": 0.58,
+  "accuracy": 0.5,
   "speed": 3,
   "stamina": 3,
   "ammo": 5,
   "reload": 2,
-  "misfire": 0.1,
+  "misfire": 0.15,
   "penetration": 0.4,
   "note": "Early hand cannon. The word, meaning a pipe or whistle, is often given as the root of “pistol”."
  },
@@ -5258,7 +5261,7 @@
     "power": 48
    }
   ],
-  "accuracy": 0.58,
+  "accuracy": 0.5,
   "speed": 3,
   "stamina": 4,
   "ammo": 5,
@@ -5445,7 +5448,7 @@
   "kind": "armor",
   "slot": "torso",
   "tier": 2,
-  "cost": 3,
+  "cost": 2,
   "material": "mail",
   "coverage": 0.84,
   "weight": 9,

@@ -9,7 +9,8 @@ export const SPARTAN_ITEMS = [
   {
     id: 'akontia', name: 'Javelins', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 3,
     hands: 1, weight: 1.5, bands: { far: 0.8, reach: 1 },
-    attacks: [{ type: 'thrust', power: 22 }], accuracy: 0.55, speed: 6, stamina: 6, ammo: 3, reload: 0,
+    attacks: [{ type: 'thrust', power: 28 }], accuracy: 0.62, speed: 6, stamina: 6, ammo: 3, reload: 0,
+    penetration: 0.15,
     note: 'Light troops threw them. A heavily armed hoplite rarely did. Included for options.',
   },
 

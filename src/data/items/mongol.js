@@ -17,7 +17,7 @@ export const MONGOL_ITEMS = [
   {
     id: 'mongol-heavy-bow', name: 'War bow & heavy arrows', culture: C, kind: 'weapon', slot: 'ranged', tier: 3, cost: 6,
     hands: 2, weight: 1.6, bands: { far: 1, reach: 0.6 },
-    attacks: [{ type: 'thrust', power: 29 }], accuracy: 0.53, speed: 5, stamina: 8, ammo: 8, reload: 0,
+    attacks: [{ type: 'thrust', power: 29 }], accuracy: 0.58, speed: 5, stamina: 8, ammo: 8, reload: 0,
     penetration: 0.25,
     note: 'Heavier draw and broad or bodkin heads for shooting at armored men up close. Mongol arrowheads came in many specialized shapes.',
   },

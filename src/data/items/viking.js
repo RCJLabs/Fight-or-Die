@@ -9,13 +9,14 @@ export const VIKING_ITEMS = [
   {
     id: 'viking-javelins', name: 'Throwing spears', culture: C, kind: 'weapon', slot: 'ranged', tier: 1, cost: 3,
     hands: 1, weight: 2, bands: { far: 0.8, reach: 1 },
-    attacks: [{ type: 'thrust', power: 24 }], accuracy: 0.55, speed: 6, stamina: 6, ammo: 3, reload: 0,
+    attacks: [{ type: 'thrust', power: 26 }], accuracy: 0.58, speed: 6, stamina: 6, ammo: 3, reload: 0,
+    penetration: 0.1,
     note: 'Light spears thrown before closing in. They show up in saga battle descriptions and in graves.',
   },
   {
     id: 'viking-bow', name: 'Yew bow', culture: C, kind: 'weapon', slot: 'ranged', tier: 2, cost: 4,
     hands: 2, weight: 1.2, bands: { far: 1, reach: 0.4 },
-    attacks: [{ type: 'thrust', power: 22 }], accuracy: 0.55, speed: 6, stamina: 6, ammo: 10, reload: 0,
+    attacks: [{ type: 'thrust', power: 22 }], accuracy: 0.58, speed: 6, stamina: 6, ammo: 10, reload: 0,
     note: 'Bows and arrowheads are common Viking-age finds. Archery mattered more than the popular image suggests.',
   },
 

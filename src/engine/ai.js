@@ -43,6 +43,16 @@ export const AI_TUNING = {
   lookahead: 0.3,
   /** Expected gain (in damage) a move must clear. */
   moveThreshold: 1.5,
+  /**
+   * How much of a loaded missile's full shot counts when it's ready to fire
+   * now (0: only its per-tick share over the reload, as when picking a range).
+   */
+  loadedShot: 1,
+  /**
+   * How much a step is discounted for the opponent stepping the same way
+   * anyway: if they're closing, the range closes whether or not you move.
+   */
+  meetHalfway: 1,
   /** Random wobble on move decisions, so identical builds don't fight identically. */
   moveNoise: 0.5,
   /** How much damage taken counts against damage dealt, by tempo. */
@@ -121,22 +131,33 @@ function opponentDirection(oppScore, band, oppAttackNow, T) {
   return dir;
 }
 
-/** Chance that stepping in `dir` actually changes the range this tick. */
-function moveSuccess(me, opp, band, dir, oppDir) {
+/**
+ * Chance that stepping in `dir` actually changes the range this tick, over
+ * standing still. An opponent stepping the same way changes it anyway
+ * (AI_TUNING.meetHalfway; predictOpponent has them move 75% of the time).
+ */
+function moveSuccess(me, opp, band, dir, oppDir, T) {
   let p = F.stepChance(me);
   if (dir > 0 && oppDir < 0) p = F.pursuitChance(me, opp);
   else if (dir < 0 && oppDir > 0) p = 1 - F.pursuitChance(opp, me);
   else if (dir < 0 && band === GRAPPLE && oppDir === 0) p *= F.escapeChance(me, opp);
+  else if (dir === oppDir) p -= T.meetHalfway * 0.75 * F.stepChance(opp) * p;
   return p;
 }
 
 /** Expected damage of attacking right now, or 0 if the best weapon here isn't ready or affordable. */
-function attackValue(c, best) {
+function attackValue(c, best, T = tuningOf(c)) {
   if (!best || best.exp < 0.3) return 0;
   if (F.isRanged(best.w) && !c.loaded[best.w.id]) return 0;
   if (c.stamina < F.attackCost(c, best.w)) return 0;
-  return best.exp;
+  return best.exp * shotNow(best.w, T);
 }
+
+/**
+ * A loaded missile's shot is worth this many times its per-tick share
+ * (expectedDamage spreads it over the reload): fired now, it's a whole shot.
+ */
+const shotNow = (w, T) => (F.isRanged(w) ? 1 + (w.reload ?? 0) * T.loadedShot : 1);
 
 /**
  * Likely opponent actions this tick, as {type: probability}. Uses where they
@@ -225,6 +246,7 @@ function options(me, opp, band, here, pOpp, T) {
       dealt +=
         pr * F.expectedDamage(me, opp, w, band, { defAction: type, defReady: oppReady(type), riposte: ripostingNow });
     }
+    dealt *= shotNow(w, T);
     out.push({ act: { type: 'attack', weapon: w }, value: dealt - risk * incoming('attack', w) - staminaCost(cost, 0) });
   }
 
@@ -261,9 +283,9 @@ export function decide(me, opp, band, rng) {
     theirs[b] = F.bestWeapon(opp, me, b)?.exp ?? 0;
   }
   const here = F.bestWeapon(me, opp, band);
-  const attackNow = attackValue(me, here);
+  const attackNow = attackValue(me, here, T);
   const oppScore = bandScores(theirs, mine, opp.tactics, T);
-  const oppDir = opponentDirection(oppScore, band, attackValue(opp, F.bestWeapon(opp, me, band)), T);
+  const oppDir = opponentDirection(oppScore, band, attackValue(opp, F.bestWeapon(opp, me, band), T), T);
 
   const act = choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore });
   act.ready = act.weapon ?? act.ready ?? here?.w ?? me.ready;
@@ -285,7 +307,7 @@ function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, 
     for (const d of [-1, 1]) {
       if (band + d < 0 || band + d >= BANDS.length) continue;
       const g =
-        moveGain(score, band, d, attackNow, T) * moveSuccess(me, opp, band, d, oppDir) + rng.range(-1, 1) * T.moveNoise;
+        moveGain(score, band, d, attackNow, T) * moveSuccess(me, opp, band, d, oppDir, T) + rng.range(-1, 1) * T.moveNoise;
       if (g > best) {
         best = g;
         dir = d;

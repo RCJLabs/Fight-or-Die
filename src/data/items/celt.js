@@ -11,7 +11,8 @@ export const CELT_ITEMS = [
   {
     id: 'gaesum', name: 'Gaesum javelins', culture: C, kind: 'weapon', slot: 'ranged', tier: 1, cost: 3,
     hands: 1, weight: 2, bands: { far: 0.8, reach: 1 },
-    attacks: [{ type: 'thrust', power: 24 }], accuracy: 0.54, speed: 6, stamina: 6, ammo: 3, reload: 0,
+    attacks: [{ type: 'thrust', power: 26 }], accuracy: 0.57, speed: 6, stamina: 6, ammo: 3, reload: 0,
+    penetration: 0.1,
     note: 'Heavy iron javelin. Greek and Roman writers name it as a typical Gaulish weapon.',
   },
   {
