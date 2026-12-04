@@ -242,12 +242,16 @@ func _summarize_fighter(f: Fighter) -> Dictionary:
 
 # ── Mid-fight states (formulas.json, decisions.json) ────────────────────────
 
-## GODOT_PORT.md 7, "Combatant state": createCombatant(deriveFighter(build),
-## side), then the case's live state applied verbatim. Returns {a, b}.
+## GODOT_PORT.md 7, "Combatant state": the fighters as createFight makes them
+## (each with what the other's battle order does to it), then the case's live
+## state applied verbatim. Returns {a, b}.
 func _materialize(state: Dictionary) -> Dictionary:
 	var out := {}
 	for side in ["a", "b"]:
-		var c := Combatant.create(Fighter.derive(state["builds"][side]), side)
+		var foe_build: Dictionary = state["builds"]["b" if side == "a" else "a"]
+		var foe_order = GameData.order(foe_build["order"]) if foe_build.get("order") != null else null
+		var foe_mods = foe_order.get("foe") if foe_order != null else null
+		var c := Combatant.create(Fighter.derive(state["builds"][side], null, foe_mods), side)
 		var o: Dictionary = state[side]
 		c.stamina = o["stamina"]
 		c.wounds = o["wounds"].duplicate(true)

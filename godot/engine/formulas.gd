@@ -81,6 +81,17 @@ static func is_exhausted(c: Combatant) -> bool:
 	return c.stamina < EXHAUSTED_BELOW
 
 
+## Dodge per point of footwork (mods.mobility): "better footwork" at 0.05
+## makes you 2% harder to hit.
+const FOOTWORK_DODGE := 0.4
+
+
+## How much carried weight burdens a fighter (stamina and dodge): 1, less for
+## those trained to it.
+static func weight_burden(f: Fighter) -> float:
+	return maxf(0.2, 1 + float(f.mods["weightPenalty"]))
+
+
 static func weapon_eff(w: Dictionary, band: int) -> float:
 	return float(w["bands"].get(BANDS[band], 0.0))
 
@@ -114,9 +125,11 @@ static func accuracy(att: Combatant, w: Dictionary, band: int, loc) -> float:
 	return acc
 
 
-## Dodge from being light on your feet. Heavy armor and leg wounds erode it.
+## Dodge from being light on your feet. Heavy armor erodes it, less for those
+## trained to carry it (weight_burden); footwork adds to it; leg wounds cut it.
 static func passive_defense(def_c: Combatant) -> float:
-	var d := maxf(0, 0.12 - def_c.f.weight / 250) - float(def_c.wounds["legs"]) * 0.06 + float(def_c.f.mods["defense"])
+	var d := maxf(0, 0.12 - (def_c.f.weight * weight_burden(def_c.f)) / 250) + FOOTWORK_DODGE * float(def_c.f.mods["mobility"])
+	d += float(def_c.f.mods["defense"]) - float(def_c.wounds["legs"]) * 0.06
 	if is_exhausted(def_c):
 		d -= 0.08
 	return d

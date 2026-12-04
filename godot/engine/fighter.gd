@@ -191,7 +191,7 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 		f.tactics.merge(build_tactics, true)
 	f.stamina_max = 100 + float(f.mods["staminaMax"])
 	# Stamina cost multiplier from carried weight. 25 kg ~ 1.5x before perks.
-	f.weight_mult = 1 + (f.weight / 50) * maxf(0.2, 1 + float(f.mods["weightPenalty"]))
+	f.weight_mult = 1 + (f.weight / 50) * Formulas.weight_burden(f)
 	# Footwork: used for range contests and escaping a clinch.
 	f.base_mobility = 1 - f.weight / 50 + float(f.mods["mobility"])
 	return f

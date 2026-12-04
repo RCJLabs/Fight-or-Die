@@ -326,7 +326,7 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
 - Report the first mismatch per file as a path plus expected and actual, e.g. `fights[12].trace[4].a.stamina: expected 61.5, got 59.5`.
 
 **Combatant state.** `formulas.json` and `decisions.json` describe mid-fight states. To rebuild one:
-1. `createCombatant(deriveFighter(build), side)`.
+1. `createCombatant(deriveFighter(build, null, foe), side)`, where `foe` is what the other build's battle order does to this one (its order's `foe` mods), as `createFight` does.
 2. Set `stamina`, `wounds`, `ammo`, `loaded`, `edge`, `shieldFouled`, `prevAction`, `habits` and `stunNext` from the case.
 3. Set `ready` to the fighter's weapon with that id, or null.
 4. Leave `action` null.
