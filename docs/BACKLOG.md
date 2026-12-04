@@ -255,9 +255,21 @@ the Godot port (see CLAUDE.md).
   3/6/9 (from 2.8/1.9/2.3) and 3.4/3.9 at rounds 12/15 (from 3.4/3.3): gun
   pools gained, the Zulu fell to 42.9% at round 9 and 40.3% at round 15
   (README, Rival bots and Known gaps).
-- [ ] **Higher tiers worth upgrading to** (M): give tier-2 and tier-3 items
-  effects of their own, not just bigger numbers, so a ★ dearer item can
-  beat a ★★★ cheap one; then rebalance the spread above.
+- [x] **Tier-3 signature effects** (M): every tier-3 weapon, armor and
+  shield has one effect of its own (`SIGNATURES`: knockdown, hold off,
+  bleed, sunder, parry, first blow, proof, fitted, rank, steady, shield
+  hook); the bronze cuirass, sica and slat armor moved up to tier 3. Tuned
+  in paired fights on drafted round-9 and 12 builds: each effect adds
+  1.2–4.0 points, and a ★ tier-3 item is within 2.5 points of the best ★★★
+  lower-tier one (bar the plate armors, +7.9, and the white shield, +4.4).
+  Hold off became defense in hand, Sunder cuts stopping power from the blow
+  that splits it, Proof stops only missiles, and the AI counts a bleeding
+  cut as one turn of bleeding (four made it chase them). Spread 2.8/2.2/2.7
+  at rounds 3/6/9 and 3.5/3.7 at rounds 12/15 (from 2.8/2.0/3.0 and
+  3.4/3.9); Haudenosaunee, Tlingit, Māori and Hawaiian +2.5–4 at round 15,
+  Moro, Ming and Hussite −2.6–3.9 (README, Signature effects and Snapshot).
+- [ ] **Tier-2 effects** (M): tier-2 items are still only bigger numbers.
+  Only if a ★ tier-2 item turns out not worth buying over a ★★★ tier-1 one.
 
 ## Housekeeping and release
 

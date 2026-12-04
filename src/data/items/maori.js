@@ -20,7 +20,7 @@ export const MAORI_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.48, speed: 3, stamina: 3,
     ammo: 4, reload: 1, misfire: 0.15, penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history. A flintlock loads faster than the older matchlocks.',
   },
 
@@ -68,7 +68,7 @@ export const MAORI_ITEMS = [
   {
     id: 'kahu-kuri', name: 'Kahu kurī', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 5,
     material: 'padded', coverage: 0.8, weight: 2.5,
-    rank: 0.04,
+    rank: 0.03,
     note: 'Dog-skin cloak, the most prestigious garment a chief could own. Thick and heavy, but treating it as battle armor is a liberty. The game says the rank it showed made its wearer harder to hit.',
   },
 

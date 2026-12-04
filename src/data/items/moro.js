@@ -21,7 +21,7 @@ export const MORO_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.48, speed: 3, stamina: 3,
     ammo: 4, reload: 1, penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Guns came to the sultanates by trade and capture, and their smiths cast bronze swivel guns, lantaka.',
   },
 
@@ -52,7 +52,7 @@ export const MORO_ITEMS = [
     hands: 1, weight: 1.8, bands: { reach: 0.5, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 40 }, { type: 'thrust', power: 15 }], accuracy: 0.75, speed: 7, stamina: 7,
     penetration: 0.1,
-    bleed: 1,
+    bleed: 5,
     note: 'Long single-edged sword with a pronged tip, the war sword of the Maranao and Maguindanao. Its hilt takes two hands; the game lets it fight in one, with a shield. A heavy blade for long, deep cuts.',
   },
 

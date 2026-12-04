@@ -21,7 +21,7 @@ export const RAJPUT_ITEMS = [
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.45,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'South Asian matchlock with a slender stock. Firearms spread across India after Babur’s victory at Panipat in 1526.',
   },
 
@@ -51,7 +51,7 @@ export const RAJPUT_ITEMS = [
     id: 'pata', name: 'Pata', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.8, bands: { reach: 0.5, close: 1, grapple: 0.1 },
     attacks: [{ type: 'thrust', power: 30 }, { type: 'cut', power: 22 }], accuracy: 0.75, speed: 7, stamina: 7,
-    parry: 0.08,
+    parry: 0.12,
     note: 'Long blade fixed to a steel gauntlet. Most associated with the Marathas, but carried by Rajputs too. The gauntlet guards the hand and forearm.',
   },
 

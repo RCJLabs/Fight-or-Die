@@ -52,7 +52,7 @@ export const VIKING_ITEMS = [
     id: 'ulfberht', name: 'Ulfberht sword', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.2, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 18 }], accuracy: 0.78, speed: 8, stamina: 7,
-    parry: 0.08,
+    parry: 0.12,
     note: 'Blades inscribed +VLFBERH+T. Some are unusually pure steel. Others carry the name but are lesser copies. The game lets a sound blade bind and parry better.',
   },
 

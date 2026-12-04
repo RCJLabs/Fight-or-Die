@@ -332,10 +332,7 @@ test('signature effects work in the fight', () => {
   watchFights(withGear('akali', { main: 'gurj' }), withGear('knight', {}), 150, 'sig:sunder', (f, evs) => {
     for (const e of evs) if (e.sundered) assert.ok(f.b.wear[e.loc] > 0), mark('sunder');
   });
-  // Hold off stops steps in at polearm range; steady helmets never stun.
-  watchFights(withGear('landsknecht', { main: 'zweihander', long: null }), withGear('aztec', {}), 100, 'sig:hold', (f, evs) => {
-    for (const e of evs) if (e.kind === 'held-off') mark('holdOff');
-  });
+  // Steady helmets never stun.
   watchFights(withGear('viking', {}), withGear('persian', { head: 'persian-helm' }), 200, 'sig:steady', (f, evs) => {
     for (const e of evs) {
       if (e.type === 'attack' && e.who === 'a' && e.loc === 'head') assert.ok(!e.stunned, 'a steady helmet keeps him on his feet');
@@ -346,14 +343,14 @@ test('signature effects work in the fight', () => {
   watchFights(withGear('maori', { main: 'mere-pounamu' }), withGear('viking', {}), 100, 'sig:first', (f, evs) => {
     for (const e of evs) if (e.firstStrike && e.weapon === 'mere-pounamu') mark('firstBlow');
   });
-  for (const k of ['knockdown', 'proof', 'bleed', 'sunder', 'holdOff', 'steady', 'firstBlow']) assert.ok(seen[k] > 0, `${k} happens`);
+  for (const k of ['knockdown', 'proof', 'bleed', 'sunder', 'steady', 'firstBlow']) assert.ok(seen[k] > 0, `${k} happens`);
 
   // Fitted, rank, shield hook and parry in the derived fighter.
   const legion = deriveFighter(withGear('roman', { torso: 'lorica-segmentata' }));
   const plain = deriveFighter(withGear('roman', { torso: null }));
   assert.ok(Math.abs(legion.weight - plain.weight - ITEMS['lorica-segmentata'].weight * 0.5) < 1e-9, 'fitted: half its weight');
   const koa = deriveFighter(withGear('hawaiian', { torso: 'ahu-ula' }));
-  assert.ok(Math.abs(koa.mods.defense - deriveFighter(withGear('hawaiian', { torso: null })).mods.defense - 0.04) < 1e-9);
+  assert.ok(Math.abs(koa.mods.defense - deriveFighter(withGear('hawaiian', { torso: null })).mods.defense - ITEMS['ahu-ula'].rank) < 1e-9, 'rank adds defense');
   const zulu = deriveFighter(withGear('zulu', { shield: 'white-shield' }));
   assert.ok(zulu.weapons.filter((w) => w.slot === 'main').every((w) => w.hooksShield === 0.5), 'the white shield hooks');
   const viking = createCombatant(deriveFighter(withGear('viking', { main: 'ulfberht' })), 'a');
@@ -361,7 +358,18 @@ test('signature effects work in the fight', () => {
   const sword = { ...ulf, parry: undefined };
   const foe = createCombatant(deriveFighter(iconicBuild('knight')), 'b');
   const w = foe.f.weapons[1];
-  assert.ok(Math.abs(F.actionDefenseFor(viking, w, 2, 'guard', ulf) - F.actionDefenseFor(viking, w, 2, 'guard', sword) - 0.08) < 1e-9);
+  assert.ok(Math.abs(F.actionDefenseFor(viking, w, 2, 'guard', ulf) - F.actionDefenseFor(viking, w, 2, 'guard', sword) - ulf.parry) < 1e-9);
+  assert.equal(F.actionDefenseFor(viking, w, 2, 'attack', ulf), F.actionDefenseFor(viking, w, 2, 'attack', sword), 'parry is only when guarding');
+  // Hold off: in hand at polearm and sword range, whatever the action; not at bow range or in the clinch.
+  const doppel = createCombatant(deriveFighter(withGear('landsknecht', { main: 'zweihander' })), 'a');
+  const zw = doppel.f.weapons.find((x) => x.id === 'zweihander');
+  const plainZw = { ...zw, holdOff: undefined };
+  for (const [band, want] of [[0, 0], [1, zw.holdOff], [2, zw.holdOff], [3, 0]]) {
+    for (const act of ['attack', 'guard', 'advance']) {
+      const d = F.actionDefenseFor(doppel, w, band, act, zw) - F.actionDefenseFor(doppel, w, band, act, plainZw);
+      assert.ok(Math.abs(d - want) < 1e-9, `hold off at band ${band}, ${act}: ${d}`);
+    }
+  }
 });
 
 test('bots value gear by what it adds in a fight, not by its price', () => {

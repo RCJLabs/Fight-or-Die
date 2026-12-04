@@ -5,7 +5,7 @@
  * `c` arguments are combatants (see createCombatant in combat.js):
  * a derived fighter `c.f` plus live state (stamina, wounds, ammo…).
  */
-import { BANDS, GRAPPLE, LOCATIONS, LOCATION_ACCURACY, LOCATION_WEIGHTS, TARGET_FOCUS } from '../data/constants.js';
+import { BANDS, CLOSE, GRAPPLE, LOCATIONS, REACH, LOCATION_ACCURACY, LOCATION_WEIGHTS, TARGET_FOCUS } from '../data/constants.js';
 
 export const EXHAUSTED_BELOW = 25;
 export const BLEED_PER_SEVERITY = 0.5;
@@ -105,21 +105,25 @@ export const actionDefense = (def, w, band) => actionDefenseFor(def, w, band, de
 export function actionDefenseFor(def, w, band, type, ready = def.ready) {
   const block = shieldBlock(def, w, band, ready);
   const passive = block * passiveShare(w);
+  const hold = holdOff(ready, band);
   switch (type) {
     case 'guard':
-      return 0.18 + block * SHIELD.guard + parry(ready);
+      return 0.18 + block * SHIELD.guard + parry(ready) + hold;
     case 'recover':
-      return -0.08 + passive;
+      return -0.08 + passive + hold;
     case 'advance':
-      return -0.1 + passive; // walking onto a weapon
+      return -0.1 + passive + hold; // walking onto a weapon
     case 'stagger':
       return -0.15;
     case 'attack':
-      return -0.05 + passive; // committing to a blow leaves an opening
+      return -0.05 + passive + hold; // committing to a blow leaves an opening
     default:
-      return passive;
+      return passive + hold;
   }
 }
+
+/** A `holdOff` weapon in hand keeps blows off at polearm and sword range: its length holds them at the end of it. */
+const holdOff = (ready, band) => (ready?.holdOff && (band === REACH || band === CLOSE) ? ready.holdOff : 0);
 
 /** Wounded arms hit weaker; so do wounded legs, which can't put weight behind a blow. */
 export const powerMult = (att) =>
@@ -145,8 +149,13 @@ export const CLOSING = { slip: 0.5, stop: 0.3 };
 export const RIPOSTE = { accuracy: 0.12, power: 1.15 };
 /** What the AI counts a tangled, thrown or knocked-down (staggered) opponent as worth, in damage. */
 export const ENTANGLE_VALUE = 12;
-/** Turns the AI expects a wound's extra bleeding (`bleed`) to run for. */
-export const BLEED_TURNS = 4;
+/**
+ * What the AI counts a bleeding wound (`bleed`) as worth, in turns of its
+ * extra bleeding. Fights are short, and counting more makes it chase
+ * bleeding cuts it should leave: at 4 the kampilan's bleeding cost the Moro
+ * 8 points of win rate in drafted builds, at 1 it gains 2.
+ */
+export const BLEED_TURNS = 1;
 
 /**
  * The clinch, where armored men wrestled and went for the gaps with a dagger.
@@ -164,15 +173,18 @@ export const gapChance = (att, w, band) =>
 
 export const reduction = (w, type, armor) => armor.material[type] * (1 - (w.penetration ?? 0));
 
-/** The armor's coverage at `loc` now: less what `sunder` blows have taken off it. */
-export const coverageAt = (def, loc) => Math.max(0, def.f.armor[loc].coverage - (def.wear?.[loc] ?? 0));
+/**
+ * Share of the armor at `loc` a blow with `w` leaves standing: less what
+ * `sunder` blows have split (wear), and, if `w` is one, what this blow splits.
+ */
+export const armorLeft = (def, w, loc) => 1 - Math.min(1, (def.wear?.[loc] ?? 0) + (w.sunder ?? 0));
 
 /** Expected fraction of damage that gets past the armor at `loc`. */
 export function passThrough(att, def, w, type, loc, band) {
   const armor = def.f.armor[loc];
   if (!armor) return 1;
-  const cov = coverageAt(def, loc) * (1 - (type === 'thrust' ? gapChance(att, w, band) : 0));
-  return cov * (1 - reduction(w, type, armor)) + (1 - cov);
+  const cov = armor.coverage * (1 - (type === 'thrust' ? gapChance(att, w, band) : 0));
+  return cov * (1 - reduction(w, type, armor) * armorLeft(def, w, loc)) + (1 - cov);
 }
 
 /** Pick the attack mode (cut/thrust/blunt) that does the most against this location's armor. */

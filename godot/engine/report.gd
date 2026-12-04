@@ -143,8 +143,6 @@ static func _format_move(e: Dictionary, names: Dictionary) -> Variant:
 			return "%s slips past the point of %s’s %s. Now at %s." % [A, B, _item_name(e["weapon"]), to]
 		"stopped":
 			return "%s rushes for the clinch, but %s’s blow stops the rush." % [A, B]
-		"held-off":
-			return "%s tries to step in, but %s’s blow holds them off." % [A, B]
 		"advance":
 			if not e["ok"]:
 				return "%s tries to close but can’t." % A

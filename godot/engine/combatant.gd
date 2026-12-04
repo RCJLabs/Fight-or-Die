@@ -9,7 +9,7 @@ extends RefCounted
 ## prev_action, shieldFouled -> shield_fouled, firstStrikeUsed ->
 ## first_strike_used, slipPast -> slip_past, stunNext -> stun_next, deathCause -> death_cause,
 ## wasExhausted -> was_exhausted, proofLeft -> proof_left, bleedRate ->
-## bleed_rate, heldOff -> held_off. Nested Dictionaries keep JS's keys.
+## bleed_rate. Nested Dictionaries keep JS's keys.
 
 var side: String
 var f: Fighter
@@ -34,17 +34,15 @@ var struck := false
 ## This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside.
 var slip_past = null
 var stun_next := false
-## Coverage that `sunder` blows have taken off each piece of armor (JS wear).
+## Share of each piece of armor's stopping power that `sunder` blows have
+## split (JS wear).
 var wear := {"head": 0.0, "torso": 0.0, "arms": 0.0, "legs": 0.0}
 ## Any wear yet: Formulas.best_attack stops caching for this defender.
 var worn := false
-## Blows `proof` armor will still stop, by location (JS proofLeft).
+## Missiles `proof` armor will still stop, by location (JS proofLeft).
 var proof_left := {}
 ## Extra bleeding a turn from `bleed` wounds (JS bleedRate).
 var bleed_rate := 0.0
-## This tick: a `holdOff` blow landed at polearm range, with this chance to
-## stop a step in (JS heldOff).
-var held_off := 0.0
 ## What the opponent's AI has seen: how often this fighter attacked when it could.
 var habits := {"chances": 0, "attacks": 0}
 var dead := false
@@ -117,7 +115,6 @@ func clone() -> Combatant:
 	c.worn = worn
 	c.proof_left = proof_left.duplicate()
 	c.bleed_rate = bleed_rate
-	c.held_off = held_off
 	c.habits = habits.duplicate(true)
 	c.dead = dead
 	c.death_cause = death_cause

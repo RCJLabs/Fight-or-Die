@@ -47,14 +47,12 @@ export function createCombatant(fighter, side) {
     /** This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside. */
     slipPast: null,
     stunNext: false,
-    /** Coverage that `sunder` blows have taken off each piece of armor. */
+    /** Share of each piece of armor's stopping power that `sunder` blows have split. */
     wear: { head: 0, torso: 0, arms: 0, legs: 0 },
-    /** Blows `proof` armor will still stop, by location. */
+    /** Missiles `proof` armor will still stop, by location. */
     proofLeft: Object.fromEntries(Object.entries(fighter.armor).filter(([, a]) => a.item.proof).map(([loc]) => [loc, 1])),
     /** Extra bleeding a turn from `bleed` wounds. */
     bleedRate: 0,
-    /** This tick: a `holdOff` blow landed at polearm range, with this chance to stop a step in. */
-    heldOff: 0,
     /** What the opponent's AI has seen: how often this fighter attacked when it could. */
     habits: { chances: 0, attacks: 0 },
     dead: false,
@@ -232,7 +230,6 @@ export function stepFight(fight, force = {}) {
   for (const c of [a, b]) {
     c.struck = false;
     c.slipPast = null;
-    c.heldOff = 0;
   }
   const attackers = [a, b]
     .filter((c) => c.action.type === 'attack')
@@ -378,17 +375,23 @@ function resolveAttack(att, def, w, band, rng, t, events) {
 
   const { attack } = F.bestAttack(att, def, w, loc, band);
   const armor = def.f.armor[loc] ?? null;
-  let covered = !!armor && rng.chance(F.coverageAt(def, loc));
+  let covered = !!armor && rng.chance(armor.coverage);
   let gap = false;
   if (covered && attack.type === 'thrust' && rng.chance(F.gapChance(att, w, band))) {
     covered = false;
     gap = true;
   }
-  const red = covered ? F.reduction(w, attack.type, armor) : 0;
-  const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstStrike ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
+  // A `sunder` blow dents or splits the armor it lands on: it stops less of
+  // this blow and of every later one there.
+  const sundered = covered && !!w.sunder;
+  const red = covered ? F.reduction(w, attack.type, armor) * F.armorLeft(def, w, loc) : 0;
+  if (sundered) def.wear[loc] = Math.min(1, def.wear[loc] + w.sunder);
+  // A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
+  const firstPower = firstStrike && att.f.mods.firstStrike > 0;
+  const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstPower ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
   let dmg = Math.round(attack.power * F.weaponEff(w, band) * mult * rng.range(0.8, 1.2) * (1 - red));
-  // `proof` armor stops the first blow that would get through it.
-  const proof = covered && dmg >= 6 && def.proofLeft[loc] > 0;
+  // `proof` armor stops the first shot or arrow that would get through it.
+  const proof = covered && dmg >= 6 && F.isRanged(w) && def.proofLeft[loc] > 0;
   if (proof) {
     def.proofLeft[loc]--;
     dmg = 0;
@@ -416,11 +419,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
     outcome: covered ? (dmg < 6 ? 'deflected' : 'through') : gap ? 'gap' : 'hit',
   });
   if (proof) ev.proof = true;
-  // A `sunder` blow dents or splits the armor it lands on: less coverage from now on.
-  if (covered && w.sunder) {
-    def.wear[loc] = Math.min(armor.coverage, def.wear[loc] + w.sunder);
-    ev.sundered = true;
-  }
+  if (sundered) ev.sundered = true;
 
   if (dmg > 0) def.struck = true;
   const res = applyDamage(def, loc, dmg, rng);
@@ -431,8 +430,6 @@ function resolveAttack(att, def, w, band, rng, t, events) {
       def.bleedRate += w.bleed;
       ev.bleeding = true;
     }
-    // A `holdOff` blow at polearm range can stop them stepping in this tick.
-    if (w.holdOff && band === REACH) def.heldOff = w.holdOff;
     // A `knockdown` blow can knock them down: they lose their next action.
     if (w.knockdown && !def.stunNext && rng.chance(w.knockdown)) {
       def.stunNext = true;
@@ -521,11 +518,6 @@ function resolveMovement(a, b, band, rng, t, events) {
   const to = clampBand(band + dir);
   if (to === band) return band;
 
-  // A `holdOff` blow at polearm range can stop a step in to sword range.
-  if (band === REACH && dir > 0 && mover.heldOff && rng.chance(mover.heldOff)) {
-    events.push({ t, type: 'move', kind: 'held-off', who: mover.side, ok: false, from: band, to: band });
-    return band;
-  }
   // A blow that lands can stop a rush into the clinch.
   if (to === GRAPPLE && mover.struck && rng.chance(F.CLOSING.stop)) {
     events.push({ t, type: 'move', kind: 'stopped', who: mover.side, ok: false, from: band, to: band });

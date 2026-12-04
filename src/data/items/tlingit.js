@@ -60,7 +60,7 @@ export const TLINGIT_ITEMS = [
     id: 'slat-armor', name: 'Slat armor', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 4,
     material: 'wood', coverage: 0.9, weight: 5.5,
     proof: true,
-    note: 'Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives. Later accounts say Russian musket balls bounced off it; the evidence is secondhand. The game lets it turn the first blow.',
+    note: 'Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives. Later accounts say Russian musket balls bounced off it; the evidence is secondhand. The game lets it turn the first shot or arrow.',
   },
   {
     id: 'war-helmet', name: 'War helmet', culture: C, kind: 'armor', slot: 'head', tier: 2, cost: 3,

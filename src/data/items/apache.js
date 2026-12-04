@@ -20,7 +20,7 @@ export const APACHE_ITEMS = [
     hands: 2, weight: 4, bands: { far: 1, reach: 0.7 },
     attacks: [{ type: 'thrust', power: 38 }], accuracy: 0.54, speed: 4, stamina: 3,
     ammo: 8, reload: 1, penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'By the 1870s some Apache carried repeaters taken in raids or traded. The newest gun in the game.',
   },
 

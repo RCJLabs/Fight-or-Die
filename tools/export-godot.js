@@ -376,7 +376,6 @@ const sideState = (c) => ({
   wear: c.wear,
   proofLeft: c.proofLeft,
   bleedRate: c.bleedRate,
-  heldOff: c.heldOff,
   habits: c.habits,
   dead: c.dead,
   deathCause: c.deathCause,
@@ -421,7 +420,7 @@ const REQUIRED_FEATURES = [
   'end:killed', 'end:bled out', 'end:decision', 'end:draw',
   'attack:hit', 'attack:miss', 'attack:blocked', 'attack:deflected', 'attack:through', 'attack:gap', 'attack:misfire',
   'fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot',
-  'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied', 'move:held-off:failed',
+  'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied',
   'move:both-close', 'move:both-back', 'move:contest', 'move:advance', 'move:retreat', 'move:escape', 'move:escape:failed',
   'reload:done', 'reload:partial', 'stagger', 'exhausted',
   ...TACTIC_SWITCHES.map((c) => `switch:${c.id}`),
@@ -434,8 +433,8 @@ function specialBuilds() {
   const gunner = iconicBuild('samurai');
   gunner.loadout.ranged = { id: 'tanegashima', q: 1 };
   gunner.perks = ['iaijutsu'];
-  // Signature effects: a two-handed sword that holds off a man who wants sword
-  // range, a steady helmet, a flanged mace on plate.
+  // Signature effects: a two-handed sword that holds men off, a steady
+  // helmet, a flanged mace on plate.
   const doppel = iconicBuild('landsknecht');
   doppel.loadout.long = null;
   doppel.loadout.main = { id: 'zweihander', q: 1 };

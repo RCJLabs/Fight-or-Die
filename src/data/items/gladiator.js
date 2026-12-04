@@ -40,7 +40,7 @@ export const GLADIATOR_ITEMS = [
     hands: 1, weight: 0.8, bands: { reach: 0.1, close: 1, grapple: 0.4 },
     attacks: [{ type: 'cut', power: 22 }, { type: 'thrust', power: 20 }], accuracy: 0.78, speed: 9, stamina: 5,
     gapFinding: 0.12,
-    bleed: 1,
+    bleed: 5,
     note: 'Curved short sword of the thraex, meant to hook around a shield’s edge. The game makes its cuts bleed.',
   },
 

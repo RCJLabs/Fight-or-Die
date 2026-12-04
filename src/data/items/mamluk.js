@@ -42,7 +42,7 @@ export const MAMLUK_ITEMS = [
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 32 }, { type: 'blunt', power: 22 }], accuracy: 0.76, speed: 7, stamina: 7,
     penetration: 0.2,
-    sunder: 0.15,
+    sunder: 0.3,
     note: '“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it.',
   },
 

@@ -464,7 +464,6 @@ func _side_state(c: Combatant) -> Dictionary:
 		"wear": c.wear.duplicate(),
 		"proofLeft": c.proof_left.duplicate(),
 		"bleedRate": c.bleed_rate,
-		"heldOff": c.held_off,
 		"habits": c.habits.duplicate(true),
 		"dead": c.dead,
 		"deathCause": c.death_cause,

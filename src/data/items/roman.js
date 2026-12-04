@@ -35,7 +35,7 @@ export const ROMAN_ITEMS = [
     hands: 1, weight: 1.3, bands: { reach: 0.35, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 28 }, { type: 'thrust', power: 21 }], accuracy: 0.76, speed: 8, stamina: 7,
     gapFinding: 0.1,
-    parry: 0.08,
+    parry: 0.12,
     note: 'Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius. Its length helps it parry.',
   },
 

@@ -48,7 +48,7 @@ export const PERSIAN_ITEMS = [
     id: 'kopis-persian', name: 'Cavalry saber', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.3, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 30 }, { type: 'thrust', power: 10 }], accuracy: 0.75, speed: 7, stamina: 7,
-    bleed: 1,
+    bleed: 5,
     note: 'Forward-curving cutting sword. Xenophon recommends it for horsemen; its use by Persian foot is a guess.',
   },
 

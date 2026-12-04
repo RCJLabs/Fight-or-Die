@@ -21,7 +21,7 @@ export const ETHIOPIAN_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.48, speed: 3, stamina: 3,
     ammo: 4, reload: 1, misfire: 0.15, penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Portuguese musketeers came in 1541 to fight Adal. Guns stayed scarce for centuries; then emperors bought them by the thousand, and at Adwa in 1896 some 80,000 men carried rifles.',
   },
 
@@ -67,7 +67,7 @@ export const ETHIOPIAN_ITEMS = [
   {
     id: 'silver-gasha', name: 'Silver-mounted shield', culture: C, kind: 'shield', slot: 'shield', tier: 3, cost: 5,
     block: 0.21, weight: 3.5,
-    rank: 0.04,
+    rank: 0.03,
     note: 'A hide shield faced with velvet and mounted in silver or silver-gilt, a mark of rank. The game says the rank it showed made its bearer harder to hit.',
   },
 

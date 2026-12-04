@@ -53,7 +53,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.5,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Matchlock arquebus, copied from Portuguese guns after 1543. Slow to reload and can misfire, but punches through armor."
  },
  {
@@ -196,7 +196,7 @@
   "speed": 5,
   "stamina": 9,
   "penetration": 0.15,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "Oversized field sword. Carried in the 14th century. Exactly how it was used in battle is debated. The game lets its length keep men off."
  },
  {
@@ -973,7 +973,7 @@
   "accuracy": 0.78,
   "speed": 8,
   "stamina": 7,
-  "parry": 0.08,
+  "parry": 0.12,
   "note": "Blades inscribed +VLFBERH+T. Some are unusually pure steel. Others carry the name but are lesser copies. The game lets a sound blade bind and parry better."
  },
  {
@@ -1257,7 +1257,7 @@
   "speed": 8,
   "stamina": 7,
   "gapFinding": 0.1,
-  "parry": 0.08,
+  "parry": 0.12,
   "note": "Longer sword, first used by cavalry and auxiliaries. It eventually replaced the gladius. Its length helps it parry."
  },
  {
@@ -1842,7 +1842,7 @@
   "speed": 6,
   "stamina": 8,
   "brittle": 0.1,
-  "bleed": 1,
+  "bleed": 5,
   "note": "Large two-handed version. Spanish accounts describe it cutting deep. Most of those accounts concern unarmored targets or horses."
  },
  {
@@ -1912,7 +1912,7 @@
   "material": "padded",
   "coverage": 0.96,
   "weight": 4.5,
-  "rank": 0.04,
+  "rank": 0.03,
   "note": "Full-body warrior suit worn over cotton armor, a jaguar skin or a jaguar-patterned imitation. A mark of rank earned by taking captives. The game says the rank it showed made its wearer harder to hit."
  },
  {
@@ -2052,7 +2052,7 @@
   "ammo": 8,
   "reload": 0,
   "penetration": 0.25,
-  "bleed": 1,
+  "bleed": 1.5,
   "note": "Heavier draw and broad or bodkin heads for shooting at armored men up close. Mongol arrowheads came in many specialized shapes."
  },
  {
@@ -2344,7 +2344,7 @@
   "reload": 1,
   "misfire": 0.15,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "By 1879 many Zulu owned firearms, mostly old trade muskets, with little powder or training. Modern rifles were taken at Isandlwana. A flintlock or percussion musket loads faster than the older matchlocks."
  },
  {
@@ -2432,7 +2432,7 @@
   "accuracy": 0.77,
   "speed": 8,
   "stamina": 7,
-  "sunder": 0.15,
+  "sunder": 0.3,
   "note": "Crescent-bladed war axe. Less common than the spear, and often a mark of status. The game lets its crescent edge split armor."
  },
  {
@@ -2662,7 +2662,7 @@
   "accuracy": 0.75,
   "speed": 7,
   "stamina": 8,
-  "parry": 0.08,
+  "parry": 0.12,
   "note": "The best La Tène blades were carefully forged, with decorated bronze scabbards. A noble’s weapon. The game lets a well-forged blade parry better."
  },
  {
@@ -2831,7 +2831,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.5,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Long matchlock musket. Janissaries carried firearms from the mid-1400s, earlier than most European infantry."
  },
  {
@@ -2918,7 +2918,7 @@
   "accuracy": 0.77,
   "speed": 8,
   "stamina": 7,
-  "bleed": 1,
+  "bleed": 5,
   "note": "Ottoman saber. The widened last third of the blade, the yelman, adds weight to the cut."
  },
  {
@@ -3114,7 +3114,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.45,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "South Asian matchlock with a slender stock. Firearms spread across India after Babur’s victory at Panipat in 1526."
  },
  {
@@ -3235,7 +3235,7 @@
   "accuracy": 0.75,
   "speed": 7,
   "stamina": 7,
-  "parry": 0.08,
+  "parry": 0.12,
   "note": "Long blade fixed to a steel gauntlet. Most associated with the Marathas, but carried by Rajputs too. The gauntlet guards the hand and forearm."
  },
  {
@@ -3480,7 +3480,7 @@
   "reload": 2,
   "misfire": 0.08,
   "penetration": 0.45,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "“Bird gun”: a matchlock built from Portuguese and Japanese models in the mid-1500s. Qi Jiguang rated it highly."
  },
  {
@@ -3628,7 +3628,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.15,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "Long two-handed saber. Qi Jiguang adopted it after facing Japanese swordsmen, and drew on a captured Japanese manual."
  },
  {
@@ -3933,7 +3933,7 @@
   "accuracy": 0.76,
   "speed": 7,
   "stamina": 7,
-  "parry": 0.08,
+  "parry": 0.12,
   "note": "Finely cast examples survive from royal burials. Better bronze, same weapon. The game lets its hook catch a blade."
  },
  {
@@ -3995,7 +3995,7 @@
   "stamina": 4,
   "gapFinding": 0.2,
   "penetration": 0.2,
-  "sunder": 0.15,
+  "sunder": 0.3,
   "note": "Tutankhamun was buried with a dagger forged from meteoric iron. Iron was rarer than gold; giving one to a soldier is a liberty. Iron against bronze: the game lets it split armor."
  },
  {
@@ -4263,7 +4263,7 @@
   "accuracy": 0.75,
   "speed": 7,
   "stamina": 7,
-  "bleed": 1,
+  "bleed": 5,
   "note": "Forward-curving cutting sword. Xenophon recommends it for horsemen; its use by Persian foot is a guess."
  },
  {
@@ -4514,7 +4514,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.2,
-  "sunder": 0.15,
+  "sunder": 0.3,
   "note": "“Saddle axe”: a light axe hung from the saddle. A guard unit, the tabardariyya, was named after it."
  },
  {
@@ -4697,7 +4697,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.5,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Matchlock long gun. “Pike and shot” companies paired gunners with pikemen."
  },
  {
@@ -4815,7 +4815,7 @@
   "speed": 5,
   "stamina": 9,
   "penetration": 0.1,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "Huge two-handed sword. Men who carried it in the front rank earned double pay as Doppelsöldner."
  },
  {
@@ -5073,7 +5073,7 @@
   "speed": 9,
   "stamina": 5,
   "gapFinding": 0.12,
-  "bleed": 1,
+  "bleed": 5,
   "note": "Curved short sword of the thraex, meant to hook around a shield’s edge. The game makes its cuts bleed."
  },
  {
@@ -5309,7 +5309,7 @@
   "reload": 2,
   "misfire": 0.12,
   "penetration": 0.5,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Heavier gun with a hook under the barrel to brace on a wagon side and soak up the recoil, which also steadied the aim."
  },
  {
@@ -5608,7 +5608,7 @@
   "reload": 1,
   "misfire": 0.15,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Traded muskets transformed Māori warfare in the Musket Wars, c. 1807–1842, one of the deadliest periods in New Zealand’s history. A flintlock loads faster than the older matchlocks."
  },
  {
@@ -5777,7 +5777,7 @@
   "material": "padded",
   "coverage": 0.8,
   "weight": 2.5,
-  "rank": 0.04,
+  "rank": 0.03,
   "note": "Dog-skin cloak, the most prestigious garment a chief could own. Thick and heavy, but treating it as battle armor is a liberty. The game says the rank it showed made its wearer harder to hit."
  },
  {
@@ -5878,7 +5878,7 @@
   "reload": 1,
   "misfire": 0.1,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Guns came by trade, most of them light smoothbore flintlocks, quicker to load than the older matchlocks. Many warriors still preferred the bow for its rate of fire until repeating rifles arrived."
  },
  {
@@ -6228,7 +6228,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.3,
-  "sunder": 0.15,
+  "sunder": 0.3,
   "note": "Crescent or T-shaped bronze head. Inca smiths alloyed tin bronze at state workshops."
  },
  {
@@ -6381,7 +6381,7 @@
   "ammo": 8,
   "reload": 1,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "By the 1870s some Apache carried repeaters taken in raids or traded. The newest gun in the game."
  },
  {
@@ -6986,7 +6986,7 @@
   "accuracy": 0.76,
   "speed": 8,
   "stamina": 6,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "Staff with iron caps on its ends. The game makes it the heavier, harder-hitting staff."
  },
  {
@@ -7044,7 +7044,7 @@
   "accuracy": 0.74,
   "speed": 7,
   "stamina": 7,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "Staff with a flat spade blade at one end and a crescent at the other. Its link with fighting monks comes mostly from fiction and later martial arts."
  },
  {
@@ -7273,7 +7273,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.5,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Matchlock gun. Few came with the first expeditions; slow to load, and the powder had to be kept dry."
  },
  {
@@ -7597,7 +7597,7 @@
   "ammo": 4,
   "reload": 1,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Guns came to the sultanates by trade and capture, and their smiths cast bronze swivel guns, lantaka."
  },
  {
@@ -7719,7 +7719,7 @@
   "speed": 7,
   "stamina": 7,
   "penetration": 0.1,
-  "bleed": 1,
+  "bleed": 5,
   "note": "Long single-edged sword with a pronged tip, the war sword of the Maranao and Maguindanao. Its hilt takes two hands; the game lets it fight in one, with a shield. A heavy blade for long, deep cuts."
  },
  {
@@ -7915,7 +7915,7 @@
   "reload": 1,
   "misfire": 0.15,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Portuguese musketeers came in 1541 to fight Adal. Guns stayed scarce for centuries; then emperors bought them by the thousand, and at Adwa in 1896 some 80,000 men carried rifles."
  },
  {
@@ -8061,7 +8061,7 @@
   "cost": 5,
   "block": 0.21,
   "weight": 3.5,
-  "rank": 0.04,
+  "rank": 0.03,
   "note": "A hide shield faced with velvet and mounted in silver or silver-gilt, a mark of rank. The game says the rank it showed made its bearer harder to hit."
  },
  {
@@ -8229,7 +8229,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.45,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Matchlock musket. Korea began making them during the Imjin War, from captured Japanese guns and with the help of Japanese prisoners."
  },
  {
@@ -8344,7 +8344,7 @@
   "accuracy": 0.75,
   "speed": 6,
   "stamina": 8,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "Two-handed long sword, from the Japanese long sword by way of the Ming. Its drill is one of the six skills of the Muyejebo of 1598. The game lets its length keep men off."
  },
  {
@@ -8525,7 +8525,7 @@
   "ammo": 8,
   "reload": 1,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Before the war with France, King Béhanzin bought repeating rifles, Winchesters among them, from German traders."
  },
  {
@@ -8612,7 +8612,7 @@
   "accuracy": 0.74,
   "speed": 6,
   "stamina": 8,
-  "bleed": 1,
+  "bleed": 5,
   "note": "The “reapers”, nyekplehento, carried huge folding razors: accounts give the blade as anything from 45 to 90 cm. The game makes it two-handed."
  },
  {
@@ -8759,7 +8759,7 @@
   "reload": 2,
   "misfire": 0.1,
   "penetration": 0.45,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Long Indian matchlock. Ranjit Singh’s infantry later carried flintlocks, drilled by European officers."
  },
  {
@@ -8871,7 +8871,7 @@
   "accuracy": 0.72,
   "speed": 7,
   "stamina": 7,
-  "sunder": 0.15,
+  "sunder": 0.3,
   "note": "Steel mace with a flanged or spiked head, of the Persian and Mughal kind. Flanges concentrate the blow to dent and split armor."
  },
  {
@@ -8951,7 +8951,7 @@
   "coverage": 0.84,
   "weight": 10,
   "proof": true,
-  "note": "“Four mirrors”: steel plates on the chest, back and sides, worn over mail. The game counts the whole as plate. The game lets its steel plates turn the first blow."
+  "note": "“Four mirrors”: steel plates on the chest, back and sides, worn over mail. The game counts the whole as plate, and lets its steel plates turn the first shot."
  },
  {
   "id": "gatka",
@@ -9161,7 +9161,7 @@
   "coverage": 0.9,
   "weight": 5.5,
   "proof": true,
-  "note": "Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives. Later accounts say Russian musket balls bounced off it; the evidence is secondhand. The game lets it turn the first blow."
+  "note": "Wooden slats and rods lashed together with sinew, worn over the hide tunic, to turn arrows and knives. Later accounts say Russian musket balls bounced off it; the evidence is secondhand. The game lets it turn the first shot or arrow."
  },
  {
   "id": "war-helmet",
@@ -9441,7 +9441,7 @@
   "material": "padded",
   "coverage": 0.7,
   "weight": 2,
-  "rank": 0.04,
+  "rank": 0.03,
   "note": "Feather cloak of the high chiefs, worn into battle: tens of thousands of feathers knotted onto a dense fiber net, which may have turned a glancing blow. The game says it does. Its mana, the game says, made its wearer harder to hit."
  },
  {
@@ -9544,7 +9544,7 @@
   "reload": 1,
   "misfire": 0.1,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "Flintlock musket. In the charge it was fired once, close, then dropped for the sword."
  },
  {
@@ -9635,7 +9635,7 @@
   "speed": 5,
   "stamina": 9,
   "penetration": 0.1,
-  "holdOff": 0.6,
+  "holdOff": 0.12,
   "note": "The claidheamh mòr, the great two-handed sword of the 1500s. By the 1640s it was old-fashioned; the game lets the Highlander buy it. The game lets its reach keep men off."
  },
  {
@@ -9818,7 +9818,7 @@
   "reload": 1,
   "misfire": 0.15,
   "penetration": 0.4,
-  "knockdown": 0.35,
+  "knockdown": 0.8,
   "note": "The Mohawk bought guns from Dutch traders at Fort Orange; by 1643 a Jesuit counted about 300 among them."
  },
  {
@@ -9905,7 +9905,7 @@
   "accuracy": 0.75,
   "speed": 7,
   "stamina": 7,
-  "knockdown": 0.25,
+  "knockdown": 0.5,
   "note": "Club shaped like a musket’s stock, with an iron blade set into the angle. A heavy club’s blow could knock a man flat."
  },
  {

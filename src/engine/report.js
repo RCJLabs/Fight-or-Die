@@ -105,8 +105,6 @@ function formatMove(e, names) {
       return `${A} slips past the point of ${B}’s ${itemName(e.weapon)}. Now at ${to}.`;
     case 'stopped':
       return `${A} rushes for the clinch, but ${B}’s blow stops the rush.`;
-    case 'held-off':
-      return `${A} tries to step in, but ${B}’s blow holds them off.`;
     case 'advance':
       if (!e.ok) return `${A} tries to close but can’t.`;
       return e.to === 3 ? `${A} closes into the clinch.` : `${A} closes to ${to}.`;

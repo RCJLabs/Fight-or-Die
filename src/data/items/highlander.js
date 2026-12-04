@@ -20,7 +20,7 @@ export const HIGHLANDER_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.5, speed: 3, stamina: 3,
     ammo: 4, reload: 1, misfire: 0.1, penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Flintlock musket. In the charge it was fired once, close, then dropped for the sword.',
   },
 
@@ -44,7 +44,7 @@ export const HIGHLANDER_ITEMS = [
     hands: 2, weight: 2.8, bands: { reach: 0.8, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 40 }, { type: 'thrust', power: 24 }], accuracy: 0.73, speed: 5, stamina: 9,
     penetration: 0.1,
-    holdOff: 0.6,
+    holdOff: 0.12,
     note: 'The claidheamh mòr, the great two-handed sword of the 1500s. By the 1640s it was old-fashioned; the game lets the Highlander buy it. The game lets its reach keep men off.',
   },
 

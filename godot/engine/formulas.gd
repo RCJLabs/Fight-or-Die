@@ -39,8 +39,9 @@ const CLOSING := {"slip": 0.5, "stop": 0.3}
 const RIPOSTE := {"accuracy": 0.12, "power": 1.15}
 ## What the AI counts a tangled, thrown or knocked-down (staggered) opponent as worth, in damage.
 const ENTANGLE_VALUE := 12.0
-## Turns the AI expects a wound's extra bleeding (`bleed`) to run for.
-const BLEED_TURNS := 4.0
+## What the AI counts a bleeding wound (`bleed`) as worth, in turns of its
+## extra bleeding (JS BLEED_TURNS: counting more made it chase bleeding cuts).
+const BLEED_TURNS := 1.0
 const ATTACK_COST_MULT := 1.5
 const WOUND_THRESHOLDS := {
 	"head": [8, 18, 30],
@@ -183,17 +184,26 @@ static func action_defense_for(def_c: Combatant, w: Dictionary, band: int, type,
 		ready = def_c.ready
 	var block := _shield_block(def_c, w, band, ready)
 	var passive := block * _passive_share(w)
+	var hold := _hold_off(ready, band)
 	if type == "guard":
-		return 0.18 + block * SHIELD["guard"] + _parry(ready)
+		return 0.18 + block * SHIELD["guard"] + _parry(ready) + hold
 	if type == "recover":
-		return -0.08 + passive
+		return -0.08 + passive + hold
 	if type == "advance":
-		return -0.1 + passive # walking onto a weapon
+		return -0.1 + passive + hold # walking onto a weapon
 	if type == "stagger":
 		return -0.15
 	if type == "attack":
-		return -0.05 + passive # committing to a blow leaves an opening
-	return passive
+		return -0.05 + passive + hold # committing to a blow leaves an opening
+	return passive + hold
+
+
+## A `holdOff` weapon in hand keeps blows off at polearm and sword range: its
+## length holds them at the end of it.
+static func _hold_off(ready, band: int) -> float:
+	if ready == null or (band != REACH and band != CLOSE):
+		return 0.0
+	return float(ready.get("holdOff", 0.0))
 
 
 static func power_mult(att: Combatant) -> float:
@@ -228,10 +238,11 @@ static func reduction(w: Dictionary, type: String, armor: Dictionary) -> float:
 	return float(armor["material"][type]) * (1 - float(w.get("penetration", 0.0)))
 
 
-## JS coverageAt(def, loc): the armor's coverage at `loc` now, less what
-## `sunder` blows have taken off it.
-static func coverage_at(def_c: Combatant, loc: String) -> float:
-	return maxf(0.0, float(def_c.f.armor[loc]["coverage"]) - float(def_c.wear[loc]))
+## JS armorLeft(def, w, loc): share of the armor at `loc` a blow with `w`
+## leaves standing: less what `sunder` blows have split (wear), and, if `w` is
+## one, what this blow splits.
+static func armor_left(def_c: Combatant, w: Dictionary, loc: String) -> float:
+	return 1 - minf(1.0, float(def_c.wear[loc]) + float(w.get("sunder", 0.0)))
 
 
 ## Expected fraction of damage that gets past the armor at `loc`.
@@ -239,8 +250,8 @@ static func pass_through(att: Combatant, def_c: Combatant, w: Dictionary, type: 
 	var armor = def_c.f.armor.get(loc)
 	if armor == null:
 		return 1.0
-	var cov: float = coverage_at(def_c, loc) * (1 - (gap_chance(att, w, band) if type == "thrust" else 0.0))
-	return cov * (1 - reduction(w, type, armor)) + (1 - cov)
+	var cov: float = float(armor["coverage"]) * (1 - (gap_chance(att, w, band) if type == "thrust" else 0.0))
+	return cov * (1 - reduction(w, type, armor) * armor_left(def_c, w, loc)) + (1 - cov)
 
 
 ## The attack mode that does the most against this location's armor.

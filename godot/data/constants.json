@@ -74,7 +74,7 @@
   {
    "key": "holdOff",
    "name": "Hold off",
-   "text": "A hit at polearm range can stop the opponent stepping in ({pct})."
+   "text": "In hand at polearm or sword range, blows at the wielder land {pct} less."
   },
   {
    "key": "bleed",
@@ -84,7 +84,7 @@
   {
    "key": "sunder",
    "name": "Sunder",
-   "text": "A hit on armor dents or splits it: it covers {pct} less for the rest of the fight."
+   "text": "A hit on armor dents or splits it: it stops {pct} less of that blow and every later one there."
   },
   {
    "key": "parry",
@@ -94,12 +94,12 @@
   {
    "key": "firstBlow",
    "name": "First blow",
-   "text": "Its first blow at sword range strikes first, surer and harder."
+   "text": "Its first blow at sword range strikes first, and surer."
   },
   {
    "key": "proof",
    "name": "Proof",
-   "text": "Stops the first blow or shot that would get through it."
+   "text": "Stops the first shot or arrow that would get through it."
   },
   {
    "key": "fitted",

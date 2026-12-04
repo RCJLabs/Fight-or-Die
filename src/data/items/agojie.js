@@ -27,7 +27,7 @@ export const AGOJIE_ITEMS = [
     hands: 2, weight: 4, bands: { far: 1, reach: 0.7 },
     attacks: [{ type: 'thrust', power: 38 }], accuracy: 0.54, speed: 4, stamina: 3, ammo: 8, reload: 1,
     penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Before the war with France, King Béhanzin bought repeating rifles, Winchesters among them, from German traders.',
   },
 
@@ -48,7 +48,7 @@ export const AGOJIE_ITEMS = [
     id: 'agojie-razor', name: 'Razor', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 5,
     hands: 2, weight: 2, bands: { reach: 0.4, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 40 }, { type: 'thrust', power: 8 }], accuracy: 0.74, speed: 6, stamina: 8,
-    bleed: 1,
+    bleed: 5,
     note: 'The “reapers”, nyekplehento, carried huge folding razors: accounts give the blade as anything from 45 to 90 cm. The game makes it two-handed.',
   },
 

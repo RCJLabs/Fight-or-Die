@@ -13,7 +13,7 @@ export const LANDSKNECHT_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.5,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Matchlock long gun. “Pike and shot” companies paired gunners with pikemen.',
   },
 
@@ -44,7 +44,7 @@ export const LANDSKNECHT_ITEMS = [
     hands: 2, weight: 3.2, bands: { reach: 0.9, close: 1, grapple: 0.1 },
     attacks: [{ type: 'cut', power: 36 }, { type: 'thrust', power: 24 }], accuracy: 0.72, speed: 5, stamina: 9,
     penetration: 0.1,
-    holdOff: 0.6,
+    holdOff: 0.12,
     note: 'Huge two-handed sword. Men who carried it in the front rank earned double pay as Doppelsöldner.',
   },
 

@@ -20,7 +20,7 @@ export const COMANCHE_ITEMS = [
     hands: 2, weight: 4.5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 40 }], accuracy: 0.53, speed: 3, stamina: 3,
     ammo: 5, reload: 1, misfire: 0.1, penetration: 0.4,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Guns came by trade, most of them light smoothbore flintlocks, quicker to load than the older matchlocks. Many warriors still preferred the bow for its rate of fire until repeating rifles arrived.',
   },
 

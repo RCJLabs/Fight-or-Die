@@ -214,7 +214,6 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	for c in sides:
 		c.struck = false
 		c.slip_past = null
-		c.held_off = 0.0
 	var attackers: Array = []
 	var inits: Array = []
 	for c in sides:
@@ -380,17 +379,26 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	var attack: Dictionary = Formulas.best_attack(att, def_c, w, loc, band)["attack"]
 	var attack_type: String = attack["type"]
 	var armor = def_c.f.armor.get(loc)
-	var covered: bool = armor != null and rng.chance(Formulas.coverage_at(def_c, loc))
+	var covered: bool = armor != null and rng.chance(armor["coverage"])
 	var gap := false
 	if covered and attack_type == "thrust" and rng.chance(Formulas.gap_chance(att, w, band)):
 		covered = false
 		gap = true
-	var red := Formulas.reduction(w, attack_type, armor) if covered else 0.0
-	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_strike else 1.0) \
+	# A `sunder` blow dents or splits the armor it lands on: it stops less of
+	# this blow and of every later one there.
+	var sunder := float(w.get("sunder", 0.0))
+	var sundered := covered and sunder > 0.0
+	var red := Formulas.reduction(w, attack_type, armor) * Formulas.armor_left(def_c, w, loc) if covered else 0.0
+	if sundered:
+		def_c.wear[loc] = minf(1.0, float(def_c.wear[loc]) + sunder)
+		def_c.worn = true
+	# A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
+	var first_power: bool = first_strike and float(att.f.mods["firstStrike"]) > 0
+	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_power else 1.0) \
 		* (Formulas.RIPOSTE["power"] if riposte else 1.0)
 	var dmg := roundi(float(attack["power"]) * Formulas.weapon_eff(w, band) * mult * rng.range_f(0.8, 1.2) * (1 - red))
-	# `proof` armor stops the first blow that would get through it.
-	var proof: bool = covered and dmg >= 6 and int(def_c.proof_left.get(loc, 0)) > 0
+	# `proof` armor stops the first shot or arrow that would get through it.
+	var proof: bool = covered and dmg >= 6 and Formulas.is_ranged(w) and int(def_c.proof_left.get(loc, 0)) > 0
 	if proof:
 		def_c.proof_left[loc] = int(def_c.proof_left[loc]) - 1
 		dmg = 0
@@ -418,11 +426,7 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	ev["outcome"] = ("deflected" if dmg < 6 else "through") if covered else ("gap" if gap else "hit")
 	if proof:
 		ev["proof"] = true
-	# A `sunder` blow dents or splits the armor it lands on: less coverage from now on.
-	var sunder := float(w.get("sunder", 0.0))
-	if covered and sunder > 0.0:
-		def_c.wear[loc] = minf(float(armor["coverage"]), float(def_c.wear[loc]) + sunder)
-		def_c.worn = true
+	if sundered:
 		ev["sundered"] = true
 
 	if dmg > 0:
@@ -435,10 +439,6 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 		if bleed > 0.0 and (not covered or dmg >= 6):
 			def_c.bleed_rate += bleed
 			ev["bleeding"] = true
-		# A `holdOff` blow at polearm range can stop them stepping in this tick.
-		var hold := float(w.get("holdOff", 0.0))
-		if hold > 0.0 and band == Formulas.REACH:
-			def_c.held_off = hold
 		# A `knockdown` blow can knock them down: they lose their next action.
 		var knock := float(w.get("knockdown", 0.0))
 		if knock > 0.0 and not def_c.stun_next and rng.chance(knock):
@@ -538,10 +538,6 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 	if to == band:
 		return band
 
-	# A `holdOff` blow at polearm range can stop a step in to sword range.
-	if band == Formulas.REACH and dir > 0 and mover.held_off > 0.0 and rng.chance(mover.held_off):
-		events.append({"t": t, "type": "move", "kind": "held-off", "who": mover.side, "ok": false, "from": band, "to": band})
-		return band
 	# A blow that lands can stop a rush into the clinch.
 	if to == Formulas.GRAPPLE and mover.struck and rng.chance(Formulas.CLOSING["stop"]):
 		events.append({"t": t, "type": "move", "kind": "stopped", "who": mover.side, "ok": false, "from": band, "to": band})

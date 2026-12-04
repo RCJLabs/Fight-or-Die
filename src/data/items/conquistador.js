@@ -21,7 +21,7 @@ export const CONQUISTADOR_ITEMS = [
     hands: 2, weight: 5, bands: { far: 1, reach: 0.6 },
     attacks: [{ type: 'thrust', power: 44 }], accuracy: 0.54, speed: 3, stamina: 3,
     ammo: 6, reload: 2, misfire: 0.1, penetration: 0.5,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Matchlock gun. Few came with the first expeditions; slow to load, and the powder had to be kept dry.',
   },
 

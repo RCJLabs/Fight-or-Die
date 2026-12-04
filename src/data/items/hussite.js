@@ -28,7 +28,7 @@ export const HUSSITE_ITEMS = [
     hands: 2, weight: 6, bands: { far: 1, reach: 0.5 },
     attacks: [{ type: 'thrust', power: 48 }], accuracy: 0.5, speed: 3, stamina: 4,
     ammo: 5, reload: 2, misfire: 0.12, penetration: 0.5,
-    knockdown: 0.35,
+    knockdown: 0.8,
     note: 'Heavier gun with a hook under the barrel to brace on a wagon side and soak up the recoil, which also steadied the aim.',
   },
 

@@ -49,7 +49,7 @@ export const INCA_ITEMS = [
     hands: 1, weight: 1.4, bands: { reach: 0.2, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 35 }, { type: 'blunt', power: 24 }], accuracy: 0.77, speed: 7, stamina: 7,
     penetration: 0.3,
-    sunder: 0.15,
+    sunder: 0.3,
     note: 'Crescent or T-shaped bronze head. Inca smiths alloyed tin bronze at state workshops.',
   },
 

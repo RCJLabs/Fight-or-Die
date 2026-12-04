@@ -72,7 +72,7 @@ export const HAWAIIAN_ITEMS = [
   {
     id: 'ahu-ula', name: 'ʻAhu ʻula', culture: C, kind: 'armor', slot: 'torso', tier: 3, cost: 4,
     material: 'padded', coverage: 0.7, weight: 2,
-    rank: 0.04,
+    rank: 0.03,
     note: 'Feather cloak of the high chiefs, worn into battle: tens of thousands of feathers knotted onto a dense fiber net, which may have turned a glancing blow. The game says it does. Its mana, the game says, made its wearer harder to hit.',
   },
 

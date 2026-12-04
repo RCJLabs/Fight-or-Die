@@ -46,7 +46,7 @@ export const EGYPTIAN_ITEMS = [
     id: 'royal-khopesh', name: 'Royal khopesh', culture: C, kind: 'weapon', slot: 'main', tier: 3, cost: 6,
     hands: 1, weight: 1.6, bands: { reach: 0.25, close: 1, grapple: 0.3 },
     attacks: [{ type: 'cut', power: 30 }, { type: 'blunt', power: 12 }], accuracy: 0.76, speed: 7, stamina: 7,
-    parry: 0.08,
+    parry: 0.12,
     note: 'Finely cast examples survive from royal burials. Better bronze, same weapon. The game lets its hook catch a blade.',
   },
 
@@ -63,7 +63,7 @@ export const EGYPTIAN_ITEMS = [
     hands: 1, weight: 0.4, bands: { close: 0.3, grapple: 1 },
     attacks: [{ type: 'thrust', power: 20 }, { type: 'cut', power: 14 }], accuracy: 0.8, speed: 9, stamina: 4,
     gapFinding: 0.2, penetration: 0.2,
-    sunder: 0.15,
+    sunder: 0.3,
     note: 'Tutankhamun was buried with a dagger forged from meteoric iron. Iron was rarer than gold; giving one to a soldier is a liberty. Iron against bronze: the game lets it split armor.',
   },
 
