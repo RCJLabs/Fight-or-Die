@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Multiplayer: duels between friends by build code, and online runs against other players' ghosts on a zero-dependency server that checks every run by replaying it, with a daily leaderboard ([Online](#online), `docs/MULTIPLAYER.md`). No server is hosted yet.
+**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Multiplayer: duels between friends by build code, and online runs against other players' ghosts on a zero-dependency server that checks every run by replaying it, with a daily leaderboard ([Online](#online), `docs/MULTIPLAYER.md`). The server runs at https://fight-or-die.fly.dev.
 
 ## Run it
 
@@ -607,4 +607,4 @@ Iconic kit value (items and training) ranges from the Knight's 36g down to the M
   - Aztec gear is the least certain, since the sources are mostly post-conquest Spanish accounts and codices. Worth a review by someone who knows the material.
 - **The browser version lags the Godot client:** no music, sound effects, ambience, armory, daily challenge, unlocks, tips or achievements (see `docs/BACKLOG.md`, Web version parity).
 - **Battlefield ambience is weather and wildlife only.** The licensed packs have no crowd or distant battle to use.
-- No PWA shell yet. The online server isn't hosted anywhere yet, and there are no live lobbies or accounts (`docs/MULTIPLAYER.md`).
+- No PWA shell yet. Online has no live lobbies or accounts (`docs/MULTIPLAYER.md`).

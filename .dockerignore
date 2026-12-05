@@ -1,0 +1,6 @@
+# The server image takes only package.json, src/ and server/ (see Dockerfile).
+*
+!package.json
+!src/
+!server/
+server/data/

@@ -116,9 +116,10 @@ DB_PATH=:memory: npm run server      # keeps nothing
   origin).
 - **Online** on the main menu (O): the server's address, your name, and
   whether new runs go online. Saved in `user://online.json`.
-- The server's address can also ship with the game: the project setting
-  `fight_or_die/online/server`. Until a server is hosted, it is empty and
-  the game is offline unless a player enters an address.
+- The server's address ships with the game: the project setting
+  `fight_or_die/online/server` (https://fight-or-die.fly.dev). A player
+  still connects once, with a name, from Online; another address can be
+  entered there.
 - New drafted runs ask the server for a seed when you're online. If it can't
   be reached, the run is offline (a toast says so). Runs started from the
   Warriors screen and the daily stay as they were; the daily's result goes to
@@ -126,17 +127,32 @@ DB_PATH=:memory: npm run server      # keeps nothing
 
 ## Hosting
 
-Nothing is hosted yet. The server needs a machine that runs Node 22.13+ and
-keeps one file (the SQLite database):
+The server runs on **Fly.io** at **https://fight-or-die.fly.dev** (app
+`fight-or-die`, region `sjc`, one `shared-cpu-1x` 256 MB machine), and the
+builds ship with that address (`fight_or_die/online/server` in
+`godot/project.godot`).
 
-- **A small VPS or Fly.io** with a volume: `npm run server` behind HTTPS
-  (Caddy or the platform's TLS). The cheapest and simplest.
-- **Cloudflare Workers + D1** would need `store.js` rewritten for D1 and the
-  handler wrapped for `fetch`; the engine itself runs there unchanged.
+- `Dockerfile` copies only `package.json`, `src/` and `server/`;
+  `fly.toml` mounts the volume `fod_data` (1 GB, daily snapshots) at `/data`
+  for the SQLite database.
+- One machine only: the database lives on its volume. It stops when idle
+  and wakes on the next request (a second or two).
+- **Deploy with every rules change**, from the same commit as the builds,
+  or online play refuses the new builds (409):
 
-Use HTTPS: the web build served over HTTPS can't call an HTTP server, and
-Android blocks plain HTTP by default. `http://localhost` is fine for
-testing on a PC.
+```sh
+fly deploy --ha=false --remote-only
+fly logs -a fight-or-die
+```
+
+  On a PC whose antivirus scans HTTPS (Norton does), the default Depot
+  builder fails its TLS check; add `--depot=false`.
+- Use HTTPS: the web build served over HTTPS can't call an HTTP server, and
+  Android blocks plain HTTP by default. `http://localhost` is fine for
+  testing on a PC.
+- Godot checks certificates against its own bundle, not Windows'. Antivirus
+  that re-signs HTTPS (Norton's SSL/TLS scanning) makes every request fail
+  on that PC until the game or fly.dev is excluded from scanning.
 
 ## Not built yet
 

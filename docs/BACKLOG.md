@@ -408,8 +408,8 @@ Kept for later; not planned any time soon (December 2026).
     on a zero-dependency Node server (`server/`) that replays every run from
     its action log (`verify.js`) and pins checked rounds.
   - The daily challenge's leaderboard.
-  - [ ] Follow-up: host the server (a VPS or Fly.io with HTTPS) and set
-    `fight_or_die/online/server` in the builds.
+  - [x] Follow-up: host the server. On Fly.io at
+    https://fight-or-die.fly.dev, set in the builds (December 2026).
   - [ ] Follow-up: live 6-player lobbies over WebSockets (L).
   - [ ] Follow-up: a ranked ladder, and accounts to carry a player between
     devices (M).

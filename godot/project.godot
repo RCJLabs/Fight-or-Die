@@ -33,3 +33,7 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
+
+[fight_or_die]
+
+online/server="https://fight-or-die.fly.dev"
