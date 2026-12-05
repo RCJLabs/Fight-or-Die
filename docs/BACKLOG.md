@@ -204,9 +204,14 @@ Still open from the same UI brainstorm:
 - [x] **Draft reveal** (S): rival picks were already revealed one at a
   time. A rival picking now shows a face-down card that turns over on
   their warrior, and the warrior's tile in the grid flashes as it's taken.
-- [ ] **Title screen banner** (S–M): the title is 34 equal tiles today. A
-  large banner with the selected warrior's art in a moving idle pose;
-  locked warriors as silhouettes instead of faded tiles.
+- [x] **Title screen banner** (S–M): the selected warrior stands large on
+  a backdrop near their home (snow for the Viking, heat for the Zulu),
+  breathing and now and then raising their weapon, taking guard, shifting
+  their weight or drawing another weapon (`FightStage.start_idle`), with
+  who they are beside them. The roster is a compact grid below that fits
+  the width and scrolls if the window is short. Warriors not recruited are
+  dark silhouettes (`FightStage.silhouette_material`) in the grid, the
+  banner and the phone card.
 - [ ] **More battlefields** (M): rain, mud, forest, night and heat have
   their own skies and weather already. Open field could rotate through
   more landscapes (river ford, steppe, coast), and each warrior could

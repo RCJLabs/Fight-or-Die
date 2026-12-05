@@ -71,29 +71,57 @@ func build() -> void:
 	Ui.label(heading, "The warriors", "H2", false)
 	_roster_count(heading)
 	pulse_targets["tip:roster"] = heading
+	_banner(right, main.title_pick)
 	var grid := GridContainer.new()
-	grid.columns = mini(_ids.size(), 8)
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	right.add_child(grid)
+	# As many across as fit beside the left column (tiles about 84 wide).
+	var avail: float = main.size.x - 24 * 3 - 340
+	grid.columns = clampi(int((avail + 6) / 78.0), 6, 12)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The roster takes what the banner leaves, and scrolls if that's short.
+	var roster := ScrollContainer.new()
+	roster.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roster.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roster.size_flags_stretch_ratio = 0.75
+	roster.custom_minimum_size.y = 150
+	right.add_child(roster)
+	roster.add_child(grid)
 	for id in _ids:
 		var w := GameData.warrior(id)
 		var tile := ClickCard.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.set_padding(4, 5)
 		tile.selected = id == main.title_pick
-		tile.tooltip_text = w["blurb"]
+		if tile.selected:
+			_keep_in_view.call_deferred(roster, tile)
+		tile.tooltip_text = w["name"] + "
+" + w["blurb"]
 		grid.add_child(tile)
-		var v := Ui.vbox(tile, 6)
+		var v := Ui.vbox(tile, 3)
 		var c := CenterContainer.new()
 		v.add_child(c)
-		c.add_child(_token(id, 40))
+		c.add_child(_token(id, 36))
 		var n := Ui.label(v, w["name"], "Small", false)
+		n.add_theme_font_size_override("font_size", 11)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.clip_text = true
-		_lock_tag(v, id)
+		if not Unlocks.is_unlocked(main.profile, id):
+			n.add_theme_color_override("font_color", Ui.c("muted"))
+			var p := Unlocks.recruit_progress(main.profile, id)
+			tile.tooltip_text += "
+Not recruited: %d of %d wins." % [p["wins"], p["need"]]
+			if int(p["wins"]) > 0:
+				n.text = "%s %d/%d" % [w["name"], p["wins"], p["need"]]
+				n.add_theme_color_override("font_color", Ui.c("gold"))
 		tile.pressed.connect(func(): _pick(id))
-	_detail(right, main.title_pick)
+
+
+## The picked warrior's tile stays in the roster's view across rebuilds.
+func _keep_in_view(roster: ScrollContainer, tile: Control) -> void:
+	if is_instance_valid(roster) and is_instance_valid(tile) and roster.is_inside_tree():
+		roster.ensure_control_visible(tile)
 
 
 ## Phone layout: warriors and the saved run on the left, the chosen
@@ -160,46 +188,90 @@ func _build_compact() -> void:
 	pulse_targets["tip:start"] = start
 
 
-func _detail(parent: Node, id: String) -> void:
+## Where each warrior stands in the banner: a setting near their home
+## where one fits; the rest take dawn, noon or dusk in turn.
+const HOME_SCENES := {
+	"viking": "snow", "varangian": "snow", "joseon": "snow", "highlander": "rain", "tlingit": "rain", "celt": "mud",
+	"egyptian": "heat", "mamluk": "heat", "persian": "heat", "zulu": "heat", "apache": "heat", "moro": "forest",
+	"aztec": "forest", "maori": "forest", "agojie": "forest", "haudenosaunee": "forest", "hawaiian": "dusk",
+	"comanche": "dusk", "mongol": "dawn", "inca": "dawn", "samurai": "dawn", "shaolin": "dawn",
+}
+
+
+func _scene_for(id: String) -> String:
+	return HOME_SCENES.get(id, ["dawn", "noon", "dusk"][_ids.find(id) % 3])
+
+
+## The selected warrior large, in their historical kit on their home ground,
+## shifting about (FightStage.start_idle), with who they are beside them. A
+## warrior you haven't recruited stands as a silhouette.
+func _banner(parent: Node, id: String) -> void:
 	var w := GameData.warrior(id)
+	var locked := not Unlocks.is_unlocked(main.profile, id)
 	var card := Ui.card(parent, "Card", 10)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# The warrior drawn in their historical kit, beside the details.
+	card.get_parent().size_flags_stretch_ratio = 1.0
 	var top := Ui.hbox(card, 18)
 	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var fig := Ui.figure(id, Vector2(170, 0))
-	fig.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	top.add_child(fig)
-	var info := Ui.expand(Ui.vbox(top, 10))
+	var frame := Ui.panel()
+	frame.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 0, 0))
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	frame.custom_minimum_size = Vector2(300, 0)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	Ui.expand(frame, 0.8)
+	top.add_child(frame)
+	var build := FightStage.iconic_build(id)
+	var stage := FightStage.new()
+	frame.add_child(stage)
+	if locked:
+		stage.show_backdrop(build, _scene_for(id))
+		var fig := FightStage.new()
+		frame.add_child(fig)
+		fig.show_figure(build)
+		fig.material = FightStage.silhouette_material()
+		fig.start_idle()
+	else:
+		stage.show_one(build, "", _scene_for(id))
+		stage.start_idle()
+	pulse_targets["banner"] = frame
+
+	var info := Ui.expand(Ui.vbox(top, 8))
 	var names := Ui.vbox(info, 2)
 	Ui.label(names, w["name"], "H1")
 	Ui.label(names, str(w["era"]).to_upper(), "Tag")
-	Ui.label(info, w["blurb"])
-	if not Unlocks.is_unlocked(main.profile, id):
+	Ui.label(info, w["blurb"], "Small")
+	if locked:
 		Ui.recruit_note(info, main.profile, id, _LOCKED_EXTRA)
 	elif Ui.record_text(main.records, id) != "":
 		Ui.rich(info, Ui.record_text(main.records, id), 15)
-
-	var cols := Ui.hbox(info, 24)
-	var passive := Ui.expand(Ui.vbox(cols, 4))
+	var passive := Ui.vbox(info, 2)
 	Ui.label(passive, "Passive", "Tag")
-	Ui.label(passive, w["passive"]["name"], "H3")
-	Ui.label(passive, w["passive"]["desc"], "SmallMuted")
-	var kit := Ui.expand(Ui.vbox(cols, 6))
+	Ui.rich(passive, "[b]%s[/b] · %s" % [Ui.esc(w["passive"]["name"]), Ui.muted(Ui.esc(w["passive"]["desc"]))], 14)
+	var kit := Ui.vbox(info, 4)
 	Ui.label(kit, "Starting kit", "Tag")
+	var icons := HFlowContainer.new()
+	icons.add_theme_constant_override("h_separation", 8)
+	icons.add_theme_constant_override("v_separation", 6)
+	kit.add_child(icons)
 	for slot in w["startingKit"]:
 		var it := GameData.item(w["startingKit"][slot])
-		var row := Ui.hbox(kit, 8)
-		row.tooltip_text = Ui.item_tooltip(it)
+		var row := Ui.hbox(icons, 6)
+		row.tooltip_text = "%s
+%s" % [Ui.slot_label(slot), Ui.item_tooltip(it)]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 96
-		Ui.label(row, it["name"], "Small", false)
-
-	var foot := Ui.hbox(card, 12)
-	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false)
+		var icon := ItemIcon.new(it, 1, 30.0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		var l := Ui.label(row, it["name"], "Small", false)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var grow := Control.new()
+	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(grow)
+	var foot := Ui.hbox(info, 12)
+	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.spacer(foot)
 	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
-	start.custom_minimum_size = Vector2(260, 46)
+	start.custom_minimum_size = Vector2(240, 46)
 	pulse_targets["tip:start"] = start
 
 
@@ -273,11 +345,18 @@ func _roster_count(parent: Node) -> void:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
-## A warrior's token, faded if you haven't recruited them.
+## A warrior's token; a dark silhouette on grey if you haven't recruited
+## them.
 func _token(id: String, d: int) -> Control:
 	var t := Ui.token(id, d)
 	if not Unlocks.is_unlocked(main.profile, id):
-		t.modulate.a = 0.45
+		var sb: StyleBoxFlat = t.get_theme_stylebox("panel").duplicate()
+		sb.bg_color = Ui.c("line")
+		t.add_theme_stylebox_override("panel", sb)
+		if t.get_child_count() > 0 and t.get_child(0) is FightStage:
+			t.get_child(0).material = FightStage.silhouette_material()
+		else:
+			t.modulate.a = 0.45
 	return t
 
 

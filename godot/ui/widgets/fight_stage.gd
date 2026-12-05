@@ -272,6 +272,12 @@ var _portrait := false
 var _item := {}
 ## A figure with no field behind it (show_figure), over whatever is there.
 var _bare := false
+## The field without the figure (show_backdrop), for a figure laid over it.
+var _no_body := false
+## A solo figure that shifts about now and then (start_idle): when the next
+## flourish starts, in stage time.
+var _idle := false
+var _idle_next := 0.0
 ## Controls over the stage (the fight screen's blood bars) that callouts
 ## keep clear of, moving aside towards the middle.
 var avoid: Array[Control] = []
@@ -350,6 +356,86 @@ func show_figure(build: Dictionary, face_left := false) -> void:
 		_bodies["a"].facing = -1.0
 		_bodies["a"].side = "b"
 	queue_redraw()
+
+
+## The field a solo figure would stand on, without the figure: under a
+## show_figure stage of the same size, so the figure can be drawn apart
+## (a silhouette, say). The build sets the camera, as for show_one.
+func show_backdrop(build: Dictionary, scene := "noon") -> void:
+	show_one(build, "", scene)
+	_no_body = true
+	_idle = false
+
+
+## Keeps a solo figure alive between breaths: every few seconds it raises
+## its weapon, takes guard, shifts its weight or draws another weapon, and
+## settles back. For show; nothing here is part of a fight.
+func start_idle() -> void:
+	_idle = true
+	_idle_next = _time + 1.2
+
+
+func _flourish() -> void:
+	var b: Body = _bodies["a"]
+	var held: Array = []
+	for slot in ["ranged", "long", "main", "dagger"]:
+		if b.gear.has(slot) and b.gear[slot] not in held:
+			held.append(b.gear[slot])
+	var moves := ["raise", "guard", "shift"]
+	if held.size() > 1:
+		moves.append("draw")
+	var move: String = moves[_rng.randi() % moves.size()]
+	var tw := _tween()
+	_set_body_tween(b, tw)
+	match move:
+		"raise":
+			var p := _pose_for(b)
+			p["arm"] = -1.1
+			p["tilt"] = 1.1
+			p["lean"] = -0.04
+			_parallel(tw, b, p, 0.4, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+			tw.tween_interval(0.7)
+		"guard":
+			b.act = "guard"
+			_parallel(tw, b, _pose_for(b), 0.3)
+			tw.tween_interval(1.0)
+			tw.tween_callback(func(): b.act = "")
+		"shift":
+			var p := _pose_for(b)
+			p["lean"] = 0.2
+			p["crouch"] = 0.35
+			_parallel(tw, b, p, 0.45, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+			tw.tween_interval(0.5)
+		"draw":
+			var next: String = held[(held.find(b.weapon) + 1) % held.size()]
+			var p := _pose_for(b)
+			p["arm"] = 1.2
+			p["tilt"] = 0.4
+			_parallel(tw, b, p, 0.25, Tween.TRANS_SINE, Tween.EASE_IN)
+			tw.tween_callback(func(): b.weapon = next)
+	# Back to the stance for what's in hand (read when it gets there).
+	tw.tween_callback(func():
+		var back := _tween()
+		_set_body_tween(b, back)
+		_parallel(back, b, _pose_for(b), 0.5, Tween.TRANS_SINE, Tween.EASE_IN_OUT))
+	_idle_next = _time + _rng.randf_range(2.6, 4.6)
+
+
+## A material that draws a stage in one flat color, keeping its shape: for
+## warriors not recruited yet.
+static var _silhouette_mat: ShaderMaterial = null
+
+
+static func silhouette_material() -> ShaderMaterial:
+	if _silhouette_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.13, 0.12, 0.11, 1.0);
+void fragment() { COLOR = vec4(tint.rgb, COLOR.a * tint.a); }
+"
+		_silhouette_mat = ShaderMaterial.new()
+		_silhouette_mat.shader = sh
+	return _silhouette_mat
 
 
 ## A warrior in their historical kit, as a build for show_one.
@@ -1069,6 +1155,8 @@ func _process(delta: float) -> void:
 		if p.has("who") and p["r"] < p["grow"]:
 			p["r"] = minf(p["grow"], p["r"] + dt * 20.0)
 	_shake = maxf(0.0, _shake - dt * 30.0)
+	if _idle and _solo and _time >= _idle_next and not _bodies.is_empty():
+		_flourish()
 	if not _banner.is_empty():
 		_banner["t"] += delta
 	queue_redraw()
@@ -1251,7 +1339,7 @@ func _draw() -> void:
 	draw_set_transform_matrix(cam)
 	for p in _pools:
 		_draw_pool(p)
-	if _bodies.is_empty():
+	if _bodies.is_empty() or _no_body:
 		return
 	var order: Array = ["a", "b"]
 	if _solo:

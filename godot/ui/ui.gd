@@ -558,7 +558,20 @@ static func warrior_summary(parent: Node, profile: Dictionary, id: String, locke
 		explain := true, record := "") -> void:
 	var w := GameData.warrior(id)
 	var row := hbox(parent, 12)
-	row.add_child(figure(id, fig))
+	var st := figure(id, fig)
+	st.start_idle()
+	if locked:
+		# Not recruited: a silhouette, over a backdrop of its own.
+		var back := FightStage.new()
+		back.custom_minimum_size = fig
+		back.show_backdrop(FightStage.iconic_build(id))
+		row.add_child(back)
+		st.show_figure(FightStage.iconic_build(id))
+		st.material = FightStage.silhouette_material()
+		st.set_anchors_preset(Control.PRESET_FULL_RECT)
+		back.add_child(st)
+	else:
+		row.add_child(st)
 	var info := expand(vbox(row, 2))
 	label(info, w["name"], "H2")
 	label(info, str(w["era"]).to_upper(), "Tag")
