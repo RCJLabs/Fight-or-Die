@@ -161,16 +161,45 @@ const SCENES := [
 		"hills": ["#3a5a3e", "#24402a"], "ground": "#4e4a30", "edge": "#5e6a38", "streak": "#3c3a24", "trees": true},
 	{"name": "heat", "sky_top": "#d8a860", "sky_low": "#f6e6b8", "sun": "#fffbe8", "sun_at": [0.5, 0.18], "sun_r": 0.11,
 		"hills": ["#d8b478", "#c49a5c"], "ground": "#d8b87e", "edge": "#e6c890", "streak": "#c4a26a", "haze": true},
+	# Open-field landscapes (art only: the battlefield's rules are the open
+	# field's).
+	{"name": "ford", "sky_top": "#5a86b4", "sky_low": "#d4e4e6", "sun": "#fff6d8", "sun_at": [0.28, 0.18], "sun_r": 0.06,
+		"hills": ["#6f9466", "#557a4e"], "ground": "#6e6444", "edge": "#7f7650", "streak": "#5a5236", "river": "#5f8eae"},
+	{"name": "steppe", "sky_top": "#5c8fc8", "sky_low": "#ece6c6", "sun": "#fff8e0", "sun_at": [0.76, 0.2], "sun_r": 0.06,
+		"hills": ["#b0a674", "#988e5c"], "ground": "#9c8c5c", "edge": "#b2a26c", "streak": "#86784c", "flat": true,
+		"grass": "#7e7a3e"},
+	{"name": "coast", "sky_top": "#4f84b6", "sky_low": "#dce8ee", "sun": "#fffbe8", "sun_at": [0.66, 0.2], "sun_r": 0.06,
+		"hills": ["#7c8a6c", "#62705a"], "ground": "#c9b68a", "edge": "#dccaa0", "streak": "#b19e76", "sea": "#3f7090"},
+	{"name": "highland", "sky_top": "#46679a", "sky_low": "#cdd8e2", "sun": "#ffffff", "sun_at": [0.2, 0.22], "sun_r": 0.05,
+		"hills": ["#808a9a", "#5e6a5a"], "ground": "#66684a", "edge": "#7a7c58", "streak": "#54563c", "peaks": true},
 ]
 ## The open field's settings, one per round in turn.
-const OPEN_SCENES := ["dawn", "noon", "dusk", "snow"]
+const OPEN_SCENES := ["dawn", "ford", "noon", "steppe", "dusk", "coast", "snow", "highland"]
+## Each warrior's home ground, where their champion meets you on an open
+## field (and where the title screen shows them). Art only.
+const HOME_SCENES := {
+	"samurai": "dawn", "knight": "noon", "viking": "snow", "roman": "ford", "spartan": "coast", "aztec": "forest",
+	"mongol": "steppe", "zulu": "heat", "celt": "mud", "janissary": "dusk", "rajput": "heat", "ming": "highland",
+	"egyptian": "heat", "persian": "heat", "mamluk": "heat", "landsknecht": "mud", "gladiator": "noon", "hussite": "ford",
+	"maori": "coast", "comanche": "steppe", "inca": "highland", "apache": "heat", "varangian": "ford", "shaolin": "highland",
+	"conquistador": "dusk", "moro": "coast", "ethiopian": "highland", "joseon": "dawn", "agojie": "forest", "akali": "dusk",
+	"tlingit": "rain", "hawaiian": "coast", "highlander": "highland", "haudenosaunee": "forest",
+}
 
 
-## The setting for a battlefield (data/arenas.js) in a given round.
-static func scene_for(arena: String, round: int) -> String:
+static func home_scene(warrior_id: String) -> String:
+	return HOME_SCENES.get(warrior_id, "noon")
+
+
+## The setting for a battlefield (data/arenas.js) in a given round. A
+## champion (their warrior id as `home`) meets you on their home ground
+## when the battlefield is an open field.
+static func scene_for(arena: String, round: int, home := "") -> String:
 	match arena:
 		"rain", "mud", "forest", "night", "heat":
 			return arena
+	if home != "":
+		return home_scene(home)
 	return OPEN_SCENES[posmod(round - 1, OPEN_SCENES.size())]
 ## Camera: how far it may zoom in and out, and how quickly it follows: out
 ## faster than in, so a fighter driven back doesn't leave the frame.
@@ -1398,6 +1427,15 @@ func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
 	if sc.get("trees", false):
 		_trees(w, h, gy, 0.42, Color(sc["hills"][0]), 0.0)
 		_trees(w, h, gy, 0.3, Color(sc["hills"][1]), 1.7)
+	elif sc.get("peaks", false):
+		_peaks(w, h, gy, 0.55, Color(sc["hills"][0]), 0.0, true)
+		_hills(w, h, gy, 0.2, 1.7, Color(sc["hills"][1]), 1.1)
+	elif sc.get("flat", false):
+		_hills(w, h, gy, 0.1, 0.8, Color(sc["hills"][0]), 0.4)
+		_hills(w, h, gy, 0.05, 1.6, Color(sc["hills"][1]), 2.2)
+	elif sc.has("sea"):
+		_sea(w, h, gy, Color(sc["sea"]), sky_low)
+		_headland(w, h, gy, Color(sc["hills"][0]), Color(sc["hills"][1]))
 	else:
 		_hills(w, h, gy, 0.42, 1.3, Color(sc["hills"][0]), 0.0)
 		_hills(w, h, gy, 0.26, 2.1, Color(sc["hills"][1]), 2.0)
@@ -1407,9 +1445,28 @@ func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
 			var y := gy - h * (0.02 + i * 0.018)
 			var a := 0.06 + 0.05 * sin(_time * 2.3 + i * 1.7)
 			draw_line(Vector2(-w, y + sin(_time * 3.0 + i) * 2.0), Vector2(w * 2.0, y), Color(1, 0.97, 0.85, a), 3.0 * s)
+	if sc.has("river"):
+		_river(w, h, gy, Color(sc["river"]), sky_low, Color(sc["hills"][1]))
+	if sc.has("grass"):
+		_grass_line(w, h, gy, Color(sc["grass"]))
+	if sc.has("sea"):
+		_gulls(w, h)
 	draw_set_transform_matrix(cam)
 	draw_rect(Rect2(-w, gy, w * 3, h), Color(sc["ground"]))
 	draw_rect(Rect2(-w, gy, w * 3, 4.0 * s), Color(sc["edge"]))
+	if sc.has("river"):
+		# The ford itself: the shallows the fighters stand in, sky in them.
+		for i in 6:
+			var px := fmod(i * 263.0, w * 1.4) - w * 0.2
+			_ellipse(Vector2(px, gy + h * (0.04 + (i % 2) * 0.05)), 70.0 * s, 6.0 * s, Color(Color(sc["river"]).lerp(sky_low, 0.3), 0.55))
+	if sc.has("grass"):
+		for i in 30:
+			var gx := fmod(i * 131.0, w * 1.6) - w * 0.3
+			var gyy := gy + h * (0.03 + (i % 4) * 0.022)
+			_tuft(Vector2(gx, gyy), 7.0 * s * (0.7 + 0.1 * (i % 4)), Color(sc["grass"]), i)
+	if sc.has("sea"):
+		# Wet sand at the waterline, behind the fighters.
+		draw_rect(Rect2(-w, gy, w * 3, 2.0 * s), Color(Color(sc["sea"]).lerp(Color(sc["ground"]), 0.5), 0.6))
 	if sc.get("puddles", false):
 		for i in 7:
 			var px := fmod(i * 211.0, w * 1.4) - w * 0.2
@@ -1420,6 +1477,87 @@ func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
 		var x := fmod(i * 173.0, w * 1.4) - w * 0.2
 		var y := gy + h * 0.05 + (i % 3) * h * 0.025
 		draw_line(Vector2(x, y), Vector2(x + 60 * s, y), Color(sc["streak"]), 2.0)
+
+
+## Mountains with snow on their tops, for the highland pass.
+func _peaks(w: float, h: float, gy: float, height: float, color: Color, phase: float, caps: bool) -> void:
+	var n := 7
+	for i in range(-3, n + 3):
+		var x := -20 + (w + 40) * (i + 0.3 * sin(i * 1.9 + phase)) / float(n)
+		var ph := h * height * (0.65 + 0.35 * absf(sin(i * 2.3 + phase)))
+		var half := ph * 0.85
+		var top := Vector2(x, gy - ph)
+		draw_colored_polygon(PackedVector2Array([Vector2(x - half, gy + 2), top, Vector2(x + half, gy + 2)]), color)
+		# A shadowed flank.
+		draw_colored_polygon(PackedVector2Array([top, Vector2(x + half, gy + 2), Vector2(x + half * 0.25, gy + 2)]), color.darkened(0.12))
+		if caps:
+			var k := 0.28
+			draw_colored_polygon(PackedVector2Array([top, top + Vector2(half * k, ph * k), top + Vector2(half * k * 0.3, ph * k * 0.8),
+				top + Vector2(-half * k * 0.2, ph * k * 0.95), top + Vector2(-half * k, ph * k)]), Color("#eef2f6"))
+
+
+## Calm sea to the horizon, catching the light, for the coast.
+func _sea(w: float, h: float, gy: float, sea: Color, sky_low: Color) -> void:
+	var horizon := gy - h * 0.13
+	draw_polygon(PackedVector2Array([Vector2(-w, horizon), Vector2(w * 2, horizon), Vector2(w * 2, gy + 4), Vector2(-w, gy + 4)]),
+		PackedColorArray([sea.lerp(sky_low, 0.35), sea.lerp(sky_low, 0.35), sea, sea]))
+	for i in 18:
+		var y := horizon + (gy - horizon) * fposmod(i * 0.37, 1.0)
+		var x := fposmod(i * 211.0 + _time * 6.0 * (1.0 + (i % 3)), w * 1.4) - w * 0.2
+		var len := 18.0 + 30.0 * (y - horizon) / (gy - horizon)
+		draw_line(Vector2(x, y), Vector2(x + len, y), Color(1, 1, 1, 0.18 + 0.12 * sin(_time * 1.5 + i)), 1.5)
+
+
+## A headland running out into the sea at the left.
+func _headland(w: float, h: float, gy: float, near: Color, far: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([Vector2(-w, gy + 2), Vector2(-w, gy - h * 0.2), Vector2(w * 0.05, gy - h * 0.24),
+		Vector2(w * 0.2, gy - h * 0.16), Vector2(w * 0.3, gy - h * 0.06), Vector2(w * 0.36, gy + 2)]), far)
+	draw_colored_polygon(PackedVector2Array([Vector2(w * 0.78, gy + 2), Vector2(w * 0.88, gy - h * 0.07), Vector2(w * 1.05, gy - h * 0.1),
+		Vector2(w * 2, gy - h * 0.1), Vector2(w * 2, gy + 2)]), near)
+
+
+## Gulls wheeling over the coast: small Vs drifting across the sky.
+func _gulls(w: float, h: float) -> void:
+	for i in 4:
+		var x := fposmod(i * 0.29 + _time * 0.015 * (1.0 + i * 0.3), 1.2) * w - w * 0.1
+		var y := h * (0.18 + 0.06 * i) + sin(_time * 0.8 + i) * h * 0.02
+		var flap := 0.4 + 0.3 * sin(_time * 6.0 + i * 1.3)
+		var r := h * 0.012
+		draw_polyline(PackedVector2Array([Vector2(x - r * 1.6, y - r * flap), Vector2(x, y), Vector2(x + r * 1.6, y - r * flap)]),
+			Color(0.25, 0.27, 0.3, 0.8), 1.5)
+
+
+## A river across the field behind the fighters, with a reedy far bank.
+func _river(w: float, h: float, gy: float, water: Color, sky_low: Color, bank: Color) -> void:
+	var top := gy - h * 0.05
+	draw_polygon(PackedVector2Array([Vector2(-w, top), Vector2(w * 2, top), Vector2(w * 2, gy + 4), Vector2(-w, gy + 4)]),
+		PackedColorArray([water.lerp(sky_low, 0.25), water.lerp(sky_low, 0.25), water, water]))
+	for i in 14:
+		var y := top + (gy - top) * fposmod(i * 0.41, 1.0)
+		var x := fposmod(i * 173.0 + _time * 22.0, w * 1.4) - w * 0.2
+		draw_line(Vector2(x, y), Vector2(x + 26.0, y), Color(1, 1, 1, 0.25), 1.5)
+	for i in 26:
+		var x := fposmod(i * 97.0, w * 1.4) - w * 0.2
+		var rh := h * (0.025 + 0.015 * sin(i * 2.1))
+		var sway := sin(_time * 1.6 + i) * rh * 0.15
+		draw_line(Vector2(x, top + 1), Vector2(x + sway, top - rh), bank, 1.5)
+
+
+## Tall grass along the horizon, swaying, for the steppe.
+func _grass_line(w: float, h: float, gy: float, color: Color) -> void:
+	for i in 70:
+		var x := fposmod(i * 37.0, w * 1.4) - w * 0.2
+		var gh := h * (0.02 + 0.012 * sin(i * 1.7))
+		var sway := sin(_time * 1.2 + i * 0.4) * gh * 0.4
+		draw_line(Vector2(x, gy + 1), Vector2(x + sway, gy - gh), color, 1.5)
+
+
+## A clump of grass on the ground.
+func _tuft(at: Vector2, size_px: float, color: Color, i: int) -> void:
+	var sway := sin(_time * 1.3 + i) * size_px * 0.25
+	for k in 3:
+		var dx := (k - 1) * size_px * 0.35
+		draw_line(at + Vector2(dx * 0.3, 0), at + Vector2(dx + sway, -size_px * (0.8 + 0.2 * (k % 2))), color, 1.5)
 
 
 ## A row of pine silhouettes standing on a low ridge, for the forest.

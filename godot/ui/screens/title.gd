@@ -188,18 +188,8 @@ func _build_compact() -> void:
 	pulse_targets["tip:start"] = start
 
 
-## Where each warrior stands in the banner: a setting near their home
-## where one fits; the rest take dawn, noon or dusk in turn.
-const HOME_SCENES := {
-	"viking": "snow", "varangian": "snow", "joseon": "snow", "highlander": "rain", "tlingit": "rain", "celt": "mud",
-	"egyptian": "heat", "mamluk": "heat", "persian": "heat", "zulu": "heat", "apache": "heat", "moro": "forest",
-	"aztec": "forest", "maori": "forest", "agojie": "forest", "haudenosaunee": "forest", "hawaiian": "dusk",
-	"comanche": "dusk", "mongol": "dawn", "inca": "dawn", "samurai": "dawn", "shaolin": "dawn",
-}
-
-
 func _scene_for(id: String) -> String:
-	return HOME_SCENES.get(id, ["dawn", "noon", "dusk"][_ids.find(id) % 3])
+	return FightStage.home_scene(id)
 
 
 ## The selected warrior large, in their historical kit on their home ground,

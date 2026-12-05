@@ -332,7 +332,9 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	_stage_view = FightStage.new()
 	holder.add_child(_stage_view)
 	Ui.fill(_stage_view)
-	var scene := FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"]))
+	# A champion meets you on their home ground, if the field is open.
+	var home: String = f["opponent"]["build"]["warriorId"] if f["opponent"].get("champion") is Dictionary else ""
+	var scene := FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"]), home)
 	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), scene)
 	Ambience.set_scene(scene)
 	_stage_view.set_speed(main.fight_speed)

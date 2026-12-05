@@ -80,6 +80,11 @@ const AMBIENCE := {
 	"forest": [NATURE, "Running Insects 001"],
 	"night": [MEDIEVAL3, "Campfire Crickets Loop"],
 	"heat": [NATURE, "Simoom 001"],
+	# The packs have no river or sea: the open-field landscapes take wind.
+	"ford": [MEDIEVAL3, "High Mountain Wind Loop B"],
+	"steppe": [MEDIEVAL3, "High Mountain Wind Loop C"],
+	"coast": [MEDIEVAL3, "High Mountain Wind Loop A"],
+	"highland": [MEDIEVAL3, "High Mountain Wind Loop B"],
 }
 
 ## Loudness the effects are evened out to: the loudest 50 ms, in dBFS.

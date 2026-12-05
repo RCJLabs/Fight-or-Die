@@ -212,11 +212,13 @@ Still open from the same UI brainstorm:
   the width and scrolls if the window is short. Warriors not recruited are
   dark silhouettes (`FightStage.silhouette_material`) in the grid, the
   banner and the phone card.
-- [ ] **More battlefields** (M): rain, mud, forest, night and heat have
-  their own skies and weather already. Open field could rotate through
-  more landscapes (river ford, steppe, coast), and each warrior could
-  get a home landscape for champion fights. Art only, unless a landscape
-  gets rules of its own (then JS first).
+- [x] **More battlefields** (M): the open field rotates through eight
+  landscapes by round: dawn, a river ford, noon, the steppe, dusk, a
+  coast, snow and a highland pass (`FightStage.OPEN_SCENES`). Each
+  warrior has a home landscape (`HOME_SCENES`): a champion on an open
+  field meets you there, and the title banner shows them there. Art
+  only. The new landscapes take wind for ambience; the packs have no
+  river or sea (rerun tools/import_audio.gd for the manifest).
 - [ ] **Look-and-feel pass** (M): a display font for headings, parchment
   or leather card textures, slot icons. Stay clear of the *Deadliest
   Warrior* look (CLAUDE.md).
