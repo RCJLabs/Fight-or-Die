@@ -17,8 +17,9 @@ import { openStore } from './store.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT) || 8787;
-const dbPath = resolve(process.env.DB_PATH || `${here}/data/fight-or-die.db`);
-mkdirSync(dirname(dbPath), { recursive: true });
+// ':memory:' keeps nothing: for trying it out and tests.
+const dbPath = process.env.DB_PATH === ':memory:' ? ':memory:' : resolve(process.env.DB_PATH || `${here}/data/fight-or-die.db`);
+if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
 
 const store = openStore(dbPath);
 const server = createServer(createApp(store));

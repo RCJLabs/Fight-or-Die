@@ -187,7 +187,6 @@ export function createApp(store, opts = {}) {
       const fought = r.fights.find((f) => f.round === s.round);
       if (fought && !fought.champion && fought.ghost !== s.id) throw spoil(`Round ${s.round} didn’t meet its ghost.`);
     }
-    if (r.fights.length < run.fights) throw spoil('Rounds the server had checked are missing.');
     for (const f of r.fights) {
       const code = encodeBuild({ build: f.build, name: player.name, round: f.round });
       const snapId = `${run.id}:${f.round}`;
@@ -197,6 +196,11 @@ export function createApp(store, opts = {}) {
         store.addSnapshot({ id: snapId, runId: run.id, playerId: player.id, stamp, round: f.round, wins: f.wins, losses: f.losses,
           warriorId: f.build.warriorId, name: player.name, code, created: now() });
       }
+    }
+    // A claim that arrives after a longer one (checks crossing on the way)
+    // agrees with it, since checked rounds are pinned: the longer one stands.
+    if (r.fights.length < run.fights) {
+      return { fights: run.fights, wins: run.wins, losses: run.losses, status: run.status, crowned: !!run.crowned };
     }
     const out = { fights: r.fights.length, wins: r.run.wins, losses: r.run.losses, status: r.run.status, crowned: !!r.run.crowned };
     store.updateRun(run.id, { updated: now(), warriorId: r.run.warriorId, ...out });

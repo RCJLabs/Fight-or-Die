@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). No PWA shell, real opponents or backend yet.
+**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Multiplayer: duels between friends by build code, and online runs against other players' ghosts on a zero-dependency server that checks every run by replaying it, with a daily leaderboard ([Online](#online), `docs/MULTIPLAYER.md`). No server is hosted yet.
 
 ## Run it
 
@@ -51,6 +51,14 @@ npm run serve          # then open http://localhost:8080/godot/build/web/
 - Browsers give the game no system fonts, so `godot/ui/fonts/DejaVuSans.ttf` backs up the game's fonts for arrows, stars and accented names (`UiTheme.SYMBOL_FONT`).
 - On a phone browser the layout scales by `devicePixelRatio` like the Android app (`Main._apply_scale`), and the on-screen keyboard is on for the fight-code box.
 - Checked in headless Chrome (desktop and a 915 × 412 phone viewport, touch): menu, draft, the clock catching up after time away, the end screen's Watch, achievements. Not checked in Safari or Firefox.
+
+### Online
+
+```sh
+npm run server         # http://localhost:8787 (Node 22.13+; PORT, DB_PATH)
+```
+
+Then Online on the game's main menu: the server's address and a name. Online runs meet ghosts, other players' builds from the same round, and the server replays each run from its action log to check it (`src/engine/verify.js`); finished dailies go on the day's leaderboard. Friend duels (Duel a friend, with build codes) need no server. `docs/MULTIPLAYER.md` has the design, the API and hosting notes.
 
 ### Play the prototype from a file (OneDrive, Dropbox, a USB stick)
 
@@ -146,9 +154,11 @@ src/engine/             pure logic, no DOM. Runs identically in Node and the bro
   ai.js                 per-tick decisions (pure: no state mutation)
   combat.js             simulateFight, plus createFight / stepFight / cloneFight for tick-level tools
   run.js                auto-battler run: shop, gold, interest, upgrades, rounds, lives
-  bot.js                bot drafters (opponents now, seed pool for async PvP later); playRun for whole bot runs
+  bot.js                bot drafters and opponents (champions, ghosts, rivals); playRun for whole bot runs
   lobby.js              the warrior draft and the rivals it gives a run
   arena.js              the battlefield a fight is played on
+  replay.js             fight codes and build codes (duels)
+  verify.js             replays a run from its seed and action log, for the server
   builds.js             iconic and starting builds
   unlocks.js            the roster profile: wins toward recruits
   achievements.js       checks a run against the achievements
@@ -159,6 +169,7 @@ src/ui/                 app.js renders, engine decides; style.css
 tools/sim.js            balance / debug CLI
 tools/ai-lab.js         AI diagnostics: tempo matrix, head-to-head duels, decision oracle
 tools/serve.js          zero-dependency static server
+server/                 the online server: ghosts, run checks, daily leaderboard (node:http, node:sqlite)
 tools/export-godot.js   data + golden fixtures for the Godot port
 godot/                  Godot 4 client (data/ and tests/golden/ are generated from the JS engine)
   engine/               the engine, ported line for line
@@ -166,6 +177,7 @@ godot/                  Godot 4 client (data/ and tests/golden/ are generated fr
   tests/                golden replay and the UI smoke test
   tools/import_audio.gd copies the licensed music and sounds in (audio/ is not in git)
 docs/GODOT_PORT.md      port briefing: order, determinism rules, fixture formats
+docs/MULTIPLAYER.md     duels, ghosts, run checks, the leaderboard, the server
 test/                   node --test
 ```
 
@@ -595,4 +607,4 @@ Iconic kit value (items and training) ranges from the Knight's 36g down to the M
   - Aztec gear is the least certain, since the sources are mostly post-conquest Spanish accounts and codices. Worth a review by someone who knows the material.
 - **The browser version lags the Godot client:** no music, sound effects, ambience, armory, daily challenge, unlocks, tips or achievements (see `docs/BACKLOG.md`, Web version parity).
 - **Battlefield ambience is weather and wildlife only.** The licensed packs have no crowd or distant battle to use.
-- No PWA shell, async opponents or backend yet.
+- No PWA shell yet. The online server isn't hosted anywhere yet, and there are no live lobbies or accounts (`docs/MULTIPLAYER.md`).

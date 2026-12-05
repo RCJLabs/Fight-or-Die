@@ -57,8 +57,11 @@ test('server: online runs are checked by replay, become ghosts, and can’t be r
   assert.equal(checked.http, 200, checked.error);
   assert.deepEqual([checked.wins, checked.losses, checked.status], [run.wins, run.losses, run.status]);
   assert.equal(checked.fights, run.history.length);
-  // Sending it again is fine; a different history for checked rounds is not.
+  // Sending it again is fine, and so is an older check arriving late.
   assert.equal((await call('POST', `/v1/runs/${ra.id}/check`, claim, a)).http, 200);
+  const firstFight = run.log.findIndex((op) => op[0] === 'fight');
+  const late = await call('POST', `/v1/runs/${ra.id}/check`, { ...claim, log: run.log.slice(0, firstFight + 1) }, a);
+  assert.deepEqual([late.http, late.fights], [200, run.history.length]);
 
   // Bob's run meets Alice's round-2 build as a ghost.
   const rb = await call('POST', '/v1/runs', { stamp: rulesStamp() }, b);

@@ -5,7 +5,8 @@ extends Screen
 ## achievements and how to play.
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
 ## W warriors, A armory, L lab, V achievements, H how to play, R watch a
-## fight (paste a fight code), F duel a friend (two build codes).
+## fight (paste a fight code), F duel a friend (two build codes), O online,
+## B the daily leaderboard.
 
 ## How a run works, for "How to play".
 static func how_lines() -> Array:
@@ -104,7 +105,10 @@ func _menu(body: VBoxContainer) -> void:
 	var pair2 := Ui.hbox(body, 8)
 	for it in [["How to play", _how, "H"], ["Watch a fight", watch_dialog, "R"]]:
 		_item(pair2, it[0], it[1], "", it[2]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_item(body, "Duel a friend", duel_dialog, "", "F")
+	var pair3 := Ui.hbox(body, 8)
+	_item(pair3, "Duel a friend", duel_dialog, "", "F").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var who: String = str(main.online.get("name", "")) if main.is_registered() else ""
+	_item(pair3, "Online", online_dialog, "", "O", (who if main.plays_online() else "off") if who != "" else "").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if OS.has_feature("pc"):
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
@@ -136,19 +140,144 @@ func _rule(parent: Node) -> void:
 
 
 ## Today's challenge: play or continue it, or once done its result to copy.
-func _daily(body: VBoxContainer) -> void:
+func _daily(menu: VBoxContainer) -> void:
 	var date := Daily.today()
+	# Online, the leaderboard sits beside the daily.
+	var body: Control = menu
+	if main.is_registered():
+		body = Ui.hbox(menu, 8)
+		_item(body, "Leaderboard", board_dialog, "", "B").tooltip_text = "Today's leaderboard (B)"
 	var rec = main.daily["days"].get(date)
 	var streak := Daily.streak(main.daily["days"], date)
 	var tag := ("streak %d" % streak) if streak > 0 else ""
 	if Daily.finished(rec):
 		var line := "abandoned" if rec["status"] == "abandoned" and not rec.has("warriorId") else "%d–%d" % [int(rec["wins"]), int(rec["losses"])]
+		var rank = main.daily.get("ranks", {}).get(date)
+		if rank is Dictionary and int(rank["rank"]) > 0:
+			line += " · #%d of %d" % [int(rank["rank"]), int(rank["players"])]
 		var b := _item(body, "Daily: done today", func(): main.copy_daily(date) if rec.has("warriorId") else null, "", "",
 			line + ((" · " + tag) if tag != "" else ""))
 		b.tooltip_text = "Copy today's result" if rec.has("warriorId") else "A new challenge comes tomorrow"
 		b.disabled = not rec.has("warriorId")
+		_daily_first(body, b)
 		return
-	_item(body, "Continue today's challenge" if rec is Dictionary else "Daily challenge", main.request_daily, "", "D", tag)
+	_daily_first(body, _item(body, "Continue today's challenge" if rec is Dictionary else "Daily challenge", main.request_daily, "", "D", tag))
+
+
+## The daily's button first and widest, the leaderboard after it.
+func _daily_first(body: Control, b: Button) -> void:
+	if body is HBoxContainer:
+		body.move_child(b, 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = 2.0
+
+
+## Today's leaderboard (Main.daily_board), when you're online.
+func board_dialog() -> void:
+	var date := Daily.today()
+	var d := AcceptDialog.new()
+	d.title = "Leaderboard · %s" % Daily.pretty(date)
+	d.min_size = Vector2i(460 if not main.compact else 360, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	d.add_child(v)
+	var status := Label.new()
+	status.text = "Loading…"
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(status)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+	var r: Dictionary = await main.daily_board(date)
+	if not is_instance_valid(d):
+		return
+	if not r["ok"]:
+		status.text = r["error"]
+		return
+	var entries: Array = r["data"].get("entries", [])
+	status.text = "Nobody has finished today's challenge yet." if entries.is_empty() else 		"%d played today's challenge. Ranked by the crown, then wins, lives left and losses." % int(r["data"].get("players", 0))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, mini(360, 34 * entries.size() + 8))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var rows: Array = entries.duplicate()
+	var you = r["data"].get("you")
+	if you is Dictionary and not entries.any(func(e): return e.get("you", false)):
+		rows.append(you)
+	for e in rows:
+		var row := Ui.hbox(list, 8)
+		Ui.label(row, "#%d" % int(e["rank"]), "Small" if e.get("you", false) else "SmallMuted", false).custom_minimum_size.x = 40
+		row.add_child(Ui.token(e["warriorId"], 24))
+		var n := Ui.label(row, str(e["name"]) + ("  (you)" if e.get("you", false) else ""), "Small", false)
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Ui.label(row, ("♛ " if e.get("crowned", false) else "") + "%d–%d" % [int(e["wins"]), int(e["losses"])], "Small", false)
+
+
+## Online play (Main.connect_online): the server, your name, and whether
+## new runs go online, to meet ghosts and be checked.
+func online_dialog() -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Online"
+	d.ok_button_text = "Connect" if not main.is_registered() else "Save"
+	d.dialog_hide_on_ok = false
+	d.min_size = Vector2i(520 if not main.compact else 360, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	d.add_child(v)
+	var about := Label.new()
+	about.text = "Online runs meet ghosts: other players' builds from the same round, as they fought with them. The server replays each run to check it, and keeps the daily challenge's leaderboard."
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = 300
+	v.add_child(about)
+	Ui.label(v, "Server", "Small", false)
+	var server := LineEdit.new()
+	server.placeholder_text = "https://… (or http://localhost:8787)"
+	server.text = main.server_url()
+	server.custom_minimum_size.y = 40
+	v.add_child(server)
+	Ui.label(v, "Your name", "Small", false)
+	var name := LineEdit.new()
+	name.placeholder_text = "2 to 20 letters"
+	name.max_length = 20
+	name.text = str(main.online.get("name", ""))
+	name.custom_minimum_size.y = 40
+	v.add_child(name)
+	var play := CheckBox.new()
+	play.text = "Play new runs online"
+	play.button_pressed = main.online.get("play", true)
+	v.add_child(play)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.text = ("Connected as %s." % main.online["name"]) if main.is_registered() else "Not connected."
+	v.add_child(status)
+	if main.is_registered():
+		var board := Ui.button(v, "Today's leaderboard", func():
+			d.queue_free()
+			board_dialog(), "SmallButton")
+		board.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var go := func(_t = ""):
+		status.remove_theme_color_override("font_color")
+		status.text = "Connecting…"
+		var e: String = await main.connect_online(server.text, name.text, play.button_pressed)
+		if not is_instance_valid(d):
+			return
+		if e != "":
+			status.text = e
+			status.add_theme_color_override("font_color", Ui.c("loss"))
+			return
+		d.queue_free()
+		main.toast("Online as %s.%s" % [main.online["name"], "" if main.plays_online() else " New runs stay offline."])
+		main.refresh()
+	d.confirmed.connect(go)
+	name.text_submitted.connect(go)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+	(name if server.text != "" else server).grab_focus.call_deferred()
 
 
 ## How a run works, and the tips again.
@@ -309,6 +438,12 @@ func on_key(k: Key) -> bool:
 			watch_dialog()
 		KEY_F:
 			duel_dialog()
+		KEY_O:
+			online_dialog()
+		KEY_B:
+			if not main.is_registered():
+				return false
+			board_dialog()
 		_:
 			return false
 	return true

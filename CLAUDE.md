@@ -12,6 +12,7 @@ npm run sim -- fight --a viking --b aztec        # one fight with full log
 node tools/ai-lab.js duel --tune '{"horizon":3}' # AI A/B test
 npm run build:single     # dist/fight-or-die.html, playable from file://
 npm run export:godot     # regenerate godot/data and godot/tests/golden from the JS engine
+npm run server           # online server on :8787 (Node 22.13+, docs/MULTIPLAYER.md)
 ```
 
 ## Rules for this repo
@@ -27,6 +28,7 @@ npm run export:godot     # regenerate godot/data and godot/tests/golden from the
 - **Balance claims need numbers.** Use `npm run sim -- drafts -n 4000`.
   - A warrior's score is ±3 points of noise; a single matchup cell is ±10. Don't tune off one cell.
   - AI changes are judged by `tools/ai-lab.js duel` (both seatings, same builds), not by reading fights.
+- **Runs keep an action log** (`run.js` `note`, `Run._note`) that the server replays (`verify.js`). A new player action that changes a run must be logged and added to `verify.js` ACTIONS, or online runs that use it fail their checks.
 - **Rules or data changes during the Godot port:** make them in JS first, run `npm run export:godot`, commit the regenerated fixtures, then port the change.
   - `npm test` fails if the fixtures are stale.
 

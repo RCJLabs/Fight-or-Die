@@ -65,6 +65,8 @@ var record_news := {}
 ## at online_path.
 var online := {}
 var online_path := "user://online.json"
+## The server's client (Online).
+var net: Online
 ## The armory's culture and selected item.
 var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id}
@@ -138,6 +140,9 @@ func _ready() -> void:
 	profile = _load_profile()
 	_load_records()
 	_load_tips()
+	net = Online.new()
+	add_child(net)
+	_load_online()
 	# Saves from before the clock: theirs starts now.
 	if run != null and run["status"] == "shopping" and run.get("deadline") == null:
 		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
@@ -156,6 +161,11 @@ func _ready() -> void:
 		show_screen("title")
 	if not away.is_empty():
 		Ui.notice(self, "While you were away", "\n".join(away))
+	# Checks or a daily result the server didn't get last time.
+	if run != null and run.get("online") is Dictionary and int(run["online"].get("checked", 0)) < run["history"].size():
+		_check_run()
+	if run != null and run.get("daily") != null and run["status"] != "shopping":
+		send_daily(run)
 
 
 ## Copies a day's challenge result to the clipboard, to share.
@@ -406,6 +416,9 @@ func tick_clock() -> void:
 	# The clock stands still while a tip is open (close_tip moves it on).
 	if _bar == null or _tip != null:
 		return
+	# An online run asks for its round's ghost as soon as the round opens.
+	if _online_run():
+		ghost_ready()
 	var holder = _clock_holder()
 	# The fight screen counts down to the shop on its own.
 	if holder != null and RunClock.expired(holder) and screen_name != "fight":
@@ -441,6 +454,8 @@ func _on_time_up() -> void:
 			start_drafted_run()
 		return
 	if draft == null and screen_name == "shop":
+		if not ghost_ready():
+			return
 		toast("Time's up: to the fight!")
 		start_fight()
 		return
@@ -496,11 +511,13 @@ func catch_up() -> Array:
 		save_run()
 		lines.append("Your run as the %s began." % GameData.warrior(run["warriorId"])["name"])
 	var guard := 0
-	while run != null and run["status"] == "shopping" and RunClock.expired(run) and guard < 200:
+	while run != null and run["status"] == "shopping" and RunClock.expired(run) and guard < 200 and ghost_ready():
 		guard += 1
 		var at := int(run["deadline"])
 		var f := _resolve_round()
 		var them: String = "the " + GameData.warrior(f["opponent"]["warriorId"])["name"]
+		if f["opponent"].has("ghost"):
+			them = opponent_name(f["opponent"])
 		if f["opponent"].has("champion"):
 			them = "%s, %s" % [f["opponent"]["champion"]["name"], "the final champion" if f["opponent"]["champion"]["kind"] == "final" else "a champion"]
 		lines.append("Round %d: %s %s." % [f["round"], {"win": "beat", "loss": "lost to"}.get(f["outcome"], "drew with"), them])
@@ -827,6 +844,30 @@ func _drop_daily() -> void:
 ## every_warrior: let you pick any warrior (the daily challenge), not only
 ## your roster.
 func start_draft(seed_value = null, every_warrior := false) -> void:
+	if seed_value == null and not every_warrior and plays_online():
+		_start_online_draft()
+		return
+	_make_draft(seed_value, every_warrior)
+
+
+## An online run: the server deals the seed, so the run can be checked and
+## meet ghosts. Offline if the server can't be reached.
+func _start_online_draft() -> void:
+	if _online_busy:
+		return
+	_online_busy = true
+	toast("Asking the server for a run…")
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs", {"stamp": Replay.rules_stamp()})
+	_online_busy = false
+	if r["ok"]:
+		_make_draft(str(r["data"]["seed"]), false, str(r["data"]["id"]))
+	else:
+		_make_draft(null, false)
+		toast("This run is offline. %s" % r["error"], "error")
+
+
+## The draft itself. online_id: the server's id for an online run.
+func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 	_drop_daily()
 	run = null
 	save_run()
@@ -834,6 +875,8 @@ func start_draft(seed_value = null, every_warrior := false) -> void:
 	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster)
 	# The roster it was drawn for: a server replays the draft from it (verify.js).
 	draft["roster"] = roster
+	if online_id != "":
+		draft["online"] = online_id
 	draft_seen = 0
 	_set_draft_deadline()
 	save_draft()
@@ -873,6 +916,11 @@ func _begin_drafted_run() -> void:
 	# it from the seed (verify.js): online play and the daily's leaderboard.
 	run["roster"] = draft.get("roster")
 	run["log"] = []
+	if draft.get("online") != null:
+		# asked: what the server answered for each round's ghost ("ghost" or
+		# "none"); checked: the rounds it has checked.
+		run["online"] = {"id": draft["online"], "asked": {}, "checked": 0}
+		run["ghosts"] = {}
 	if date != null:
 		run["daily"] = date
 		daily["days"][date] = Daily.record_of(run)
@@ -1196,7 +1244,8 @@ var _scout := {}
 
 
 func scout() -> Dictionary:
-	var key := "%s:%s:%d:%d:%d" % [run["warriorId"], Rng.seed_string(run["seed"]), int(run["round"]), int(run["wins"]), run["history"].size()]
+	var key := "%s:%s:%d:%d:%d:%s" % [run["warriorId"], Rng.seed_string(run["seed"]), int(run["round"]), int(run["wins"]), run["history"].size(),
+		run.get("ghosts", {}).has(str(int(run["round"])))]
 	if key != _scout_key:
 		_scout = Bot.opponent_for_run(run)
 		_scout_key = key
@@ -1207,6 +1256,12 @@ func scout() -> Dictionary:
 ## quitting mid-fight can't undo a loss; the top bar keeps the pre-fight
 ## numbers until the result is revealed.
 func start_fight() -> void:
+	if not ghost_ready():
+		if not _fight_when_ready:
+			toast("Finding your opponent…")
+		_fight_when_ready = true
+		return
+	_fight_when_ready = false
 	fight = _resolve_round()
 	# If nobody watches the fight, the next shop opens a fight's length later.
 	if run["status"] == "shopping":
@@ -1222,10 +1277,9 @@ func _resolve_round() -> Dictionary:
 	var r: Dictionary = run
 	var opponent := scout()
 	var you: String = GameData.warrior(r["warriorId"])["name"]
-	var them: String = GameData.warrior(opponent["warriorId"])["name"]
 	var mine := Run.to_build(r)
 	var seed := "%s:fight:%d" % [r["seed"], int(r["round"])]
-	var names := {"a": "Your %s" % you, "b": opponent["champion"]["name"] if opponent.has("champion") else "Rival %s" % them}
+	var names := {"a": "Your %s" % you, "b": opponent_name(opponent)}
 	var arena = Arena.arena_for_run(r)
 	var result := Combat.simulate_fight(mine, opponent["build"], seed, {"names": names, "arena": arena})
 	# The fight as a code to share or watch again (Replay); the round's tile
@@ -1236,6 +1290,9 @@ func _resolve_round() -> Dictionary:
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
 	Run.record_result(r, outcome, {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code})
 	save_run()
+	_check_run()
+	if r.get("daily") != null and r["status"] != "shopping":
+		send_daily(r)
 	if r["status"] != "shopping":
 		_record_run(r)
 	if r.get("daily") != null:
@@ -1395,3 +1452,234 @@ func open_armory() -> void:
 
 func open_achievements() -> void:
 	show_screen("achievements")
+
+
+# ── Online (Online, server/app.js; docs/MULTIPLAYER.md) ─────────────────────
+
+## A ghost request in flight ("run id:round"), failures in a row, and when
+## to try again.
+var _ghost_req := ""
+var _ghost_fails := 0
+var _ghost_retry_at := 0
+## The Fight button was pressed while the round's ghost was on its way.
+var _fight_when_ready := false
+var _online_busy := false
+## A check is on its way to the server, and another is wanted after it.
+var _checking := false
+var _check_again := false
+const GHOST_TRIES := 3
+
+
+func _load_online() -> void:
+	online = {}
+	if FileAccess.file_exists(online_path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(online_path))
+		if d is Dictionary:
+			online = d
+	net.base = server_url()
+	net.token = str(online.get("token", ""))
+
+
+func save_online() -> void:
+	var f := FileAccess.open(online_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(online))
+	net.base = server_url()
+	net.token = str(online.get("token", ""))
+
+
+## The server's address: yours, or the game's (project setting
+## fight_or_die/online/server), or "" for none.
+func server_url() -> String:
+	var url := str(online.get("server", "")).strip_edges()
+	if url == "":
+		url = str(ProjectSettings.get_setting("fight_or_die/online/server", "")).strip_edges()
+	return url.trim_suffix("/")
+
+
+## Registered with a server.
+func is_registered() -> bool:
+	return net != null and net.configured() and str(online.get("token", "")) != ""
+
+
+## New runs go online: against ghosts, checked by the server.
+func plays_online() -> bool:
+	return is_registered() and online.get("play", true)
+
+
+## The run is online and still in the server's good books.
+func _online_run() -> bool:
+	return run != null and run.get("online") is Dictionary and not run["online"].get("off", false) and run["status"] == "shopping"
+
+
+## Whether this round's fight can be fought: true unless an online run is
+## still waiting for the server's answer about its ghost (then it asks).
+## The server keeps the ghost it gave for a round, and a run that fights
+## that round without it fails its check, so the fight waits.
+func ghost_ready() -> bool:
+	if not _online_run() or Run.champion_round(run) != null:
+		return true
+	if run["online"]["asked"].has(str(int(run["round"]))):
+		return true
+	_ask_ghost()
+	return false
+
+
+func _ask_ghost() -> void:
+	var id := str(run["online"]["id"])
+	var round := int(run["round"])
+	var key := "%s:%d" % [id, round]
+	if _ghost_req == key or Time.get_ticks_msec() < _ghost_retry_at:
+		return
+	_ghost_req = key
+	var rival: Dictionary = Lobby.rival_for(run["lobby"], round)
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/ghost" % id,
+		{"round": round, "seat": rival["seat"], "warriorId": rival["warriorId"], "wins": int(run["wins"])})
+	_ghost_req = ""
+	# The run may have moved on, or been dropped, meanwhile.
+	if not _online_run() or str(run["online"]["id"]) != id or int(run["round"]) != round:
+		return
+	if r["ok"]:
+		_ghost_fails = 0
+		var g = r["data"].get("ghost")
+		if g is Dictionary:
+			run["ghosts"][str(round)] = {"id": g["id"], "name": g["name"], "code": g["code"]}
+		run["online"]["asked"][str(round)] = "ghost" if g is Dictionary else "none"
+	else:
+		_ghost_fails += 1
+		_ghost_retry_at = Time.get_ticks_msec() + 3000
+		if r["status"] == 0 and _ghost_fails < GHOST_TRIES:
+			return
+		_go_offline(r["error"])
+	save_run()
+	_scout_key = ""
+	if screen_name == "shop":
+		refresh()
+	if _fight_when_ready and screen_name == "shop":
+		start_fight()
+
+
+## Sends the run so far to be checked (POST /v1/runs/:id/check): the
+## server replays it, and each round becomes a ghost for others. A check
+## that doesn't reach the server is sent again with the next one.
+func _check_run() -> void:
+	if run == null or not (run.get("online") is Dictionary) or run["online"].get("off", false):
+		return
+	# One at a time: a check asked for meanwhile goes when this one is back,
+	# with the whole run so far.
+	if _checking:
+		_check_again = true
+		return
+	_checking = true
+	await _send_check()
+	_checking = false
+	if _check_again:
+		_check_again = false
+		_check_run()
+
+
+func _send_check() -> void:
+	var id := str(run["online"]["id"])
+	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "log": run.get("log", []), "ghosts": run.get("ghosts", {})}
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/check" % id, claim)
+	if run == null or not (run.get("online") is Dictionary) or str(run["online"]["id"]) != id:
+		return
+	if r["ok"]:
+		run["online"]["checked"] = int(r["data"].get("fights", 0))
+		save_run()
+	elif r["status"] in [401, 404, 409, 422]:
+		_go_offline(r["error"])
+
+
+## The run carries on without the server: rival bots, no checks.
+func _go_offline(why: String) -> void:
+	if run == null or not (run.get("online") is Dictionary):
+		return
+	run["online"]["off"] = true
+	run["online"]["why"] = why
+	save_run()
+	toast("This run carries on offline. %s" % why, "error")
+
+
+## A finished daily run's result, for the day's leaderboard (POST
+## /v1/daily/:date). The day's record keeps your rank.
+func send_daily(r: Dictionary) -> void:
+	var date: String = r["daily"]
+	if not is_registered() or daily.get("ranks", {}).has(date):
+		return
+	var res := await net.api(HTTPClient.METHOD_POST, "/v1/daily/%s" % date,
+		{"stamp": Replay.rules_stamp(), "warriorId": r["warriorId"], "log": r.get("log", [])})
+	if res["ok"] or res["status"] == 409:
+		if not daily.has("ranks"):
+			daily["ranks"] = {}
+		daily["ranks"][date] = {"rank": int(res["data"].get("rank", 0)), "players": int(res["data"].get("players", 0))}
+		save_daily()
+		if res["ok"]:
+			toast("Today's leaderboard: you're #%d of %d." % [daily["ranks"][date]["rank"], daily["ranks"][date]["players"]])
+		if screen_name in ["title", "end"]:
+			refresh()
+	elif res["status"] != 0:
+		toast("The leaderboard didn't take your result. %s" % res["error"], "error")
+
+
+## Sets up online play: checks the server, then registers you (or renames
+## you). Returns "" or what went wrong.
+func connect_online(server: String, name: String, play: bool) -> String:
+	if _online_busy:
+		return "Still connecting…"
+	_online_busy = true
+	var err := await _connect_online(server, name, play)
+	_online_busy = false
+	return err
+
+
+func _connect_online(server: String, name: String, play: bool) -> String:
+	var url := server.strip_edges().trim_suffix("/")
+	if url != "" and not (url.begins_with("http://") or url.begins_with("https://")):
+		url = "https://" + url
+	if url != str(online.get("server", "")) and online.has("token"):
+		# Another server: a new player there.
+		online.erase("token")
+		online.erase("id")
+	online["server"] = url
+	save_online()
+	if not net.configured():
+		return "Enter the server's address."
+	var h := await net.api(HTTPClient.METHOD_GET, "/v1/health")
+	if not h["ok"]:
+		return "Can't reach the server. %s" % h["error"]
+	if str(h["data"].get("stamp", "")) != Replay.rules_stamp():
+		return "The server plays by other rules. Update the game, or the server."
+	var r: Dictionary
+	if str(online.get("token", "")) == "":
+		r = await net.api(HTTPClient.METHOD_POST, "/v1/players", {"name": name})
+		if r["ok"]:
+			online["id"] = r["data"]["id"]
+			online["token"] = r["data"]["token"]
+	elif name.strip_edges() != str(online.get("name", "")):
+		r = await net.api(HTTPClient.METHOD_PATCH, "/v1/players/me", {"name": name})
+	else:
+		r = {"ok": true, "data": {"name": online.get("name", "")}}
+	if not r["ok"]:
+		return r["error"]
+	online["name"] = r["data"]["name"]
+	online["play"] = play
+	save_online()
+	return ""
+
+
+## The day's leaderboard (GET /v1/daily/:date): {ok, data: {entries, you,
+## players}, error}.
+func daily_board(date: String) -> Dictionary:
+	return await net.api(HTTPClient.METHOD_GET, "/v1/daily/%s" % date)
+
+
+## Who an opponent is, as the fight and the shop name them: a champion by
+## name, a ghost as "Alice's Viking", a rival as "Rival Viking".
+static func opponent_name(opp: Dictionary) -> String:
+	var w: String = GameData.warrior(opp["warriorId"])["name"]
+	if opp.has("champion"):
+		return opp["champion"]["name"]
+	if opp.get("ghost") is Dictionary and opp["ghost"].get("name") != null:
+		return "%s’s %s" % [opp["ghost"]["name"], w]
+	return "Rival %s" % w

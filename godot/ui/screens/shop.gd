@@ -610,8 +610,12 @@ func _scout_head(box: Control) -> void:
 		Ui.label(v, ("The final champion, a %s" if champ["kind"] == "final" else "A champion, a %s") % w["name"], "SmallMuted")
 	else:
 		var seat := str(opp.get("seat", ""))
-		Ui.label(v, ("Rival %s · %s" % [seat.substr(1), w["name"]]) if seat != "" else w["name"], "H3")
-		Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
+		if opp.has("ghost"):
+			Ui.label(v, Main.opponent_name(opp), "H3")
+			Ui.label(v, "A ghost: another player's build from round %d, as they fought with it" % int(_r["round"]), "SmallMuted")
+		else:
+			Ui.label(v, ("Rival %s · %s" % [seat.substr(1), w["name"]]) if seat != "" else w["name"], "H3")
+			Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
 	var drill := int(opp["build"].get("drill", 0))
 	if drill > 0:
 		Ui.label(v, "Drill level %d: %s" % [drill, Ui.drill_text(drill)], "SmallMuted")
@@ -898,6 +902,9 @@ func _fight_label() -> String:
 		return ("Fight %s for the crown  →" if champ["kind"] == "final" else "Fight %s  →") % name
 	if not _r.has("lobby"):
 		return "Fight round %d  →" % int(_r["round"])
+	var opp: Dictionary = main.scout()
+	if opp.has("ghost"):
+		return "Fight %s  →" % Main.opponent_name(opp)
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
 	return "Fight the %s  →" % GameData.warrior(rival["warriorId"])["name"]
 
@@ -915,6 +922,9 @@ func _fight_tip() -> String:
 	where += "\n" + Ui.champions_ahead(_r)
 	if not _r.has("lobby"):
 		return "Round %d%s" % [int(_r["round"]), where]
+	var opp: Dictionary = main.scout()
+	if opp.has("ghost"):
+		return "Round %d: %s, a ghost: another player's build from this round, as they fought with it%s" % [int(_r["round"]), Main.opponent_name(opp), where]
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
 	var met: bool = Lobby.rival_fights(int(_r["round"])) >= _r["lobby"]["rivals"].size()
 	return "Round %d: Rival %s, the %s%s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),

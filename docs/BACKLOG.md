@@ -22,7 +22,9 @@ the Godot port (see CLAUDE.md).
   Rebuild the audio folder (tools/import_audio.gd) to get the new layers.
 - [x] **Daily challenge** (S–M): one draft seed per local date, one try a
   day, a streak, and a copyable result (Godot).
-  - [ ] Follow-up: a leaderboard (needs a backend).
+  - [x] Follow-up: a leaderboard. Done with the online server (December
+    2026): the server replays each finished daily and ranks it
+    (`docs/MULTIPLAYER.md`).
 - [x] **Fighter portraits** (S–M): tokens 28 px and up show the warrior in
   their historical kit, drawn once by the fight-stage renderer (Godot).
 
@@ -400,7 +402,17 @@ with: the after-fight breakdown (most value for the effort), ascension
 Kept for later; not planned any time soon (December 2026).
 
 - [x] **Replays and share codes** (M): fight codes (`FOD-…`, `src/engine/replay.js`, ported with a golden fixture). Copy fight code after a fight; Watch a fight on the main menu; Watch on each round of the end screen; `npm run sim -- replay --code` for the full log. Web build: see Web version parity.
-- [ ] **Async PvP ghosts** (L): needs a backend.
+- [x] **Multiplayer** (L, December 2026; `docs/MULTIPLAYER.md`):
+  - Duel a friend: build codes (`DUEL-…`), the same fight from either side.
+  - Online runs against ghosts, other players' builds from the same round,
+    on a zero-dependency Node server (`server/`) that replays every run from
+    its action log (`verify.js`) and pins checked rounds.
+  - The daily challenge's leaderboard.
+  - [ ] Follow-up: host the server (a VPS or Fly.io with HTTPS) and set
+    `fight_or_die/online/server` in the builds.
+  - [ ] Follow-up: live 6-player lobbies over WebSockets (L).
+  - [ ] Follow-up: a ranked ladder, and accounts to carry a player between
+    devices (M).
 - [x] **Web version parity** (M): done by exporting the Godot client for the web
   (December 2026) instead of porting its UI to the JS prototype: everything the exe and apk
   have, in a browser. A bundled fallback font for symbols, phone-browser scaling, the

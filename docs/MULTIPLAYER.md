@@ -1,0 +1,152 @@
+# Multiplayer
+
+How Fight or Die plays against other people: friend duels, ghost rivals in
+online runs, and the daily challenge's leaderboard (December 2026). Live
+lobbies and a ranked ladder are not built yet (see the end).
+
+## Why it works
+
+Fights are deterministic: two builds and a seed decide a fight completely
+(CLAUDE.md). So only builds ever cross the network, never a fight, and a
+server can check anything a client claims by playing it again with the same
+engine. The JS engine is the reference, runs headless in Node, and the
+Godot client is a line-for-line port held to it by golden fixtures, so the
+server and every client agree to the tick.
+
+## Friend duels (no server)
+
+- A **build code** (`DUEL-…`, `src/engine/replay.js` `encodeBuild`) carries
+  one build, a name and a round. Copy build code is in the shop and on the
+  end screen.
+- **Duel a friend** on the main menu takes two codes, yours (filled in from
+  the run) and your friend's (from the clipboard). `duelFight` puts the two
+  codes in order and seeds the fight and its battlefield from both, so both
+  friends see the same fight whichever code they paste first.
+- A duel is shown like a fight code: nothing in the run changes.
+
+## Online runs and ghosts
+
+An online run is a normal drafted run whose seed the server dealt. Each
+round's rival is a **ghost** where one exists: the build another player took
+into the same round, battle order and wounds included, exactly as they
+fought with it. Champion rounds stay champions. With no ghost to give, the
+rival bot fights as offline.
+
+- **Action log.** A drafted run keeps `run.log`: every action that succeeded
+  (`['buy', 2]`, `['setTactic', 'tempo', 'aggressive']`, …) and each round's
+  fight (`['fight', 'win']`), written by `run.js` (`note`) and its port
+  (`Run._note`). Bots' runs have no log and record nothing.
+- **Replay.** `src/engine/verify.js` `replayRun({ seed, unlocked, warriorId,
+  log, ghosts })` redoes the draft from the seed and roster, then every
+  action and fight. An action that fails, or a fight that doesn't come out as
+  logged, makes the claim false. The replayed run is the truth: the server
+  stores its builds, not the client's.
+- **Ghosts** live in `run.ghosts` by round (`{ id, name, code }`).
+  `bot.js` `opponentForRun` meets a champion first, then the round's ghost,
+  then the rival bot (`ghostOpponent`, ported in `bot.gd`).
+- **Matching.** `POST /v1/runs/:id/ghost` picks a build from the same round
+  and rules, with a win more or fewer, never your own. It prefers the run
+  this seat met before (a rival who grows), then the drafted rival's warrior,
+  then the same wins, and avoids a run already met in another seat.
+- **No dodging a ghost.** The server remembers the ghost it gave for each
+  round and asking again returns the same one. A check fails if a round that
+  was fought didn't meet its ghost. So the client won't fight a round until
+  the server has answered for it (`Main.ghost_ready`). That covers the Fight
+  button, the shop's timer and the rounds played while you're away. Three
+  failed tries in a row, or an error from the server, and the run carries on
+  offline.
+- **Checks.** After each fight the client sends the whole run so far
+  (`POST /v1/runs/:id/check`), one check at a time. Each round checked
+  becomes a ghost for others. A round once checked is pinned: a later claim
+  that played it with another build fails, which stops rewinding a lost
+  fight. A run that fails a check leaves the ghost pool and plays on offline.
+
+## Daily leaderboard
+
+When a daily run ends, the client sends its log to
+`POST /v1/daily/:date`. The server replays it from `daily:<date>` with every
+warrior open, as the game does, and ranks it by the crown, then wins, lives
+left, losses and rounds. One result per player per day; dates from two days
+back to a day ahead of the server's UTC date are open, for time zones. The
+title screen shows your rank beside the day's result, and Leaderboard (B)
+lists the top 100.
+
+## The server
+
+`server/` is plain Node with no dependencies: `node:http` and
+`node:sqlite` (Node 22.13+).
+
+```sh
+npm run server                       # http://localhost:8787, data in server/data/
+PORT=9000 DB_PATH=/var/fod.db npm run server
+DB_PATH=:memory: npm run server      # keeps nothing
+```
+
+| | |
+|---|---|
+| `GET /v1/health` | `{ ok, stamp }` |
+| `POST /v1/players` | `{ name }` → `{ id, token, name }` |
+| `PATCH /v1/players/me` | `{ name }` → `{ id, name }` |
+| `POST /v1/runs` | `{ stamp }` → `{ id, seed }` |
+| `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins }` → `{ ghost }` |
+| `POST /v1/runs/:id/check` | `{ warriorId, roster, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
+| `POST /v1/daily/:date` | `{ stamp, warriorId, log }` → `{ rank, players, entry }` |
+| `GET /v1/daily/:date` | `{ date, entries, players, you }` |
+
+- **Who you are:** registering returns a secret token, sent as
+  `Authorization: Bearer …`; the server keeps only its hash. No accounts or
+  passwords yet. A lost token is a new player.
+- **Rules must match.** Clients send `rulesStamp()`, a hash of the data and
+  AI tuning, and the server refuses other rules (409). Runs and ghosts are
+  per stamp, so a balance patch starts a fresh ghost pool and the bots fill
+  in until it refills. **Deploy the server from the same commit as the
+  builds.**
+- **Limits:** 512 KB a request, 240 requests a minute per address, 200
+  online runs a day per player. Names: 2–20 letters, digits, spaces and
+  `- _ ' .`.
+- **Tests:** `test/server.test.js` (in `npm test`) runs the server in memory
+  against bot-played runs: checks, lies, rewinds, ghost runs, the daily.
+  `godot/tests/online_e2e.gd` plays two Godot clients and a daily against a
+  running server (see its header).
+
+## The client
+
+- `godot/ui/online.gd` (`Online`) is the HTTP client: `HTTPRequest`, which
+  works in the exe, the apk and the web build (the server allows any
+  origin).
+- **Online** on the main menu (O): the server's address, your name, and
+  whether new runs go online. Saved in `user://online.json`.
+- The server's address can also ship with the game: the project setting
+  `fight_or_die/online/server`. Until a server is hosted, it is empty and
+  the game is offline unless a player enters an address.
+- New drafted runs ask the server for a seed when you're online. If it can't
+  be reached, the run is offline (a toast says so). Runs started from the
+  Warriors screen and the daily stay as they were; the daily's result goes to
+  the leaderboard whenever you're registered.
+
+## Hosting
+
+Nothing is hosted yet. The server needs a machine that runs Node 22.13+ and
+keeps one file (the SQLite database):
+
+- **A small VPS or Fly.io** with a volume: `npm run server` behind HTTPS
+  (Caddy or the platform's TLS). The cheapest and simplest.
+- **Cloudflare Workers + D1** would need `store.js` rewritten for D1 and the
+  handler wrapped for `fetch`; the engine itself runs there unchanged.
+
+Use HTTPS: the web build served over HTTPS can't call an HTTP server, and
+Android blocks plain HTTP by default. `http://localhost` is fine for
+testing on a PC.
+
+## Not built yet
+
+- **Live 6-player lobbies** (L): six people draft together and shop on one
+  clock (turn timers exist), over WebSockets, with a bot taking a dropped
+  seat. Needs players online at once.
+- **Ranked ladder** (M): ratings and seasons on top of ghosts, matching by
+  rating instead of record.
+- **Accounts** (S–M): a way back to your player on a new device (ties in
+  with save sync in the backlog).
+- **Ghost pool seeding**: bot snapshots in an empty pool, so the first
+  players meet "ghosts" too. Today the rival bots stand in, which is the
+  same thing in practice.

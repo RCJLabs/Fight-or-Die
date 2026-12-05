@@ -13,6 +13,7 @@ const DRAFT := "user://ui_smoke_draft.json"
 const PROFILE := "user://ui_smoke_profile.json"
 const TIPS := "user://ui_smoke_tips.json"
 const RECORDS := "user://ui_smoke_records.json"
+const ONLINE := "user://ui_smoke_online.json"
 const LOGGER_SOURCE := """extends Logger
 var errors: Array = []
 func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtraces: Array) -> void:
@@ -33,7 +34,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -56,7 +57,7 @@ static func _expect(cond: bool, what: String) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
@@ -66,6 +67,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	# The tips get their own check below; here they'd hold the clock.
 	main.tips_path = TIPS
 	main.records_path = RECORDS
+	# Offline: never the player's server or name.
+	main.online_path = ONLINE
 	main.tips_on = false
 	tree.root.add_child(main)
 	var err := ""
