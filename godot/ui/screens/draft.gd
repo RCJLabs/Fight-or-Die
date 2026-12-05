@@ -37,6 +37,33 @@ func _heroic(head: HBoxContainer, d: Dictionary) -> void:
 	more.tooltip_text = "Harder (Heroic %d is the highest you've unlocked)" % top
 
 
+## The run's twist (a mutator): a choice for your own runs, fixed for the
+## daily, none in a live lobby.
+func _twist(head: HBoxContainer, d: Dictionary) -> void:
+	if d.has("live"):
+		return
+	var mut = d.get("mutator")
+	if d.get("daily") != null:
+		if mut == null:
+			return
+		var t := Ui.label(head, "Today: " + GameData.mutators()[mut]["name"], "Small", false)
+		t.add_theme_color_override("font_color", Ui.c("gold"))
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		t.mouse_filter = Control.MOUSE_FILTER_STOP
+		t.tooltip_text = Main.mutator_line(mut) + "\nThe day's twist, the same for everyone."
+		return
+	var items: Array = [["No twist", ""]]
+	for id in GameData.mutator_ids():
+		items.append([GameData.mutators()[id]["name"], id])
+	var o := Ui.option(head, items, mut if mut != null else "", func(v): main.set_mutator(v))
+	o.custom_minimum_size.y = 32 if main.compact else 36
+	o.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	o.tooltip_text = (Main.mutator_line(mut) + "\nRivals and champions play by it too.") if mut != null else "A twist on the run's rules, for you and your rivals alike."
+	for i in items.size():
+		if items[i][1] != "":
+			o.set_item_tooltip(i, GameData.mutators()[items[i][1]]["desc"])
+
+
 func build() -> void:
 	var d = main.draft
 	if d == null:
@@ -72,6 +99,7 @@ func build() -> void:
 	var st := Ui.label(head, status, "Muted", false)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_heroic(head, d)
+	_twist(head, d)
 	if not compact:
 		Ui.spacer(head)
 		var hint := "Each warrior goes to one seat."

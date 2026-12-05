@@ -367,9 +367,13 @@ with: the after-fight breakdown (most value for the effort), ascension
   level, chosen at the top of the draft; each adds a handicap (dearer
   rerolls and tiers, less gold, smarter and further-ahead rivals, stronger
   champions, a life fewer). Tuned with `npm run sim -- heroic`.
-- [ ] **Run mutators** (S–M): rule twists such as missiles only, no armor,
-  everything ★★ from the start, or a blood moon (bleeds double). The daily
-  rolls one; custom runs can pick them.
+- [x] **Run mutators** (S–M): done (December 2026). Five twists
+  (`src/data/mutators.js`): Blood moon (wounds bleed three times as fast),
+  Veterans (gear at ★★), Unarmored, Missile duel and Plunder. Rivals and
+  champions play by them too. The draft picks one for your own runs; the
+  daily rolls one from 7 December 2026; online runs meet ghosts from the
+  same twist only. More twists are data: an effect from the list in
+  mutators.js, or a new arena with no weight.
 - [ ] **Rival personalities and nemeses** (M): rival bots get names and
   styles (the hoarder, the gambler, the turtle). A rival who beats you twice
   becomes a nemesis who returns in later runs with a grudge.

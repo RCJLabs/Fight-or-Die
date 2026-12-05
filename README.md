@@ -393,6 +393,30 @@ is the useful part. The economic handicaps (1, 4, 6) cost the bot little,
 as it rerolls and saves less than a player does; the order puts the heavy
 ones (lives, rivals ahead) last. Re-run after balance changes.
 
+### Run mutators
+
+Twists on a whole run's rules (`src/data/mutators.js`). The draft screen
+picks one for your own runs; the daily challenge rolls one a day (from 7
+December 2026); live lobbies play without. Rival bots and champions draft
+under the same twist, and online runs meet ghosts from runs with the same
+twist only. A twist acts through the builds and the battlefield, which
+fight codes carry, so replays and ghosts need nothing new.
+`npm run sim -- mutators -n 3000`, a smart bot playing whole runs on the
+same seeds, December 2026:
+
+| Twist | Rules | Crowned | Final reached | Wins | Fight length (ticks) |
+|---|---|---|---|---|---|
+| none | | 5.0% | 12.4% | 5.0 | 7 |
+| Blood moon | Every fight on a blood moon: wounds bleed 3× as fast | 5.3% | 12.2% | 5.0 | 6 |
+| Veterans | Kit and new gear at ★★ | 5.8% | 13.0% | 5.0 | 7 |
+| Unarmored | No armor in kits or shops (shields stay) | 7.2% | 14.8% | 5.1 | 5 |
+| Missile duel | Start with a ranged weapon; +4 shots, +5% ranged accuracy; ranged 3× as often in the shop | 6.2% | 13.9% | 5.1 | 7 |
+| Plunder | +2 gold a win, no interest | 10.5% | 22.8% | 5.8 | 7 |
+
+Every twist applies to the rivals too, so the shifts are small; the smart
+bot gains a little from most, as greedy and random rivals use them worse.
+Plunder is the generous one: only the player collects win gold.
+
 ### Snapshot
 
 `npm run sim -- drafts --rounds 3,6,9 -n 20000`, seeds `readme` and `readme2` averaged: each warrior's score against the other warriors (mirrors excluded). December 2026.

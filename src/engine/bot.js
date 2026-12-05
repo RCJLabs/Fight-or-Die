@@ -329,14 +329,17 @@ function issueOrder(run, rng, personality, foe) {
  *   the fight, so a rival met again has still grown from the build you
  *   saw before.
  */
-export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null) {
-  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe)) };
+export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null) {
+  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator)) };
 }
 
-/** The run behind draftBot, as it stands after its last round's shopping. */
-export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null) {
+/**
+ * The run behind draftBot, as it stands after its last round's shopping.
+ * mutator: the rules of the run it's met in (src/data/mutators.js).
+ */
+export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null) {
   const rng = createRng(`${seed}:brain`);
-  const run = Run.createRun(warriorId, `${seed}:bot`);
+  const run = Run.createRun(warriorId, `${seed}:bot`, null, 0, mutator);
   run.tactics = randomTactics(rng);
   for (let r = 1; r <= rounds; r++) {
     if (r > 1) {
@@ -367,13 +370,13 @@ export function orderFor(run, seed, foe) {
  * the final champion also carries war prizes, fight relics drawn from the
  * seed, up to the champion's finalRelics, or CHAMPION_RULES.finalRelics.
  */
-export function championOpponent(seed, round, champ, heroic = 0) {
+export function championOpponent(seed, round, champ, heroic = 0, mutator = null) {
   const c = CHAMPIONS[champ.id];
   const h = Run.heroicRules(heroic);
   const final = champ.kind === 'final';
   const key = `${seed}:champion:${champ.id}`;
   const lead = (final ? CHAMPION_RULES.finalLead : CHAMPION_RULES.lootLead) + h.championLead;
-  const { build } = draftBot(c.warriorId, round + lead, key, 'greedy');
+  const { build } = draftBot(c.warriorId, round + lead, key, 'greedy', null, mutator);
   const relics = [...c.relics];
   if (final) {
     const rng = createRng(`${key}:prize`);
@@ -393,13 +396,13 @@ export function championOpponent(seed, round, champ, heroic = 0) {
  * round): a smart bot (BOT_RULES.smartShare) or a random one. foe: the
  * run's shown build (shownBy), for the smart bot's battle order.
  */
-export function opponentFor(seed, round, foe = null, heroic = 0) {
+export function opponentFor(seed, round, foe = null, heroic = 0, mutator = null) {
   const h = Run.heroicRules(heroic);
   const key = `${seed}:opp:${round}`;
   const rng = createRng(key);
   const warriorId = rng.pick(WARRIOR_IDS);
   const personality = rng.chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
-  return draftBot(warriorId, round + h.rivalLead, key, personality, foe);
+  return draftBot(warriorId, round + h.rivalLead, key, personality, foe, mutator);
 }
 
 /**
@@ -407,11 +410,11 @@ export function opponentFor(seed, round, foe = null, heroic = 0) {
  * round (one seed per rival), so a rival met again later has grown from
  * the build you saw before.
  */
-export function rivalOpponent(seed, rival, round, foe = null, heroic = 0) {
+export function rivalOpponent(seed, rival, round, foe = null, heroic = 0, mutator = null) {
   const h = Run.heroicRules(heroic);
   const key = `${seed}:rival:${rival.seat}`;
   const personality = createRng(key).chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
-  return { seat: rival.seat, ...draftBot(rival.warriorId, round + h.rivalLead, key, personality, foe) };
+  return { seat: rival.seat, ...draftBot(rival.warriorId, round + h.rivalLead, key, personality, foe, mutator) };
 }
 
 /**
@@ -423,10 +426,12 @@ export function rivalOpponent(seed, rival, round, foe = null, heroic = 0) {
  *   onFight(run, fight)  after each result: { outcome, blood, ticks, opponent }
  *   log                  true: the run keeps an action log (run.js)
  *   heroic               the run's Heroic level (src/data/heroic.js)
+ *   mutator              the run's mutator (src/data/mutators.js)
  */
 export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
   const draft = createDraft(seed, unlocked);
   if (hooks.heroic) draft.heroic = hooks.heroic;
+  if (hooks.mutator) draft.mutator = hooks.mutator;
   const brain = createRng(`${seed}:player`);
   pick(draft, brain.pick(pickable(draft)));
   const run = startRun(draft);
@@ -456,11 +461,12 @@ export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}
  */
 export function opponentForRun(run) {
   const champ = Run.championRound(run);
-  if (champ) return championOpponent(run.seed, run.round, champ, run.heroic ?? 0);
+  const mut = run.mutator ?? null;
+  if (champ) return championOpponent(run.seed, run.round, champ, run.heroic ?? 0, mut);
   const ghost = ghostOpponent(run.ghosts?.[String(run.round)]);
   if (ghost) return run.lobby ? { seat: rivalFor(run.lobby, run.round).seat, ...ghost } : ghost;
-  if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run), run.heroic ?? 0);
-  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run), run.heroic ?? 0);
+  if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run), run.heroic ?? 0, mut);
+  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run), run.heroic ?? 0, mut);
 }
 
 /**

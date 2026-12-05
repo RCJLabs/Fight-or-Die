@@ -13,6 +13,7 @@
  *              succeeded, and ['fight', outcome] for each round's fight
  *   ghosts     the run's `ghosts` by round, as served (bot.js ghostOpponent)
  *   heroic     the run's Heroic level (src/data/heroic.js), 0–10; 0 if left out
+ *   mutator    the run's mutator id (src/data/mutators.js), or null
  *   lobby      a live lobby's run: its rivals ({ order, rivals }, as
  *              server/lobbies.js deals them). The draft happened on the
  *              server, so the run starts from warriorId and this lobby, and
@@ -31,6 +32,7 @@
 import { playRound } from './bot.js';
 import { createDraft, pick, startRun } from './lobby.js';
 import { MAX_HEROIC } from '../data/heroic.js';
+import { MUTATORS } from '../data/mutators.js';
 import { WARRIORS } from '../data/warriors.js';
 import * as Run from './run.js';
 
@@ -65,13 +67,16 @@ export function replayRun(claim) {
   if (unlocked !== null && !(Array.isArray(unlocked) && unlocked.every((w) => typeof w === 'string'))) return fail('Bad roster.');
   const heroic = claim.heroic ?? 0;
   if (!Number.isInteger(heroic) || heroic < 0 || heroic > MAX_HEROIC) return fail('Bad Heroic level.');
+  const mutator = claim.mutator ?? null;
+  if (mutator !== null && !(typeof mutator === 'string' && Object.hasOwn(MUTATORS, mutator))) return fail('Unknown mutator.');
   let run;
   if (claim.lobby != null) {
     if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
-    run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic);
+    run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic, mutator);
   } else {
     const draft = createDraft(seed, unlocked);
     if (heroic) draft.heroic = heroic;
+    if (mutator) draft.mutator = mutator;
     const picked = pick(draft, warriorId);
     if (!picked.ok) return fail(`The draft: ${picked.error}`);
     run = startRun(draft);

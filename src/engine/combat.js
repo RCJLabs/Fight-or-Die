@@ -562,7 +562,7 @@ function endOfTick(c, t, events) {
   if (c.dead) return;
   const sev = c.wounds.head + c.wounds.torso + c.wounds.arms + c.wounds.legs;
   if (sev > 0 || c.bleedRate > 0) {
-    c.blood -= sev * F.BLEED_PER_SEVERITY + c.bleedRate;
+    c.blood -= (sev * F.BLEED_PER_SEVERITY + c.bleedRate) * (c.f.bleedMult ?? 1);
     if (c.blood <= 0) {
       c.blood = 0;
       c.dead = true;

@@ -1,0 +1,60 @@
+{
+ "dailyFrom": "2026-12-07",
+ "mutators": [
+  {
+   "id": "blood-moon",
+   "name": "Blood moon",
+   "desc": "Every fight is under a blood moon: wounds bleed three times as fast.",
+   "effect": {
+    "arena": "blood-moon"
+   },
+   "note": "A lunar eclipse turns the moon red. Many cultures read it as an omen of bloodshed; the game makes it one."
+  },
+  {
+   "id": "veterans",
+   "name": "Veterans",
+   "desc": "Everyone’s gear starts at ★★, and gear bought new comes at ★★.",
+   "effect": {
+    "quality": 2
+   },
+   "note": "Seasoned fighters kept their best gear in good repair, refitted from campaign to campaign."
+  },
+  {
+   "id": "unarmored",
+   "name": "Unarmored",
+   "desc": "No armor: helmets, body armor, arm and leg protection are gone and never for sale. Shields stay.",
+   "effect": {
+    "noSlots": [
+     "head",
+     "torso",
+     "arms",
+     "legs"
+    ]
+   },
+   "note": "Ritual combats and some duels were fought without armor, the skill of the fighters laid bare."
+  },
+  {
+   "id": "missiles",
+   "name": "Missile duel",
+   "desc": "Everyone starts with a ranged weapon, ranged weapons carry 4 more shots and hit 5% more often, and the shop offers them three times as often.",
+   "effect": {
+    "arena": "volley",
+    "startRanged": true,
+    "slotWeight": {
+     "ranged": 3
+    }
+   },
+   "note": "Many battles opened with an exchange of missiles, and some never went further: skirmishers kept their distance."
+  },
+  {
+   "id": "plunder",
+   "name": "Plunder",
+   "desc": "Each win pays 2 gold more, but the bank pays no interest.",
+   "effect": {
+    "winGold": 2,
+    "noInterest": true
+   },
+   "note": "Soldiers who lived on plunder had every reason to fight and none to save."
+  }
+ ]
+}

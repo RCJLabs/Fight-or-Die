@@ -69,6 +69,8 @@ var record_news := {}
 var heroic_news := {}
 ## The Heroic level chosen for new drafts; -1: the highest unlocked.
 var heroic_pick := -1
+## The run mutator chosen for new drafts of your own ("" for none).
+var mutator_pick := ""
 ## You online (Online): {id, token, name}, empty until you register. Saved
 ## at online_path.
 var online := {}
@@ -844,6 +846,10 @@ func start_daily() -> void:
 	# The same draft for everyone: any warrior, recruited or not.
 	start_draft(Daily.seed_for(date), true)
 	draft["daily"] = date
+	# The day's twist, the same for everyone (the server checks under it).
+	var mut = Run.daily_mutator(date)
+	if mut != null:
+		draft["mutator"] = mut
 	save_draft()
 	daily["days"][date] = {"status": "drafting"}
 	save_daily()
@@ -909,6 +915,9 @@ func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 		var level := top if heroic_pick < 0 else mini(heroic_pick, top)
 		if level > 0:
 			draft["heroic"] = level
+	# A twist of your choosing; the daily rolls its own (start_daily).
+	if not every_warrior and Run.mutator_id(mutator_pick) != null:
+		draft["mutator"] = mutator_pick
 	# The roster it was drawn for: a server replays the draft from it (verify.js).
 	draft["roster"] = roster
 	if online_id != "":
@@ -931,6 +940,28 @@ func set_heroic(level: int) -> void:
 		draft.erase("heroic")
 	save_draft()
 	refresh()
+
+
+## Chooses the run mutator for the draft in progress (and the next ones);
+## "" for none.
+func set_mutator(id: String) -> void:
+	if draft == null or draft.has("live") or draft.get("daily") != null:
+		return
+	mutator_pick = id if Run.mutator_id(id) != null else ""
+	if mutator_pick != "":
+		draft["mutator"] = mutator_pick
+	else:
+		draft.erase("mutator")
+	save_draft()
+	refresh()
+
+
+## A run mutator's name and what it does, for labels and tooltips.
+static func mutator_line(id) -> String:
+	if Run.mutator_id(id) == null:
+		return ""
+	var m: Dictionary = GameData.mutators()[id]
+	return "%s: %s" % [m["name"], m["desc"]]
 
 
 ## Every handicap a Heroic level adds up to, one per line.
@@ -1622,7 +1653,7 @@ func _ask_ghost() -> void:
 	_ghost_req = key
 	var rival: Dictionary = Lobby.rival_for(run["lobby"], round)
 	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/ghost" % id,
-		{"round": round, "seat": rival["seat"], "warriorId": rival["warriorId"], "wins": int(run["wins"])})
+		{"round": round, "seat": rival["seat"], "warriorId": rival["warriorId"], "wins": int(run["wins"]), "mutator": run.get("mutator")})
 	_ghost_req = ""
 	# The run may have moved on, or been dropped, meanwhile.
 	if not _online_run() or str(run["online"]["id"]) != id or int(run["round"]) != round:
@@ -1668,7 +1699,7 @@ func _check_run() -> void:
 
 func _send_check() -> void:
 	var id := str(run["online"]["id"])
-	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "heroic": int(run.get("heroic", 0)),
+	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "heroic": int(run.get("heroic", 0)), "mutator": run.get("mutator"),
 		"log": run.get("log", []), "ghosts": run.get("ghosts", {})}
 	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/check" % id, claim)
 	if run == null or not (run.get("online") is Dictionary) or str(run["online"]["id"]) != id:

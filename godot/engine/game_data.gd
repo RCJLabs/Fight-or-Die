@@ -42,6 +42,9 @@ static var _bot_rules: Dictionary = {}
 static var _gear_values: Dictionary = {}
 static var _unlock_rules: Dictionary = {}
 static var _heroic: Dictionary = {}
+static var _mutators: Dictionary = {}
+static var _mutator_ids: Array[String] = []
+static var _daily_mutators_from := ""
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
@@ -135,6 +138,14 @@ static func ensure_loaded() -> void:
 	var ud = load_json("unlocks.json")
 	_unlock_rules = ud["rules"] if ud is Dictionary else {}
 	_heroic = ud.get("heroic", {"max": 0, "levels": []}) if ud is Dictionary else {"max": 0, "levels": []}
+	var md = load_json("mutators.json")
+	_mutators = {}
+	_mutator_ids.clear()
+	if md is Dictionary:
+		_daily_mutators_from = str(md["dailyFrom"])
+		for m in md["mutators"]:
+			_mutators[m["id"]] = m
+			_mutator_ids.append(m["id"])
 	var ad = load_json("achievements.json")
 	_achievement_data = ad if ad is Dictionary else {"rules": {}, "groups": [], "achievements": []}
 
@@ -287,6 +298,24 @@ static func heroic_levels() -> Array:
 static func max_heroic() -> int:
 	ensure_loaded()
 	return int(_heroic["max"])
+
+
+## Run mutators (src/data/mutators.js) by id: {id, name, desc, effect, note}.
+static func mutators() -> Dictionary:
+	ensure_loaded()
+	return _mutators
+
+
+## Mutator ids in list order (the daily draws from it).
+static func mutator_ids() -> Array[String]:
+	ensure_loaded()
+	return _mutator_ids
+
+
+## The first day the daily rolls a mutator ("YYYY-MM-DD").
+static func daily_mutators_from() -> String:
+	ensure_loaded()
+	return _daily_mutators_from
 
 
 ## ACHIEVEMENTS (src/data/achievements.js), in list order: {id, group, name, desc}.

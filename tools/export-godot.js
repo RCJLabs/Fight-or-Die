@@ -37,9 +37,11 @@ import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { championOpponent, draftBot, draftRun, fightOpponent, opponentFor, opponentForRun } from '../src/engine/bot.js';
 import { arenaForRun } from '../src/engine/arena.js';
+import * as Arena from '../src/engine/arena.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
+import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
 import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
@@ -91,6 +93,7 @@ function exportData() {
     'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
     'godot/data/gear-values.json': dataFile(gearTables()),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
+    'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
@@ -1194,6 +1197,48 @@ function heroicCases() {
   return out;
 }
 
+/**
+ * Run mutators (src/data/mutators.js): for each, a drafted run under it
+ * (its kit, shop and economy), the shop after buying everything at 99
+ * gold, a few arenas, the opponents it meets and a fight on its field;
+ * then the daily's mutator over a run of dates.
+ */
+function mutatorCases() {
+  const out = MUTATOR_IDS.map((mutator, k) => {
+    const seed = `golden:mutator:${k}`;
+    const draft = Lobby.createDraft(seed, null);
+    Lobby.pick(draft, Lobby.pickable(draft)[k % 3]);
+    draft.mutator = mutator;
+    const run = Lobby.startRun(draft);
+    const created = structuredClone(run);
+    const econ = { interestMax: Run.interestMax(run), interest: Run.interestFor(40, run), relic: Run.relicEcon(run) };
+    const shopper = structuredClone(run);
+    shopper.gold = 99;
+    for (let i = 0; i < shopper.shop.length; i++) Run.buy(shopper, i);
+    Run.upgradeMarket(shopper);
+    Run.upgradeMarket(shopper);
+    Run.reroll(shopper);
+    const bought = structuredClone(shopper);
+    const after = structuredClone(run);
+    after.gold = 23;
+    Run.nextRound(after, Run.relicEcon(after).winGold);
+    const arenas = [1, 2, 3, 7].map((r) => Arena.arenaFor(seed, r, mutator));
+    const opponents = [[1], [4], [6], [13, Run.RULES.winsToFinish]].map(([round, wins = 0]) => {
+      run.round = round;
+      run.wins = wins;
+      return { round, wins, ...opponentForRun(run) };
+    });
+    shopper.round = 6;
+    const fseed = `${seed}:fight`;
+    const r = simulateFight(Run.toBuild(shopper), opponents[2].build, fseed, { arena: arenaForRun(shopper) });
+    const fight = { seed: fseed, arena: arenaForRun(shopper), winner: r.winner, method: r.method, ticks: r.ticks, final: r.final };
+    return { kind: 'mutatorRun', mutator, seed, draft: structuredClone(draft), run: created, econ, bought, next: after, arenas, opponents, fight };
+  });
+  const dates = ['2026-12-01', '2026-12-06', '2026-12-07', '2026-12-08', '2027-01-01', '2027-02-14', '2027-07-04', '2028-02-29'];
+  out.push({ kind: 'dailyMutators', days: dates.map((date) => ({ date, mutator: Run.dailyMutator(date) })) });
+  return out;
+}
+
 // ── replays.json (fight codes) ────────────────────────────
 
 /**
@@ -1285,6 +1330,7 @@ export function exportAll() {
       ...gearCases().map((g) => ({ kind: 'gear', ...g })),
       ...ghostCases().map((g) => ({ kind: 'ghost', ...g })),
       ...heroicCases(),
+      ...mutatorCases(),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),

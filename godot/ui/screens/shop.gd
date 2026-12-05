@@ -122,6 +122,13 @@ func _income_text() -> String:
 ## The coming fight's battlefield, so the build can answer it.
 func _arena_line(parent: Control) -> void:
 	var id: String = Arena.arena_for_run(_r)
+	# The run's twist (a mutator) says what its battlefield does.
+	var mut = _r.get("mutator")
+	if Run.mutator_id(mut) != null:
+		var m: Dictionary = GameData.mutators()[mut]
+		Ui.rich(parent, "[color=%s][b]%s.[/b][/color] %s" % [Ui.hex("gold"), Ui.esc(m["name"]), Ui.muted(Ui.esc(m["desc"]))], 13)
+		if m["effect"].get("arena") != null:
+			return
 	if main.compact and id == "open-field":
 		return
 	var a: Dictionary = GameData.arenas()[id]

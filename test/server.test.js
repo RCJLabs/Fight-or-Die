@@ -215,3 +215,28 @@ test('server: a player’s save is kept for their other devices, and only theirs
   r = await call('GET', '/v1/players/me/save');
   assert.equal(r.http, 401);
 });
+
+test('server: a run with a mutator is checked under it and meets only ghosts from runs with the same one', async () => {
+  const a = await register('Hilda');
+  const b = await register('Ivar');
+  const rb = await call('POST', '/v1/runs', { stamp: rulesStamp() }, b);
+  // No plunder runs yet: no ghost, though normal runs fill the pool.
+  assert.equal((await call('POST', `/v1/runs/${rb.id}/ghost`, { round: 2, wins: 0, mutator: 'plunder' }, b)).ghost, null);
+  const ra = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  const run = playRun(ra.seed, 'smart', null, { log: true, mutator: 'plunder' });
+  // Checked without its mutator, the log is another run, and fails.
+  const rc = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  const other = playRun(rc.seed, 'smart', null, { log: true, mutator: 'plunder' });
+  assert.equal((await call('POST', `/v1/runs/${rc.id}/check`, { warriorId: other.warriorId, log: other.log }, a)).http, 422);
+  const res = await call('POST', `/v1/runs/${ra.id}/check`, { warriorId: run.warriorId, log: run.log, mutator: 'plunder' }, a);
+  assert.equal(res.http, 200, res.error);
+  assert.equal(res.wins, run.wins);
+  const { ghost } = await call('POST', `/v1/runs/${rb.id}/ghost`, { round: 2, wins: 0, mutator: 'plunder' }, b);
+  assert.equal(decodeBuild(ghost.code).entry.name, 'Hilda');
+  // And Hilda's plunder builds don't turn up in normal runs.
+  const rn = await call('POST', '/v1/runs', { stamp: rulesStamp() }, b);
+  for (const round of [1, 2, 3]) {
+    const g = (await call('POST', `/v1/runs/${rn.id}/ghost`, { round, wins: 0 }, b)).ghost;
+    assert.ok(!g || decodeBuild(g.code).entry.name !== 'Hilda');
+  }
+});

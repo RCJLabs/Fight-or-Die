@@ -92,6 +92,9 @@ func _play(server: String, who: String) -> Variant:
 	# The second player plays at Heroic 3: the server replays it at that level.
 	if who.begins_with("Bo"):
 		main.profile["heroic"] = 3
+	# Both play under a twist (Veterans): the server checks them under it,
+	# and they meet each other's ghosts from its own pool.
+	main.mutator_pick = "veterans"
 	main.start_draft()
 	if not await _until(func(): return main.draft != null):
 		return "%s's online draft never came" % who
@@ -101,6 +104,8 @@ func _play(server: String, who: String) -> Variant:
 	main.start_drafted_run()
 	if who.begins_with("Bo") and int(main.run.get("heroic", 0)) != 3:
 		return "%s's run isn't at Heroic 3" % who
+	if main.run.get("mutator") != "veterans":
+		return "%s's run isn't under its twist" % who
 	var rounds := 0
 	while main.run["status"] == "shopping" and rounds < 40:
 		rounds += 1

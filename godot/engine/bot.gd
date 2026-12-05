@@ -354,16 +354,17 @@ static func _issue_order(run: Dictionary, rng: Rng, personality: String, foe: St
 ## the last round, or null. Smart bots issue a battle order only for that
 ## fight, the one played out, and pick it for the matchup (style_of); see
 ## draftBot in bot.js. Returns {warriorId, personality, build}.
-static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null) -> Dictionary:
+static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null) -> Dictionary:
 	return {"warriorId": warrior_id, "personality": personality,
-		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe))}
+		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator))}
 
 
 ## The run behind draft_bot, as it stands after its last round's shopping.
-static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null) -> Dictionary:
+## mutator: the rules of the run it's met in.
+static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:brain" % seed_s)
-	var run := Run.create_run(warrior_id, "%s:bot" % seed_s)
+	var run := Run.create_run(warrior_id, "%s:bot" % seed_s, null, 0, mutator)
 	run["tactics"] = random_tactics(rng)
 	var rules := GameData.champion_rules()
 	for r in range(1, rounds + 1):
@@ -392,14 +393,14 @@ static func order_for(run: Dictionary, seed_value, foe) -> void:
 ## ahead, carrying the champion's relic instead of whatever the draft held;
 ## the final champion also carries war prizes, fight relics drawn from the
 ## seed, up to the champion's finalRelics (or the rule's).
-static func champion_opponent(seed_value, round: int, champ: Dictionary, heroic = 0) -> Dictionary:
+static func champion_opponent(seed_value, round: int, champ: Dictionary, heroic = 0, mutator = null) -> Dictionary:
 	var rules := GameData.champion_rules()
 	var h := Run.heroic_rules(heroic)
 	var c: Dictionary = GameData.champions()[champ["id"]]
 	var final: bool = champ["kind"] == "final"
 	var key := "%s:champion:%s" % [Rng.seed_string(seed_value), champ["id"]]
 	var lead := int(rules["finalLead"] if final else rules["lootLead"]) + int(h["championLead"])
-	var build: Dictionary = draft_bot(c["warriorId"], round + lead, key, "greedy")["build"]
+	var build: Dictionary = draft_bot(c["warriorId"], round + lead, key, "greedy", null, mutator)["build"]
 	var relics: Array = c["relics"].duplicate()
 	if final:
 		var rng := Rng.new("%s:prize" % key)
@@ -417,23 +418,23 @@ static func champion_opponent(seed_value, round: int, champ: Dictionary, heroic 
 ## The opponent a run faces in a given round, deterministic per (seed,
 ## round): a smart bot (BOT_RULES.smartShare) or a random one. foe: what
 ## it knows of the run (shown_by), for the smart bot's battle order.
-static func opponent_for(seed_value, round: int, foe = null, heroic = 0) -> Dictionary:
+static func opponent_for(seed_value, round: int, foe = null, heroic = 0, mutator = null) -> Dictionary:
 	var h := Run.heroic_rules(heroic)
 	var key := "%s:opp:%d" % [Rng.seed_string(seed_value), round]
 	var rng := Rng.new(key)
 	var warrior_id: String = rng.pick(GameData.warrior_ids())
 	var personality := "smart" if rng.chance(float(GameData.bot_rules()["smartShare"])) or int(h["smartRivals"]) else "random"
-	return draft_bot(warrior_id, round + int(h["rivalLead"]), key, personality, foe)
+	return draft_bot(warrior_id, round + int(h["rivalLead"]), key, personality, foe, mutator)
 
 
 ## A lobby rival's build in a given round. The same bot shops round after
 ## round (one seed per rival), so a rival met again has grown.
-static func rival_opponent(seed_value, rival: Dictionary, round: int, foe = null, heroic = 0) -> Dictionary:
+static func rival_opponent(seed_value, rival: Dictionary, round: int, foe = null, heroic = 0, mutator = null) -> Dictionary:
 	var h := Run.heroic_rules(heroic)
 	var key := "%s:rival:%s" % [Rng.seed_string(seed_value), rival["seat"]]
 	var personality := "smart" if Rng.new(key).chance(float(GameData.bot_rules()["smartShare"])) or int(h["smartRivals"]) else "random"
 	var out := {"seat": rival["seat"]}
-	out.merge(draft_bot(rival["warriorId"], round + int(h["rivalLead"]), key, personality, foe))
+	out.merge(draft_bot(rival["warriorId"], round + int(h["rivalLead"]), key, personality, foe, mutator))
 	return out
 
 
@@ -442,7 +443,7 @@ static func rival_opponent(seed_value, rival: Dictionary, round: int, foe = null
 static func opponent_for_run(run: Dictionary) -> Dictionary:
 	var champ = Run.champion_round(run)
 	if champ != null:
-		return champion_opponent(run["seed"], int(run["round"]), champ, run.get("heroic", 0))
+		return champion_opponent(run["seed"], int(run["round"]), champ, run.get("heroic", 0), run.get("mutator"))
 	var ghosts = run.get("ghosts")
 	var ghost = ghost_opponent(ghosts.get(str(int(run["round"]))) if ghosts is Dictionary else null)
 	if ghost != null:
@@ -450,8 +451,8 @@ static func opponent_for_run(run: Dictionary) -> Dictionary:
 			ghost["seat"] = Lobby.rival_for(run["lobby"], int(run["round"]))["seat"]
 		return ghost
 	if not run.has("lobby"):
-		return opponent_for(run["seed"], int(run["round"]), shown_by(run), run.get("heroic", 0))
-	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]), shown_by(run), run.get("heroic", 0))
+		return opponent_for(run["seed"], int(run["round"]), shown_by(run), run.get("heroic", 0), run.get("mutator"))
+	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]), shown_by(run), run.get("heroic", 0), run.get("mutator"))
 
 
 ## A ghost (bot.js ghostOpponent): the build another player took into their

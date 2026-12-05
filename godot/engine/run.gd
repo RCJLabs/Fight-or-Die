@@ -182,17 +182,73 @@ static func heroic_rules(run_or_level) -> Dictionary:
 	return out
 
 
+## No mutator: the usual rules.
+const NO_MUTATOR := {"arena": null, "quality": 1, "noSlots": [], "startRanged": false, "slotWeight": {}, "winGold": 0, "noInterest": false}
+
+
+## A mutator id, or null for none or one that doesn't exist (JS mutatorId).
+static func mutator_id(id) -> Variant:
+	return id if id is String and GameData.mutators().has(id) else null
+
+
+## The rule changes of a run's mutator, or of a mutator id (JS
+## mutatorRules): the usual rules when none.
+static func mutator_rules(run_or_id) -> Dictionary:
+	var id = mutator_id(run_or_id.get("mutator") if run_or_id is Dictionary else run_or_id)
+	if id == null:
+		return NO_MUTATOR
+	var out := NO_MUTATOR.duplicate(true)
+	var e: Dictionary = GameData.mutators()[id]["effect"]
+	for k in e:
+		var v = e[k]
+		out[k] = int(v) if (v is float and k in ["quality", "winGold"]) else v
+	return out
+
+
+## The daily's mutator for a date ("YYYY-MM-DD"), drawn from the date; null
+## before mutators began (JS dailyMutator).
+static func daily_mutator(date) -> Variant:
+	if not (date is String) or date < GameData.daily_mutators_from():
+		return null
+	return Rng.new("daily:%s:mutator" % date).pick(GameData.mutator_ids())
+
+
+## The starting loadout under a mutator: its stars, empty slots and ranged weapon.
+static func _starting_loadout(w: Dictionary, m: Dictionary) -> Dictionary:
+	var loadout := Builds.kit_to_loadout(w["startingKit"])
+	if m["startRanged"] and loadout.get("ranged") == null:
+		# The culture's first ranged weapon: the lowest tier, then the cheapest.
+		var ranged: Array = GameData.items_for_culture(w["culture"]).filter(func(it): return it["slot"] == "ranged" and it["kind"] == "weapon")
+		ranged.sort_custom(func(a, b):
+			if a["tier"] != b["tier"]:
+				return a["tier"] < b["tier"]
+			if a["cost"] != b["cost"]:
+				return a["cost"] < b["cost"]
+			return a["id"] < b["id"])
+		if not ranged.is_empty():
+			loadout["ranged"] = {"id": ranged[0]["id"], "q": 1}
+	for slot in m["noSlots"]:
+		loadout[slot] = null
+	for slot in loadout:
+		if loadout[slot] != null:
+			loadout[slot]["q"] = int(m["quality"])
+	return loadout
+
+
 ## JS createRun(warriorId, seed = Date.now()). Pass a seed: the wall-clock
 ## default is only for convenience and makes the run unreproducible.
 ## lobby: from Lobby.lobby_of(draft), the run's rivals. Runs without one
 ## (bots, tests, saves from before the draft) meet a random bot each round.
 ## heroic: the Heroic level; 0 leaves the run without the field.
-static func create_run(warrior_id: String, seed_value = null, lobby = null, heroic = 0) -> Dictionary:
+## mutator: a run mutator's id; null leaves the run without the field.
+static func create_run(warrior_id: String, seed_value = null, lobby = null, heroic = 0, mutator = null) -> Dictionary:
 	if not GameData.warriors().has(warrior_id):
 		push_error("Unknown warrior: %s" % warrior_id)
 		return {}
 	var level := heroic_level(heroic)
 	var h := heroic_rules(level)
+	var mut = mutator_id(mutator)
+	var m := mutator_rules(mut)
 	if seed_value == null:
 		seed_value = int(Time.get_unix_time_from_system() * 1000)
 	var w := GameData.warrior(warrior_id)
@@ -207,7 +263,7 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null, hero
 		"lives": int(RULES["lives"]) + int(h["lives"]),
 		"gold": int(RULES["startGold"]) + int(h["startGold"]),
 		"rerolls": 0,
-		"loadout": Builds.kit_to_loadout(w["startingKit"]),
+		"loadout": _starting_loadout(w, m),
 		"perks": [],
 		"tactics": GameData.default_tactics().duplicate(),
 		"market": 1,
@@ -232,13 +288,16 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null, hero
 		run["lobby"] = lobby.duplicate(true)
 	if level != 0:
 		run["heroic"] = level
+	if mut != null:
+		run["mutator"] = mut
 	roll_shop(run)
 	return run
 
 
-## Run effects of the relics held: interestMax, winGold, freeRerolls.
+## Run effects of the relics held, and the mutator's win gold: interestMax,
+## winGold, freeRerolls.
 static func relic_econ(run: Dictionary) -> Dictionary:
-	var econ := {"interestMax": 0, "winGold": 0, "freeRerolls": 0}
+	var econ := {"interestMax": 0, "winGold": int(mutator_rules(run)["winGold"]), "freeRerolls": 0}
 	for id in run.get("relics", []):
 		var e: Dictionary = GameData.item(id).get("econ", {})
 		for k in e:
@@ -261,10 +320,11 @@ static func roll_shop(run: Dictionary, keep: Array = []) -> void:
 	var rng := Rng.new("%s:shop:%d:%d" % [run["seed"], int(run["round"]), int(run["rerolls"])])
 	var tier := int(run["market"])
 	var culture: String = GameData.warrior(run["warriorId"])["culture"]
+	var m := mutator_rules(run)
 	var entries: Array = []
 	for it in GameData.items_for_culture(culture):
-		if it["tier"] <= tier and _still_useful(run, it) and not keep.has(it["id"]):
-			entries.append([it["id"], RULES["newestTierWeight"] if it["tier"] == tier else 1])
+		if it["tier"] <= tier and _still_useful(run, it) and not keep.has(it["id"]) and not m["noSlots"].has(it["slot"]):
+			entries.append([it["id"], (RULES["newestTierWeight"] if it["tier"] == tier else 1) * m["slotWeight"].get(it["slot"], 1)])
 	var shop: Array = keep.filter(func(id): return GameData.item(id)["kind"] != "relic")
 	while shop.size() < RULES["shopSize"] and not entries.is_empty():
 		var id = rng.weighted(entries)
@@ -358,9 +418,9 @@ static func _acquire(run: Dictionary, p: Dictionary) -> void:
 				_masterwork(run, item["id"])
 		"replace":
 			run["gold"] += p["refund"]
-			run["loadout"][item["slot"]] = {"id": item["id"], "q": 1}
+			run["loadout"][item["slot"]] = {"id": item["id"], "q": int(mutator_rules(run)["quality"])}
 		"equip":
-			run["loadout"][item["slot"]] = {"id": item["id"], "q": 1}
+			run["loadout"][item["slot"]] = {"id": item["id"], "q": int(mutator_rules(run)["quality"])}
 
 
 static func sell_slot(run: Dictionary, slot: String) -> Dictionary:
@@ -620,7 +680,7 @@ static func _event_options(run: Dictionary) -> Dictionary:
 				veteran.append(it["id"])
 	var caravan: Array = []
 	for it in culture:
-		if it["kind"] != "perk" and int(it["tier"]) == tier + 1 and _still_useful(run, it):
+		if it["kind"] != "perk" and int(it["tier"]) == tier + 1 and _still_useful(run, it) and not mutator_rules(run)["noSlots"].has(it["slot"]):
 			caravan.append(it["id"])
 	var opts := {"smith": smith, "veteran": veteran, "caravan": caravan, "spoils": ["purse"], "wound": ["arms", "legs"]}
 	for id in GameData.event_ids():
@@ -706,6 +766,8 @@ static func interest_for(gold: int, run = null) -> int:
 
 
 static func interest_max(run = null) -> int:
+	if run != null and mutator_rules(run)["noInterest"]:
+		return 0
 	return maxi(0, int(RULES["interestMax"]) + (int(relic_econ(run)["interestMax"]) + int(heroic_rules(run)["interestMax"]) if run != null else 0))
 
 

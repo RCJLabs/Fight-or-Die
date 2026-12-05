@@ -35,7 +35,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { WARRIORS } from '../src/data/warriors.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
-import { toBuild } from '../src/engine/run.js';
+import { dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
 import { SEATS, createLobbies, lobbyFor } from './lobbies.js';
 
@@ -216,8 +216,9 @@ export function createApp(store, opts = {}) {
     if (inLiveLobby(run)) throw new HttpError(400, 'This run’s opponents come from its lobby.');
     if (round <= run.fights) throw new HttpError(400, 'That round has been fought.');
     const wins = Math.max(0, Number(body.wins) || 0);
-    let pool = store.pool(stamp, round, player.id, wins - 1, wins + 1);
-    if (!pool.length) pool = store.pool(stamp, round, player.id, 0, 1000);
+    const key = poolKey(body.mutator);
+    let pool = store.pool(key, round, player.id, wins - 1, wins + 1);
+    if (!pool.length) pool = store.pool(key, round, player.id, 0, 1000);
     if (!pool.length) return { ghost: null };
     const before = store.servedFor(run.id);
     const seatRun = before.filter((s) => s.seat === body.seat && body.seat).map((s) => s.run_id);
@@ -229,6 +230,15 @@ export function createApp(store, opts = {}) {
     const pick = top[Math.floor(random() * top.length)];
     store.serve(run.id, round, pick.id, typeof body.seat === 'string' ? body.seat.slice(0, 8) : null);
     return { ghost: asText(pick) };
+  }
+
+  /**
+   * Ghosts are kept by rules: a run with a mutator (src/data/mutators.js)
+   * meets, and leaves, ghosts from runs with the same one.
+   */
+  function poolKey(mutator) {
+    const m = mutatorId(mutator ?? null);
+    return m ? `${stamp}:${m}` : stamp;
   }
 
   /**
@@ -275,7 +285,7 @@ export function createApp(store, opts = {}) {
     }
     const claim = run.live
       ? { seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby, log: body.log, ghosts }
-      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, log: body.log, ghosts };
+      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, mutator: body.mutator ?? null, log: body.log, ghosts };
     const r = replayRun(claim);
     if (!r.ok) throw spoil(`The run doesn’t replay: ${r.error}`);
     before(r);
@@ -283,7 +293,8 @@ export function createApp(store, opts = {}) {
       const fought = r.fights.find((f) => f.round === s.round);
       if (fought && !fought.champion && fought.ghost !== s.id) throw spoil(`Round ${s.round} didn’t meet its ghost.`);
     }
-    for (const f of r.fights) pin(player, run, f.round, f.build, f.wins, f.losses, spoil);
+    const key = poolKey(r.run.mutator);
+    for (const f of r.fights) pin(player, run, f.round, f.build, f.wins, f.losses, spoil, key);
     // Fights against ghosts, for their owners' news, with a code to watch.
     // Not a lobby's: both players were there.
     for (const f of r.fights) {
@@ -293,7 +304,7 @@ export function createApp(store, opts = {}) {
       if (!theirs?.ok) continue;
       const seed = `${run.seed}:fight:${f.round}`;
       const names = { a: `${player.name}’s ${WARRIORS[f.build.warriorId].name}`, b: `${snap.name}’s ${WARRIORS[snap.warrior_id].name}` };
-      const code = encodeFight({ a: f.build, b: theirs.entry.build, seed, arena: arenaFor(run.seed, f.round), names, round: f.round });
+      const code = encodeFight({ a: f.build, b: theirs.entry.build, seed, arena: arenaFor(run.seed, f.round, r.run.mutator ?? null), names, round: f.round });
       const outcome = { win: 'loss', loss: 'win' }[f.outcome] ?? 'draw';
       store.addGhostFight({ runId: run.id, round: f.round, snapshotId: snap.id, ownerId: snap.player_id, challengerId: player.id,
         challengerName: player.name, challengerWarrior: f.build.warriorId, ghostWarrior: snap.warrior_id, outcome, code, created: now() });
@@ -309,12 +320,12 @@ export function createApp(store, opts = {}) {
   }
 
   /** A round's build becomes the run's ghost for it; once there, it can't change. */
-  function pin(player, run, round, build, wins, losses, spoil) {
+  function pin(player, run, round, build, wins, losses, spoil, key = stamp) {
     const snapId = `${run.id}:${round}`;
     const had = store.snapshot(snapId);
     if (had && had.code !== encodeBuild({ build, name: had.name, round })) throw spoil(`Round ${round} was fought with another build before.`);
     if (!had) {
-      store.addSnapshot({ id: snapId, runId: run.id, playerId: player.id, stamp, round, wins, losses,
+      store.addSnapshot({ id: snapId, runId: run.id, playerId: player.id, stamp: key, round, wins, losses,
         warriorId: build.warriorId, name: player.name, code: encodeBuild({ build, name: player.name, round }), created: now() });
     }
   }
@@ -465,7 +476,7 @@ export function createApp(store, opts = {}) {
     checkDate(date);
     sameRules(body.stamp);
     if (store.daily(date, player.id)) throw new HttpError(409, 'You’ve sent that day’s result already.');
-    const r = replayRun({ seed: `daily:${date}`, unlocked: null, warriorId: body.warriorId, log: body.log });
+    const r = replayRun({ seed: `daily:${date}`, unlocked: null, warriorId: body.warriorId, mutator: dailyMutator(date), log: body.log });
     if (!r.ok) throw new HttpError(422, `The run doesn’t replay: ${r.error}`);
     if (r.run.status === 'shopping') throw new HttpError(422, 'The run isn’t over.');
     store.addDaily({ date, playerId: player.id, warriorId: r.run.warriorId, wins: r.run.wins, losses: r.run.losses,

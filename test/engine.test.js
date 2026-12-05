@@ -817,7 +817,8 @@ test('arenas: round 1 is the open field, later rounds follow the seed', async ()
   assert.equal(arenaFor('any', 1), 'open-field');
   const picks = Array.from({ length: 40 }, (_, r) => arenaFor('arena-seed', r + 2));
   assert.deepEqual(picks, Array.from({ length: 40 }, (_, r) => arenaFor('arena-seed', r + 2)), 'deterministic');
-  for (const id of ARENA_IDS.filter((a) => a !== 'open-field')) assert.ok(picks.includes(id), `${id} comes up`);
+  const { ARENAS } = await import('../src/data/arenas.js');
+  for (const id of ARENA_IDS.filter((a) => a !== 'open-field')) assert.equal(picks.includes(id), ARENAS[id].weight > 0, `${id} comes up only if drawn`);
 });
 
 test('arenas change the fighters and are recorded in the result', () => {
@@ -1160,4 +1161,69 @@ test('heroic: each level adds its handicap, a crown unlocks the next, and runs r
   assert.equal(replayRun({ ...claim, heroic: 0 }).ok && replayRun({ ...claim, heroic: 0 }).run.wins === run.wins
     && replayRun({ ...claim, heroic: 0 }).run.gold === run.gold, false, 'the same log at Heroic 0 is a different run');
   assert.equal(replayRun({ ...claim, heroic: 11 }).ok, false);
+});
+
+test('mutators: each changes the run for you and your rivals, the daily rolls one, and runs replay only under theirs', async () => {
+  const { MUTATORS, MUTATOR_IDS } = await import('../src/data/mutators.js');
+  const { arenaFor } = await import('../src/engine/arena.js');
+  const plain = Run.createRun('viking', 'm:1');
+  assert.equal(plain.mutator, undefined, 'no mutator leaves runs as they were');
+  assert.equal(Run.createRun('viking', 'm:1', null, 0, 'nonsense').mutator, undefined);
+  // Blood moon: every round under it, and wounds bleed faster there.
+  assert.equal(arenaFor('m', 1, 'blood-moon'), 'blood-moon');
+  assert.equal(arenaFor('m', 5, 'blood-moon'), 'blood-moon');
+  assert.equal(arenaFor('m', 5, 'veterans'), arenaFor('m', 5));
+  const A = draftBot('viking', 6, 'm:a').build;
+  const B = draftBot('zulu', 6, 'm:b').build;
+  let bled = 0;
+  let open = 0;
+  for (let i = 0; i < 60; i++) {
+    const seed = `m:bleed:${i}`;
+    bled += simulateFight(A, B, seed, { arena: 'blood-moon' }).ticks;
+    open += simulateFight(A, B, seed, { arena: 'open-field' }).ticks;
+  }
+  assert.ok(bled < open, `blood moon fights end sooner (${bled} ticks against ${open})`);
+  // Veterans: ★★ kit and buys.
+  const vet = Run.createRun('knight', 'm:vet', null, 0, 'veterans');
+  assert.ok(Object.values(vet.loadout).filter(Boolean).every((e) => e.q === 2));
+  vet.gold = 99;
+  const i = vet.shop.findIndex((id, j) => id && Run.previewBuy(vet, j).action === 'equip');
+  if (i >= 0) {
+    const slot = ITEMS[vet.shop[i]].slot;
+    assert.ok(Run.buy(vet, i).ok);
+    assert.equal(vet.loadout[slot].q, 2);
+  }
+  // Unarmored: no armor in the kit, the shop or a rival's build.
+  const bare = Run.createRun('knight', 'm:bare', null, 0, 'unarmored');
+  for (const slot of MUTATORS.unarmored.effect.noSlots) assert.equal(bare.loadout[slot], null);
+  for (let r = 0; r < 20; r++) {
+    bare.gold = 99;
+    Run.reroll(bare);
+    assert.ok(bare.shop.every((id) => !id || !MUTATORS.unarmored.effect.noSlots.includes(ITEMS[id].slot)), 'no armor for sale');
+  }
+  const rival = draftBot('knight', 12, 'm:rival', 'smart', null, 'unarmored').build;
+  assert.ok(['head', 'torso', 'arms', 'legs'].every((s) => !rival.loadout[s]), 'rivals go unarmored too');
+  // Missile duel: everyone starts with a ranged weapon.
+  for (const w of WARRIOR_IDS) assert.ok(Run.createRun(w, 'm:miss', null, 0, 'missiles').loadout.ranged, `${w} starts with a ranged weapon`);
+  // Plunder: no interest, more for a win.
+  const pl = Run.createRun('spartan', 'm:pl', null, 0, 'plunder');
+  assert.equal(Run.interestMax(pl), 0);
+  assert.equal(Run.relicEcon(pl).winGold, MUTATORS.plunder.effect.winGold);
+  // The daily: the same for everyone on a day, none before mutators began.
+  assert.equal(Run.dailyMutator('2026-12-01'), null);
+  assert.ok(MUTATOR_IDS.includes(Run.dailyMutator('2027-03-03')));
+  assert.equal(Run.dailyMutator('2027-03-03'), Run.dailyMutator('2027-03-03'));
+  assert.ok(new Set(Array.from({ length: 30 }, (_, d) => Run.dailyMutator(`2027-01-${String(d + 1).padStart(2, '0')}`))).size > 2);
+  // A mutated run replays only under its mutator.
+  for (const mutator of MUTATOR_IDS) {
+    const run = playRun(`m:verify:${mutator}`, 'smart', null, { log: true, mutator });
+    assert.equal(run.mutator, mutator);
+    const claim = { seed: run.seed, unlocked: null, warriorId: run.warriorId, log: run.log, mutator };
+    const r = replayRun(claim);
+    assert.ok(r.ok, r.error);
+    assert.deepEqual([r.run.wins, r.run.gold, r.run.history.length], [run.wins, run.gold, run.history.length]);
+    const without = replayRun({ ...claim, mutator: null });
+    assert.ok(!without.ok || without.run.gold !== run.gold || without.run.wins !== run.wins, `${mutator}: the log without it is another run`);
+  }
+  assert.equal(replayRun({ seed: 's', unlocked: null, warriorId: 'viking', log: [], mutator: 'nope' }).ok, false);
 });

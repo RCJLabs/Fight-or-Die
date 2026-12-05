@@ -56,6 +56,26 @@ static func _expect(cond: bool, what: String) -> String:
 	return "" if cond else what
 
 
+## A twist chosen in the draft: the run starts under it, the shop and top
+## bar build with it, and an offline run leaves the twist as it was found.
+static func _check_twist(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.mutator_pick = ""
+	main.start_draft("ui-smoke:twist")
+	main.set_mutator("unarmored")
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.start_drafted_run()
+	var r: Dictionary = main.run
+	var bare := ["head", "torso", "arms", "legs"].all(func(s): return r["loadout"][s] == null)
+	var ok: bool = r.get("mutator") == "unarmored" and bare and main.screen_name == "shop" and main.screen.get_child_count() > 0
+	main.clear_run()
+	main.mutator_pick = ""
+	main.run = keep
+	main.show_screen("end")
+	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
+
+
 ## Your stats (PlayerStats) after the run ended: the run's fights counted,
 ## it's among the best runs, the stats view builds, and the stats survive
 ## a save, a reload, a save code and a merge with themselves.
@@ -330,6 +350,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_stats(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_twist(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

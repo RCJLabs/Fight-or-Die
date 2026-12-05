@@ -8,7 +8,9 @@
  *   misfire       added to every firearm's misfire chance
  *   slotAccuracy  added to the accuracy of the weapons in a slot
  *   startBand     the range the fight opens at (0 long range ... 3 clinch)
- *   weight        how often it comes up, relative to the others
+ *   bleed         how much faster wounds bleed (blood lost each tick, times)
+ *   weight        how often it comes up, relative to the others; 0 for one
+ *                 only a run mutator brings (data/mutators.js)
  *
  * Like items, each has a historical `note`.
  */
@@ -61,6 +63,24 @@ export const ARENAS = {
     weight: 1,
     mods: { staminaMax: -15, weightPenalty: 0.3 },
     note: 'At Hattin (1187) the crusader army, cut off from water in July heat, was worn down before the battle was decided.',
+  },
+  // Last, with no weight: only run mutators (data/mutators.js) bring
+  // these, and the other arenas are drawn as before.
+  volley: {
+    id: 'volley',
+    name: 'Missile duel',
+    desc: 'Every ranged weapon carries 4 more shots; +5% ranged accuracy.',
+    weight: 0,
+    mods: { ammo: 4, rangedAccuracy: 0.05 },
+    note: 'Many battles opened with an exchange of missiles, and some went no further: skirmishers kept their distance and emptied their quivers.',
+  },
+  'blood-moon': {
+    id: 'blood-moon',
+    name: 'Blood moon',
+    desc: 'Wounds bleed three times as fast.',
+    weight: 0,
+    bleed: 3,
+    note: 'The red moon of a total lunar eclipse. The Fourth Crusade’s chroniclers and many others read eclipses as omens; it makes no wound worse, which is the game’s liberty.',
   },
 };
 

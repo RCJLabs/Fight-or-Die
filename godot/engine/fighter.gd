@@ -42,6 +42,8 @@ var tactics: Dictionary
 var stamina_max: float
 var weight_mult: float
 var base_mobility: float
+## How much faster wounds bleed on this battlefield (arenas.json `bleed`).
+var bleed_mult: float = 1.0
 
 ## Formulas.best_attack results against each opponent fighter. Valid for the
 ## Fighter's lifetime because nothing it depends on changes during a fight:
@@ -155,6 +157,8 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 			return null
 		arena = GameData.arenas()[arena_id]
 		_add_mods(f.mods, arena.get("mods"))
+		if arena.get("bleed") != null:
+			f.bleed_mult = float(arena["bleed"])
 	if foe_mods != null:
 		_add_mods(f.mods, foe_mods)
 

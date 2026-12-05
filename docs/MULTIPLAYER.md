@@ -47,7 +47,10 @@ rival bot fights as offline.
 - **Matching.** `POST /v1/runs/:id/ghost` picks a build from the same round
   and rules, with a win more or fewer, never your own. It prefers the run
   this seat met before (a rival who grows), then the drafted rival's warrior,
-  then the same wins, and avoids a run already met in another seat.
+  then the same wins, and avoids a run already met in another seat. A run
+  with a twist (a run mutator, `src/data/mutators.js`) sends it as
+  `mutator` and draws from that twist's own pool: its builds are kept under
+  `<stamp>:<mutator>`, so an unarmored run never meets an armored ghost.
 - **No dodging a ghost.** The server remembers the ghost it gave for each
   round and asking again returns the same one. A check fails if a round that
   was fought didn't meet its ghost. So the client won't fight a round until
@@ -125,7 +128,8 @@ Anyone with the code plays as you, so the game shows it only on request.
 
 When a daily run ends, the client sends its log to
 `POST /v1/daily/:date`. The server replays it from `daily:<date>` with every
-warrior open, as the game does, and ranks it by the crown, then wins, lives
+warrior open and the day's twist (`run.js` `dailyMutator`, from 7 December
+2026), as the game does, and ranks it by the crown, then wins, lives
 left, losses and rounds. One result per player per day; dates from two days
 back to a day ahead of the server's UTC date are open, for time zones. The
 title screen shows your rank beside the day's result, and Leaderboard (B)
@@ -155,8 +159,8 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/players/me/save` | `{ save }` → `{ ok, updated }`: replaces it (64 KB at most). The game merges before it sends (`SaveSync`), so devices never lose each other's progress |
 | `GET /v1/runs/week` | `{ entries }` |
 | `POST /v1/runs` | `{ stamp }` → `{ id, seed }` |
-| `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins }` → `{ ghost }` |
-| `POST /v1/runs/:id/check` | `{ warriorId, roster, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
+| `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins, mutator }` → `{ ghost }` |
+| `POST /v1/runs/:id/check` | `{ warriorId, roster, heroic, mutator, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
 | `POST /v1/daily/:date` | `{ stamp, warriorId, log }` → `{ rank, players, entry }` |
 | `GET /v1/daily/:date` | `{ date, entries, players, you }` |
 | `POST /v1/lobbies` | `{ stamp, quick }` → lobby |

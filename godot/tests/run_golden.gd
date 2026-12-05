@@ -547,6 +547,13 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = _replay_achievements(c)
 			"heroicRun":
 				actual = _replay_heroic(c)
+			"mutatorRun":
+				actual = _replay_mutator(c)
+			"dailyMutators":
+				var days: Array = []
+				for d in c["days"]:
+					days.append({"date": d["date"], "mutator": Run.daily_mutator(d["date"])})
+				actual = {"kind": "dailyMutators", "days": days}
 			"heroicCrowns":
 				var prof := Unlocks.create_profile()
 				var crowns: Array = []
@@ -667,6 +674,45 @@ func _replay_heroic(c: Dictionary) -> Dictionary:
 	opponents.append(lo)
 	return {"kind": "heroicRun", "level": c["level"], "seed": c["seed"], "draft": draft.duplicate(true), "run": created,
 		"econ": econ, "next": after, "opponents": opponents}
+
+
+## export-godot.js mutatorCases, step for step.
+func _replay_mutator(c: Dictionary) -> Dictionary:
+	var seed: String = c["seed"]
+	var k := int(seed.get_slice(":", 2))
+	var draft := Lobby.create_draft(seed, null)
+	Lobby.pick(draft, Lobby.pickable(draft)[k % 3])
+	draft["mutator"] = c["mutator"]
+	var run := Lobby.start_run(draft)
+	var created := run.duplicate(true)
+	var econ := {"interestMax": Run.interest_max(run), "interest": Run.interest_for(40, run), "relic": Run.relic_econ(run)}
+	var shopper := run.duplicate(true)
+	shopper["gold"] = 99
+	for i in shopper["shop"].size():
+		Run.buy(shopper, i)
+	Run.upgrade_market(shopper)
+	Run.upgrade_market(shopper)
+	Run.reroll(shopper)
+	var bought := shopper.duplicate(true)
+	var after := run.duplicate(true)
+	after["gold"] = 23
+	Run.next_round(after, int(Run.relic_econ(after)["winGold"]))
+	var arenas: Array = []
+	for r in [1, 2, 3, 7]:
+		arenas.append(Arena.arena_for(seed, r, c["mutator"]))
+	var opponents: Array = []
+	for rw in [[1, 0], [4, 0], [6, 0], [13, int(Run.RULES["winsToFinish"])]]:
+		run["round"] = rw[0]
+		run["wins"] = rw[1]
+		var o := {"round": rw[0], "wins": rw[1]}
+		o.merge(Bot.opponent_for_run(run))
+		opponents.append(o)
+	shopper["round"] = 6
+	var fseed := "%s:fight" % seed
+	var res := Combat.simulate_fight(Run.to_build(shopper), opponents[2]["build"], fseed, {"arena": Arena.arena_for_run(shopper)})
+	var fight := {"seed": fseed, "arena": Arena.arena_for_run(shopper), "winner": res["winner"], "method": res["method"], "ticks": res["ticks"], "final": res["final"]}
+	return {"kind": "mutatorRun", "mutator": c["mutator"], "seed": seed, "draft": draft.duplicate(true), "run": created, "econ": econ,
+		"bought": bought, "next": after, "arenas": arenas, "opponents": opponents, "fight": fight}
 
 
 func _replay_script(c: Dictionary) -> Dictionary:

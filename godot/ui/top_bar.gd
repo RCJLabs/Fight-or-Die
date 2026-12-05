@@ -108,6 +108,10 @@ func update(r, screen_name: String) -> void:
 	var h := int(r.get("heroic", 0))
 	_round.text = ("Round %d · H%d" % [int(r["round"]), h]) if h > 0 else "Round %d" % int(r["round"])
 	_round.tooltip_text = ("Heroic %d:\n%s" % [h, Main.heroic_text(h)]) if h > 0 else ""
+	if Run.mutator_id(r.get("mutator")) != null:
+		_round.text += (" · " + GameData.mutators()[r["mutator"]]["name"]) if not main.compact else " ✦"
+		_round.tooltip_text = (_round.tooltip_text + "\n\n" if _round.tooltip_text != "" else "") + Main.mutator_line(r["mutator"])
+	_round.mouse_filter = Control.MOUSE_FILTER_STOP if _round.tooltip_text != "" else Control.MOUSE_FILTER_IGNORE
 	_pips(_wins_holder, "Wins", int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8.0)
 	_pips(_lives_holder, "Lives", int(r["lives"]), int(Run.RULES["lives"]) + int(Run.heroic_rules(r)["lives"]), Ui.c("accent"), 10.0)
 	var gold := int(r["gold"])

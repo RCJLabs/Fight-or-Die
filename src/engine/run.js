@@ -21,6 +21,7 @@ import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
 import { createRng } from './rng.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../data/heroic.js';
+import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js';
 
 export const RULES = {
   startGold: 10,
@@ -163,18 +164,63 @@ export function heroicRules(runOrLevel) {
   return out;
 }
 
+/** No mutator: the usual rules. */
+const NO_MUTATOR = Object.freeze({ arena: null, quality: 1, noSlots: [], startRanged: false, slotWeight: {}, winGold: 0, noInterest: false });
+
+/** A mutator id, or null for none or one that doesn't exist. */
+export function mutatorId(id) {
+  return typeof id === 'string' && Object.hasOwn(MUTATORS, id) ? id : null;
+}
+
+/**
+ * The rule changes of a run's mutator (src/data/mutators.js), or of a
+ * mutator id: { arena, quality, noSlots, … }, the usual rules when none.
+ */
+export function mutatorRules(runOrId) {
+  const id = mutatorId(typeof runOrId === 'object' ? (runOrId?.mutator ?? null) : runOrId);
+  return id ? { ...NO_MUTATOR, ...MUTATORS[id].effect } : NO_MUTATOR;
+}
+
+/**
+ * The daily challenge's mutator for a date ("YYYY-MM-DD"), drawn from the
+ * date: every player gets the same. null before DAILY_MUTATORS_FROM.
+ */
+export function dailyMutator(date) {
+  if (typeof date !== 'string' || date < DAILY_MUTATORS_FROM) return null;
+  return createRng(`daily:${date}:mutator`).pick(MUTATOR_IDS);
+}
+
+/** The starting loadout under a mutator: its stars, empty slots and ranged weapon. */
+function startingLoadout(w, m) {
+  const loadout = kitToLoadout(w.startingKit);
+  if (m.startRanged && !loadout.ranged) {
+    // The culture's first ranged weapon: the lowest tier, then the cheapest.
+    const ranged = itemsForCulture(w.culture)
+      .filter((it) => it.slot === 'ranged' && it.kind === 'weapon')
+      .sort((a, b) => a.tier - b.tier || a.cost - b.cost || (a.id < b.id ? -1 : 1));
+    if (ranged.length) loadout.ranged = { id: ranged[0].id, q: 1 };
+  }
+  for (const slot of m.noSlots) loadout[slot] = null;
+  for (const slot of Object.keys(loadout)) if (loadout[slot]) loadout[slot].q = m.quality;
+  return loadout;
+}
+
 /**
  * @param {object} [lobby] from lobby.js lobbyOf(draft): the run's rivals.
  *   Runs without one (bots, tests, saves from before the draft) meet a
  *   random bot each round.
  * @param {number} [heroic] the Heroic level (src/data/heroic.js); 0 leaves
  *   the run without the field.
+ * @param {string} [mutator] a run mutator's id (src/data/mutators.js); null
+ *   leaves the run without the field.
  */
-export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0) {
+export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0, mutator = null) {
   const w = WARRIORS[warriorId];
   if (!w) throw new Error(`Unknown warrior: ${warriorId}`);
   const level = heroicLevel(heroic);
   const h = heroicRules(level);
+  const mut = mutatorId(mutator);
+  const m = mutatorRules(mut);
   const run = {
     version: 1,
     warriorId,
@@ -186,7 +232,7 @@ export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0
     lives: RULES.lives + h.lives,
     gold: RULES.startGold + h.startGold,
     rerolls: 0,
-    loadout: kitToLoadout(w.startingKit),
+    loadout: startingLoadout(w, m),
     perks: [],
     tactics: { ...DEFAULT_TACTICS },
     market: 1,
@@ -209,13 +255,14 @@ export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0
   };
   if (lobby) run.lobby = structuredClone(lobby);
   if (level) run.heroic = level;
+  if (mut) run.mutator = mut;
   rollShop(run);
   return run;
 }
 
-/** Run effects of the relics held: interestMax, winGold, freeRerolls. */
+/** Run effects of the relics held, and the mutator's win gold: interestMax, winGold, freeRerolls. */
 export function relicEcon(run) {
-  const econ = { interestMax: 0, winGold: 0, freeRerolls: 0 };
+  const econ = { interestMax: 0, winGold: mutatorRules(run).winGold, freeRerolls: 0 };
   for (const id of run.relics ?? []) for (const [k, v] of Object.entries(ITEMS[id].econ ?? {})) econ[k] += v;
   return econ;
 }
@@ -232,9 +279,10 @@ function stillUseful(run, item) {
 export function rollShop(run, keep = []) {
   const rng = createRng(`${run.seed}:shop:${run.round}:${run.rerolls}`);
   const tier = run.market;
+  const m = mutatorRules(run);
   const entries = itemsForCulture(WARRIORS[run.warriorId].culture)
-    .filter((it) => it.tier <= tier && stillUseful(run, it) && !keep.includes(it.id))
-    .map((it) => [it.id, it.tier === tier ? RULES.newestTierWeight : 1]);
+    .filter((it) => it.tier <= tier && stillUseful(run, it) && !keep.includes(it.id) && !m.noSlots.includes(it.slot))
+    .map((it) => [it.id, (it.tier === tier ? RULES.newestTierWeight : 1) * (m.slotWeight[it.slot] ?? 1)]);
   const shop = keep.filter((id) => ITEMS[id].kind !== 'relic');
   while (shop.length < RULES.shopSize && entries.length) {
     const id = rng.weighted(entries);
@@ -316,10 +364,10 @@ function acquire(run, p) {
       break;
     case 'replace':
       run.gold += p.refund;
-      run.loadout[item.slot] = { id: item.id, q: 1 };
+      run.loadout[item.slot] = { id: item.id, q: mutatorRules(run).quality };
       break;
     case 'equip':
-      run.loadout[item.slot] = { id: item.id, q: 1 };
+      run.loadout[item.slot] = { id: item.id, q: mutatorRules(run).quality };
       break;
   }
 }
@@ -547,7 +595,9 @@ function eventOptions(run) {
         ? culture.filter((it) => it.kind === 'perk' && it.tier <= tier && !run.perks.includes(it.id)).map((it) => it.id)
         : [],
     // Gear from the tier the market hasn't unlocked yet.
-    caravan: culture.filter((it) => it.kind !== 'perk' && it.tier === tier + 1 && stillUseful(run, it)).map((it) => it.id),
+    caravan: culture
+      .filter((it) => it.kind !== 'perk' && it.tier === tier + 1 && stillUseful(run, it) && !mutatorRules(run).noSlots.includes(it.slot))
+      .map((it) => it.id),
     spoils: ['purse'],
     wound: ['arms', 'legs'],
   };
@@ -631,6 +681,7 @@ export function interestFor(gold, run = null) {
 }
 
 export function interestMax(run = null) {
+  if (run && mutatorRules(run).noInterest) return 0;
   return Math.max(0, RULES.interestMax + (run ? relicEcon(run).interestMax + heroicRules(run).interestMax : 0));
 }
 

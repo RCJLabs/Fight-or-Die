@@ -38,8 +38,9 @@ func build() -> void:
 	title.add_theme_color_override("font_color", color)
 	var n_rounds: int = r["history"].size()
 	var hero := int(r.get("heroic", 0))
-	Ui.label(text, "%s%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", ("Heroic %d · " % hero) if hero > 0 else "",
-		w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
+	var twist: String = (GameData.mutators()[r["mutator"]]["name"] + " · ") if Run.mutator_id(r.get("mutator")) != null else ""
+	Ui.label(text, "%s%s%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", ("Heroic %d · " % hero) if hero > 0 else "",
+		twist, w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
 	# A crown unlocks the next Heroic level.
 	var hn: Dictionary = main.heroic_news
 	if hn.get("seed") == Rng.seed_string(r["seed"]):

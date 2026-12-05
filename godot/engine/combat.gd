@@ -582,7 +582,7 @@ static func _end_of_tick(c: Combatant, t: int, events: Array) -> void:
 		return
 	var sev: int = c.wounds["head"] + c.wounds["torso"] + c.wounds["arms"] + c.wounds["legs"]
 	if sev > 0 or c.bleed_rate > 0:
-		c.blood -= sev * Formulas.BLEED_PER_SEVERITY + c.bleed_rate
+		c.blood -= (sev * Formulas.BLEED_PER_SEVERITY + c.bleed_rate) * c.f.bleed_mult
 		if c.blood <= 0:
 			c.blood = 0
 			c.dead = true

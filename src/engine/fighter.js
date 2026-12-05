@@ -138,5 +138,7 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
     weightMult: 1 + (weight / 50) * weightBurden({ mods }),
     // Footwork: used for range contests and escaping a clinch.
     baseMobility: 1 - weight / 50 + mods.mobility,
+    // Only on a battlefield that speeds bleeding (data/arenas.js `bleed`).
+    ...(arena?.bleed ? { bleedMult: arena.bleed } : {}),
   };
 }

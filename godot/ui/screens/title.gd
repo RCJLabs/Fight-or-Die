@@ -95,7 +95,8 @@ func _menu(body: VBoxContainer) -> void:
 		var info := Ui.hbox(body, 8)
 		info.add_child(Ui.token(r["warriorId"], 24 if main.compact else 28))
 		var l := Ui.label(info, "%s · round %d%s" % [GameData.warrior(r["warriorId"])["name"], int(r["round"]),
-			(" · Heroic %d" % int(r["heroic"])) if int(r.get("heroic", 0)) > 0 else ""], "Small", false)
+			((" · Heroic %d" % int(r["heroic"])) if int(r.get("heroic", 0)) > 0 else "")
+			+ ((" · " + GameData.mutators()[r["mutator"]]["name"]) if Run.mutator_id(r.get("mutator")) != null else "")], "Small", false)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		Ui.spacer(info)
 		var pips := Ui.hbox(info, 6)
@@ -203,7 +204,11 @@ func _daily(menu: VBoxContainer) -> void:
 		b.disabled = not rec.has("warriorId")
 		_daily_first(body, b)
 		return
-	_daily_first(body, _item(body, "Continue today's challenge" if rec is Dictionary else "Daily challenge", main.request_daily, "", "D", tag))
+	var start := _item(body, "Continue today's challenge" if rec is Dictionary else "Daily challenge", main.request_daily, "", "D", tag)
+	var mut = Run.daily_mutator(date)
+	if mut != null:
+		start.tooltip_text = "Today's twist, the same for everyone. %s (D)" % Main.mutator_line(mut)
+	_daily_first(body, start)
 
 
 ## The daily's button first and widest, the leaderboard after it.
