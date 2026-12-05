@@ -42,6 +42,11 @@ const STAMINA := Color("#c9a227")
 ## under the SIL Open Font License (ui/fonts/OFL.txt). Body text keeps
 ## Godot's default.
 const HEADING_FONT := preload("res://ui/fonts/AlegreyaSC-Bold.ttf")
+## For characters the game's fonts lack (arrows, stars, ▲▼, ✓, Ṭ, ǎ, ʻ…):
+## desktop and Android fall back on system fonts, but a browser gives Godot
+## none, so they'd be boxes. DejaVu Sans 2.37, free license
+## (ui/fonts/DejaVu-LICENSE.txt).
+const SYMBOL_FONT := preload("res://ui/fonts/DejaVuSans.ttf")
 ## Cards let a little of the page's parchment through (paper_material).
 const CARD_ALPHA := 0.8
 
@@ -65,7 +70,17 @@ static func box(bg: Color, border: Color = Color.TRANSPARENT, radius := 8, borde
 	return sb
 
 
+## Adds SYMBOL_FONT behind the body and heading fonts, once.
+static func _add_fallbacks() -> void:
+	for f: Font in [ThemeDB.fallback_font, HEADING_FONT]:
+		if not f.fallbacks.has(SYMBOL_FONT):
+			var fb := f.fallbacks.duplicate()
+			fb.append(SYMBOL_FONT)
+			f.fallbacks = fb
+
+
 static func build(dark: bool, compact := false) -> Theme:
+	_add_fallbacks()
 	P = DARK if dark else LIGHT
 	COMPACT = compact
 	var t := Theme.new()

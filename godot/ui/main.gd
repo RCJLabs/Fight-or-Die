@@ -175,9 +175,13 @@ func _apply_scale() -> void:
 	if fake != Vector2i.ZERO:
 		if win.size != fake:
 			win.size = fake
-	elif not OS.has_feature("mobile"):
+	elif not OS.has_feature("mobile") and not OS.has_feature("web"):
 		return
 	var dpi := 200.0 if fake != Vector2i.ZERO else float(DisplayServer.screen_get_dpi())
+	# In a browser a CSS pixel is about one dp (it is on phones), so the
+	# page's devicePixelRatio says how many window pixels make one.
+	if fake == Vector2i.ZERO and OS.has_feature("web"):
+		dpi = 160.0 * float(JavaScriptBridge.eval("window.devicePixelRatio || 1", true))
 	var px: Vector2 = Vector2(win.size)
 	if dpi <= 0 or px.y <= 0:
 		return

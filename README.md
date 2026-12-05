@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: the Godot 4 client is the main version**, with Windows and Android debug builds. It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The browser version in this repo is the original prototype: the same engine and rules, without those. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). No PWA shell, real opponents or backend yet.
+**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). No PWA shell, real opponents or backend yet.
 
 ## Run it
 
@@ -37,7 +37,22 @@ godot --headless --path godot -s res://tests/run_golden.gd   # golden fixtures p
 
 Rules change in JS first, then in the port. The music, sound effects and ambience are licensed and not in git; `godot/audio/README.md` says how to import them. Without them the game runs with synthesized effects and no music.
 
-### Play it from a file (OneDrive, Dropbox, a USB stick)
+### Web build
+
+The browser version of the game is the Godot client exported for the web (preset "Web": single-threaded, so no special server headers; about 80 MB: 40 MB of engine, 42 MB of game and sound).
+
+```sh
+godot --headless --path godot --export-release "Web" build/web/index.html
+npm run serve          # then open http://localhost:8080/godot/build/web/
+```
+
+- It needs a web server (any static host); browsers won't run it from `file://`.
+- Saves live in the browser (IndexedDB), per site.
+- Browsers give the game no system fonts, so `godot/ui/fonts/DejaVuSans.ttf` backs up the game's fonts for arrows, stars and accented names (`UiTheme.SYMBOL_FONT`).
+- On a phone browser the layout scales by `devicePixelRatio` like the Android app (`Main._apply_scale`), and the on-screen keyboard is on for the fight-code box.
+- Checked in headless Chrome (desktop and a 915 × 412 phone viewport, touch): menu, draft, the clock catching up after time away, the end screen's Watch, achievements. Not checked in Safari or Firefox.
+
+### Play the prototype from a file (OneDrive, Dropbox, a USB stick)
 
 ```sh
 npm run build:single   # → dist/fight-or-die.html

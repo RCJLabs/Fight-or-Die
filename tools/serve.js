@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-/** Zero-dependency static server for local testing: `npm run serve` (PORT=xxxx to change). */
+/**
+ * Zero-dependency static server for local testing: `npm run serve` (PORT=xxxx to change).
+ * The JS prototype is at /, the Godot web export (godot/build/web) at /godot/build/web/.
+ */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -16,6 +19,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.wasm': 'application/wasm',
 };
 
 createServer(async (req, res) => {

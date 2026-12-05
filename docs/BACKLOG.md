@@ -365,8 +365,10 @@ Kept for later; not planned any time soon (December 2026).
 
 - [x] **Replays and share codes** (M): fight codes (`FOD-…`, `src/engine/replay.js`, ported with a golden fixture). Copy fight code after a fight; Watch a fight on the main menu; Watch on each round of the end screen; `npm run sim -- replay --code` for the full log. Web build: see Web version parity.
 - [ ] **Async PvP ghosts** (L): needs a backend.
-- [ ] **Web version parity** (M): music, sound effects, ambience, the armory, the daily challenge,
-  portraits, turn timers, unlocks, the tips, achievements and the art pass for the
-  browser build.
+- [x] **Web version parity** (M): done by exporting the Godot client for the web
+  (December 2026) instead of porting its UI to the JS prototype: everything the exe and apk
+  have, in a browser. A bundled fallback font for symbols, phone-browser scaling, the
+  on-screen keyboard and a Fight or Die splash. README: Web build.
+  - [ ] Follow-up: host it somewhere (itch.io, GitHub Pages) when there's a place for it.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.
