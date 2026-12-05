@@ -172,9 +172,14 @@ static func scene_for(arena: String, round: int) -> String:
 		"rain", "mud", "forest", "night", "heat":
 			return arena
 	return OPEN_SCENES[posmod(round - 1, OPEN_SCENES.size())]
-## Camera: how far it may zoom in, and how quickly it follows.
+## Camera: how far it may zoom in and out, and how quickly it follows: out
+## faster than in, so a fighter driven back doesn't leave the frame.
 const MAX_ZOOM := 1.5
+const MIN_ZOOM := 0.7
 const CAM_RATE := 3.0
+const CAM_RATE_OUT := 8.0
+## Room kept between a fighter and the frame's edge, design units.
+const CAM_PAD := 14.0
 const RANGED := ["bow", "crossbow", "gun", "javelin", "sling", "net", "bolas", "chakram"]
 ## Thrown overhand.
 const THROWN := ["javelin", "sling", "net", "bolas", "chakram"]
@@ -249,7 +254,9 @@ var _scene: Dictionary = SCENES[2]
 ## Camera: world (the unzoomed stage) to screen.
 var _cam := Transform2D.IDENTITY
 var _zoom := 1.0
-var _cx := -1.0
+var _cx := 0.0
+## False until the camera has framed the fighters once (it then jumps there).
+var _cam_set := false
 var _punch := 0.0
 ## Slow motion on the killing blow: time scale and real seconds left.
 var _slow := 1.0
@@ -306,7 +313,7 @@ func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
 	_solo = true
 	_bodies.clear()
 	_flakes.clear()
-	_cx = -1.0
+	_cam_set = false
 	for sc in SCENES:
 		if sc["name"] == scene:
 			_scene = sc
@@ -1021,7 +1028,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Frames both fighters: zooms in as they close, centers between them.
+## Frames both fighters: zooms in as they close, centers between them. The
+## framing follows the range (steady through lunges); on top of that, both
+## bodies always stay in the frame, knocked back or fallen, pulling the
+## camera back past the stage's own width if it has to.
 func _update_camera(dt: float) -> void:
 	if _bodies.is_empty() or size.x < 10:
 		return
@@ -1031,22 +1041,51 @@ func _update_camera(dt: float) -> void:
 		_zoom = 2.1
 		_cx = w * 0.5 + 10.0 * s
 		_cam = _cam_for(_zoom, _cx)
+		_cam_set = true
 		return
-	var xa := w * 0.5 - _half(_bodies["a"].band) * s
-	var xb := w * 0.5 + _half(_bodies["b"].band) * s
+	# The farther of where they stand and the range they are about to move
+	# to, so it starts pulling back before they part.
+	var xa := w * 0.5 - _half(minf(_bodies["a"].band, float(_band))) * s
+	var xb := w * 0.5 + _half(minf(_bodies["b"].band, float(_band))) * s
 	var span := absf(xb - xa) + 240.0 * s
-	var z_t := clampf(w * 0.92 / span, 1.0, MAX_ZOOM) * (1.0 + _punch)
+	var ea := _extent(_bodies["a"])
+	var eb := _extent(_bodies["b"])
+	var lo := minf(ea.x, eb.x)
+	var hi := maxf(ea.y, eb.y)
+	var pad := CAM_PAD * s
+	# Closest the camera may be with everyone in: with room to spare as the
+	# aim, with none as the limit.
+	var z_fit := w / (hi - lo + pad * 2.0)
+	var z_hard := w / (hi - lo)
+	var z_t := clampf(minf(clampf(w * 0.92 / span, 1.0, MAX_ZOOM) * (1.0 + _punch), z_fit), MIN_ZOOM, MAX_ZOOM * 1.2)
 	var cx_t := (xa + xb) * 0.5
-	if _cx < 0.0:
+	if not _cam_set:
 		_zoom = z_t
 		_cx = cx_t
+		_cam_set = true
 	else:
-		var k := 1.0 - exp(-dt * CAM_RATE)
+		var k := 1.0 - exp(-dt * (CAM_RATE_OUT if z_t < _zoom else CAM_RATE))
 		_zoom = lerpf(_zoom, z_t, k)
-		_cx = lerpf(_cx, cx_t, k)
+		_cx = lerpf(_cx, cx_t, 1.0 - exp(-dt * CAM_RATE))
+	_zoom = maxf(MIN_ZOOM, minf(_zoom, z_hard))
 	var half_view := w * 0.5 / _zoom
-	_cx = clampf(_cx, half_view, w - half_view)
+	if half_view <= w * 0.5:
+		_cx = clampf(_cx, half_view, w - half_view)
+	# Then whatever it takes to keep both in view.
+	var c_min := hi + pad - half_view
+	var c_max := lo - pad + half_view
+	_cx = clampf(_cx, c_min, c_max) if c_min <= c_max else (lo + hi) * 0.5
 	_cam = _cam_for(_zoom, _cx)
+
+
+## The stretch of ground (world x, [left, right]) a body takes up: its feet
+## out to its head and arms, and behind it, as it falls, the length it lies.
+func _extent(b: Body) -> Vector2:
+	var s := _s()
+	var x := _xform(b).origin.x
+	var back := (32.0 + 78.0 * b.fall) * s
+	var front := 40.0 * s
+	return Vector2(x - back, x + front) if b.facing > 0.0 else Vector2(x - front, x + back)
 
 
 ## World to screen at zoom z centered on world x cx. The ground line drops
@@ -1054,7 +1093,7 @@ func _update_camera(dt: float) -> void:
 func _cam_for(z: float, cx: float) -> Transform2D:
 	var s := _s()
 	var gy := size.y * GROUND
-	var anchor := Vector2(size.x * 0.5, gy + 16.0 * s * (z - 1.0) / (MAX_ZOOM - 1.0))
+	var anchor := Vector2(size.x * 0.5, gy + 16.0 * s * maxf(0.0, z - 1.0) / (MAX_ZOOM - 1.0))
 	return Transform2D(0, Vector2(z, z), 0, anchor - Vector2(cx, gy) * z)
 
 
@@ -1153,8 +1192,9 @@ func _draw() -> void:
 			_draw_body(_bodies["a"], Transform2D.IDENTITY)
 		return
 	var shake := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake if _shake > 0.0 else Vector2.ZERO
-	if _cx < 0.0:
-		_update_camera(0.0)
+	# Again, without moving on: the tweens have moved the bodies since
+	# _process, and this keeps them in the frame it draws.
+	_update_camera(0.0)
 	var cam := Transform2D(0, shake) * _cam
 	_draw_backdrop(w, h, cam)
 	draw_set_transform_matrix(cam)
@@ -1227,7 +1267,7 @@ func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
 		for i in 6:
 			var y := gy - h * (0.02 + i * 0.018)
 			var a := 0.06 + 0.05 * sin(_time * 2.3 + i * 1.7)
-			draw_line(Vector2(-20, y + sin(_time * 3.0 + i) * 2.0), Vector2(w + 20, y), Color(1, 0.97, 0.85, a), 3.0 * s)
+			draw_line(Vector2(-w, y + sin(_time * 3.0 + i) * 2.0), Vector2(w * 2.0, y), Color(1, 0.97, 0.85, a), 3.0 * s)
 	draw_set_transform_matrix(cam)
 	draw_rect(Rect2(-w, gy, w * 3, h), Color(sc["ground"]))
 	draw_rect(Rect2(-w, gy, w * 3, 4.0 * s), Color(sc["edge"]))
@@ -1247,7 +1287,8 @@ func _draw_backdrop(w: float, h: float, cam: Transform2D) -> void:
 func _trees(w: float, h: float, gy: float, height: float, color: Color, phase: float) -> void:
 	_hills(w, h, gy, height * 0.35, 1.0, color, phase)
 	var n := 22
-	for i in n:
+	# Past both edges too, for when the camera pulls back.
+	for i in range(-8, n + 8):
 		var x := -20 + (w + 40) * (i + 0.5 * fposmod(phase, 1.0)) / float(n)
 		var th := h * height * (0.7 + 0.3 * sin(i * 2.7 + phase * 3.0))
 		var base := gy - h * height * 0.2
@@ -1257,14 +1298,16 @@ func _trees(w: float, h: float, gy: float, height: float, color: Color, phase: f
 
 func _hills(w: float, h: float, gy: float, height: float, freq: float, color: Color, phase: float) -> void:
 	var pts := PackedVector2Array()
-	pts.append(Vector2(-20, gy + 1))
 	var n := 28
-	for i in n + 1:
-		var x := -20 + (w + 40) * i / float(n)
+	# Past both edges too, for when the camera pulls back.
+	var extra := 10
+	var step := (w + 40) / float(n)
+	pts.append(Vector2(-20 - step * extra, gy + h * 0.3))
+	for i in range(-extra, n + extra + 1):
+		var x := -20 + step * i
 		var y := gy - h * height * (0.55 + 0.25 * sin(i * freq * 0.35 + phase) + 0.12 * sin(i * freq * 0.9 + phase * 2.0))
 		pts.append(Vector2(x, y))
-	pts.append(Vector2(w + 20, gy + h * 0.3))
-	pts[0] = Vector2(-20, gy + h * 0.3)
+	pts.append(Vector2(w + 20 + step * extra, gy + h * 0.3))
 	draw_colored_polygon(pts, color)
 
 
@@ -1275,7 +1318,7 @@ func _draw_pool(p: Dictionary) -> void:
 	if p.has("who"):
 		var b: Body = _bodies[p["who"]]
 		x = _to_screen(b, Vector2(-30, 0)).x
-		x = clampf(x, 0, size.x)
+		x = clampf(x, -size.x * 0.5, size.x * 1.5)
 		_ellipse(Vector2(x, gy + 3 * s), p["r"] * s * 1.6, p["r"] * s * 0.22, Color(BLOOD_DARK, 0.85))
 	else:
 		_ellipse(Vector2(p["x"], gy + 2 * s), p["r"], p["r"] * 0.3, Color(BLOOD_DARK, 0.7))
