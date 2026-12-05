@@ -166,6 +166,7 @@ func _ready() -> void:
 		_check_run()
 	if run != null and run.get("daily") != null and run["status"] != "shopping":
 		send_daily(run)
+	fetch_ghost_news()
 
 
 ## Copies a day's challenge result to the clipboard, to share.
@@ -275,6 +276,8 @@ func pad() -> int:
 
 
 func show_screen(name: String) -> void:
+	if name == "title":
+		fetch_ghost_news()
 	if _tip != null:
 		close_tip()
 	if name == "end":
@@ -1288,7 +1291,10 @@ func _resolve_round() -> Dictionary:
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
-	Run.record_result(r, outcome, {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code})
+	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
+	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
+		summary["ghost"] = opponent["ghost"]["name"]
+	Run.record_result(r, outcome, summary)
 	save_run()
 	_check_run()
 	if r.get("daily") != null and r["status"] != "shopping":
@@ -1665,6 +1671,7 @@ func _connect_online(server: String, name: String, play: bool) -> String:
 	online["name"] = r["data"]["name"]
 	online["play"] = play
 	save_online()
+	fetch_ghost_news(true)
 	return ""
 
 
@@ -1672,6 +1679,107 @@ func _connect_online(server: String, name: String, play: bool) -> String:
 ## players}, error}.
 func daily_board(date: String) -> Dictionary:
 	return await net.api(HTTPClient.METHOD_GET, "/v1/daily/%s" % date)
+
+
+## The week's best finished online runs (GET /v1/runs/week): {ok, data: {entries}}.
+func week_board() -> Dictionary:
+	return await net.api(HTTPClient.METHOD_GET, "/v1/runs/week")
+
+
+# ── Your ghosts ──
+
+## How your ghosts did against other players (GET /v1/players/me/ghosts),
+## newest first: the last 50 fights, the ones you haven't seen, and your
+## ghosts' record. online["ghostSeen"] is the newest fight you've seen.
+var ghost_fights: Array = []
+var ghost_news: Array = []
+var ghost_record := {}
+var _news_at := -1
+var _news_busy := false
+const NEWS_EVERY_MS := 60000
+
+
+## Asks how your ghosts did, at most once a minute unless forced. New
+## fights since you last looked get a toast.
+func fetch_ghost_news(force := false) -> void:
+	if not is_registered() or _news_busy:
+		return
+	if not force and _news_at >= 0 and Time.get_ticks_msec() - _news_at < NEWS_EVERY_MS:
+		return
+	_news_busy = true
+	_news_at = Time.get_ticks_msec()
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/players/me/ghosts")
+	_news_busy = false
+	if not r["ok"]:
+		return
+	ghost_fights = r["data"].get("fights", [])
+	ghost_record = r["data"].get("record", {})
+	var seen := int(online.get("ghostSeen", 0))
+	var fresh: Array = ghost_fights.filter(func(g): return int(g["id"]) > seen)
+	if fresh.size() > ghost_news.size():
+		var w := fresh.filter(func(g): return g["outcome"] == "win").size()
+		toast("Your ghosts fought %d time%s: %d win%s. See Your ghosts on the main menu." % [
+			fresh.size(), "" if fresh.size() == 1 else "s", w, "" if w == 1 else "s"])
+	ghost_news = fresh
+	if screen_name == "title":
+		refresh()
+
+
+## You've looked: the news is old now.
+func mark_ghosts_seen() -> void:
+	if ghost_fights.is_empty():
+		return
+	online["ghostSeen"] = maxi(int(online.get("ghostSeen", 0)), int(ghost_fights[0]["id"]))
+	save_online()
+	ghost_news = []
+
+
+## "Your Viking beat Bo's Zulu in round 3."
+static func ghost_line(g: Dictionary) -> String:
+	var verb: String = {"win": "beat", "loss": "lost to"}.get(g["outcome"], "drew with")
+	return "Your %s %s %s’s %s in round %d" % [GameData.warrior(g["warriorId"])["name"], verb, g["opponent"],
+		GameData.warrior(g["opponentWarriorId"])["name"], int(g["round"])]
+
+
+# ── Linking another device ──
+
+const LINK_PREFIX := "FODP-"
+
+
+## A code that makes another device play as you: your token. Anyone with it
+## can, so it's shown only on request.
+func link_code() -> String:
+	return LINK_PREFIX + str(online.get("token", "")) if is_registered() else ""
+
+
+## Plays as the player a link code belongs to (GET /v1/players/me with its
+## token), on the server given. Returns "" or what went wrong.
+func link_device(server: String, code: String) -> String:
+	var token := code.strip_edges()
+	if not token.begins_with(LINK_PREFIX) or token.length() < LINK_PREFIX.length() + 8:
+		return "That isn't a link code. They start with %s." % LINK_PREFIX
+	token = token.substr(LINK_PREFIX.length())
+	var url := server.strip_edges().trim_suffix("/")
+	if url != "" and not (url.begins_with("http://") or url.begins_with("https://")):
+		url = "https://" + url
+	var keep := online.duplicate()
+	online["server"] = url
+	online["token"] = token
+	save_online()
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/players/me")
+	if not r["ok"]:
+		online = keep
+		save_online()
+		return "That code didn't work on this server. %s" % r["error"]
+	online["id"] = r["data"]["id"]
+	online["name"] = r["data"]["name"]
+	online.erase("ghostSeen")
+	if not online.has("play"):
+		online["play"] = true
+	save_online()
+	ghost_news = []
+	fetch_ghost_news(true)
+	return ""
 
 
 ## Who an opponent is, as the fight and the shop name them: a champion by

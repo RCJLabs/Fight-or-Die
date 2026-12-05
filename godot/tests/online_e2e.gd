@@ -1,8 +1,9 @@
 extends SceneTree
 ## End to end against a running server (npm run server): two players connect,
 ## each plays an online run through Main's actions, the second meets the
-## first's ghosts, and every round is checked; then a daily result goes on
-## the leaderboard. Not part of run_golden.gd, as it needs the server:
+## first's ghosts, every round is checked, and the first hears how their
+## ghosts did; then a daily result goes on the leaderboard, and a link code
+## carries that player to another device. Not part of run_golden.gd, as it needs the server:
 ##
 ##   npm run server  (another terminal; DB_PATH=:memory: for a clean one)
 ##   FOD_SERVER=http://localhost:8787 godot --headless --path godot -s res://tests/online_e2e.gd
@@ -35,6 +36,23 @@ func _main() -> void:
 			runs[0]["name"], runs[0]["checked"], runs[1]["name"], runs[1]["checked"], ghosts])
 		if ghosts == 0:
 			err = "the second player met no ghosts"
+	if err == "":
+		# The first player hears how their ghosts did, and can watch each fight.
+		var ada: Main = runs[0]["main"]
+		await ada.fetch_ghost_news(true)
+		var met: int = runs[1]["ghosts"]
+		if ada.ghost_fights.size() != met or ada.ghost_news.size() != met:
+			err = "%s heard of %d ghost fights (%d new), not %d" % [runs[0]["name"], ada.ghost_fights.size(), ada.ghost_news.size(), met]
+		elif ada.watch_code(ada.ghost_fights[0]["code"]) != "":
+			err = "a ghost fight's code didn't play"
+		else:
+			ada.mark_ghosts_seen()
+			await ada.fetch_ghost_news(true)
+			if not ada.ghost_news.is_empty():
+				err = "seen ghost fights came back as news"
+			else:
+				print("PASS     %s's ghosts: %s; first: %s" % [runs[0]["name"], ada.ghost_record, Main.ghost_line(ada.ghost_fights[0])])
+		ada.queue_free()
 	if err == "":
 		err = await _daily(server, "Cy%s" % tag)
 	for f in DirAccess.get_files_at("user://"):
@@ -98,8 +116,7 @@ func _play(server: String, who: String) -> Variant:
 		return "%s's last check never came back" % who
 	if main.run["online"].get("off", false):
 		return "%s's run failed its check: %s" % [who, main.run["online"].get("why", "")]
-	var out := {"name": who, "checked": int(main.run["online"]["checked"]), "ghosts": main.run["ghosts"].size()}
-	main.queue_free()
+	var out := {"name": who, "checked": int(main.run["online"]["checked"]), "ghosts": main.run["ghosts"].size(), "main": main}
 	return out
 
 
@@ -126,5 +143,18 @@ func _daily(server: String, who: String) -> String:
 	if not b["ok"] or not b["data"]["entries"].any(func(x): return x["name"] == who):
 		return "%s isn't on the leaderboard: %s" % [who, b]
 	print("PASS     daily: %s ranked #%d of %d" % [who, int(main.daily["ranks"][date]["rank"]), int(main.daily["ranks"][date]["players"])])
+	# A link code plays as the same player on another device.
+	var code := main.link_code()
+	var other := _new_main(who + "b")
+	if await other.link_device(server, "FODP-wrong-token") == "":
+		return "a wrong link code worked"
+	var le: String = await other.link_device(server, code)
+	if le != "" or other.online.get("name") != who or not other.is_registered():
+		return "the link code didn't carry %s over: %s" % [who, le]
+	var w: Dictionary = await other.week_board()
+	if not w["ok"]:
+		return "the week's board failed: %s" % w["error"]
+	print("PASS     link code: %s on a second device; week's board lists %d run(s)" % [who, w["data"]["entries"].size()])
 	main.queue_free()
+	other.queue_free()
 	return ""

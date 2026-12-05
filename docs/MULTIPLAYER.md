@@ -61,6 +61,23 @@ rival bot fights as offline.
   that played it with another build fails, which stops rewinding a lost
   fight. A run that fails a check leaves the ghost pool and plays on offline.
 
+## Your ghosts
+
+When someone's checked run fights your ghost, the server keeps the result
+from your ghost's side, with a fight code (`ghost_fights`). **Your ghosts**
+on the main menu (G, when online) lists the last 50, each with Watch, and
+your ghosts' record against other players. The game asks for news on the
+main menu at most once a minute; new fights get a toast and a "2 new"
+badge until you open the list. A fight is recorded once, however often the
+run that fought it is checked.
+
+## Another device
+
+Online, **Copy a link code** gives `FODP-` and your secret token. On another
+device, Online takes the code instead of a name and plays as the same
+player (`GET /v1/players/me`): ghosts, name and leaderboards come along.
+Anyone with the code plays as you, so the game shows it only on request.
+
 ## Daily leaderboard
 
 When a daily run ends, the client sends its log to
@@ -69,7 +86,9 @@ warrior open, as the game does, and ranks it by the crown, then wins, lives
 left, losses and rounds. One result per player per day; dates from two days
 back to a day ahead of the server's UTC date are open, for time zones. The
 title screen shows your rank beside the day's result, and Leaderboard (B)
-lists the top 100.
+lists the top 100. Its other tab, **Online runs this week**, ranks finished
+online runs from the last seven days, checked by the server, by the crown,
+wins and fewer losses (`GET /v1/runs/week`).
 
 ## The server
 
@@ -86,7 +105,10 @@ DB_PATH=:memory: npm run server      # keeps nothing
 |---|---|
 | `GET /v1/health` | `{ ok, stamp }` |
 | `POST /v1/players` | `{ name }` → `{ id, token, name }` |
+| `GET /v1/players/me` | `{ id, name }` |
 | `PATCH /v1/players/me` | `{ name }` → `{ id, name }` |
+| `GET /v1/players/me/ghosts` | `?since=<id>` → `{ fights, record }` |
+| `GET /v1/runs/week` | `{ entries }` |
 | `POST /v1/runs` | `{ stamp }` → `{ id, seed }` |
 | `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins }` → `{ ghost }` |
 | `POST /v1/runs/:id/check` | `{ warriorId, roster, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
@@ -161,8 +183,8 @@ fly logs -a fight-or-die
   seat. Needs players online at once.
 - **Ranked ladder** (M): ratings and seasons on top of ghosts, matching by
   rating instead of record.
-- **Accounts** (S–M): a way back to your player on a new device (ties in
-  with save sync in the backlog).
+- **Accounts** (S–M): a way back to your player if every device is lost.
+  Link codes cover moving between devices you still have.
 - **Ghost pool seeding**: bot snapshots in an empty pool, so the first
   players meet "ghosts" too. Today the rival bots stand in, which is the
   same thing in practice.

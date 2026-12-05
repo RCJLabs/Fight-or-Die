@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { playRun } from '../src/engine/bot.js';
-import { decodeBuild, rulesStamp } from '../src/engine/replay.js';
+import { simulateFight } from '../src/engine/combat.js';
+import { decodeBuild, decodeFight, rulesStamp } from '../src/engine/replay.js';
 import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
 
@@ -28,7 +29,9 @@ async function call(method, path, body, token) {
   return { ...(await res.json()), http: res.status };
 }
 
-const register = async (name) => (await call('POST', '/v1/players', { name })).token;
+/** Tokens by name, for finding a ghost's owner. */
+const tokens = {};
+const register = async (name) => (tokens[name] = (await call('POST', '/v1/players', { name })).token);
 
 /** A bot plays a logged run, as the game does, from a seed the server issued. */
 const botRun = (seed) => playRun(seed, 'smart', null, { log: true });
@@ -136,6 +139,26 @@ test('server: a ghost run checks when the claim carries the ghost it met', async
   const res = await call('POST', `/v1/runs/${rb.id}/check`, { warriorId: run.warriorId, log: run.log, ghosts: run.ghosts }, b);
   assert.equal(res.http, 200, res.error);
   assert.equal(res.fights, 2);
+  // The ghost's owner hears how it did, with the fight to watch; once,
+  // however often Dag's run is checked.
+  await call('POST', `/v1/runs/${rb.id}/check`, { warriorId: run.warriorId, log: run.log, ghosts: run.ghosts }, b);
+  const owner = decodeBuild(ghost.code).entry.name;
+  const news = await call('GET', '/v1/players/me/ghosts', undefined, tokens[owner]);
+  assert.equal(news.fights.length, 1);
+  const [gf] = news.fights;
+  assert.deepEqual([gf.round, gf.opponent, gf.opponentWarriorId], [2, 'Dag', run.warriorId]);
+  assert.equal(gf.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[met.outcome]);
+  const watched = decodeFight(gf.code);
+  assert.ok(watched.ok && watched.sameRules);
+  assert.equal(watched.fight.names.b.startsWith(`${owner}’s`), true);
+  const replayed = simulateFight(watched.fight.a, watched.fight.b, watched.fight.seed, { arena: watched.fight.arena });
+  assert.equal(replayed.winner === 'a' ? 'win' : replayed.winner === 'b' ? 'loss' : 'draw', met.outcome);
+  assert.equal(news.record.wins + news.record.losses + news.record.draws, 1);
+  assert.equal((await call('GET', `/v1/players/me/ghosts?since=${gf.id}`, undefined, tokens[owner])).fights.length, 0);
+  assert.deepEqual((await call('GET', '/v1/players/me', undefined, b)).name, 'Dag');
+  // Cora's finished run is on the week's board.
+  const week = await call('GET', '/v1/runs/week', undefined, a);
+  assert.ok(week.entries.some((e) => e.name === 'Cora' && e.you && e.wins === ca.wins));
 });
 
 test('server: the daily leaderboard ranks checked results, one per player', async () => {

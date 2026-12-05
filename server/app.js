@@ -8,7 +8,10 @@
  *
  *   GET   /v1/health                 { ok, stamp }
  *   POST  /v1/players                { name } → { id, token, name }
+ *   GET   /v1/players/me             → { id, name }
  *   PATCH /v1/players/me             { name } → { id, name }
+ *   GET   /v1/players/me/ghosts      ?since=<id> → { fights, record }: how your ghosts did
+ *   GET   /v1/runs/week              → { entries }: the week's best finished online runs
  *   POST  /v1/runs                   { stamp } → { id, seed }
  *   POST  /v1/runs/:id/ghost         { round, seat, warriorId, wins } → { ghost: { id, name, code } | null }
  *   POST  /v1/runs/:id/check         { warriorId, roster, log, ghosts } → { fights, wins, losses, status, crowned }
@@ -20,7 +23,9 @@
  * differ from the server's (update one or the other).
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { encodeBuild, rulesStamp } from '../src/engine/replay.js';
+import { WARRIORS } from '../src/data/warriors.js';
+import { arenaFor } from '../src/engine/arena.js';
+import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
 import { replayRun } from '../src/engine/verify.js';
 
 export const LIMITS = {
@@ -32,6 +37,8 @@ export const LIMITS = {
   runsPerDay: 200,
   /** Entries a leaderboard lists. */
   board: 100,
+  /** Ghost fights a report lists. */
+  ghostFights: 50,
   /** The latest round a ghost is asked for. */
   maxRound: 60,
 };
@@ -111,6 +118,32 @@ export function createApp(store, opts = {}) {
     const id = randomUUID();
     store.addPlayer({ id, tokenHash: hashToken(token), name, created: now() });
     return { id, token, name };
+  }
+
+  function me(req) {
+    const player = auth(req);
+    return { id: player.id, name: player.name };
+  }
+
+  /** How your ghosts did against other players, newest first: fights after `since` (an id). */
+  function ghostNews(req, url) {
+    const player = auth(req);
+    const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
+    const fights = store.ghostFights(player.id, since, LIMITS.ghostFights).map((g) => ({
+      id: g.id, round: g.round, warriorId: g.ghost_warrior, outcome: g.outcome, opponent: g.challenger_name,
+      opponentWarriorId: g.challenger_warrior, code: g.code, created: g.created,
+    }));
+    const rec = store.ghostRecord(player.id);
+    return { fights, record: { wins: rec.win ?? 0, losses: rec.loss ?? 0, draws: rec.draw ?? 0 } };
+  }
+
+  /** The week's best finished online runs: the crown, then wins, then fewer losses. */
+  function week(req) {
+    let player = null;
+    if (req.headers.authorization) player = auth(req);
+    const rows = store.week(stamp, now() - 7 * DAY_MS, LIMITS.board);
+    return { entries: rows.map((r, i) => ({ rank: i + 1, name: r.name, warriorId: r.warrior_id, wins: r.wins, losses: r.losses,
+      crowned: !!r.crowned, you: player ? r.player_id === player.id : false })) };
   }
 
   function rename(req, body) {
@@ -199,6 +232,19 @@ export function createApp(store, opts = {}) {
     }
     // A claim that arrives after a longer one (checks crossing on the way)
     // agrees with it, since checked rounds are pinned: the longer one stands.
+    // Fights against ghosts, for their owners' news, with a code to watch.
+    for (const f of r.fights) {
+      if (!f.ghost) continue;
+      const snap = store.snapshot(f.ghost);
+      const theirs = snap && decodeBuild(snap.code);
+      if (!theirs?.ok) continue;
+      const seed = `${run.seed}:fight:${f.round}`;
+      const names = { a: `${player.name}’s ${WARRIORS[f.build.warriorId].name}`, b: `${snap.name}’s ${WARRIORS[snap.warrior_id].name}` };
+      const code = encodeFight({ a: f.build, b: theirs.entry.build, seed, arena: arenaFor(run.seed, f.round), names, round: f.round });
+      const outcome = { win: 'loss', loss: 'win' }[f.outcome] ?? 'draw';
+      store.addGhostFight({ runId: run.id, round: f.round, snapshotId: snap.id, ownerId: snap.player_id, challengerId: player.id,
+        challengerName: player.name, challengerWarrior: f.build.warriorId, ghostWarrior: snap.warrior_id, outcome, code, created: now() });
+    }
     if (r.fights.length < run.fights) {
       return { fights: run.fights, wins: run.wins, losses: run.losses, status: run.status, crowned: !!run.crowned };
     }
@@ -252,9 +298,12 @@ export function createApp(store, opts = {}) {
     if (m === 'GET' && p[1] === 'health' && p.length === 2) return health();
     if (p[1] === 'players') {
       if (m === 'POST' && p.length === 2) return register(body);
+      if (m === 'GET' && p[2] === 'me' && p.length === 3) return me(req);
+      if (m === 'GET' && p[2] === 'me' && p[3] === 'ghosts' && p.length === 4) return ghostNews(req, url);
       if (m === 'PATCH' && p[2] === 'me' && p.length === 3) return rename(req, body);
     }
     if (p[1] === 'runs') {
+      if (m === 'GET' && p[2] === 'week' && p.length === 3) return week(req);
       if (m === 'POST' && p.length === 2) return startRun(req, body);
       if (m === 'POST' && p.length === 4 && p[3] === 'ghost') return ghost(req, p[2], body);
       if (m === 'POST' && p.length === 4 && p[3] === 'check') return check(req, p[2], body);

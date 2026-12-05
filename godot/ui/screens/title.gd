@@ -6,7 +6,7 @@ extends Screen
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
 ## W warriors, A armory, L lab, V achievements, H how to play, R watch a
 ## fight (paste a fight code), F duel a friend (two build codes), O online,
-## B the daily leaderboard.
+## B the leaderboards, G your ghosts.
 
 ## How a run works, for "How to play".
 static func how_lines() -> Array:
@@ -109,6 +109,13 @@ func _menu(body: VBoxContainer) -> void:
 	_item(pair3, "Duel a friend", duel_dialog, "", "F").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var who: String = str(main.online.get("name", "")) if main.is_registered() else ""
 	_item(pair3, "Online", online_dialog, "", "O", (who if main.plays_online() else "off") if who != "" else "").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if main.is_registered():
+		var news: int = main.ghost_news.size()
+		var rec: Dictionary = main.ghost_record
+		var fought := int(rec.get("wins", 0)) + int(rec.get("losses", 0)) + int(rec.get("draws", 0))
+		var tally := "%d–%d" % [int(rec.get("wins", 0)), int(rec.get("losses", 0))] if fought > 0 else ""
+		var g := _item(body, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
+		g.tooltip_text = "How your builds did as ghosts in other players' runs (G)"
 	if OS.has_feature("pc"):
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
@@ -172,42 +179,63 @@ func _daily_first(body: Control, b: Button) -> void:
 		b.size_flags_stretch_ratio = 2.0
 
 
-## Today's leaderboard (Main.daily_board), when you're online.
-func board_dialog() -> void:
+## The leaderboards, when you're online: today's daily challenge
+## (Main.daily_board) or the week's online runs (Main.week_board).
+func board_dialog(kind := "daily") -> void:
 	var date := Daily.today()
 	var d := AcceptDialog.new()
-	d.title = "Leaderboard · %s" % Daily.pretty(date)
+	d.title = "Leaderboards"
 	d.min_size = Vector2i(460 if not main.compact else 360, 0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	d.add_child(v)
+	var tabs := Ui.hbox(v, 6)
+	for t in [["daily", "Today's daily"], ["week", "Online runs this week"]]:
+		var b := Ui.button(tabs, t[1], func():
+			d.queue_free()
+			board_dialog(t[0]), "SmallButton")
+		b.disabled = t[0] == kind
 	var status := Label.new()
 	status.text = "Loading…"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(status)
 	d.confirmed.connect(d.queue_free)
 	d.canceled.connect(d.queue_free)
-	add_child(d)
+	# On Main, not this screen: a refresh rebuilds the screen.
+	main.add_child(d)
 	d.popup_centered()
-	var r: Dictionary = await main.daily_board(date)
+	var r: Dictionary
+	if kind == "daily":
+		r = await main.daily_board(date)
+	else:
+		r = await main.week_board()
 	if not is_instance_valid(d):
 		return
 	if not r["ok"]:
 		status.text = r["error"]
 		return
 	var entries: Array = r["data"].get("entries", [])
-	status.text = "Nobody has finished today's challenge yet." if entries.is_empty() else 		"%d played today's challenge. Ranked by the crown, then wins, lives left and losses." % int(r["data"].get("players", 0))
+	if kind == "daily":
+		status.text = ("Nobody has finished %s's challenge yet." % Daily.pretty(date)) if entries.is_empty() else \
+			"%s: %d played. Ranked by the crown, then wins, lives left and losses." % [Daily.pretty(date), int(r["data"].get("players", 0))]
+	else:
+		status.text = "No online run has finished this week yet." if entries.is_empty() else \
+			"Finished online runs from the last seven days, checked by the server. Ranked by the crown, then wins and fewer losses."
+	var rows: Array = entries.duplicate()
+	var you = r["data"].get("you")
+	if you is Dictionary and not entries.any(func(e): return e.get("you", false)):
+		rows.append(you)
+	_board_rows(v, rows)
+
+
+func _board_rows(v: VBoxContainer, rows: Array) -> void:
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, mini(360, 34 * entries.size() + 8))
+	scroll.custom_minimum_size = Vector2(0, mini(360, 34 * rows.size() + 8))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	var rows: Array = entries.duplicate()
-	var you = r["data"].get("you")
-	if you is Dictionary and not entries.any(func(e): return e.get("you", false)):
-		rows.append(you)
 	for e in rows:
 		var row := Ui.hbox(list, 8)
 		Ui.label(row, "#%d" % int(e["rank"]), "Small" if e.get("you", false) else "SmallMuted", false).custom_minimum_size.x = 40
@@ -215,6 +243,64 @@ func board_dialog() -> void:
 		var n := Ui.label(row, str(e["name"]) + ("  (you)" if e.get("you", false) else ""), "Small", false)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Ui.label(row, ("♛ " if e.get("crowned", false) else "") + "%d–%d" % [int(e["wins"]), int(e["losses"])], "Small", false)
+
+
+## How your builds did as ghosts in other players' runs (Main.ghost_fights),
+## newest first, each with its fight to watch. Opening it marks them seen.
+func ghosts_dialog() -> void:
+	var d := AcceptDialog.new()
+	d.title = "Your ghosts"
+	d.min_size = Vector2i(520 if not main.compact else 380, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	d.add_child(v)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size.x = 300
+	v.add_child(status)
+	# Closing it updates the menu's count of new fights.
+	var close := func():
+		d.queue_free()
+		main.refresh()
+	d.confirmed.connect(close)
+	d.canceled.connect(close)
+	# On Main, not this screen: a refresh rebuilds the screen.
+	main.add_child(d)
+	d.popup_centered()
+	status.text = "Loading…"
+	await main.fetch_ghost_news(true)
+	if not is_instance_valid(d):
+		return
+	var fresh := {}
+	for g in main.ghost_news:
+		fresh[int(g["id"])] = true
+	var fights: Array = main.ghost_fights
+	var rec: Dictionary = main.ghost_record
+	if fights.is_empty():
+		status.text = "Each round of an online run leaves your build behind as a ghost for other players to meet. Nobody has met yours yet."
+	else:
+		status.text = "Every round of your online runs became a ghost in other players' runs. Against them: %d won, %d lost, %d drawn." % [
+			int(rec.get("wins", 0)), int(rec.get("losses", 0)), int(rec.get("draws", 0))]
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(0, mini(380, 40 * fights.size() + 8))
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		v.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		for g in fights:
+			var row := Ui.hbox(list, 8)
+			row.add_child(Ui.token(g["warriorId"], 26))
+			var res := Ui.label(row, {"win": "WON", "loss": "LOST"}.get(g["outcome"], "DRAW"), "Tag", false)
+			res.add_theme_color_override("font_color", Ui.c({"win": "win", "loss": "loss"}.get(g["outcome"], "draw")))
+			res.custom_minimum_size.x = 44
+			var l := Ui.label(row, Main.ghost_line(g) + ("  · new" if fresh.has(int(g["id"])) else ""), "Small", true)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var code: String = g["code"]
+			Ui.button(row, "▶ Watch", func():
+				d.queue_free()
+				main.watch_code(code), "SmallButton")
+	main.mark_ghosts_seen()
 
 
 ## Online play (Main.connect_online): the server, your name, and whether
@@ -254,15 +340,32 @@ func online_dialog() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.text = ("Connected as %s." % main.online["name"]) if main.is_registered() else "Not connected."
 	v.add_child(status)
+	var link := LineEdit.new()
 	if main.is_registered():
-		var board := Ui.button(v, "Today's leaderboard", func():
+		var row := Ui.hbox(v, 6)
+		Ui.button(row, "Leaderboards", func():
 			d.queue_free()
 			board_dialog(), "SmallButton")
-		board.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		Ui.button(row, "Your ghosts", func():
+			d.queue_free()
+			ghosts_dialog(), "SmallButton")
+		var copy := Ui.button(row, "Copy a link code", func():
+			DisplayServer.clipboard_set(main.link_code())
+			status.text = "Link code copied. On your other device, paste it under Online. Anyone with it plays as you, so keep it to yourself.", "SmallButton")
+		copy.tooltip_text = "Play as %s on another device: your ghosts, name and leaderboards go with you" % main.online["name"]
+	else:
+		Ui.label(v, "Already playing on another device? Paste its link code (Online, Copy a link code there) instead of a name:", "SmallMuted")
+		link.placeholder_text = Main.LINK_PREFIX + "…"
+		link.custom_minimum_size.y = 40
+		v.add_child(link)
 	var go := func(_t = ""):
 		status.remove_theme_color_override("font_color")
 		status.text = "Connecting…"
-		var e: String = await main.connect_online(server.text, name.text, play.button_pressed)
+		var e: String
+		if link.text.strip_edges() != "":
+			e = await main.link_device(server.text, link.text)
+		else:
+			e = await main.connect_online(server.text, name.text, play.button_pressed)
 		if not is_instance_valid(d):
 			return
 		if e != "":
@@ -440,6 +543,10 @@ func on_key(k: Key) -> bool:
 			duel_dialog()
 		KEY_O:
 			online_dialog()
+		KEY_G:
+			if not main.is_registered():
+				return false
+			ghosts_dialog()
 		KEY_B:
 			if not main.is_registered():
 				return false

@@ -411,8 +411,10 @@ Kept for later; not planned any time soon (December 2026).
   - [x] Follow-up: host the server. On Fly.io at
     https://fight-or-die.fly.dev, set in the builds (December 2026).
   - [ ] Follow-up: live 6-player lobbies over WebSockets (L).
-  - [ ] Follow-up: a ranked ladder, and accounts to carry a player between
-    devices (M).
+  - [x] Follow-up: your ghosts' results with fights to watch, link codes
+    for another device, the week's online runs (December 2026).
+  - [ ] Follow-up: a ranked ladder, and accounts that survive losing every
+    device (M).
 - [x] **Web version parity** (M): done by exporting the Godot client for the web
   (December 2026) instead of porting its UI to the JS prototype: everything the exe and apk
   have, in a browser. A bundled fallback font for symbols, phone-browser scaling, the

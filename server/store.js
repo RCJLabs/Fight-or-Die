@@ -8,6 +8,7 @@
  *   snapshots  ghosts: the build each checked run took into each round
  *   served     the ghost each run was given for each round
  *   daily      each player's checked result in each day's challenge
+ *   ghost_fights  each checked fight against a ghost, for its owner's news
  */
 import { DatabaseSync } from 'node:sqlite';
 
@@ -57,6 +58,23 @@ CREATE TABLE IF NOT EXISTS served (
   seat TEXT,
   PRIMARY KEY (run_id, round)
 );
+CREATE TABLE IF NOT EXISTS ghost_fights (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL,
+  round INTEGER NOT NULL,
+  snapshot_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  challenger_id TEXT NOT NULL,
+  challenger_name TEXT NOT NULL,
+  challenger_warrior TEXT NOT NULL,
+  ghost_warrior TEXT NOT NULL,
+  -- From the ghost's side: win, loss or draw.
+  outcome TEXT NOT NULL,
+  code TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  UNIQUE (run_id, round)
+);
+CREATE INDEX IF NOT EXISTS ghost_fights_owner ON ghost_fights (owner_id, id);
 CREATE TABLE IF NOT EXISTS daily (
   date TEXT NOT NULL,
   player_id TEXT NOT NULL,
@@ -82,6 +100,13 @@ export function openStore(path = ':memory:') {
   const st = {
     addPlayer: q('INSERT INTO players (id, token_hash, name, created) VALUES (?, ?, ?, ?)'),
     playerByToken: q('SELECT * FROM players WHERE token_hash = ?'),
+    addGhostFight: q(`INSERT OR IGNORE INTO ghost_fights (run_id, round, snapshot_id, owner_id, challenger_id, challenger_name,
+      challenger_warrior, ghost_warrior, outcome, code, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    ghostFights: q('SELECT * FROM ghost_fights WHERE owner_id = ? AND id > ? ORDER BY id DESC LIMIT ?'),
+    ghostRecord: q('SELECT outcome, COUNT(*) AS n FROM ghost_fights WHERE owner_id = ? GROUP BY outcome'),
+    week: q(`SELECT r.*, p.name FROM runs r JOIN players p ON p.id = r.player_id
+      WHERE r.stamp = ? AND r.good = 1 AND r.status != 'shopping' AND r.updated > ?
+      ORDER BY r.crowned DESC, r.wins DESC, r.losses ASC, r.updated ASC LIMIT ?`),
     rename: q('UPDATE players SET name = ? WHERE id = ?'),
     addRun: q('INSERT INTO runs (id, player_id, seed, stamp, created, updated) VALUES (?, ?, ?, ?, ?, ?)'),
     run: q('SELECT * FROM runs WHERE id = ?'),
@@ -107,6 +132,12 @@ export function openStore(path = ':memory:') {
     db,
     addPlayer: (p) => st.addPlayer.run(p.id, p.tokenHash, p.name, p.created),
     playerByToken: (hash) => plain(st.playerByToken.get(hash)),
+    addGhostFight: (g) =>
+      st.addGhostFight.run(g.runId, g.round, g.snapshotId, g.ownerId, g.challengerId, g.challengerName, g.challengerWarrior, g.ghostWarrior,
+        g.outcome, g.code, g.created),
+    ghostFights: (ownerId, since, limit) => st.ghostFights.all(ownerId, since, limit).map(plain),
+    ghostRecord: (ownerId) => Object.fromEntries(st.ghostRecord.all(ownerId).map((r) => [r.outcome, r.n])),
+    week: (stamp, since, limit) => st.week.all(stamp, since, limit).map(plain),
     rename: (id, name) => st.rename.run(name, id),
     addRun: (r) => st.addRun.run(r.id, r.playerId, r.seed, r.stamp, r.created, r.created),
     run: (id) => plain(st.run.get(id)),

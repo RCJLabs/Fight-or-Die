@@ -94,6 +94,9 @@ func build() -> void:
 		var opp_name: String = "?" if opp == null else opp["name"]
 		if champ != null:
 			opp_name = champ["name"]
+		elif h.get("ghost") != null:
+			# A ghost: the player whose build it was.
+			opp_name = "%s’s %s" % [h["ghost"], opp_name]
 		tile.tooltip_text = "Round %d: %s vs %s, %s in %s ticks" % [h["round"], oc, Ui.champion_who(champ["id"]) if champ != null else opp_name,
 			h.get("method", "?"), JsText.js_num(h.get("ticks", 0))]
 		if champ != null:
