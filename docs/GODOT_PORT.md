@@ -112,6 +112,7 @@ Do these in order. Each step's fixture must pass before starting the next, so a 
 | 6 | `run.js`, `bot.js`, `builds.js` | `runs.json` |
 | 7 | `matchup.js` | `matchups.json` |
 | 8 | `report.js`, `describe.js` | `text.json` |
+| 8b | `replay.js` (fight codes) | `replays.json` |
 | 9 | UI scenes, saves, fight playback | manual: play a full run, use the Lab |
 | 10 | Web and Android exports | manual, on devices |
 
@@ -400,6 +401,9 @@ Regenerate with `npm run export:godot`. `npm test` fails if the committed files 
 
 **`matchups.json`**
 - `runDraftedMatchup` and `runMatchup` aggregates: `{n, wins, draws, methods, avgTicks, killers}`.
+
+**`replays.json`**
+- Fight codes (`replay.js`, `godot/engine/replay.gd`): `{code, fight, sameRules}` with `fight` = `{a, b, seed, arena, names, round}`; the port must decode `code` to `fight` and encode `fight` back to `code` (when `sameRules` and the code has no spaces). Cases with `fight: null` must fail with exactly `error`. `godot/data/replay.json` carries the JS `rulesStamp()`.
 
 **`text.json`**
 - `kind: "fight"`: `{seed, log, breakdown}`, the output of `formatLog` and `breakdownLines` for the `fights.json` case with that seed.

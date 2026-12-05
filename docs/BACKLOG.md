@@ -363,7 +363,7 @@ Still open from the same UI brainstorm:
 
 Kept for later; not planned any time soon (December 2026).
 
-- [ ] **Replays and share codes** (M): fights are deterministic.
+- [x] **Replays and share codes** (M): fight codes (`FOD-…`, `src/engine/replay.js`, ported with a golden fixture). Copy fight code after a fight; Watch a fight on the main menu; Watch on each round of the end screen; `npm run sim -- replay --code` for the full log. Web build: see Web version parity.
 - [ ] **Async PvP ghosts** (L): needs a backend.
 - [ ] **Web version parity** (M): music, sound effects, ambience, the armory, the daily challenge,
   portraits, turn timers, unlocks, the tips, achievements and the art pass for the

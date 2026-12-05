@@ -56,6 +56,10 @@ var _sheet_at := 0.0
 ## how long it has left; null once it's gone.
 var _vs: Control = null
 var _vs_left := 0.0
+## Watching a fight code (Main.watch_code): no run, nothing recorded.
+var _replay := false
+## Copies the fight's code; shows once the fight is over.
+var _code_btn: Button = null
 
 
 func build() -> void:
@@ -76,12 +80,16 @@ func build() -> void:
 	_music_level = 0
 	Music.set_intensity(0)
 	_done = false
-	main.update_bar(main.run if f["revealed"] else f["before"])
+	_replay = f.get("replay", false)
+	if _replay:
+		main.update_bar()
+	else:
+		main.update_bar(main.run if f["revealed"] else f["before"])
 
 	var compact: bool = main.compact
 	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
 	var head := Ui.hbox(page, 12)
-	Ui.label(head, ("R%d" if compact else "Round %d") % f["round"], "H2", false)
+	Ui.label(head, _heading(compact), "H2", false)
 	if compact:
 		# The names are on the stage's bars; the room goes to the controls.
 		Ui.spacer(head)
@@ -102,7 +110,14 @@ func build() -> void:
 		_details_btn = Ui.button(head, "Log & stats", open_details, "SmallButton")
 		_details_btn.custom_minimum_size = Vector2(0, 46)
 		_details_btn.visible = false
-	_head_continue = Ui.button(head, "Continue  →", main.after_fight, "PrimaryButton")
+	_code_btn = null
+	if f.get("code", "") != "":
+		_code_btn = Ui.button(head, "Copy code" if compact else "Copy fight code", func(): main.copy_fight_code(f["code"]), "SmallButton")
+		_code_btn.tooltip_text = "A code for this fight: paste it in Watch a fight to see it again, or send it to someone."
+		_code_btn.visible = false
+		if compact:
+			_code_btn.custom_minimum_size = Vector2(0, 46)
+	_head_continue = Ui.button(head, "Done  →" if _replay else "Continue  →", main.after_fight, "PrimaryButton")
 	_head_continue.visible = false
 	_controls = Ui.hbox(head, 8)
 	_tick_label = Ui.label(_controls, "", "SmallMuted", false)
@@ -210,7 +225,7 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	mid.custom_minimum_size.x = 110 if compact else 150
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rnd := Ui.label(mid, "ROUND %d" % int(f["round"]), "Tag", false)
+	var rnd := Ui.label(mid, _round_tag(f), "Tag", false)
 	rnd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rnd.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	var vs := Ui.label(mid, "VS", "", false)
@@ -222,7 +237,7 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	var champ = f["opponent"].get("champion")
 	var under := ""
 	if champ is Dictionary:
-		under = "FOR THE CROWN" if champ["kind"] == "final" else "CHAMPION ROUND"
+		under = {"final": "FOR THE CROWN", "replay": "CHAMPION"}.get(champ["kind"], "CHAMPION ROUND")
 	var arena_id := str(_result.get("arena", "open-field"))
 	if arena_id != "open-field":
 		under += ("\n" if under != "" else "") + str(GameData.arenas()[arena_id]["name"]).to_upper()
@@ -297,6 +312,21 @@ func _end_vs() -> void:
 		_timer.start()
 
 
+## "Round 5"; a replay says so ("Replay · round 5", or just "Replay").
+func _heading(compact: bool) -> String:
+	var r := int(main.fight["round"])
+	if _replay:
+		return "Replay" if r <= 0 or compact else "Replay · round %d" % r
+	return ("R%d" if compact else "Round %d") % r
+
+
+func _round_tag(f: Dictionary) -> String:
+	var r := int(f["round"])
+	if _replay:
+		return "REPLAY" if r <= 0 else "REPLAY · ROUND %d" % r
+	return "ROUND %d" % r
+
+
 func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 	var card := Ui.card(box, "Card", 6)
 	var row := Ui.hbox(card, 10)
@@ -335,7 +365,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	# A champion meets you on their home ground, if the field is open.
 	var home: String = f["opponent"]["build"]["warriorId"] if f["opponent"].get("champion") is Dictionary else ""
 	var scene := FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"]), home)
-	_stage_view.setup({"a": Run.to_build(main.run), "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), scene)
+	_stage_view.setup({"a": _result["builds"]["a"], "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), scene)
 	Ambience.set_scene(scene)
 	_stage_view.set_speed(main.fight_speed)
 	# Tap the fight to pause or play it.
@@ -567,6 +597,8 @@ func _finish(snap: bool) -> void:
 	_update_tick_label()
 	_controls.visible = false
 	_head_continue.visible = main.compact
+	if _code_btn != null:
+		_code_btn.visible = true
 	if main.compact:
 		_details_btn.visible = true
 		_log_col.visible = false
@@ -579,6 +611,9 @@ func _finish(snap: bool) -> void:
 	var first_look: bool = not f["revealed"]
 	f["revealed"] = true
 	main.update_bar()
+	if _replay:
+		main.show_tips()
+		return
 	if first_look:
 		var news: Array = []
 		if f.get("recruit", {}).get("recruited", false):
@@ -657,7 +692,7 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	var why := _insight_line(14)
 	if why != null:
 		rb.add_child(why)
-	if f["opponent"].get("champion") is Dictionary:
+	if f["opponent"].get("champion") is Dictionary and not _replay:
 		var note := Ui.label(rb, Ui.champion_outcome(f["opponent"]["champion"], outcome), "H3")
 		note.add_theme_color_override("font_color", Ui.c("gold"))
 	var rec: Dictionary = f.get("recruit", {})
@@ -677,6 +712,21 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		var a: Dictionary = GameData.achievements().filter(func(x): return x["id"] == id)[0]
 		var al := Ui.rich(rb, "[color=%s][b]Achievement: %s.[/b][/color] %s" % [Ui.hex("gold"), Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))], 14)
 		pulse_targets["tip:achievement"] = al
+	if _replay:
+		var done := Ui.button(rb, "Done  →", main.after_fight, "PrimaryButton")
+		done.tooltip_text = "Enter"
+		_cont_after = done
+	else:
+		_after_run(rb)
+
+	Ui.label(box, "Breakdown", "H2")
+	Ui.label(box, "Ticks at each range: %s" % b["range"], "SmallMuted")
+	for fi in b["fighters"]:
+		_fighter_card(box, fi)
+
+
+## The run's part of the result card: next round's income and the way on.
+func _after_run(rb: VBoxContainer) -> void:
 	var run: Dictionary = main.run
 	if run["status"] == "shopping" and run.has("lastIncome"):
 		var inc: Dictionary = run["lastIncome"]
@@ -685,11 +735,6 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	var cont := Ui.button(rb, "Back to the shop  →" if run["status"] == "shopping" else "See how the run ended  →", main.after_fight, "PrimaryButton")
 	cont.tooltip_text = "Enter"
 	_cont_after = cont
-
-	Ui.label(box, "Breakdown", "H2")
-	Ui.label(box, "Ticks at each range: %s" % b["range"], "SmallMuted")
-	for fi in b["fighters"]:
-		_fighter_card(box, fi)
 
 
 ## Phone: what the result card and the breakdown say, cut to what fits
@@ -718,7 +763,7 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 			Ui.muted("%d of %d blows landed · %d damage · %d blood left" % [fi["hits"], fi["attacks"], fi["damage"], fi["blood"]])], 13)
 	# Champion, recruiting and achievements: one line, in gold.
 	var news: Array[String] = []
-	if f["opponent"].get("champion") is Dictionary:
+	if f["opponent"].get("champion") is Dictionary and not _replay:
 		news.append(Ui.esc(Ui.champion_outcome(f["opponent"]["champion"], outcome)))
 	var rec: Dictionary = f.get("recruit", {})
 	if not rec.is_empty():
@@ -733,9 +778,9 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		var nl := Ui.rich(rb, "[color=%s]%s[/color]" % [Ui.hex("gold"), "  ".join(news)], 13)
 		pulse_targets["tip:recruit"] = nl
 		pulse_targets["tip:achievement"] = nl
-	var run: Dictionary = main.run
+	var run = main.run
 	# The shop shows next round's income too; what decided the fight comes first.
-	if run["status"] == "shopping" and run.has("lastIncome") and why == null:
+	if not _replay and run["status"] == "shopping" and run.has("lastIncome") and why == null:
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")

@@ -50,6 +50,7 @@ import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { describeItem } from '../src/engine/describe.js';
 import { createRng, hashSeed } from '../src/engine/rng.js';
 import * as Run from '../src/engine/run.js';
+import { CODE_PREFIX, CODE_VERSION, decodeFight, encodeFight, rulesStamp } from '../src/engine/replay.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BAND_IDS = [0, 1, 2, 3];
@@ -94,6 +95,8 @@ function exportData() {
     'godot/data/materials.json': dataFile(MATERIALS),
     'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS, switches: TACTIC_SWITCHES }),
     'godot/data/constants.json': dataFile({ ...CONSTANTS }),
+    // Fight codes (replay.js) carry this; the port can't hash the JS data itself.
+    'godot/data/replay.json': dataFile({ stamp: rulesStamp(), version: CODE_VERSION, prefix: CODE_PREFIX }),
     'godot/data/synergies.json': dataFile({
       skirmisherMaxWeight: SKIRMISHER_MAX_WEIGHT,
       // `progress` and `possible` are code in JS. Their source is included so
@@ -1117,6 +1120,45 @@ function textCases(fights) {
 // ── Main ──────────────────────────────────────────────────
 
 /** Every output file as { repo-relative path: contents }. */
+// ── replays.json (fight codes) ────────────────────────────
+
+/**
+ * Every 10th golden fight with a round and names (some with awkward text),
+ * then codes that don't decode. `fight` is null for those, with the error.
+ */
+function replayCases(fights) {
+  const names = [null, { a: 'Your Māori Toa', b: 'Rival | 100% Mamluk' }, { a: 'Your Samurai', b: 'Miyamoto Musashi' }];
+  const out = fights
+    .filter((_, i) => i % 10 === 0)
+    .map((c, i) => {
+      const fight = {
+        a: c.builds.a,
+        b: c.builds.b,
+        seed: i % 7 === 3 ? `${c.seed}|%:é` : c.seed,
+        arena: c.opts.arena ?? null,
+        names: names[i % names.length],
+        round: i % 4 === 0 ? null : 1 + (i % 15),
+      };
+      return { code: encodeFight(fight), fight, sameRules: true };
+    });
+  const zorro = 'zorro;,,,,,,,,;;-;//;;;';
+  const other = `${CODE_PREFIX}${Buffer.from(`1|other|3|s||||${zorro}|${zorro}`).toString('base64url')}`;
+  for (const code of ['', 'hello', `${CODE_PREFIX}!!!`, `${CODE_PREFIX}A`, `${CODE_PREFIX}QUJD`, `${CODE_PREFIX}Mnx4`, other, `${out[0].code.slice(0, 40)}`])
+    out.push({ code, fight: null, error: decodeFight(code).error });
+  // Whitespace inside and around a pasted code is ignored.
+  const spaced = `  ${out[1].code.slice(0, 30)}
+ ${out[1].code.slice(30)} `;
+  out.push({ code: spaced, fight: out[1].fight, sameRules: true });
+  // A code from other rules still plays.
+  const [, , ...rest] = new TextDecoder().decode(Buffer.from(out[2].code.slice(CODE_PREFIX.length), 'base64url')).split('|');
+  out.push({ code: CODE_PREFIX + Buffer.from(['1', 'zzz', ...rest].join('|')).toString('base64url'), fight: out[2].fight, sameRules: false });
+  for (const c of out) {
+    const d = decodeFight(c.code);
+    if (c.fight ? !d.ok || d.sameRules !== c.sameRules : d.ok) throw new Error(`replay case ${c.code}`);
+  }
+  return out;
+}
+
 export function exportAll() {
   const pool = buildPool();
   const fights = fightCases(pool);
@@ -1145,6 +1187,7 @@ export function exportAll() {
       ...gearCases().map((g) => ({ kind: 'gear', ...g })),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
+    [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),
     [g('text')]: fixtureFile({ about: 'report.js and describe.js output. Fight cases match fights.json by seed.' }, textCases(fights.cases)),
   };
 }

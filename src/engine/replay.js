@@ -1,0 +1,221 @@
+/**
+ * Fight codes: a fight as a short string that can be copied, pasted and
+ * played again. Fights are deterministic, so the two builds, the seed, the
+ * battlefield and the names are all a replay needs.
+ *
+ *   encodeFight({ a, b, seed, arena, names, round }) → "FOD-…"
+ *   decodeFight(code) → { ok: true, fight, sameRules } | { ok: false, error }
+ *
+ * The code is "FOD-" and the base64url (UTF-8) of a text payload:
+ *
+ *   1|stamp|round|seed|arena|nameA|nameB|buildA|buildB
+ *
+ * Free text (seed, names) escapes "%" and "|" as %25 and %7C. A build is
+ *
+ *   warrior;loadout;perks;relics;tactics;order;drill;wounds
+ *
+ *   loadout  GEAR_SLOTS in order, "," between: "" empty, "id", or "id*q"
+ *   perks    ids, "," between
+ *   relics   ids, "," between, or "-" if the build has no relics list
+ *   tactics  range/target/tempo, then "~when~range/target/tempo" for a
+ *            switch (an empty part is a tactic the switch leaves alone)
+ *   order    battle order id, or ""
+ *   drill    a number, or ""
+ *   wounds   loc:level, "," between, or ""
+ *
+ * stamp is rulesStamp(): a hash of the data and AI tuning. A code from other
+ * rules still plays, but may not play out the same; decodeFight says so.
+ * godot/engine/replay.gd is the port; tests/golden/replays.json checks both
+ * write the same codes.
+ */
+import { ARENAS } from '../data/arenas.js';
+import { CHAMPIONS } from '../data/champions.js';
+import * as CONSTANTS from '../data/constants.js';
+import { ALL_ITEMS, ITEMS } from '../data/items/index.js';
+import { MATERIALS } from '../data/materials.js';
+import { ORDERS } from '../data/orders.js';
+import { SYNERGIES } from '../data/synergies.js';
+import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
+import { WARRIORS } from '../data/warriors.js';
+import { AI_TUNING } from './ai.js';
+import { hashSeed } from './rng.js';
+
+export const CODE_PREFIX = 'FOD-';
+export const CODE_VERSION = 1;
+const { GEAR_SLOTS } = CONSTANTS;
+const TACTIC_KEYS = ['range', 'target', 'tempo'];
+
+let stamp = null;
+
+/** A short hash of everything that decides a fight: data and AI tuning. */
+export function rulesStamp() {
+  stamp ??= hashSeed(
+    JSON.stringify([
+      ALL_ITEMS,
+      WARRIORS,
+      CONSTANTS,
+      MATERIALS,
+      SYNERGIES,
+      ARENAS,
+      ORDERS,
+      CHAMPIONS,
+      TACTIC_OPTIONS,
+      TACTIC_SWITCHES,
+      DEFAULT_TACTICS,
+      AI_TUNING,
+    ]),
+  ).toString(36);
+  return stamp;
+}
+
+const esc = (s) => String(s).replaceAll('%', '%25').replaceAll('|', '%7C');
+const unesc = (s) => s.replaceAll('%7C', '|').replaceAll('%25', '%');
+
+function tacticsText(t) {
+  return TACTIC_KEYS.map((k) => t[k] ?? '').join('/');
+}
+
+function tacticsFrom(s) {
+  const out = {};
+  s.split('/').forEach((v, i) => {
+    if (v !== '' && i < TACTIC_KEYS.length) out[TACTIC_KEYS[i]] = v;
+  });
+  return out;
+}
+
+function buildText(b) {
+  const loadout = GEAR_SLOTS.map((slot) => {
+    const e = b.loadout?.[slot];
+    return !e ? '' : e.q > 1 ? `${e.id}*${e.q}` : e.id;
+  }).join(',');
+  let tactics = tacticsText(b.tactics ?? {});
+  if (b.tactics?.switch) tactics += `~${b.tactics.switch.when}~${tacticsText(b.tactics.switch.then ?? {})}`;
+  const wounds = Object.entries(b.wounds ?? {})
+    .map(([loc, lvl]) => `${loc}:${lvl}`)
+    .join(',');
+  return [
+    b.warriorId,
+    loadout,
+    (b.perks ?? []).join(','),
+    b.relics ? b.relics.join(',') : '-',
+    tactics,
+    b.order ?? '',
+    b.drill != null ? String(b.drill) : '',
+    wounds,
+  ].join(';');
+}
+
+const list = (s) => (s === '' ? [] : s.split(','));
+
+function buildFrom(s) {
+  const p = s.split(';');
+  if (p.length !== 8) throw new Error('build');
+  const [warriorId, loadoutText, perks, relics, tactics, order, drill, wounds] = p;
+  if (!WARRIORS[warriorId]) throw new Error(`warrior ${warriorId}`);
+  const parts = loadoutText.split(',');
+  if (parts.length !== GEAR_SLOTS.length) throw new Error('loadout');
+  const loadout = {};
+  GEAR_SLOTS.forEach((slot, i) => {
+    if (parts[i] === '') return void (loadout[slot] = null);
+    const [id, q] = parts[i].split('*');
+    if (!ITEMS[id]) throw new Error(`item ${id}`);
+    loadout[slot] = { id, q: q ? Number(q) : 1 };
+  });
+  const [main, when, then] = tactics.split('~');
+  const build = { warriorId, loadout, perks: list(perks), tactics: tacticsFrom(main) };
+  if (when !== undefined) build.tactics.switch = { when, then: tacticsFrom(then ?? '') };
+  if (relics !== '-') build.relics = list(relics);
+  if (order !== '') {
+    if (!ORDERS[order]) throw new Error(`order ${order}`);
+    build.order = order;
+  }
+  if (drill !== '') build.drill = Number(drill);
+  if (wounds !== '')
+    build.wounds = Object.fromEntries(
+      list(wounds).map((w) => {
+        const [loc, lvl] = w.split(':');
+        return [loc, Number(lvl)];
+      }),
+    );
+  return build;
+}
+
+/**
+ * @param {{a: object, b: object, seed: string|number, arena?: string|null,
+ *   names?: {a: string, b: string}|null, round?: number|null}} fight
+ */
+export function encodeFight(fight) {
+  const text = [
+    CODE_VERSION,
+    rulesStamp(),
+    fight.round ?? '',
+    esc(fight.seed),
+    fight.arena ?? '',
+    esc(fight.names?.a ?? ''),
+    esc(fight.names?.b ?? ''),
+    buildText(fight.a),
+    buildText(fight.b),
+  ].join('|');
+  return CODE_PREFIX + toBase64Url(new TextEncoder().encode(text));
+}
+
+/** The fight a code holds. Spaces and line breaks around and inside it are ignored. */
+export function decodeFight(code) {
+  const s = String(code ?? '').replace(/\s+/g, '');
+  if (!s.startsWith(CODE_PREFIX)) return { ok: false, error: 'That isn’t a fight code. They start with FOD-.' };
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(s.slice(CODE_PREFIX.length)));
+  } catch {
+    return { ok: false, error: 'That fight code is damaged. Copy the whole code and try again.' };
+  }
+  const p = text.split('|');
+  if (p[0] !== String(CODE_VERSION)) return { ok: false, error: 'That fight code is from another version of the game.' };
+  if (p.length !== 9) return { ok: false, error: 'That fight code is damaged. Copy the whole code and try again.' };
+  const [, codeStamp, round, seed, arena, nameA, nameB, a, b] = p;
+  try {
+    if (arena !== '' && !ARENAS[arena]) throw new Error(`arena ${arena}`);
+    const fight = {
+      a: buildFrom(a),
+      b: buildFrom(b),
+      seed: unesc(seed),
+      arena: arena === '' ? null : arena,
+      names: nameA === '' && nameB === '' ? null : { a: unesc(nameA), b: unesc(nameB) },
+      round: round === '' ? null : Number(round),
+    };
+    return { ok: true, fight, sameRules: codeStamp === rulesStamp() };
+  } catch {
+    return { ok: false, error: 'That fight code uses gear or warriors this version of the game doesn’t have.' };
+  }
+}
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** base64url without padding. */
+export function toBase64Url(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    const chars = Math.min(4, Math.ceil(((bytes.length - i) * 8) / 6));
+    for (let k = 0; k < chars; k++) out += B64[(n >> (18 - 6 * k)) & 63];
+  }
+  return out;
+}
+
+export function fromBase64Url(s) {
+  if (s.length % 4 === 1) throw new Error('length');
+  const bytes = [];
+  let n = 0;
+  let bits = 0;
+  for (const ch of s) {
+    const v = B64.indexOf(ch);
+    if (v < 0) throw new Error('char');
+    n = (n << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((n >> bits) & 255);
+    }
+  }
+  return new Uint8Array(bytes);
+}

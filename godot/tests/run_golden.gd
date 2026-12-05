@@ -31,6 +31,7 @@ const SUITES := [
 	["fight-summaries.json", "_suite_fight_summaries"],
 	["runs.json", "_suite_runs"],
 	["matchups.json", "_suite_matchups"],
+	["replays.json", "_suite_replays"],
 	["text.json", "_suite_text"],
 ]
 
@@ -669,6 +670,30 @@ func _replay_script(c: Dictionary) -> Dictionary:
 # ── Step 7: matchups ────────────────────────────────────────────────────────
 
 ## {kind: drafted | iconic, a, b, opts, result {n, wins, draws, methods, avgTicks, killers}}
+## Fight codes: the same code for each fight, the same fight from each code,
+## and the same errors.
+func _suite_replays(cases: Array, _meta: Dictionary, stem: String) -> String:
+	for i in cases.size():
+		var c: Dictionary = cases[i]
+		var at := "%s[%d]" % [stem, i]
+		var d := Replay.decode_fight(c["code"])
+		if c["fight"] == null:
+			if d["ok"] or d["error"] != c["error"]:
+				return "%s: %s should fail with %s, got %s" % [at, GoldenCompare.fmt(c["code"]), c["error"], GoldenCompare.fmt(d)]
+			continue
+		if not d["ok"]:
+			return "%s: %s" % [at, d["error"]]
+		var err := GoldenCompare.compare({"fight": c["fight"], "sameRules": c["sameRules"]},
+			{"fight": d["fight"], "sameRules": d["sameRules"]}, at)
+		if err != "":
+			return err
+		if c["sameRules"] and not str(c["code"]).contains(" "):
+			var code := Replay.encode_fight(c["fight"])
+			if code != c["code"]:
+				return "%s: encoded %s, expected %s" % [at, code, c["code"]]
+	return ""
+
+
 func _suite_matchups(cases: Array, _meta: Dictionary, stem: String) -> String:
 	for i in cases.size():
 		var c: Dictionary = cases[i]

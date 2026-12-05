@@ -114,6 +114,11 @@ func build() -> void:
 		opp_label.custom_minimum_size.x = 60
 		if not compact:
 			Ui.label(v, "%s, %s t" % [h.get("method", "?"), JsText.js_num(h.get("ticks", 0))], "SmallMuted", false)
+		# Watch it again (Main.watch_code): the round keeps its fight code.
+		if str(h.get("code", "")) != "":
+			var code: String = h["code"]
+			var watch := Ui.button(v, "▶ Watch", func(): main.watch_code(code), "SmallButton")
+			watch.tooltip_text = "Watch this fight again"
 
 	Ui.label(page, "Final build", "H2")
 	var build := Ui.card(page, "Card", 4)

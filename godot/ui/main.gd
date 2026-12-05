@@ -298,6 +298,10 @@ func refresh() -> void:
 ## snapshot: what to show instead of the run (the fight screen shows the
 ## pre-fight numbers until the result is revealed).
 func update_bar(snapshot = null) -> void:
+	# A replay isn't the run's fight: the bar leaves the run out.
+	if screen_name == "fight" and fight is Dictionary and fight.get("replay", false):
+		_bar.update(null, screen_name)
+		return
 	_bar.update(run if snapshot == null else snapshot, screen_name)
 
 
@@ -1204,13 +1208,18 @@ func _resolve_round() -> Dictionary:
 	var opponent := scout()
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var them: String = GameData.warrior(opponent["warriorId"])["name"]
-	var result := Combat.simulate_fight(Run.to_build(r), opponent["build"], "%s:fight:%d" % [r["seed"], int(r["round"])],
-		{"names": {"a": "Your %s" % you, "b": opponent["champion"]["name"] if opponent.has("champion") else "Rival %s" % them},
-		"arena": Arena.arena_for_run(r)})
+	var mine := Run.to_build(r)
+	var seed := "%s:fight:%d" % [r["seed"], int(r["round"])]
+	var names := {"a": "Your %s" % you, "b": opponent["champion"]["name"] if opponent.has("champion") else "Rival %s" % them}
+	var arena = Arena.arena_for_run(r)
+	var result := Combat.simulate_fight(mine, opponent["build"], seed, {"names": names, "arena": arena})
+	# The fight as a code to share or watch again (Replay); the round's tile
+	# on the end screen keeps it.
+	var code := Replay.encode_fight({"a": mine, "b": opponent["build"], "seed": seed, "arena": arena, "names": names, "round": int(r["round"])})
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
-	Run.record_result(r, outcome, {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"]})
+	Run.record_result(r, outcome, {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code})
 	save_run()
 	if r["status"] != "shopping":
 		_record_run(r)
@@ -1229,7 +1238,46 @@ func _resolve_round() -> Dictionary:
 	# What the fight earned, the run's end and a recruit included.
 	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]})
 	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
-		"recruit": recruit, "earned": earned}
+		"recruit": recruit, "earned": earned, "code": code}
+
+
+## Where a replay goes back to when it's done.
+var _replay_back := "title"
+
+
+## Plays the fight a code holds (Replay) on the fight screen, outside any
+## run: nothing is recorded. Returns "" or why the code can't be played.
+func watch_code(code: String) -> String:
+	var d := Replay.decode_fight(code)
+	if not d["ok"]:
+		return d["error"]
+	var f: Dictionary = d["fight"]
+	var opts := {"arena": f["arena"]}
+	if f["names"] is Dictionary:
+		opts["names"] = f["names"]
+	var result := Combat.simulate_fight(f["a"], f["b"], f["seed"], opts)
+	var opponent := {"warriorId": f["b"]["warriorId"], "build": f["b"]}
+	# A champion is known by name; they fight on their home ground.
+	if f["names"] is Dictionary:
+		for id in GameData.champion_ids():
+			if GameData.champions()[id]["name"] == f["names"]["b"]:
+				opponent["champion"] = {"id": id, "name": f["names"]["b"], "kind": "replay"}
+	if screen_name != "fight":
+		_replay_back = screen_name if screen_name in ["title", "end", "lab"] else "title"
+	shop_sel = null
+	fight = {"result": result, "opponent": opponent, "outcome": "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw"),
+		"round": int(f["round"]) if f["round"] != null else 0, "before": null, "revealed": false, "replay": true,
+		"code": Replay.encode_fight(f) if d["sameRules"] else str(code).strip_edges()}
+	show_screen("fight")
+	if not d["sameRules"]:
+		toast("This code is from another version of the game: the fight may not play out as it did.")
+	return ""
+
+
+## Copies the fight's code (Replay) to share.
+func copy_fight_code(code: String) -> void:
+	DisplayServer.clipboard_set(code)
+	toast("Fight code copied. Paste it in Watch a fight, on the main menu, to see it again.")
 
 
 ## Checks the run for achievements (Achievements.check) and saves any
@@ -1256,6 +1304,9 @@ func achievements_text(ids: Array) -> String:
 
 
 func after_fight() -> void:
+	if fight is Dictionary and fight.get("replay", false):
+		show_screen(_replay_back if _replay_back != "end" or run != null else "title")
+		return
 	if run["status"] == "shopping":
 		# The shop's full time, from when you get there.
 		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))

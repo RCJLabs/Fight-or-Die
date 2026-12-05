@@ -4,7 +4,8 @@ extends Screen
 ## one, the daily challenge, the warriors, the armory, the lab, the
 ## achievements and how to play.
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
-## W warriors, A armory, L lab, V achievements, H how to play.
+## W warriors, A armory, L lab, V achievements, H how to play, R watch a
+## fight (paste a fight code).
 
 ## How a run works, for "How to play".
 static func how_lines() -> Array:
@@ -100,7 +101,9 @@ func _menu(body: VBoxContainer) -> void:
 	var all: Array = GameData.achievements()
 	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
 	pulse_targets["tip:achievements"] = _item(body, "Achievements", main.open_achievements, "", "V", "%d/%d" % [got, all.size()])
-	_item(body, "How to play", _how, "", "H")
+	var pair2 := Ui.hbox(body, 8)
+	for it in [["How to play", _how, "H"], ["Watch a fight", watch_dialog, "R"]]:
+		_item(pair2, it[0], it[1], "", it[2]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if OS.has_feature("pc"):
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
@@ -164,6 +167,57 @@ func _how() -> void:
 	d.popup_centered()
 
 
+## Paste a fight code (Replay) to watch that fight. Opens with the code
+## already in if one is on the clipboard.
+func watch_dialog() -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Watch a fight"
+	d.ok_button_text = "Watch"
+	d.dialog_hide_on_ok = false
+	d.min_size = Vector2i(520 if not main.compact else 360, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	d.add_child(v)
+	var about := Label.new()
+	about.text = "Paste a fight code. After any fight, Copy fight code gives you one to keep or send."
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = 300
+	v.add_child(about)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	v.add_child(row)
+	var field := LineEdit.new()
+	field.placeholder_text = "FOD-…"
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.custom_minimum_size.y = 40
+	row.add_child(field)
+	var paste := Button.new()
+	paste.text = "Paste"
+	paste.pressed.connect(func(): field.text = DisplayServer.clipboard_get().strip_edges())
+	row.add_child(paste)
+	var err := Label.new()
+	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	err.add_theme_color_override("font_color", Ui.c("loss"))
+	err.visible = false
+	v.add_child(err)
+	var clip := DisplayServer.clipboard_get().strip_edges()
+	if clip.begins_with(Replay.prefix()):
+		field.text = clip
+	var go := func(_t = ""):
+		var e: String = main.watch_code(field.text)
+		if e != "":
+			err.text = e
+			err.visible = true
+		else:
+			d.queue_free()
+	d.confirmed.connect(go)
+	field.text_submitted.connect(go)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+	field.grab_focus.call_deferred()
+
+
 func on_key(k: Key) -> bool:
 	match k:
 		KEY_ENTER, KEY_KP_ENTER:
@@ -190,6 +244,8 @@ func on_key(k: Key) -> bool:
 			main.open_achievements()
 		KEY_H:
 			_how()
+		KEY_R:
+			watch_dialog()
 		_:
 			return false
 	return true

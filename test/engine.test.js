@@ -18,6 +18,7 @@ import { decide } from '../src/engine/ai.js';
 import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
+import { decodeFight, encodeFight } from '../src/engine/replay.js';
 import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
 import { gearGain } from '../src/engine/gear-value.js';
 import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
@@ -1027,4 +1028,22 @@ test('achievements: champions, close calls and a whole run played by a bot', () 
   assert.deepEqual(Achievements.checkAchievements(q, c, { outcome: 'win', blood: 100, ticks: 9 }), ['first-blood', 'champions-bane', 'unscathed']);
   assert.deepEqual(Achievements.checkAchievements(Unlocks.createProfile(), c, { outcome: 'win', blood: 4, ticks: 9 }),
     ['first-blood', 'by-a-hair', 'champions-bane']);
+});
+
+test('fight codes: a run fight comes back from its code and plays out the same', () => {
+  const a = draftBot('viking', 6, 'code-a', 'smart').build;
+  a.tactics.switch = { when: 'hurt', then: { range: 'hold' } };
+  a.wounds = { arms: 1 };
+  const b = draftBot('aztec', 6, 'code-b').build;
+  const fight = { a, b, seed: 'code|seed:100%', arena: 'rain', names: { a: 'Your Viking', b: 'Rival Jaguar Warrior' }, round: 6 };
+  const code = encodeFight(fight);
+  assert.match(code, /^FOD-[A-Za-z0-9_-]+$/);
+  const d = decodeFight(` ${code.slice(0, 20)}
+${code.slice(20)} `);
+  assert.ok(d.ok && d.sameRules);
+  assert.deepEqual(d.fight, fight);
+  const opts = (f) => ({ arena: f.arena, names: f.names });
+  assert.deepEqual(simulateFight(d.fight.a, d.fight.b, d.fight.seed, opts(d.fight)), simulateFight(a, b, fight.seed, opts(fight)));
+  assert.equal(decodeFight('FOD-' + code.slice(4, 30)).ok, false);
+  assert.equal(decodeFight('nonsense').ok, false);
 });

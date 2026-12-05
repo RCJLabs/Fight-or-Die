@@ -3,6 +3,7 @@
  * Balance and debug harness. Runs the same engine as the browser.
  *
  *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S]
+ *   node tools/sim.js replay   --code FOD-…    a fight code (Copy fight code in the game), with its full log
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
  *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
@@ -34,6 +35,7 @@ import { simulateFight } from '../src/engine/combat.js';
 import { buildSynergies } from '../src/engine/fighter.js';
 import { buildValue, runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
+import { decodeFight } from '../src/engine/replay.js';
 import { createRng } from '../src/engine/rng.js';
 import { RULES, toBuild } from '../src/engine/run.js';
 import { createProfile, recordFight } from '../src/engine/unlocks.js';
@@ -91,6 +93,26 @@ function cmdFight(o) {
   console.log(describeBuild(B));
   console.log('');
   const r = simulateFight(A, B, seed, o.arena ? { arena: o.arena } : {});
+  for (const line of formatLog(r)) console.log(line);
+  console.log('');
+  for (const line of breakdownLines(r)) console.log(line);
+}
+
+function cmdReplay(o) {
+  const d = decodeFight(o.code);
+  if (!d.ok) {
+    console.log(d.error);
+    process.exit(1);
+  }
+  const f = d.fight;
+  if (!d.sameRules) console.log('(This code is from other rules: the fight may not play out as it did.)');
+  console.log(`seed ${f.seed}${f.round != null ? ` · round ${f.round}` : ''}${f.arena ? ` · ${f.arena}` : ''}`);
+  console.log(describeBuild(f.a) + (f.a.order ? ` | order ${f.a.order}` : '') + (f.a.wounds ? ` | wounds ${JSON.stringify(f.a.wounds)}` : ''));
+  console.log(describeBuild(f.b) + (f.b.order ? ` | order ${f.b.order}` : ''));
+  if (f.a.tactics.switch) console.log(`A switch: ${JSON.stringify(f.a.tactics.switch)}`);
+  if (f.b.tactics.switch) console.log(`B switch: ${JSON.stringify(f.b.tactics.switch)}`);
+  console.log('');
+  const r = simulateFight(f.a, f.b, f.seed, { arena: f.arena, ...(f.names ? { names: f.names } : {}) });
   for (const line of formatLog(r)) console.log(line);
   console.log('');
   for (const line of breakdownLines(r)) console.log(line);
@@ -558,6 +580,7 @@ const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
 const commands = {
   fight: cmdFight,
+  replay: cmdReplay,
   matchup: cmdMatchup,
   drafts: cmdDrafts,
   champions: cmdChampions,
@@ -567,7 +590,7 @@ const commands = {
   items: cmdItems,
 };
 if (!commands[cmd]) {
-  console.log('Usage: node tools/sim.js <fight|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');
+  console.log('Usage: node tools/sim.js <fight|replay|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);
 }
 commands[cmd](opts);

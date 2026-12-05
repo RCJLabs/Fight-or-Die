@@ -224,6 +224,29 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	err = _expect(main.screen.get_child_count() > 0, "end screen with a recruit did not build")
 	if err != "":
 		return _done(main, err)
+	# Fight codes: each round keeps one; watching it replays the same fight
+	# outside the run, then goes back to the end screen.
+	var last: Dictionary = main.run["history"][main.run["history"].size() - 1]
+	var n_hist: int = main.run["history"].size()
+	err = _expect(str(last.get("code", "")).begins_with(Replay.prefix()), "the round kept no fight code")
+	if err != "":
+		return _done(main, err)
+	err = _expect(main.watch_code("FOD-nonsense") != "" and main.screen_name == "end", "a bad fight code was not refused")
+	if err != "":
+		return _done(main, err)
+	err = _expect(main.watch_code(last["code"]) == "" and main.screen_name == "fight" and main.fight["replay"], "a fight code did not open the replay")
+	if err != "":
+		return _done(main, err)
+	err = _expect(main.fight["outcome"] == last["outcome"] and int(main.fight["result"]["ticks"]) == int(last["ticks"]),
+		"the replay did not play out as the round did (%s in %s, was %s in %s)" % [main.fight["outcome"], main.fight["result"]["ticks"], last["outcome"], last["ticks"]])
+	if err != "":
+		return _done(main, err)
+	main.screen.on_key(KEY_SPACE)
+	main.screen.finish()
+	main.after_fight()
+	err = _expect(main.screen_name == "end" and main.run["history"].size() == n_hist, "the replay did not go back to the end screen, run untouched")
+	if err != "":
+		return _done(main, err)
 	# Achievements: the run's wins earned First blood, the end screen and
 	# the list show them, and they're saved with the roster.
 	err = _expect(int(main.run["wins"]) == 0 or Achievements.is_earned(main.profile, "first-blood"), "a win did not earn First blood")
