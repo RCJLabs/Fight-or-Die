@@ -410,7 +410,7 @@ Kept for later; not planned any time soon (December 2026).
   - The daily challenge's leaderboard.
   - [x] Follow-up: host the server. On Fly.io at
     https://fight-or-die.fly.dev, set in the builds (December 2026).
-  - [ ] Follow-up: live 6-player lobbies over WebSockets (L).
+  - [x] Follow-up: live 6-player lobbies (December 2026: polling, not WebSockets; docs/MULTIPLAYER.md).
   - [x] Follow-up: your ghosts' results with fights to watch, link codes
     for another device, the week's online runs (December 2026).
   - [ ] Follow-up: a ranked ladder, and accounts that survive losing every

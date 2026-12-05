@@ -546,7 +546,13 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 			"achievements":
 				actual = _replay_achievements(c)
 			"ghost":
-				actual = {"kind": "ghost", "run": c["run"], "opponent": Bot.opponent_for_run(c["run"])}
+				var opp := Bot.opponent_for_run(c["run"])
+				var gr: Dictionary = c["run"]
+				var r := Bot.fight_opponent(Run.to_build(gr), opp, "%s:fight:%d" % [gr["seed"], int(gr["round"])],
+					{"arena": Arena.arena_for_run(gr), "names": {"a": "Mine", "b": "Theirs"}})
+				var evs: Array = r["events"].filter(func(e): return e["type"] != "tick").slice(0, 12)
+				actual = {"kind": "ghost", "run": c["run"], "opponent": opp, "fight": {"winner": r["winner"], "method": r["method"],
+					"ticks": r["ticks"], "names": r["names"], "final": r["final"], "builds": r["builds"], "events": evs}}
 			"gear":
 				var run := {"warriorId": c["warriorId"], "loadout": c["loadout"]}
 				var s := GearValue.strength(c["loadout"], c["warriorId"])

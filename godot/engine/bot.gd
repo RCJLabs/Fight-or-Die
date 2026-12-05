@@ -463,5 +463,24 @@ static func ghost_opponent(ghost) -> Variant:
 	var name = ghost.get("name")
 	if name == null:
 		name = d["entry"]["name"]
-	return {"warriorId": d["entry"]["build"]["warriorId"], "personality": "ghost",
+	var out := {"warriorId": d["entry"]["build"]["warriorId"], "personality": "ghost",
 		"ghost": {"id": ghost.get("id"), "name": name}, "build": d["entry"]["build"]}
+	# A live opponent (a lobby): the run fights as side b.
+	if ghost.get("side") == "b":
+		out["side"] = "b"
+	return out
+
+
+## A round's fight from the run's side (bot.js fightOpponent): mirrored when
+## the run fights as side b. opts.names are from the run's side.
+static func fight_opponent(build: Dictionary, opponent: Dictionary, seed_value, opts := {}) -> Dictionary:
+	if opponent.get("side") != "b":
+		return Combat.simulate_fight(build, opponent["build"], seed_value, opts)
+	var o := opts.duplicate()
+	if opts.has("names"):
+		o["names"] = {"a": opts["names"]["b"], "b": opts["names"]["a"]}
+	return mirror(Combat.simulate_fight(opponent["build"], build, seed_value, o))
+
+
+static func mirror(result: Dictionary) -> Dictionary:
+	return Combat.mirror_result(result)

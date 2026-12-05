@@ -35,7 +35,8 @@ import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/ta
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
-import { championOpponent, draftBot, draftRun, opponentFor, opponentForRun } from '../src/engine/bot.js';
+import { championOpponent, draftBot, draftRun, fightOpponent, opponentFor, opponentForRun } from '../src/engine/bot.js';
+import { arenaForRun } from '../src/engine/arena.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
@@ -1124,8 +1125,9 @@ function textCases(fights) {
 /** Every output file as { repo-relative path: contents }. */
 /**
  * Ghosts (bot.js ghostOpponent): a drafted run with ghosts in some rounds,
- * one a bad code, one on a loot champion's round, and the opponent each
- * round meets.
+ * one a bad code, one on a loot champion's round, one a live opponent the
+ * run fights as side b, and the opponent each round meets, with the fight
+ * as the run sees it (fightOpponent, mirrored for side b).
  */
 function ghostCases() {
   const out = [];
@@ -1139,13 +1141,20 @@ function ghostCases() {
       3: { id: 'g3', code: encodeBuild({ build, name: 'From the code', round: 3 }) },
       4: { id: 'g4', code: encodeBuild({ build }) },
       5: { id: 'bad', code: 'DUEL-nope' },
+      6: { id: 'g6', name: 'Live', code: encodeBuild({ build, round: 6 }), side: 'b' },
     };
     for (let round = 1; round <= 6; round++) {
       run.round = round;
-      out.push({ run: structuredClone(run), opponent: opponentForRun(run) });
+      const opponent = opponentForRun(run);
+      const names = { a: 'Mine', b: 'Theirs' };
+      const r = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${round}`, { arena: arenaForRun(run), names });
+      const fight = { winner: r.winner, method: r.method, ticks: r.ticks, names: r.names, final: r.final, builds: r.builds,
+        events: r.events.filter((e) => e.type !== 'tick').slice(0, 12) };
+      out.push({ run: structuredClone(run), opponent, fight });
     }
   }
   if (out[1].opponent.personality !== 'ghost' || out[3].opponent.personality !== 'champion') throw new Error('ghost cases');
+  if (out[5].opponent.side !== 'b' || out[5].fight.names.a !== 'Mine') throw new Error('ghost side b case');
   return out;
 }
 

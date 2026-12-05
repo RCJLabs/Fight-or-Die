@@ -9,6 +9,9 @@
  *   served     the ghost each run was given for each round
  *   daily      each player's checked result in each day's challenge
  *   ghost_fights  each checked fight against a ghost, for its owner's news
+ *
+ * A live lobby's run (server/lobbies.js) keeps its warrior and rivals in
+ * runs.live, and the opponents it was served carry the side it fought as.
  */
 import { DatabaseSync } from 'node:sqlite';
 
@@ -96,6 +99,10 @@ export function openStore(path = ':memory:') {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  // Columns added since the first release.
+  const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+  if (!cols('runs').includes('live')) db.exec('ALTER TABLE runs ADD COLUMN live TEXT');
+  if (!cols('served').includes('side')) db.exec('ALTER TABLE served ADD COLUMN side TEXT');
   const q = (sql) => db.prepare(sql);
   const st = {
     addPlayer: q('INSERT INTO players (id, token_hash, name, created) VALUES (?, ?, ?, ?)'),
@@ -108,7 +115,7 @@ export function openStore(path = ':memory:') {
       WHERE r.stamp = ? AND r.good = 1 AND r.status != 'shopping' AND r.updated > ?
       ORDER BY r.crowned DESC, r.wins DESC, r.losses ASC, r.updated ASC LIMIT ?`),
     rename: q('UPDATE players SET name = ? WHERE id = ?'),
-    addRun: q('INSERT INTO runs (id, player_id, seed, stamp, created, updated) VALUES (?, ?, ?, ?, ?, ?)'),
+    addRun: q('INSERT INTO runs (id, player_id, seed, stamp, created, updated, live) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     run: q('SELECT * FROM runs WHERE id = ?'),
     runsToday: q('SELECT COUNT(*) AS n FROM runs WHERE player_id = ? AND created > ?'),
     updateRun: q('UPDATE runs SET updated = ?, warrior_id = ?, fights = ?, wins = ?, losses = ?, status = ?, crowned = ? WHERE id = ?'),
@@ -120,8 +127,8 @@ export function openStore(path = ':memory:') {
       WHERE s.stamp = ? AND s.round = ? AND s.player_id != ? AND r.good = 1 AND s.wins BETWEEN ? AND ?
       ORDER BY s.created DESC LIMIT 200`),
     served: q('SELECT * FROM served WHERE run_id = ? AND round = ?'),
-    servedFor: q('SELECT sv.round, sv.seat, s.id, s.code, s.name, s.run_id FROM served sv JOIN snapshots s ON s.id = sv.snapshot_id WHERE sv.run_id = ?'),
-    serve: q('INSERT INTO served (run_id, round, snapshot_id, seat) VALUES (?, ?, ?, ?)'),
+    servedFor: q('SELECT sv.round, sv.seat, sv.side, s.id, s.code, s.name, s.run_id FROM served sv JOIN snapshots s ON s.id = sv.snapshot_id WHERE sv.run_id = ?'),
+    serve: q('INSERT OR IGNORE INTO served (run_id, round, snapshot_id, seat, side) VALUES (?, ?, ?, ?, ?)'),
     daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
     addDaily: q(`INSERT INTO daily (date, player_id, warrior_id, wins, losses, lives, crowned, rounds, created)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -139,8 +146,12 @@ export function openStore(path = ':memory:') {
     ghostRecord: (ownerId) => Object.fromEntries(st.ghostRecord.all(ownerId).map((r) => [r.outcome, r.n])),
     week: (stamp, since, limit) => st.week.all(stamp, since, limit).map(plain),
     rename: (id, name) => st.rename.run(name, id),
-    addRun: (r) => st.addRun.run(r.id, r.playerId, r.seed, r.stamp, r.created, r.created),
-    run: (id) => plain(st.run.get(id)),
+    addRun: (r) => st.addRun.run(r.id, r.playerId, r.seed, r.stamp, r.created, r.created, r.live ? JSON.stringify(r.live) : null),
+    run: (id) => {
+      const r = plain(st.run.get(id));
+      if (r) r.live = r.live ? JSON.parse(r.live) : null;
+      return r;
+    },
     runsSince: (playerId, since) => st.runsToday.get(playerId, since).n,
     updateRun: (id, u) => st.updateRun.run(u.updated, u.warriorId, u.fights, u.wins, u.losses, u.status, u.crowned ? 1 : 0, id),
     spoilRun: (id, now) => st.spoilRun.run(now, id),
@@ -149,7 +160,7 @@ export function openStore(path = ':memory:') {
     pool: (stamp, round, playerId, minWins, maxWins) => st.pool.all(stamp, round, playerId, minWins, maxWins).map(plain),
     served: (runId, round) => plain(st.served.get(runId, round)),
     servedFor: (runId) => st.servedFor.all(runId).map(plain),
-    serve: (runId, round, snapshotId, seat) => st.serve.run(runId, round, snapshotId, seat ?? null),
+    serve: (runId, round, snapshotId, seat, side) => st.serve.run(runId, round, snapshotId, seat ?? null, side ?? null),
     daily: (date, playerId) => plain(st.daily.get(date, playerId)),
     addDaily: (d) => st.addDaily.run(d.date, d.playerId, d.warriorId, d.wins, d.losses, d.lives, d.crowned ? 1 : 0, d.rounds, d.created),
     board: (date) => st.board.all(date).map(plain),

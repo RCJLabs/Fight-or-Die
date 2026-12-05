@@ -278,6 +278,29 @@ static func _final_snapshot(c: Combatant) -> Dictionary:
 
 
 ## JS fightResult(fight). Appends the "end" event, as JS does.
+## The same fight seen from the other side (combat.js mirrorResult): sides
+## a and b swapped in keys, and in the side named by who, winner and side.
+static func mirror_result(value, key := "") -> Variant:
+	if value is Array:
+		var out: Array = []
+		for v in value:
+			out.append(mirror_result(v))
+		return out
+	if value is Dictionary:
+		var out := {}
+		for k in value:
+			var to = k
+			if k is String and k == "a":
+				to = "b"
+			elif k is String and k == "b":
+				to = "a"
+			out[to] = mirror_result(value[k], str(k))
+		return out
+	if key in ["who", "winner", "side"] and value is String and (value == "a" or value == "b"):
+		return "b" if value == "a" else "a"
+	return value
+
+
 static func fight_result(fight: Fight) -> Dictionary:
 	var outcome := fight_outcome(fight)
 	fight.events.append({"t": fight.t, "type": "end", "winner": outcome["winner"], "method": outcome["method"]})

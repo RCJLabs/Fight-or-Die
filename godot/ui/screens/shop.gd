@@ -892,10 +892,24 @@ func _build_compact() -> void:
 	code.tooltip_text = "Copy your build code, for a duel with a friend"
 	var quit := Ui.button(row, "Abandon", main.request_abandon, "SmallButton")
 	quit.custom_minimum_size.y = 48
+	_live_line(right)
 
 
 ## "Fight the Viking": the lobby rival this round (or the round, for old saves).
+## A live run's lobby: everyone's record, and who's ready.
+func _live_line(parent: Control) -> void:
+	if not main.is_live_run():
+		return
+	var text := main.live_standings()
+	if text == "":
+		return
+	var l := Ui.label(parent, "Lobby %s: %s" % [main.live_code, text], "SmallMuted")
+	l.tooltip_text = "Everyone in your live lobby; ✓ is ready to fight. When everyone's ready, or time's up, the round is paired."
+
+
 func _fight_label() -> String:
+	if main.is_live_run() and main.live_waiting():
+		return "Ready. Waiting for the lobby…"
 	var champ = Run.champion_round(_r)
 	if champ != null:
 		var name: String = GameData.champions()[champ["id"]]["name"]
@@ -906,6 +920,8 @@ func _fight_label() -> String:
 	if opp.has("ghost"):
 		return "Fight %s  →" % Main.opponent_name(opp)
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
+	if rival.has("name") and main.is_live_run():
+		return "Fight %s’s %s  →" % [rival["name"], GameData.warrior(rival["warriorId"])["name"]]
 	return "Fight the %s  →" % GameData.warrior(rival["warriorId"])["name"]
 
 
@@ -956,6 +972,7 @@ func _inspector(col: VBoxContainer) -> void:
 		_:
 			_item_details(body)
 
+	_live_line(col)
 	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
 	clock_on(fight)
 	pulse_targets["tip:fight"] = fight

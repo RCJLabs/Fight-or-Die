@@ -32,16 +32,19 @@ func build() -> void:
 	var seat_of := {}
 	for i in shown:
 		seat_of[d["picks"][order[i]]] = order[i]
-	# On your turn, keep the highlight on someone you can still take.
-	if my_turn and seat_of.has(main.title_pick):
-		main.title_pick = Lobby.pickable(d)[0]
 	if not _ids.has(main.title_pick):
 		main.title_pick = _ids[0]
+	# On your turn, keep the highlight on someone you can still take.
+	if my_turn and seat_of.has(main.title_pick) and not Lobby.pickable(d).is_empty():
+		main.title_pick = Lobby.pickable(d)[0]
 
 	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
 	var head := Ui.hbox(page, 10)
-	Ui.label(head, "Daily draft" if main.draft.get("daily") != null else "Warrior draft", "H2" if compact else "H1", false)
+	Ui.label(head, "Daily draft" if main.draft.get("daily") != null else ("Live draft" if main.draft.has("live") else "Warrior draft"), "H2" if compact else "H1", false)
 	var status := "Your pick." if my_turn else ("Draft complete. You meet the rivals in pick order." if done else "Rivals are picking…")
+	if d.has("live"):
+		var who := _seat_name(str(Lobby.on_the_clock(d))) if not done else ""
+		status = "Your pick." if my_turn else ("Draft complete. The run starts in a moment." if done else "%s is picking…" % who)
 	var st := Ui.label(head, status, "Muted", false)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not compact:
@@ -139,7 +142,11 @@ static func _back_style() -> StyleBox:
 
 
 func _seat_name(seat: String) -> String:
-	return "You" if seat == Lobby.PLAYER else "Rival %s" % seat.substr(1)
+	if seat == Lobby.PLAYER:
+		return "You"
+	# A live draft names the players in it.
+	var names = main.draft.get("names", {}) if main.draft != null else {}
+	return str(names[seat]) if names is Dictionary and names.has(seat) else "Rival %s" % seat.substr(1)
 
 
 func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) -> PanelContainer:

@@ -164,6 +164,8 @@ func _ready() -> void:
 	# Checks or a daily result the server didn't get last time.
 	if run != null and run.get("online") is Dictionary and int(run["online"].get("checked", 0)) < run["history"].size():
 		_check_run()
+	if is_live_run():
+		live_code = str(run["live"]["code"])
 	if run != null and run.get("daily") != null and run["status"] != "shopping":
 		send_daily(run)
 	fetch_ghost_news()
@@ -398,6 +400,7 @@ func _place_toast(serial: int) -> void:
 # ── The clock ───────────────────────────────────────────────────────────────
 
 func _process(delta: float) -> void:
+	_live_tick()
 	_clock_acc += delta
 	if _clock_acc >= 0.25:
 		_clock_acc = 0.0
@@ -420,7 +423,8 @@ func tick_clock() -> void:
 	if _bar == null or _tip != null:
 		return
 	# An online run asks for its round's ghost as soon as the round opens.
-	if _online_run():
+	# A live run says it's ready only when you are (Fight, or time up).
+	if _online_run() and not is_live_run():
 		ghost_ready()
 	var holder = _clock_holder()
 	# The fight screen counts down to the shop on its own.
@@ -448,6 +452,9 @@ func tick_clock() -> void:
 
 
 func _on_time_up() -> void:
+	# A live draft's clock is the server's: it picks for you when time's up.
+	if draft != null and draft.has("live"):
+		return
 	if draft != null and screen_name == "draft":
 		if Lobby.on_the_clock(draft) == Lobby.PLAYER:
 			var id := _auto_pick_id()
@@ -498,6 +505,8 @@ func _set_draft_deadline() -> void:
 ## as it stood, one deadline after the next. Returns a line for each.
 func catch_up() -> Array:
 	var lines: Array = []
+	if draft != null and draft.has("live"):
+		return lines
 	if draft != null and Lobby.on_the_clock(draft) == Lobby.PLAYER and RunClock.expired(draft):
 		var at := int(draft["deadline"])
 		var id := _auto_pick_id()
@@ -887,6 +896,9 @@ func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 
 
 func draft_pick(warrior_id: String) -> void:
+	if draft.has("live"):
+		_live_pick(warrior_id)
+		return
 	var res := Lobby.pick(draft, warrior_id)
 	if res["ok"]:
 		title_pick = warrior_id
@@ -902,6 +914,10 @@ func draft_pick(warrior_id: String) -> void:
 
 
 func start_drafted_run() -> void:
+	# A live run starts when the server says the draft is done.
+	if draft != null and draft.has("live"):
+		_live_next = 0
+		return
 	_begin_drafted_run()
 	run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
 	save_run()
@@ -1261,7 +1277,7 @@ func scout() -> Dictionary:
 func start_fight() -> void:
 	if not ghost_ready():
 		if not _fight_when_ready:
-			toast("Finding your opponent…")
+			toast("Ready. Waiting for the lobby…" if is_live_run() else "Finding your opponent…")
 		_fight_when_ready = true
 		return
 	_fight_when_ready = false
@@ -1284,10 +1300,15 @@ func _resolve_round() -> Dictionary:
 	var seed := "%s:fight:%d" % [r["seed"], int(r["round"])]
 	var names := {"a": "Your %s" % you, "b": opponent_name(opponent)}
 	var arena = Arena.arena_for_run(r)
-	var result := Combat.simulate_fight(mine, opponent["build"], seed, {"names": names, "arena": arena})
+	# A live opponent may have you fight as side b: the result is mirrored,
+	# so you're still a here (Bot.fight_opponent).
+	var result := Bot.fight_opponent(mine, opponent, seed, {"names": names, "arena": arena})
 	# The fight as a code to share or watch again (Replay); the round's tile
-	# on the end screen keeps it.
-	var code := Replay.encode_fight({"a": mine, "b": opponent["build"], "seed": seed, "arena": arena, "names": names, "round": int(r["round"])})
+	# on the end screen keeps it. It's the fight as simulated, sides and all.
+	var fc := {"a": mine, "b": opponent["build"], "seed": seed, "arena": arena, "names": names, "round": int(r["round"])}
+	if opponent.get("side") == "b":
+		fc = {"a": opponent["build"], "b": mine, "seed": seed, "arena": arena, "names": {"a": names["b"], "b": names["a"]}, "round": int(r["round"])}
+	var code := Replay.encode_fight(fc)
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
@@ -1430,6 +1451,8 @@ func request_abandon() -> void:
 
 
 func clear_run() -> void:
+	if is_live_run():
+		live_leave()
 	_drop_daily()
 	run = null
 	save_run()
@@ -1523,6 +1546,11 @@ func _online_run() -> bool:
 ## The server keeps the ghost it gave for a round, and a run that fights
 ## that round without it fails its check, so the fight waits.
 func ghost_ready() -> bool:
+	if is_live_run():
+		if run["online"]["asked"].has(str(int(run["round"]))):
+			return true
+		_live_ready()
+		return false
 	if not _online_run() or Run.champion_round(run) != null:
 		return true
 	if run["online"]["asked"].has(str(int(run["round"]))):
@@ -1791,3 +1819,287 @@ static func opponent_name(opp: Dictionary) -> String:
 	if opp.get("ghost") is Dictionary and opp["ghost"].get("name") != null:
 		return "%s’s %s" % [opp["ghost"]["name"], w]
 	return "Rival %s" % w
+
+
+# ── Live lobbies ──
+# Up to six players draft together and shop on one clock (server/lobbies.js).
+# The server's view of the lobby comes back from every call and from a poll
+# each second or two; live holds the latest. A live run is an online run
+# with run["live"]: each round, Fight (or time up) says ready, with the run
+# so far, and the fight waits until the server pairs the round. Dropped from
+# the lobby, the run plays on as an ordinary online run.
+
+signal live_changed
+var live = null
+var live_code := ""
+var live_error := ""
+var _live_busy := false
+var _live_next := 0
+var _live_readied := ""
+var _live_key := ""
+## Seconds a live run's own clock runs ahead of the server's, so time up
+## says ready before the server's deadline.
+const LIVE_MARGIN_SEC := 8.0
+
+
+func is_live_run() -> bool:
+	return _online_run() and run.get("live") is Dictionary
+
+
+## Whether the lobby is being waited on: before the run, or a round said ready.
+func live_waiting() -> bool:
+	return live_code != "" and (not is_live_run() or _live_readied == "%s:%d" % [live_code, int(run["round"])])
+
+
+func _live_tick() -> void:
+	if live_code == "" or _live_busy or Time.get_ticks_msec() < _live_next:
+		return
+	_live_busy = true
+	var code := live_code
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/lobbies/%s" % code)
+	_live_busy = false
+	_live_next = Time.get_ticks_msec() + (1000 if live_waiting() else 2500)
+	if code != live_code:
+		return
+	if r["ok"]:
+		_on_live_view(r["data"])
+	elif r["status"] in [401, 404, 409]:
+		_live_gone("The lobby is gone. %s" % r["error"])
+	# A ready that didn't get through goes again.
+	if is_live_run() and _fight_when_ready and _live_readied == "":
+		ghost_ready()
+
+
+## Quick match or a new lobby. Returns "" or what went wrong.
+func live_create(quick: bool) -> String:
+	return await _live_enter(await net.api(HTTPClient.METHOD_POST, "/v1/lobbies", {"stamp": Replay.rules_stamp(), "quick": quick}))
+
+
+func live_join(code: String) -> String:
+	code = code.strip_edges().to_upper()
+	if code.length() < 4:
+		return "A lobby code is five letters and digits."
+	return await _live_enter(await net.api(HTTPClient.METHOD_POST, "/v1/lobbies/%s/join" % code.uri_encode(), {"stamp": Replay.rules_stamp()}))
+
+
+func _live_enter(r: Dictionary) -> String:
+	if not r["ok"]:
+		return r["error"]
+	live_code = str(r["data"]["code"])
+	_on_live_view(r["data"])
+	return ""
+
+
+func live_start() -> String:
+	return await _live_post("start", {})
+
+
+func _live_pick(warrior_id: String) -> void:
+	var e := await _live_post("pick", {"warriorId": warrior_id})
+	if e != "":
+		Sfx.play("error", -6.0, 0.0)
+		toast(e, "error")
+	else:
+		title_pick = warrior_id
+		Sfx.play("coin", -4.0, 0.0)
+
+
+## Leaves the lobby: before the draft your seat empties, after it a bot takes it.
+func live_leave() -> void:
+	var code := live_code
+	if code == "":
+		return
+	live_code = ""
+	live = null
+	if is_live_run():
+		run.erase("live")
+		save_run()
+	if draft != null and draft.has("live"):
+		draft = null
+	live_changed.emit()
+	await net.api(HTTPClient.METHOD_POST, "/v1/lobbies/%s/leave" % code, {})
+
+
+func _live_post(action: String, body: Dictionary) -> String:
+	var code := live_code
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/lobbies/%s/%s" % [code, action], body)
+	if code != live_code:
+		return ""
+	if not r["ok"]:
+		if r["status"] == 404:
+			_live_gone("The lobby is gone.")
+		return r["error"]
+	_on_live_view(r["data"])
+	return ""
+
+
+## Says this round's shopping is done (POST …/ready, with the run so far,
+## which the server checks). The fight waits for the lobby to pair the round.
+func _live_ready() -> void:
+	var key := "%s:%d" % [run["live"]["code"], int(run["round"])]
+	if _live_readied == key:
+		return
+	_live_readied = key
+	var code := str(run["live"]["code"])
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/lobbies/%s/ready" % code,
+		{"round": int(run["round"]), "log": run.get("log", []), "ghosts": run.get("ghosts", {})})
+	if code != live_code:
+		return
+	if r["ok"]:
+		_live_next = 0
+		_on_live_view(r["data"])
+	elif r["status"] == 0:
+		# Not there: say it again on the next try.
+		_live_readied = ""
+	elif r["status"] == 422:
+		_go_offline(r["error"])
+		_live_gone("")
+	else:
+		_live_gone("You've left the lobby: %s Your run plays on against ghosts." % r["error"])
+
+
+## The lobby moved on: the waiting room, the draft, or the run's rounds.
+func _on_live_view(v: Dictionary) -> void:
+	live = v
+	live_error = ""
+	match str(v["status"]):
+		"draft":
+			_live_draft(v)
+		"play", "done":
+			var vr = v.get("run")
+			if not (vr is Dictionary):
+				# The draft ended without you (you'd left it).
+				live_code = ""
+			else:
+				var mine: bool = run != null and run.get("online") is Dictionary and str(run["online"].get("id", "")) == str(vr["id"])
+				if not mine:
+					_begin_live_run(v)
+				if is_live_run():
+					_live_sync(v)
+				elif run != null and run["status"] != "shopping":
+					# Your run is over: the lobby goes on without you.
+					live_code = ""
+	live_changed.emit()
+
+
+## The server's draft as the draft screen shows it: you, and rivals r1–r5.
+func _live_draft(v: Dictionary) -> void:
+	var label := {}
+	var names := {}
+	for s in v["seats"]:
+		label[s["seat"]] = s["label"]
+		if s["name"] != null and not s["you"]:
+			names[s["label"]] = s["name"]
+	var picks := {}
+	for seat in v["draft"]["picks"]:
+		picks[label[seat]] = v["draft"]["picks"][seat]
+	var fresh: bool = draft == null or not draft.has("live")
+	draft = {"version": 1, "seed": "live", "order": v["draft"]["order"].map(func(x): return label[x]),
+		"offered": v["draft"]["offered"], "prefs": {}, "picks": picks, "turn": int(v["draft"]["turn"]),
+		"live": v["code"], "names": names}
+	draft["deadline"] = RunClock.deadline_in(float(v["draft"]["left"]) / 1000.0)
+	draft_seen = int(draft["turn"])
+	if fresh:
+		_drop_daily()
+		run = null
+		save_run()
+		show_screen("draft")
+		toast("The draft is on: six seats, one pick each.")
+	elif screen_name == "draft":
+		refresh()
+
+
+func _begin_live_run(v: Dictionary) -> void:
+	_drop_daily()
+	run = Run.create_run(v["run"]["warriorId"], v["run"]["seed"], v["run"]["lobby"])
+	run["roster"] = null
+	run["log"] = []
+	run["online"] = {"id": v["run"]["id"], "asked": {}, "checked": 0}
+	run["ghosts"] = {}
+	run["live"] = {"code": v["code"]}
+	run["deadline"] = RunClock.deadline_in(maxf(5.0, float(v.get("left", 60000)) / 1000.0 - LIVE_MARGIN_SEC))
+	draft = null
+	save_draft()
+	title_pick = run["warriorId"]
+	shop_sel = null
+	shop_tab = "item"
+	shop_pane = "market"
+	_live_readied = ""
+	save_run()
+	show_screen("shop")
+	toast("You drafted the %s. Everyone shops on one clock: Fight says you're ready." % GameData.warrior(run["warriorId"])["name"])
+
+
+## A live run catches up with its lobby: dropped or not, this round's
+## opponent once paired, and the clock.
+func _live_sync(v: Dictionary) -> void:
+	var me: Dictionary = {}
+	for s in v["seats"]:
+		if s["you"]:
+			me = s
+	if me.is_empty() or str(me["state"]) in ["dropped", "left"]:
+		_live_gone("You ran out of time and left the lobby. Your run plays on against ghosts.")
+		return
+	var round := int(run["round"])
+	var ghosts: Dictionary = v.get("ghosts", {})
+	for k in ghosts:
+		if int(k) >= round and not run["ghosts"].has(str(k)):
+			run["ghosts"][str(k)] = ghosts[k]
+	var changed := false
+	if int(v.get("resolved", 0)) >= round and run["status"] == "shopping" and not run["online"]["asked"].has(str(round)):
+		run["online"]["asked"][str(round)] = "ghost" if run["ghosts"].has(str(round)) else "none"
+		_scout_key = ""
+		changed = true
+	elif int(v.get("round", 0)) == round and _live_readied != "%s:%d" % [live_code, round]:
+		# The run's own clock runs a little ahead of the lobby's.
+		run["deadline"] = RunClock.deadline_in(maxf(0.0, float(v["left"]) / 1000.0 - LIVE_MARGIN_SEC))
+	save_run()
+	var key := JSON.stringify(v["seats"]) + str(v.get("resolved"))
+	if key != _live_key:
+		_live_key = key
+		changed = true
+	if changed and screen_name == "shop":
+		refresh()
+	if run["online"]["asked"].has(str(round)) and _fight_when_ready and screen_name == "shop":
+		start_fight()
+	elif run["online"]["asked"].has(str(round)) and screen_name != "shop" and RunClock.expired(run):
+		_on_time_up()
+
+
+## The lobby is gone, or you left it: the run plays on as an ordinary online run.
+func _live_gone(why: String) -> void:
+	live_code = ""
+	live = null
+	if draft != null and draft.has("live"):
+		draft = null
+		show_screen("title")
+	if run != null and run.get("live") is Dictionary:
+		run.erase("live")
+		save_run()
+		if screen_name == "shop":
+			refresh()
+	if why != "":
+		toast(why, "error")
+	live_changed.emit()
+
+
+## "Ada 3–1 ✓ · Bo 2–2 · Cy out": the lobby's players, for the shop.
+func live_standings() -> String:
+	if live == null or not (live.get("seats") is Array):
+		return ""
+	var parts: Array = []
+	for s in live["seats"]:
+		if s["name"] == null:
+			continue
+		var who: String = "You" if s["you"] else str(s["name"])
+		var tag := ""
+		match str(s["state"]):
+			"ready":
+				tag = " ✓"
+			"out":
+				tag = " (out)"
+			"dropped", "left":
+				tag = " (left)"
+		parts.append("%s %d–%d%s" % [who, int(s["wins"]), int(s["losses"]), tag])
+	return " · ".join(parts)
+

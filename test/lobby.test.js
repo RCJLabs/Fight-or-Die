@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { after, before, test } from 'node:test';
+import { playRound } from '../src/engine/bot.js';
+import { rivalFor } from '../src/engine/lobby.js';
+import { rulesStamp } from '../src/engine/replay.js';
+import * as Run from '../src/engine/run.js';
+import { createApp } from '../server/app.js';
+import { LOBBY_RULES, SEATS, lobbyFor, pairings } from '../server/lobbies.js';
+import { openStore } from '../server/store.js';
+
+let server;
+let base;
+let clock = Date.parse('2026-12-05T12:00:00Z');
+let rolls = 0;
+
+before(async () => {
+  const store = openStore(':memory:');
+  server = createServer(createApp(store, { now: () => clock, random: () => ((rolls++ * 0.618034) % 1) }));
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+async function call(method, path, body, token) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { ...(await res.json()), http: res.status };
+}
+const register = async (name) => (await call('POST', '/v1/players', { name })).token;
+const stamp = rulesStamp();
+
+test('lobbies: the round robin pairs every seat with every other, and both agree', () => {
+  const order = ['s4', 's2', 's6', 's1', 's5', 's3'];
+  const met = Object.fromEntries(order.map((s) => [s, new Set()]));
+  for (let k = 0; k < 5; k++) {
+    const p = pairings(order, k);
+    for (const s of order) {
+      assert.notEqual(p[s], s);
+      assert.equal(p[p[s]], s);
+      met[s].add(p[s]);
+    }
+  }
+  for (const s of order) assert.equal(met[s].size, 5);
+  // Each run's rivals, in order, are the seats the server pairs it with.
+  const lobby = { order, picks: Object.fromEntries(order.map((s, i) => [s, ['viking', 'samurai', 'knight', 'zulu', 'mongol', 'aztec'][i]])), seats: { s1: { name: 'Ada' } } };
+  for (const seat of SEATS) {
+    const mine = lobbyFor(lobby, seat);
+    assert.equal(mine.order.filter((x) => x === 'you').length, 1);
+    for (let k = 0; k < 5; k++) {
+      const rival = mine.rivals[k];
+      assert.equal(rival.warriorId, lobby.picks[pairings(order, k)[seat]]);
+    }
+  }
+});
+
+/** A player at the table: their token, and their run once the draft is done. */
+async function seat(name) {
+  return { name, token: await register(name), run: null };
+}
+
+/** Plays a lobby's draft: each player picks the first warrior free when it's their turn. */
+async function draft(code, players) {
+  for (let guard = 0; guard < 20; guard++) {
+    let view;
+    for (const p of players) {
+      view = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+      if (view.status !== 'draft') continue;
+      if (view.draft.order[view.draft.turn] === view.you) {
+        const taken = new Set(Object.values(view.draft.picks));
+        const r = await call('POST', `/v1/lobbies/${code}/pick`, { warriorId: view.draft.offered.find((w) => !taken.has(w)) }, p.token);
+        assert.equal(r.http, 200, r.error);
+      }
+    }
+    if (view.status === 'play') return view;
+  }
+  throw new Error('the draft never ended');
+}
+
+test('lobbies: players draft together, are paired each round, and see the same fight', async () => {
+  const [ada, bo, cy] = await Promise.all(['Ada', 'Bo', 'Cy'].map(seat));
+  const made = await call('POST', '/v1/lobbies', { stamp }, ada.token);
+  assert.equal(made.http, 200, made.error);
+  assert.equal(made.status, 'open');
+  const code = made.code;
+  assert.match(code, /^[A-Z0-9]{5}$/);
+  for (const p of [bo, cy]) assert.equal((await call('POST', `/v1/lobbies/${code}/join`, { stamp }, p.token)).players > 1, true);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/start`, {}, bo.token)).http, 403);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/join`, { stamp: 'old' }, (await seat('Late')).token)).http, 409);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/start`, {}, ada.token)).status, 'draft');
+  const players = [ada, bo, cy];
+  await draft(code, players);
+  for (const p of players) {
+    const v = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+    p.view = v;
+    p.run = Run.createRun(v.run.warriorId, v.run.seed, v.run.lobby);
+    p.run.log = [];
+    p.run.ghosts = {};
+    p.runId = v.run.id;
+  }
+  // Everyone shares one seed, and holds a different warrior.
+  assert.equal(new Set(players.map((p) => p.run.seed)).size, 1);
+  assert.equal(new Set(players.map((p) => p.run.warriorId)).size, 3);
+
+  let met = 0;
+  for (let round = 1; round <= 5; round++) {
+    // A fight before the lobby pairs the round is refused.
+    if (round === 1) {
+      const early = structuredClone(ada.run);
+      playRound(early);
+      const r = await call('POST', `/v1/runs/${ada.runId}/check`, { log: early.log, ghosts: {} }, ada.token);
+      assert.equal(r.http, 400);
+    }
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
+      const r = await call('POST', `/v1/lobbies/${code}/ready`, { round, log: p.run.log, ghosts: p.run.ghosts }, p.token);
+      assert.equal(r.http, 200, r.error);
+    }
+    const outcomes = {};
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      const v = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+      assert.equal(v.resolved, round);
+      if (v.ghosts[round]) p.run.ghosts[round] = v.ghosts[round];
+      const { outcome, opponent } = playRound(p.run);
+      outcomes[p.name] = { outcome, against: opponent.ghost?.name ?? null, seat: rivalFor(p.run.lobby, round) };
+      const c = await call('POST', `/v1/runs/${p.runId}/check`, { log: p.run.log, ghosts: p.run.ghosts }, p.token);
+      assert.equal(c.http, 200, c.error);
+      assert.equal(c.fights, round);
+    }
+    // Players paired with each other saw one fight from either side.
+    for (const [name, o] of Object.entries(outcomes)) {
+      if (!o.against) continue;
+      met++;
+      const theirs = outcomes[o.against];
+      assert.equal(theirs.against, name);
+      assert.equal(theirs.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[o.outcome]);
+    }
+  }
+  assert.ok(met >= 2, `players met each other ${met} times`);
+  const end = await call('GET', `/v1/lobbies/${code}`, undefined, ada.token);
+  assert.equal(end.seats.filter((s) => s.name).length, 3);
+  assert.ok(end.seats.some((s) => s.wins > 0));
+});
+
+test('lobbies: a quick match fills, starts on its own, and drops a player who runs out of time', async () => {
+  const [dee, eve] = await Promise.all(['Dee', 'Eve'].map(seat));
+  const a = await call('POST', '/v1/lobbies', { stamp, quick: true }, dee.token);
+  const b = await call('POST', '/v1/lobbies', { stamp, quick: true }, eve.token);
+  assert.equal(a.code, b.code);
+  assert.ok(b.startsIn > 0);
+  clock += LOBBY_RULES.quickStartMs + 1;
+  // Nobody picks: the draft's clock runs out on each of them.
+  for (let i = 0; i < 6; i++) {
+    clock += LOBBY_RULES.pickMs + 1;
+    await call('GET', `/v1/lobbies/${a.code}`, undefined, dee.token);
+  }
+  const v = await call('GET', `/v1/lobbies/${a.code}`, undefined, dee.token);
+  assert.equal(v.status, 'play');
+  assert.equal(Object.keys(v.draft.picks).length, 6);
+  // Dee is ready; Eve isn't, and drops out when the round's time is up.
+  const run = Run.createRun(v.run.warriorId, v.run.seed, v.run.lobby);
+  run.log = [];
+  assert.equal((await call('POST', `/v1/lobbies/${a.code}/ready`, { round: 1, log: run.log, ghosts: {} }, dee.token)).http, 200);
+  clock += LOBBY_RULES.firstRoundMs + 1;
+  const after1 = await call('GET', `/v1/lobbies/${a.code}`, undefined, dee.token);
+  assert.equal(after1.resolved, 1);
+  assert.equal(after1.seats.find((s) => s.name === 'Eve').state, 'dropped');
+  assert.deepEqual(after1.ghosts, {});
+  // Eve's run plays on as an ordinary online run.
+  const ev = await call('GET', `/v1/lobbies/${a.code}`, undefined, eve.token);
+  assert.equal((await call('POST', `/v1/runs/${ev.run.id}/ghost`, { round: 1, wins: 0 }, eve.token)).http, 200);
+  // Leaving hands the seat to a bot; the last player out ends the lobby.
+  assert.equal((await call('POST', `/v1/lobbies/${a.code}/leave`, {}, dee.token)).left, true);
+  assert.equal((await call('GET', `/v1/lobbies/${a.code}`, undefined, eve.token)).status, 'done');
+});
+
+test('lobbies: a lie in the ready claim spoils the run, and strangers can’t look', async () => {
+  const [fay, gus] = await Promise.all(['Fay', 'Gus'].map(seat));
+  const l = await call('POST', '/v1/lobbies', { stamp }, fay.token);
+  assert.equal((await call('GET', `/v1/lobbies/${l.code}`, undefined, gus.token)).http, 404);
+  await call('POST', `/v1/lobbies/${l.code}/start`, {}, fay.token);
+  const v = await draft(l.code, [fay]);
+  const bad = await call('POST', `/v1/lobbies/${l.code}/ready`, { round: 1, log: [['buy', 99]], ghosts: {} }, fay.token);
+  assert.equal(bad.http, 422);
+  assert.equal(v.seats.filter((s) => s.state === 'bot').length, 5);
+});

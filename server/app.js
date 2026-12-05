@@ -18,6 +18,15 @@
  *   POST  /v1/daily/:date            { stamp, warriorId, log } → { rank, entry }
  *   GET   /v1/daily/:date            → { date, entries, you }
  *
+ * Live lobbies (server/lobbies.js); each answers with the lobby as you see it:
+ *   POST  /v1/lobbies                { stamp, quick } → a new lobby, or an open quick match
+ *   GET   /v1/lobbies/:code
+ *   POST  /v1/lobbies/:code/join     { stamp }
+ *   POST  /v1/lobbies/:code/start    the host starts the draft
+ *   POST  /v1/lobbies/:code/pick     { warriorId }
+ *   POST  /v1/lobbies/:code/ready    { round, log, ghosts }: done shopping
+ *   POST  /v1/lobbies/:code/leave
+ *
  * Players send `Authorization: Bearer <token>`. Errors are { error } with a
  * 4xx status; 409 with { error, stamp } means the client's game rules
  * differ from the server's (update one or the other).
@@ -26,7 +35,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { WARRIORS } from '../src/data/warriors.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
+import { toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
+import { SEATS, createLobbies, lobbyFor } from './lobbies.js';
 
 export const LIMITS = {
   /** Largest request body, in bytes. */
@@ -76,6 +87,8 @@ export function createApp(store, opts = {}) {
   const random = opts.random ?? Math.random;
   const stamp = rulesStamp();
   const hits = new Map();
+  const lobbies = createLobbies({ now, random });
+  lobbies.setHooks({ onDraft: startLobbyRuns, onRound: serveLobbyRound });
 
   function limited(addr) {
     const minute = Math.floor(now() / 60000);
@@ -178,6 +191,7 @@ export function createApp(store, opts = {}) {
     const asText = (s) => ({ id: s.id, name: s.name, code: s.code });
     const had = store.served(run.id, round);
     if (had) return { ghost: asText(store.snapshot(had.snapshot_id)) };
+    if (inLiveLobby(run)) throw new HttpError(400, 'This run’s opponents come from its lobby.');
     if (round <= run.fights) throw new HttpError(400, 'That round has been fought.');
     const wins = Math.max(0, Number(body.wins) || 0);
     let pool = store.pool(stamp, round, player.id, wins - 1, wins + 1);
@@ -203,8 +217,29 @@ export function createApp(store, opts = {}) {
   function check(req, id, body) {
     const player = auth(req);
     const run = ownRun(player, id);
+    const lobby = inLiveLobby(run);
+    const out = checkClaim(player, run, body, (r) => {
+      // A live run can't fight a round its lobby hasn't paired yet.
+      if (lobby && r.fights.some((f) => f.round >= lobby.round)) throw new HttpError(400, 'Wait for your lobby to pair this round.');
+    }).out;
+    if (lobby && out.status !== 'shopping') lobbies.runOver(lobby, player.id);
+    return out;
+  }
+
+  /** The lobby a run still plays in, or null. */
+  function inLiveLobby(run) {
+    if (!run.live) return null;
+    const lobby = lobbies.get(run.live.code);
+    if (!lobby || lobby.status !== 'play') return null;
+    const seat = lobbies.seatOf(lobby, run.player_id);
+    return seat && lobby.seats[seat].runId === run.id && lobbies.active(lobby, seat) ? lobby : null;
+  }
+
+  /** check, for a check and a lobby's ready: { r, out }. before(r) may refuse the replay. */
+  function checkClaim(player, run, body, before = () => {}) {
     if (!run.good) throw new HttpError(422, 'This run failed a check before, so it plays on offline.');
     const ghosts = body.ghosts ?? {};
+    if (typeof ghosts !== 'object' || Array.isArray(ghosts)) throw new HttpError(400, 'Bad ghosts.');
     const spoil = (why) => {
       store.spoilRun(run.id, now());
       return new HttpError(422, why);
@@ -212,29 +247,25 @@ export function createApp(store, opts = {}) {
     const served = store.servedFor(run.id);
     for (const [round, g] of Object.entries(ghosts)) {
       const s = served.find((x) => String(x.round) === round);
-      if (!s || g?.id !== s.id || g?.code !== s.code) throw spoil(`Round ${round}’s ghost isn’t one the server gave.`);
+      if (!s || g?.id !== s.id || g?.code !== s.code || (g?.side ?? null) !== (s.side ?? null)) {
+        throw spoil(`Round ${round}’s ghost isn’t one the server gave.`);
+      }
     }
-    const r = replayRun({ seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, log: body.log, ghosts });
+    const claim = run.live
+      ? { seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby, log: body.log, ghosts }
+      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, log: body.log, ghosts };
+    const r = replayRun(claim);
     if (!r.ok) throw spoil(`The run doesn’t replay: ${r.error}`);
+    before(r);
     for (const s of served) {
       const fought = r.fights.find((f) => f.round === s.round);
       if (fought && !fought.champion && fought.ghost !== s.id) throw spoil(`Round ${s.round} didn’t meet its ghost.`);
     }
-    for (const f of r.fights) {
-      const code = encodeBuild({ build: f.build, name: player.name, round: f.round });
-      const snapId = `${run.id}:${f.round}`;
-      const had = store.snapshot(snapId);
-      if (had && had.code !== encodeBuild({ build: f.build, name: had.name, round: f.round })) throw spoil(`Round ${f.round} was fought with another build before.`);
-      if (!had) {
-        store.addSnapshot({ id: snapId, runId: run.id, playerId: player.id, stamp, round: f.round, wins: f.wins, losses: f.losses,
-          warriorId: f.build.warriorId, name: player.name, code, created: now() });
-      }
-    }
-    // A claim that arrives after a longer one (checks crossing on the way)
-    // agrees with it, since checked rounds are pinned: the longer one stands.
+    for (const f of r.fights) pin(player, run, f.round, f.build, f.wins, f.losses, spoil);
     // Fights against ghosts, for their owners' news, with a code to watch.
+    // Not a lobby's: both players were there.
     for (const f of r.fights) {
-      if (!f.ghost) continue;
+      if (!f.ghost || served.find((x) => x.round === f.round)?.side) continue;
       const snap = store.snapshot(f.ghost);
       const theirs = snap && decodeBuild(snap.code);
       if (!theirs?.ok) continue;
@@ -245,12 +276,150 @@ export function createApp(store, opts = {}) {
       store.addGhostFight({ runId: run.id, round: f.round, snapshotId: snap.id, ownerId: snap.player_id, challengerId: player.id,
         challengerName: player.name, challengerWarrior: f.build.warriorId, ghostWarrior: snap.warrior_id, outcome, code, created: now() });
     }
+    // A claim that arrives after a longer one (checks crossing on the way)
+    // agrees with it, since checked rounds are pinned: the longer one stands.
     if (r.fights.length < run.fights) {
-      return { fights: run.fights, wins: run.wins, losses: run.losses, status: run.status, crowned: !!run.crowned };
+      return { r, out: { fights: run.fights, wins: run.wins, losses: run.losses, status: run.status, crowned: !!run.crowned } };
     }
     const out = { fights: r.fights.length, wins: r.run.wins, losses: r.run.losses, status: r.run.status, crowned: !!r.run.crowned };
     store.updateRun(run.id, { updated: now(), warriorId: r.run.warriorId, ...out });
-    return out;
+    return { r, out };
+  }
+
+  /** A round's build becomes the run's ghost for it; once there, it can't change. */
+  function pin(player, run, round, build, wins, losses, spoil) {
+    const snapId = `${run.id}:${round}`;
+    const had = store.snapshot(snapId);
+    if (had && had.code !== encodeBuild({ build, name: had.name, round })) throw spoil(`Round ${round} was fought with another build before.`);
+    if (!had) {
+      store.addSnapshot({ id: snapId, runId: run.id, playerId: player.id, stamp, round, wins, losses,
+        warriorId: build.warriorId, name: player.name, code: encodeBuild({ build, name: player.name, round }), created: now() });
+    }
+  }
+
+  // ── Live lobbies ──
+
+  /** The draft is done: each player's run starts, on the lobby's seed. */
+  function startLobbyRuns(lobby) {
+    for (const seat of SEATS) {
+      const p = lobby.seats[seat];
+      if (!p || p.state !== 'playing') continue;
+      p.runId = randomUUID();
+      store.addRun({ id: p.runId, playerId: p.id, seed: lobby.seed, stamp, created: now(),
+        live: { code: lobby.code, warriorId: lobby.picks[seat], lobby: lobbyFor(lobby, seat) } });
+    }
+  }
+
+  /** A round is paired: each player meets the other's build for it, pinned when they said ready. */
+  function serveLobbyRound(lobby, round, serve) {
+    for (const s of serve) {
+      const snapId = `${s.theirRunId}:${round}`;
+      if (store.snapshot(snapId)) store.serve(s.runId, round, snapId, s.against, s.side);
+    }
+  }
+
+  function lobbyView(lobby, player) {
+    const you = lobbies.seatOf(lobby, player.id);
+    const t = now();
+    const label = {};
+    if (lobby.order) {
+      let r = 0;
+      for (const s of lobby.order) label[s] = s === you ? 'you' : `r${++r}`;
+    }
+    const seats = SEATS.map((seat) => {
+      const p = lobby.seats[seat];
+      const run = p?.runId ? store.run(p.runId) : null;
+      return { seat, label: label[seat] ?? null, name: p?.name ?? null, state: p?.state ?? 'bot', you: seat === you,
+        warriorId: lobby.picks[seat] ?? null, wins: run?.wins ?? 0, losses: run?.losses ?? 0, fights: run?.fights ?? 0 };
+    });
+    const me = you ? lobby.seats[you] : null;
+    const view = { code: lobby.code, status: lobby.status, quick: lobby.quick, host: lobby.host === player.id, you, seats,
+      players: lobby.joinOrder.length, startsIn: lobby.status === 'open' && lobby.startAt != null ? Math.max(0, lobby.startAt - t) : null };
+    if (lobby.order) {
+      view.draft = { order: lobby.order, offered: lobby.offered, picks: lobby.picks, turn: lobby.turn,
+        left: lobby.status === 'draft' ? Math.max(0, lobby.pickBy - t) : 0 };
+    }
+    if (lobby.status === 'play' || lobby.status === 'done') {
+      view.round = lobby.round;
+      view.resolved = lobby.resolved ?? 0;
+      view.left = lobby.status === 'play' ? Math.max(0, lobby.deadline - t) : 0;
+    }
+    if (me?.runId) {
+      const run = store.run(me.runId);
+      view.run = { id: run.id, seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby };
+      view.ghosts = Object.fromEntries(store.servedFor(run.id).map((g) => [g.round, { id: g.id, name: g.name, code: g.code, side: g.side ?? undefined }]));
+    }
+    return view;
+  }
+
+  function lobbyOf(player, code) {
+    const lobby = lobbies.get(code);
+    if (!lobby || !lobbies.seatOf(lobby, player.id)) throw new HttpError(404, 'No such lobby. Check the code.');
+    lobbies.advance(lobby);
+    return lobby;
+  }
+
+  function newLobby(req, body) {
+    const player = auth(req);
+    sameRules(body.stamp);
+    const quick = !!body.quick;
+    let lobby = quick ? lobbies.openQuick(stamp, player.id) : null;
+    if (lobby) lobbies.join(lobby, player);
+    else lobby = lobbies.create(player, { quick, stamp, seed: `live:${randomBytes(9).toString('base64url')}` });
+    lobbies.advance(lobby);
+    return lobbyView(lobby, player);
+  }
+
+  function joinLobby(req, code, body) {
+    const player = auth(req);
+    sameRules(body.stamp);
+    const lobby = lobbies.get(code);
+    if (!lobby) throw new HttpError(404, 'No lobby has that code.');
+    const err = lobbies.join(lobby, player);
+    if (err) throw new HttpError(409, err);
+    lobbies.advance(lobby);
+    return lobbyView(lobby, player);
+  }
+
+  function lobbyAction(req, code, action, body) {
+    const player = auth(req);
+    const lobby = lobbyOf(player, code);
+    if (action === 'start') {
+      if (lobby.host !== player.id) throw new HttpError(403, 'Only the host starts the draft.');
+      lobbies.start(lobby);
+    } else if (action === 'pick') {
+      const err = lobbies.pick(lobby, player.id, body.warriorId);
+      if (err) throw new HttpError(409, err);
+    } else if (action === 'leave') {
+      lobbies.leave(lobby, player.id);
+      return { left: true };
+    } else if (action === 'ready') {
+      ready(player, lobby, body);
+    }
+    return lobbyView(lobby, player);
+  }
+
+  /** Done shopping: the run so far is checked, and its build for the round pinned. */
+  function ready(player, lobby, body) {
+    const seat = lobbies.seatOf(lobby, player.id);
+    if (lobby.status !== 'play' || !lobbies.active(lobby, seat)) throw new HttpError(409, 'You’re not playing in this lobby any more.');
+    const round = Number(body.round);
+    if (round < lobby.round) return;
+    if (round !== lobby.round) throw new HttpError(400, 'Bad round.');
+    const run = store.run(lobby.seats[seat].runId);
+    const { r } = checkClaim(player, run, body, (rr) => {
+      if (rr.fights.length !== round - 1) throw new HttpError(400, `Your run has fought ${rr.fights.length} rounds, not ${round - 1}.`);
+    });
+    if (r.run.status !== 'shopping') {
+      lobbies.runOver(lobby, player.id);
+      return;
+    }
+    pin(player, run, round, toBuild(r.run), r.run.wins, r.run.losses, (why) => {
+      store.spoilRun(run.id, now());
+      return new HttpError(422, why);
+    });
+    lobby.seats[seat].state = 'ready';
+    lobbies.advance(lobby);
   }
 
   function checkDate(date) {
@@ -307,6 +476,15 @@ export function createApp(store, opts = {}) {
       if (m === 'POST' && p.length === 2) return startRun(req, body);
       if (m === 'POST' && p.length === 4 && p[3] === 'ghost') return ghost(req, p[2], body);
       if (m === 'POST' && p.length === 4 && p[3] === 'check') return check(req, p[2], body);
+    }
+    if (p[1] === 'lobbies') {
+      if (m === 'POST' && p.length === 2) return newLobby(req, body);
+      if (m === 'GET' && p.length === 3) {
+        const player = auth(req);
+        return lobbyView(lobbyOf(player, p[2]), player);
+      }
+      if (m === 'POST' && p.length === 4 && p[3] === 'join') return joinLobby(req, p[2], body);
+      if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);
     }
     if (p[1] === 'daily' && p.length === 3) {
       if (m === 'POST') return dailyResult(req, p[2], body);

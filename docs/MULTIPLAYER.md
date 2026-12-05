@@ -1,8 +1,8 @@
 # Multiplayer
 
 How Fight or Die plays against other people: friend duels, ghost rivals in
-online runs, and the daily challenge's leaderboard (December 2026). Live
-lobbies and a ranked ladder are not built yet (see the end).
+online runs, live six-seat lobbies, and the daily challenge's leaderboard
+(December 2026). A ranked ladder is not built yet (see the end).
 
 ## Why it works
 
@@ -61,6 +61,49 @@ rival bot fights as offline.
   that played it with another build fails, which stops rewinding a lost
   fight. A run that fails a check leaves the ghost pool and plays on offline.
 
+## Live lobbies
+
+Up to six players draft together and play their runs on one clock
+(`server/lobbies.js`). **Live lobby** on the main menu (M, when online):
+
+- **Quick match** joins an open quick match or opens one; it starts 30
+  seconds after a second player joins (at once with six). **New lobby**
+  gives a five-character code to send to friends, and its host starts the
+  draft. Bots take every empty seat.
+- **The draft:** the six seats pick in a seeded order from ten warriors,
+  every warrior open, 25 seconds a pick; time up, the server picks the
+  seat's favourite. The game's draft screen shows it, with players' names.
+- **Rounds:** every run in the lobby shares one seed, so each round's
+  battlefield and fight seed are the same for all. Everyone shops at once;
+  **Fight** (or the clock) says you're ready, sending the run so far. When
+  everyone is ready, or the round's time is up (90 seconds for round 1, then
+  120 from one round's pairing to the next, watching included), the server
+  pairs the round.
+- **Pairing** is a round robin over the seats in draft order, so in five
+  rival rounds every seat meets every other once. Each run's lobby lists its
+  rivals in that order, so the run's rival for a round (`rivalFor`) is the
+  seat the server pairs it with. Two players who are both ready meet each
+  other: each is served the other's build, the earlier seat fighting as
+  side a. A player paired with a bot seat, or with someone not ready, meets
+  that seat's rival bot. Champion rounds are everyone's own.
+- **One fight, two screens.** A served opponent with `side: 'b'` makes the
+  run fight as side b: `bot.js` `fightOpponent` simulates the fight that way
+  round and mirrors the result (`combat.js` `mirrorResult`), so both players
+  see the same fight, each as side a on their own screen, with opposite
+  results. The golden fixtures cover the side-b fight in both engines.
+- **Cheating:** ready replays the run like a check and pins the round's
+  build, so a build can't change after ready, and a run can't fight a round
+  its lobby hasn't paired. Every round is checked as in any online run.
+- **Leaving:** a player not ready by the deadline drops out of the lobby, and
+  one who leaves hands their seat to a bot. Either way their run plays on as
+  an ordinary online run against ghosts. A run that ends leaves the lobby.
+- Lobbies live in the server's memory: a restart ends them, and their runs
+  play on as ordinary online runs. The client polls the lobby each second or
+  two (no sockets), which also keeps Fly's machine awake.
+- Tests: `test/lobby.test.js` (pairings, a three-player lobby where paired
+  players see one fight, quick match, timeouts, lies), and
+  `godot/tests/live_e2e.gd`, three Godot clients against a running server.
+
 ## Your ghosts
 
 When someone's checked run fights your ghost, the server keeps the result
@@ -114,6 +157,13 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/runs/:id/check` | `{ warriorId, roster, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
 | `POST /v1/daily/:date` | `{ stamp, warriorId, log }` → `{ rank, players, entry }` |
 | `GET /v1/daily/:date` | `{ date, entries, players, you }` |
+| `POST /v1/lobbies` | `{ stamp, quick }` → lobby |
+| `GET /v1/lobbies/:code` | lobby: seats, draft, round, time left, your run and opponents |
+| `POST /v1/lobbies/:code/join` | `{ stamp }` → lobby |
+| `POST /v1/lobbies/:code/start` | host only → lobby |
+| `POST /v1/lobbies/:code/pick` | `{ warriorId }` → lobby |
+| `POST /v1/lobbies/:code/ready` | `{ round, log, ghosts }` → lobby |
+| `POST /v1/lobbies/:code/leave` | `{ left }` |
 
 - **Who you are:** registering returns a secret token, sent as
   `Authorization: Bearer …`; the server keeps only its hash. No accounts or
@@ -178,9 +228,6 @@ fly logs -a fight-or-die
 
 ## Not built yet
 
-- **Live 6-player lobbies** (L): six people draft together and shop on one
-  clock (turn timers exist), over WebSockets, with a bot taking a dropped
-  seat. Needs players online at once.
 - **Ranked ladder** (M): ratings and seasons on top of ghosts, matching by
   rating instead of record.
 - **Accounts** (S–M): a way back to your player if every device is lost.

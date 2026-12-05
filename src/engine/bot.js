@@ -13,7 +13,7 @@ import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { arenaForRun } from './arena.js';
 import { kitToLoadout } from './builds.js';
-import { simulateFight } from './combat.js';
+import { mirrorResult, simulateFight } from './combat.js';
 import { buildSynergies } from './fighter.js';
 import { gearGain, strength } from './gear-value.js';
 import { createDraft, pick, pickable, rivalFor, startRun } from './lobby.js';
@@ -468,7 +468,25 @@ export function ghostOpponent(ghost) {
   if (!ghost?.code) return null;
   const d = decodeBuild(ghost.code);
   if (!d.ok) return null;
-  return { warriorId: d.entry.build.warriorId, personality: 'ghost', ghost: { id: ghost.id ?? null, name: ghost.name ?? d.entry.name ?? null }, build: d.entry.build };
+  const out = { warriorId: d.entry.build.warriorId, personality: 'ghost', ghost: { id: ghost.id ?? null, name: ghost.name ?? d.entry.name ?? null }, build: d.entry.build };
+  // A live opponent (a lobby, server/lobbies.js): both players fight the
+  // same fight, one of them as side b.
+  if (ghost.side === 'b') out.side = 'b';
+  return out;
+}
+
+/**
+ * A round's fight from the run's side: `build` against the opponent. An
+ * opponent with side 'b' means the run fights as side b (a live lobby, where
+ * both players must see one fight): the fight is simulated that way round
+ * and mirrored, so the run is still side a in the result. opts.names are
+ * from the run's side too.
+ */
+export function fightOpponent(build, opponent, seed, opts = {}) {
+  if (opponent.side !== 'b') return simulateFight(build, opponent.build, seed, opts);
+  const o = { ...opts };
+  if (opts.names) o.names = { a: opts.names.b, b: opts.names.a };
+  return mirrorResult(simulateFight(opponent.build, build, seed, o));
 }
 
 /**
@@ -478,7 +496,7 @@ export function ghostOpponent(ghost) {
  */
 export function playRound(run) {
   const opponent = opponentForRun(run);
-  const result = simulateFight(Run.toBuild(run), opponent.build, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
+  const result = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
   Run.recordResult(run, outcome, { opponent: opponent.warriorId, method: result.method, ticks: result.ticks });
   return { opponent, result, outcome };

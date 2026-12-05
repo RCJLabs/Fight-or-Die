@@ -277,6 +277,29 @@ export function fightOutcome(fight) {
   return { winner: diff > 0 ? 'a' : 'b', method: 'decision' };
 }
 
+/** Fields whose "a" or "b" names a side. */
+const SIDE_FIELDS = new Set(['who', 'winner', 'side']);
+
+/**
+ * The same fight seen from the other side: a fight result with sides a and
+ * b swapped throughout (keys, and the side named by who, winner and side).
+ * A live opponent who fought as side b sees their fight this way, as if
+ * they were a (bot.js fightOpponent).
+ */
+export function mirrorResult(value, key = null) {
+  if (Array.isArray(value)) return value.map((v) => mirrorResult(v));
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const to = k === 'a' ? 'b' : k === 'b' ? 'a' : k;
+      out[to] = mirrorResult(v, k);
+    }
+    return out;
+  }
+  if (SIDE_FIELDS.has(key) && (value === 'a' || value === 'b')) return value === 'a' ? 'b' : 'a';
+  return value;
+}
+
 export function fightResult(fight) {
   const { a, b, t, events } = fight;
   const { winner, method } = fightOutcome(fight);

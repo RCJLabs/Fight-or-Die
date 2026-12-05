@@ -12,6 +12,10 @@
  *   log        the run's `log` (run.js): [name, ...args] for each action that
  *              succeeded, and ['fight', outcome] for each round's fight
  *   ghosts     the run's `ghosts` by round, as served (bot.js ghostOpponent)
+ *   lobby      a live lobby's run: its rivals ({ order, rivals }, as
+ *              server/lobbies.js deals them). The draft happened on the
+ *              server, so the run starts from warriorId and this lobby, and
+ *              unlocked is ignored.
  *
  * Everything else follows from those: shops, events, rivals, champions and
  * each fight are replayed with the same rules. An action that fails, or a
@@ -25,6 +29,7 @@
  */
 import { playRound } from './bot.js';
 import { createDraft, pick, startRun } from './lobby.js';
+import { WARRIORS } from '../data/warriors.js';
 import * as Run from './run.js';
 
 /** Log actions the replay may apply, with how many arguments each takes. */
@@ -56,10 +61,16 @@ export function replayRun(claim) {
   if (log.length > MAX_LOG) return fail('The log is too long.');
   const unlocked = claim.unlocked ?? null;
   if (unlocked !== null && !(Array.isArray(unlocked) && unlocked.every((w) => typeof w === 'string'))) return fail('Bad roster.');
-  const draft = createDraft(seed, unlocked);
-  const picked = pick(draft, warriorId);
-  if (!picked.ok) return fail(`The draft: ${picked.error}`);
-  const run = startRun(draft);
+  let run;
+  if (claim.lobby != null) {
+    if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
+    run = Run.createRun(warriorId, seed, structuredClone(claim.lobby));
+  } else {
+    const draft = createDraft(seed, unlocked);
+    const picked = pick(draft, warriorId);
+    if (!picked.ok) return fail(`The draft: ${picked.error}`);
+    run = startRun(draft);
+  }
   if (claim.ghosts != null) {
     if (typeof claim.ghosts !== 'object' || Array.isArray(claim.ghosts)) return fail('Bad ghosts.');
     run.ghosts = structuredClone(claim.ghosts);

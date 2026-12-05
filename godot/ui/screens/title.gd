@@ -6,7 +6,7 @@ extends Screen
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
 ## W warriors, A armory, L lab, V achievements, H how to play, R watch a
 ## fight (paste a fight code), F duel a friend (two build codes), O online,
-## B the leaderboards, G your ghosts.
+## B the leaderboards, G your ghosts, M a live lobby.
 
 ## How a run works, for "How to play".
 static func how_lines() -> Array:
@@ -114,8 +114,13 @@ func _menu(body: VBoxContainer) -> void:
 		var rec: Dictionary = main.ghost_record
 		var fought := int(rec.get("wins", 0)) + int(rec.get("losses", 0)) + int(rec.get("draws", 0))
 		var tally := "%d–%d" % [int(rec.get("wins", 0)), int(rec.get("losses", 0))] if fought > 0 else ""
-		var g := _item(body, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
+		var pair4 := Ui.hbox(body, 8)
+		var lv := _item(pair4, "Live lobby", live_dialog, "", "M", str(main.live_code))
+		lv.tooltip_text = "Play with up to five other people at once: one draft, one clock (M)"
+		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var g := _item(pair4, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
 		g.tooltip_text = "How your builds did as ghosts in other players' runs (G)"
+		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if OS.has_feature("pc"):
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
@@ -243,6 +248,11 @@ func _board_rows(v: VBoxContainer, rows: Array) -> void:
 		var n := Ui.label(row, str(e["name"]) + ("  (you)" if e.get("you", false) else ""), "Small", false)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Ui.label(row, ("♛ " if e.get("crowned", false) else "") + "%d–%d" % [int(e["wins"]), int(e["losses"])], "Small", false)
+
+
+## The live lobby's waiting room (LiveDialog).
+func live_dialog() -> void:
+	LiveDialog.open(main)
 
 
 ## How your builds did as ghosts in other players' runs (Main.ghost_fights),
@@ -547,6 +557,10 @@ func on_key(k: Key) -> bool:
 			if not main.is_registered():
 				return false
 			ghosts_dialog()
+		KEY_M:
+			if not main.is_registered():
+				return false
+			live_dialog()
 		KEY_B:
 			if not main.is_registered():
 				return false
