@@ -354,6 +354,41 @@ Still open from the same UI brainstorm:
   Tewhatewha blow 29 -> 27, parmula to tier 1 (2g), Persian sling 55%,
   tier-3 hold off 14% and sunder 40%. Spread 2.6/2.6/2.6/3.2/3.2.
 
+## Second brainstorm (December 2026)
+
+Ten ideas from every part of the game, not yet ordered. Picks to start
+with: the after-fight breakdown (most value for the effort), ascension
+(replay value) and save sync (players on several devices).
+
+- [ ] **Ascension levels** (M): beating the final champion unlocks Heroic
+  1–10, each adding one lasting handicap (dearer tiers, stronger rivals, a
+  relic more for champions, a reroll fewer). Each level tuned with `sim`.
+- [ ] **Run mutators** (S–M): rule twists such as missiles only, no armor,
+  everything ★★ from the start, or a blood moon (bleeds double). The daily
+  rolls one; custom runs can pick them.
+- [ ] **Rival personalities and nemeses** (M): rival bots get names and
+  styles (the hoarder, the gambler, the turtle). A rival who beats you twice
+  becomes a nemesis who returns in later runs with a grudge.
+- [ ] **Warrior mastery** (M): XP per warrior across runs. Milestones unlock
+  an alternate starting kit from another era (early Viking, late Samurai),
+  cosmetic variants and a mastery badge.
+- [ ] **Historical scenarios** (L): hand-made ladders after real battles
+  (Thermopylae, Hastings, Isandlwana) with fixed gear, a short narration and
+  three-star goals; the champions and the codex give most of the material.
+- [ ] **After-fight breakdown** (S–M): why you won or lost, from the fight
+  log: damage by weapon, hits and misses, wounds by location, the blood swing
+  over time and the turning point ("his flintlock shot at tick 3").
+- [ ] **Battle damage on the fighters** (M): dented and torn armor, visible
+  wounds, splintered shields, dropped weapons and blood left on the ground.
+- [ ] **Save sync between devices** (S–M): a copyable save code, or a save
+  file in a synced folder, carrying unlocks, achievements and streaks between
+  PC, phone and web. No backend needed.
+- [ ] **Accessibility and input** (M): a colorblind-safe palette (tier
+  frames and blood bars lean on hue), text scaling, reduced motion (shake,
+  hit-stop, slow motion) and full controller support (Steam Deck, Android TV).
+- [ ] **Personal stats screen** (S): win rate by warrior, rounds reached,
+  most-bought items, best runs and deadliest champion, from run history.
+
 ## Housekeeping and release
 
 - [x] **README refresh** (S): status, the Godot client, all 22 warriors,
