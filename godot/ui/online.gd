@@ -7,11 +7,30 @@ extends Node
 ##   r = {ok, status, data, error}: status 0 when the server can't be reached.
 
 const TIMEOUT_SEC := 10.0
+## Extra certificates this one device trusts, in PEM: for antivirus that
+## re-signs HTTPS (Norton's SSL/TLS scanning), whose root Godot's own
+## certificate bundle doesn't have. When the file is there it replaces the
+## bundle, so it should also hold the server's real root (docs/MULTIPLAYER.md).
+const TRUSTED_CERTS := "user://trusted_certs.crt"
 
 ## The server's address, such as https://fod.example.com, or "" for none.
 var base := ""
 ## Your secret token, from registering (POST /v1/players), or "".
 var token := ""
+
+
+var _tls_checked := false
+var _tls: TLSOptions = null
+
+
+func _tls_options() -> TLSOptions:
+	if not _tls_checked:
+		_tls_checked = true
+		if FileAccess.file_exists(TRUSTED_CERTS):
+			var cert := X509Certificate.new()
+			if cert.load(TRUSTED_CERTS) == OK:
+				_tls = TLSOptions.client(cert)
+	return _tls
 
 
 func configured() -> bool:
@@ -23,6 +42,8 @@ func api(method: int, path: String, body = null) -> Dictionary:
 		return {"ok": false, "status": 0, "data": {}, "error": "No server is set up."}
 	var http := HTTPRequest.new()
 	http.timeout = TIMEOUT_SEC
+	if base.begins_with("https://") and _tls_options() != null:
+		http.set_tls_options(_tls_options())
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
 	if token != "":

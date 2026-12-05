@@ -224,7 +224,15 @@ fly logs -a fight-or-die
   testing on a PC.
 - Godot checks certificates against its own bundle, not Windows'. Antivirus
   that re-signs HTTPS (Norton's SSL/TLS scanning) makes every request fail
-  on that PC until the game or fly.dev is excluded from scanning.
+  on that PC, and exe exclusions don't stop it. Norton's root can't even be
+  trusted as is: it has an empty Authority Key Identifier, which Godot's
+  mbedtls refuses to parse. The fix on one PC: `user://trusted_certs.crt`
+  (`Online.TRUSTED_CERTS`), a PEM file the client trusts instead of its
+  bundle when it's there, holding a copy of Norton's root with that empty
+  extension removed (same name and key; trusted roots' own signatures
+  aren't checked) and ISRG Root X1, which signs fly.dev's real certificate.
+  Or turn off HTTPS scanning in Norton (Advanced Security → Web → Safe
+  Web).
 
 ## Not built yet
 
