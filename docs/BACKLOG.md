@@ -190,9 +190,11 @@ the Godot port (see CLAUDE.md).
 
 Still open from the same UI brainstorm:
 
-- [ ] **"What it changes" on offers** (S–M): each market offer shows ▲/▼
-  against what you hold (damage, coverage, block), and "+1 Bow and
-  saber" when it moves a synergy forward.
+- [x] **"What it changes" on offers** (S–M): each weapon, armor or
+  shield offer shows ▲/▼ Offense and Defense against what you hold (damage
+  dealt and kept off per tick against every iconic kit: `GearValue.strength`,
+  what bots shop by), or "No gain"; the details add the weight change.
+  Synergy pills ("+ Bow and saber") were already there.
 - [ ] **Fill the empty item panel** (S): on desktop, "Nothing selected"
   takes a third of the shop. Until something is clicked it could show
   the next opponent (the scout) or your warrior.

@@ -180,12 +180,14 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	var d := _synergy_delta(i)
 	var line := _summary(it)
 	var info := Ui.label(v, line, "SmallMuted")
-	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not main.compact else 1
+	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not d["gear"] and not main.compact else 1
 	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if not d["on"].is_empty() or not d["off"].is_empty():
+	if d["gear"] or not d["on"].is_empty() or not d["off"].is_empty():
 		var pills := HFlowContainer.new()
 		pills.add_theme_constant_override("h_separation", 4)
+		pills.add_theme_constant_override("v_separation", 4)
 		v.add_child(pills)
+		_stat_chips(pills, d)
 		for s in d["on"]:
 			Ui.chip(pills, "+ " + s, Ui.c("win"))
 		for s in d["off"]:
@@ -305,24 +307,76 @@ static func _action_text(p: Dictionary) -> String:
 	return "Buy"
 
 
-## What buying shop slot i would do to your synergies: labels of those it
-## switches on or takes up a breakpoint (on), and of those it drops or takes
-## down one (off, as they'd be after).
+## What buying shop slot i would change against what you hold:
+##   on / off: labels of the synergies it switches on or takes up a
+##     breakpoint, and of those it drops or takes down one (as they'd be after).
+##   gear: true for weapons, armor and shields, which have the next three.
+##   offense / defense: relative change in damage dealt per tick, and in
+##     damage kept off (taken before / taken after), against every warrior's
+##     iconic kit (GearValue.strength, what the bots shop by). 0.05 = +5%.
+##   kg: change in what you carry.
 func _synergy_delta(i: int) -> Dictionary:
-	var before := _tiers(Run.to_build(_r))
+	var out := {"on": [], "off": [], "gear": false, "offense": 0.0, "defense": 0.0, "kg": 0.0}
+	var build := Run.to_build(_r)
+	var before := _tiers(build)
 	var trial: Dictionary = _r.duplicate(true)
 	trial["gold"] = 1 << 40
 	if not Run.buy(trial, i)["ok"]:
-		return {"on": [], "off": []}
-	var on: Array = []
-	var off: Array = []
-	for s in Fighter.build_synergies(Run.to_build(trial)):
+		return out
+	var after := Run.to_build(trial)
+	for s in Fighter.build_synergies(after):
 		var was := int(before.get(s["id"], 0))
 		if int(s["tier"]) > was:
-			on.append(Ui.synergy_label(s))
+			out["on"].append(Ui.synergy_label(s))
 		elif int(s["tier"]) < was:
-			off.append(Ui.synergy_label(s) if int(s["tier"]) > 0 else s["name"])
-	return {"on": on, "off": off}
+			out["off"].append(Ui.synergy_label(s) if int(s["tier"]) > 0 else s["name"])
+	var it := GameData.item(_r["shop"][i])
+	if it["kind"] in ["weapon", "armor", "shield"]:
+		out["gear"] = true
+		var now := GearValue.strength(_r["loadout"], _r["warriorId"])
+		var next := GearValue.strength(trial["loadout"], _r["warriorId"])
+		out["offense"] = next[0] / now[0] - 1 if now[0] > 0 else (1.0 if next[0] > 0 else 0.0)
+		out["defense"] = now[1] / next[1] - 1 if next[1] > 0 else 0.0
+		out["kg"] = Fighter.derive(after).weight - Fighter.derive(build).weight
+	return out
+
+
+## Offense and defense changes under this (1%) don't show.
+const DELTA_MIN := 0.01
+
+
+## The ▲/▼ chips for an offer's offense and defense ("▲ Offense 12%"), or
+## one muted "No gain" when a piece of gear changes neither.
+func _stat_chips(parent: Control, d: Dictionary) -> void:
+	if not d["gear"]:
+		return
+	var any := false
+	for key in ["offense", "defense"]:
+		var x: float = d[key]
+		if absf(x) < DELTA_MIN:
+			continue
+		any = true
+		var chip := Ui.chip(parent, "%s %s %d%%" % ["▲" if x > 0 else "▼", key.capitalize(), roundi(absf(x) * 100)], Ui.c("win" if x > 0 else "loss"))
+		chip.tooltip_text = _delta_tip()
+	if not any:
+		Ui.chip(parent, "No gain", Ui.c("muted")).tooltip_text = _delta_tip()
+
+
+static func _delta_tip() -> String:
+	return "Against what you hold now. Offense: damage you deal each tick; defense: damage you keep off. Both against every warrior's iconic kit, by how much of a fight is spent at each range (what rival bots shop by). Synergies and training aren't counted."
+
+
+## "Offense +12%, defense −3% against what you hold; +2.5 kg."
+func _delta_line(d: Dictionary) -> String:
+	var parts: Array = []
+	for key in ["offense", "defense"]:
+		var x: float = d[key]
+		if absf(x) >= DELTA_MIN:
+			parts.append("%s %s%d%%" % [key.capitalize() if parts.is_empty() else key, "+" if x > 0 else "−", roundi(absf(x) * 100)])
+	var text := ("No gain in offense or defense" if parts.is_empty() else ", ".join(parts)) + " against what you hold"
+	if absf(d["kg"]) >= 0.05:
+		text += "; %s%s kg" % ["+" if d["kg"] > 0 else "−", Ui.to_fixed(absf(d["kg"]), 1)]
+	return text + "."
 
 
 ## Synergy id -> breakpoints reached.
@@ -923,6 +977,10 @@ func _item_details(box: VBoxContainer) -> void:
 				"relics-full":
 					_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
 			var d := _synergy_delta(s["i"])
+			if d["gear"]:
+				var dl := Ui.label(box, _delta_line(d), "Small")
+				dl.tooltip_text = _delta_tip()
+				dl.mouse_filter = Control.MOUSE_FILTER_PASS
 			for syn in d["on"]:
 				_note(box, "Completes %s." % syn, "win")
 			for syn in d["off"]:
