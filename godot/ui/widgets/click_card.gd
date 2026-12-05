@@ -46,7 +46,7 @@ func _init() -> void:
 ## Inner margins, in layout units (smaller for chips).
 func set_padding(mx: int, my: int) -> void:
 	_styles = {
-		"normal": UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, mx, my),
+		"normal": UiTheme.box(UiTheme.card_bg(), Ui.c("line"), 10, 1, mx, my),
 		"hover": UiTheme.box(Ui.c("card_hover"), Ui.c("muted"), 10, 1, mx, my),
 		"selected": UiTheme.box(Ui.c("card_hover"), Ui.c("accent"), 10, 2, mx, my),
 		"dimmed": UiTheme.box(Color.TRANSPARENT, Ui.c("line"), 10, 1, mx, my),

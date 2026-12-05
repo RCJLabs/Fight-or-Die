@@ -341,7 +341,8 @@ func _token(id: String, d: int) -> Control:
 	var t := Ui.token(id, d)
 	if not Unlocks.is_unlocked(main.profile, id):
 		var sb: StyleBoxFlat = t.get_theme_stylebox("panel").duplicate()
-		sb.bg_color = Ui.c("line")
+		# Light enough behind the dark shape in either palette.
+		sb.bg_color = Ui.c("line") if UiTheme.P == UiTheme.LIGHT else Ui.c("muted").darkened(0.15)
 		t.add_theme_stylebox_override("panel", sb)
 		if t.get_child_count() > 0 and t.get_child(0) is FightStage:
 			t.get_child(0).material = FightStage.silhouette_material()

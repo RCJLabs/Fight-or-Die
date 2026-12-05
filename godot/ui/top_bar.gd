@@ -31,7 +31,8 @@ func _init(m: Main) -> void:
 	_home = home
 	home.text = "Fight or Die"
 	home.theme_type_variation = "NavButton"
-	home.add_theme_font_size_override("font_size", 18)
+	home.add_theme_font_size_override("font_size", 20)
+	home.add_theme_font_override("font", UiTheme.HEADING_FONT)
 	home.focus_mode = Control.FOCUS_NONE
 	home.tooltip_text = "Home (Esc)"
 	home.pressed.connect(func(): main.home())

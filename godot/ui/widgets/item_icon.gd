@@ -19,8 +19,9 @@ var _over: Control
 
 
 ## it: an item (GameData.item) or null for an empty slot. q: its stars.
-## d: the side, in pixels.
-func _init(it = null, q := 1, d := 48.0) -> void:
+## d: the side, in pixels. slot: for an empty one, the slot ("head",
+## "main", "perk", "relic"...), drawn faintly as what goes there.
+func _init(it = null, q := 1, d := 48.0, slot := "") -> void:
 	item = it
 	stars = q
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -42,6 +43,13 @@ func _init(it = null, q := 1, d := 48.0) -> void:
 		sb.border_color = col
 	add_theme_stylebox_override("panel", sb)
 	if it == null:
+		var like = _typical(slot)
+		if like != null:
+			clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+			var ghost := FightStage.new()
+			ghost.show_item(like)
+			ghost.material = _ghost_material()
+			add_child(ghost)
 		return
 	clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	for s in GameData.const_value("SIGNATURES"):
@@ -54,6 +62,39 @@ func _init(it = null, q := 1, d := 48.0) -> void:
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_over.draw.connect(_draw_over)
 	add_child(_over)
+
+
+## slot -> the item drawn faintly in an empty one: its plainest (lowest
+## tier, then cheapest).
+static var _typical_items := {}
+
+
+static func _typical(slot: String) -> Variant:
+	if slot == "":
+		return null
+	if not _typical_items.has(slot):
+		var best = null
+		for it in GameData.all_items():
+			if it["slot"] != slot:
+				continue
+			if best == null or [int(it.get("tier", 1)), int(it["cost"]), str(it["id"])] < [int(best.get("tier", 1)), int(best["cost"]), str(best["id"])]:
+				best = it
+		_typical_items[slot] = best
+	return _typical_items[slot]
+
+
+## One flat, faint color for an empty slot's picture.
+static var _ghost: ShaderMaterial = null
+static var _ghost_for := Color.TRANSPARENT
+
+
+static func _ghost_material() -> ShaderMaterial:
+	var col := Color(Ui.c("muted"), 0.3)
+	if _ghost == null or _ghost_for != col:
+		_ghost = FightStage.silhouette_material().duplicate()
+		_ghost.set_shader_parameter("tint", col)
+		_ghost_for = col
+	return _ghost
 
 
 ## The frame color for an item's tier (relics their own).

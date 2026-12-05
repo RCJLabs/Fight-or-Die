@@ -219,9 +219,13 @@ Still open from the same UI brainstorm:
   field meets you there, and the title banner shows them there. Art
   only. The new landscapes take wind for ambience; the packs have no
   river or sea (rerun tools/import_audio.gd for the manifest).
-- [ ] **Look-and-feel pass** (M): a display font for headings, parchment
-  or leather card textures, slot icons. Stay clear of the *Deadliest
-  Warrior* look (CLAUDE.md).
+- [x] **Look-and-feel pass** (M): headings and the top bar's name in
+  Alegreya SC Bold (SIL OFL, `godot/ui/fonts/`), chosen from five free
+  fonts; body text unchanged. The page is parchment (grain, fibers, faint
+  blotches, warmer edges; leather grain in dark mode), a shader on the
+  background (`UiTheme.paper_material`) that cards let through faintly.
+  Empty slots show a faint picture of what goes there. Clear of the
+  *Deadliest Warrior* look (CLAUDE.md).
 
 ## Content
 

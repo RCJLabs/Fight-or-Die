@@ -38,6 +38,13 @@ const BAR_DRAW := Color("#777777")
 const BLOOD := Color("#b8352a")
 const STAMINA := Color("#c9a227")
 
+## Headings (Display, H1, H2) and the top bar's name: Alegreya SC Bold,
+## under the SIL Open Font License (ui/fonts/OFL.txt). Body text keeps
+## Godot's default.
+const HEADING_FONT := preload("res://ui/fonts/AlegreyaSC-Bold.ttf")
+## Cards let a little of the page's parchment through (paper_material).
+const CARD_ALPHA := 0.8
+
 ## The palette in use. Set by build().
 static var P: Dictionary = LIGHT
 ## Phone-sized layout (see Main.compact): smaller headings, tighter cards,
@@ -75,13 +82,15 @@ static func build(dark: bool, compact := false) -> Theme:
 		t.set_color("font_color" if type == "Label" else "default_color", type, P["fg"])
 	t.set_color("font_color", "LineEdit", P["fg"])
 	var labels := {
-		"Display": [30 if compact else 40, "fg"], "H1": [22 if compact else 28, "fg"], "H2": [17 if compact else 19, "fg"], "H3": [16, "fg"], "Muted": [15, "muted"], "Small": [13, "fg"],
+		"Display": [32 if compact else 44, "fg"], "H1": [23 if compact else 30, "fg"], "H2": [18 if compact else 21, "fg"], "H3": [16, "fg"], "Muted": [15, "muted"], "Small": [13, "fg"],
 		"SmallMuted": [13, "muted"], "Tag": [12, "muted"], "Stats": [12, "muted"], "Note": [13, "muted"], "Gold": [15, "gold"],
 	}
 	for v in labels:
 		t.set_type_variation(v, "Label")
 		t.set_font_size("font_size", v, labels[v][0])
 		t.set_color("font_color", v, P[labels[v][1]])
+	for v in ["Display", "H1", "H2"]:
+		t.set_font("font", v, HEADING_FONT)
 
 	# Buttons (OptionButton and MenuButton inherit these)
 	var normal := box(P["card"], P["line"])
@@ -146,7 +155,7 @@ static func build(dark: bool, compact := false) -> Theme:
 	# Panels
 	t.set_stylebox("panel", "PanelContainer", StyleBoxEmpty.new())
 	t.set_type_variation("Card", "PanelContainer")
-	t.set_stylebox("panel", "Card", box(P["card"], P["line"], 10, 1, 10 if compact else 12, 9 if compact else 12))
+	t.set_stylebox("panel", "Card", box(card_bg(), P["line"], 10, 1, 10 if compact else 12, 9 if compact else 12))
 	t.set_type_variation("SoldCard", "PanelContainer")
 	var sold := box(Color.TRANSPARENT, P["line"], 10, 1, 12, 12)
 	t.set_stylebox("panel", "SoldCard", sold)
@@ -173,3 +182,57 @@ static func build(dark: bool, compact := false) -> Theme:
 	# Scrolling
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
 	return t
+
+
+## A card's fill: the card color, letting the parchment show faintly.
+static func card_bg() -> Color:
+	return Color(P["card"], CARD_ALPHA)
+
+
+## The page: parchment in the light palette (fine grain, fibers, faint
+## blotches, warmer edges), a leather grain in the dark one. A shader on
+## the page's background, so text and the fight stage stay clean.
+static func paper_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = _PAPER_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	var dark := P == DARK
+	m.set_shader_parameter("base", P["bg"])
+	m.set_shader_parameter("ink", Color("#6b4a26") if not dark else Color("#7a5a3a"))
+	m.set_shader_parameter("edge", Color("#8a6a40") if not dark else Color("#000000"))
+	m.set_shader_parameter("grain", 0.05 if not dark else 0.045)
+	m.set_shader_parameter("blotch", 0.06 if not dark else 0.05)
+	m.set_shader_parameter("vignette", 0.16 if not dark else 0.35)
+	return m
+
+
+const _PAPER_SHADER := """shader_type canvas_item;
+uniform vec4 base : source_color;
+uniform vec4 ink : source_color;
+uniform vec4 edge : source_color;
+uniform float grain = 0.05;
+uniform float blotch = 0.06;
+uniform float vignette = 0.16;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+void fragment() {
+	vec2 px = FRAGCOORD.xy;
+	float fine = hash(floor(px * 0.75));
+	float fiber = vnoise(px * vec2(0.05, 0.45)) * 0.6 + vnoise(px * vec2(0.45, 0.05)) * 0.4;
+	float cloud = vnoise(px * 0.0035) * 0.6 + vnoise(px * 0.012) * 0.4;
+	float a = grain * (fine - 0.5) + grain * 1.2 * (fiber - 0.5) + blotch * (cloud - 0.5) * 2.0;
+	vec3 c = base.rgb + (ink.rgb - base.rgb) * a;
+	vec2 uv = (SCREEN_UV - 0.5) * vec2(1.0, 1.25);
+	float v = smoothstep(0.3, 0.9, length(uv));
+	c = mix(c, edge.rgb, vignette * v);
+	COLOR = vec4(c, 1.0);
+}
+"""

@@ -89,6 +89,8 @@ var _end_unseen := false
 ## The tip on screen (TipOverlay), and when it opened: the clock waits.
 var _tip: TipOverlay = null
 var _tip_since := 0.0
+## The page behind everything (parchment, UiTheme.paper_material).
+var _bg: ColorRect
 
 
 func _ready() -> void:
@@ -98,7 +100,9 @@ func _ready() -> void:
 	theme = UiTheme.build(DisplayServer.is_dark_mode(), compact)
 	get_viewport().size_changed.connect(_on_resized)
 	var bg := ColorRect.new()
+	_bg = bg
 	bg.color = UiTheme.P["bg"]
+	bg.material = UiTheme.paper_material()
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	Ui.fill(bg)

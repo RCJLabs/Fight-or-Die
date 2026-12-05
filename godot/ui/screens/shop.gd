@@ -510,6 +510,20 @@ func build_synergies_sorted(build: Dictionary) -> Array:
 	return list.filter(func(s): return s["active"]) + list.filter(func(s): return not s["active"])
 
 
+## The slot a tile's key names ("slot:head", "foe:slot:main", "perk:<id>",
+## "relics:<id>"), for an empty slot's picture.
+static func _slot_of(key: String) -> String:
+	var parts := key.split(":")
+	for i in parts.size():
+		if parts[i] == "slot" and i + 1 < parts.size():
+			return parts[i + 1]
+		if parts[i] in ["perk", "perks"]:
+			return "perk"
+		if parts[i] in ["relic", "relics"]:
+			return "relic"
+	return ""
+
+
 ## A slot on the paper doll. On a phone, with the pane to itself: the
 ## picture with the slot and name beside it (_slot_tile). On desktop, in the
 ## narrow column: the picture over its name, the slot's name if empty.
@@ -525,7 +539,7 @@ func _doll_tile(parent: Control, label: String, it, q: int, selected: bool, sel,
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(tile)
 	var v := Ui.vbox(tile, 2)
-	var icon := ItemIcon.new(it, q, 34.0 if small else 40.0)
+	var icon := ItemIcon.new(it, q, 34.0 if small else 40.0, _slot_of(key))
 	v.add_child(icon)
 	var n := Ui.label(v, label if it == null else it["name"], "Tag" if it == null else "Small", false)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -555,7 +569,7 @@ func _slot_tile(grid: Control, label: String, it, q: int, selected: bool, sel, k
 	tile.set_padding(8, 6)
 	grid.add_child(tile)
 	var row := Ui.hbox(tile, 8)
-	var icon := ItemIcon.new(it, q, 36.0 if main.compact else 42.0)
+	var icon := ItemIcon.new(it, q, 36.0 if main.compact else 42.0, _slot_of(key))
 	row.add_child(icon)
 	var v := Ui.expand(Ui.vbox(row, 0))
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -654,7 +668,7 @@ func _scout_rows(box: Control) -> void:
 		list.add_child(tile)
 		var row := Ui.hbox(tile, 8)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(ItemIcon.new(r[2], r[3], 26.0))
+		row.add_child(ItemIcon.new(r[2], r[3], 26.0, _slot_of(r[1])))
 		var tag := Ui.label(row, str(r[0]).to_upper(), "Tag", false)
 		tag.custom_minimum_size.x = 84
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
