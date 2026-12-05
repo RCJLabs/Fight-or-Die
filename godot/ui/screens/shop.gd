@@ -346,28 +346,58 @@ func _loadout(col: VBoxContainer) -> void:
 	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	weight.tooltip_text = "What you carry. Heavier kit makes every action cost more stamina.\n%s: %s" % [w["passive"]["name"], w["passive"]["desc"]]
 
-	_loadout_body(col, 2)
+	_loadout_body(col)
 
 
-func _loadout_body(col: Control, columns: int) -> void:
+## Slots on the paper doll's left (what they hold) and right (what they
+## wear).
+const DOLL_LEFT := ["ranged", "long", "main", "dagger", "shield"]
+const DOLL_RIGHT := ["head", "torso", "arms", "legs"]
+
+
+## The paper doll: your warrior in the gear they carry, what they hold on
+## the left and what they wear on the right, so a buy shows on them. Select
+## a weapon and they hold it. Training and relics in a row below.
+func _loadout_body(col: Control) -> void:
 	var build := Run.to_build(_r)
-	var grid := GridContainer.new()
-	grid.columns = columns
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 6 if main.compact else 8)
-	col.add_child(grid)
-	for slot in GameData.const_value("GEAR_SLOTS"):
-		var e = _r["loadout"].get(slot)
-		_slot_tile(grid, Ui.slot_label(slot), null if e == null else GameData.item(e["id"]), 0 if e == null else int(e["q"]),
-			_selected("slot", slot), {"kind": "slot", "slot": slot}, "slot:" + slot)
+	var doll := Ui.hbox(col, 8)
+	var left := Ui.vbox(doll, 6)
+	var mid := Ui.expand(Ui.vbox(doll, 0))
+	var right := Ui.vbox(doll, 6)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	for side in [[left, DOLL_LEFT], [right, DOLL_RIGHT]]:
+		for slot in side[1]:
+			var e = _r["loadout"].get(slot)
+			_doll_tile(side[0], Ui.slot_label(slot), null if e == null else GameData.item(e["id"]), 0 if e == null else int(e["q"]),
+				_selected("slot", slot), {"kind": "slot", "slot": slot}, "slot:" + slot)
+	# The figure, in a rounded window onto the field.
+	var frame := Ui.panel()
+	frame.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 0, 0))
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = Vector2(110 if not main.compact else 150, 0)
+	mid.add_child(frame)
+	var fig := FightStage.new()
+	frame.add_child(fig)
+	var held := ""
+	var sel = main.shop_sel
+	if sel is Dictionary and sel["kind"] == "slot" and sel["slot"] in ["ranged", "long", "main", "dagger"] and _r["loadout"].get(sel["slot"]) != null:
+		held = _r["loadout"][sel["slot"]]["id"]
+	fig.show_one(build, held, "noon")
+	pulse_targets["doll"] = frame
+
+	var extras := GridContainer.new()
+	extras.columns = int(Run.RULES["maxPerks"]) + int(Run.RULES["maxRelics"])
+	extras.add_theme_constant_override("h_separation", 6)
+	col.add_child(extras)
 	for k in Run.RULES["maxPerks"]:
 		var id = _r["perks"][k] if k < _r["perks"].size() else null
-		_slot_tile(grid, "Training", null if id == null else GameData.item(id), 1,
-			id != null and _selected("perk", id), null if id == null else {"kind": "perk", "id": id}, "perk:%s" % id)
+		_doll_tile(extras, "Training", null if id == null else GameData.item(id), 1,
+			id != null and _selected("perk", id), null if id == null else {"kind": "perk", "id": id}, "perk:%s" % id, true)
 	for k in Run.RULES["maxRelics"]:
 		var id = _r["relics"][k] if k < _r["relics"].size() else null
-		_slot_tile(grid, "Relic", null if id == null else GameData.item(id), 1,
-			id != null and _selected("relic", id), null if id == null else {"kind": "relic", "id": id}, "relic:%s" % id)
+		_doll_tile(extras, "Relic", null if id == null else GameData.item(id), 1,
+			id != null and _selected("relic", id), null if id == null else {"kind": "relic", "id": id}, "relic:%s" % id, true)
 	if int(_r.get("drill", 0)) > 0:
 		Ui.rich(col, "[b]Drill level %d:[/b] " % int(_r["drill"]) + Ui.muted(Ui.drill_text(int(_r["drill"])) + "."), 13)
 
@@ -426,9 +456,46 @@ func build_synergies_sorted(build: Dictionary) -> Array:
 	return list.filter(func(s): return s["active"]) + list.filter(func(s): return not s["active"])
 
 
+## A slot on the paper doll. On a phone, with the pane to itself: the
+## picture with the slot and name beside it (_slot_tile). On desktop, in the
+## narrow column: the picture over its name, the slot's name if empty.
+## small: the row of training and relics, five across.
+func _doll_tile(parent: Control, label: String, it, q: int, selected: bool, sel, key: String, small := false) -> void:
+	if main.compact and not small:
+		_slot_tile(parent, label, it, q, selected, sel, key)
+		parent.get_child(parent.get_child_count() - 1).custom_minimum_size.x = 168
+		return
+	var tile := ClickCard.new()
+	tile.set_padding(5, 5)
+	tile.custom_minimum_size.x = 56 if small else 84
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(tile)
+	var v := Ui.vbox(tile, 2)
+	var icon := ItemIcon.new(it, q, 34.0 if small else 40.0)
+	v.add_child(icon)
+	var n := Ui.label(v, label if it == null else it["name"], "Tag" if it == null else "Small", false)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.add_theme_font_size_override("font_size", 11)
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.custom_minimum_size.x = 46 if small else 70
+	if it == null:
+		tile.dimmed = true
+		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		tile.tooltip_text = "%s: empty" % label
+		return
+	icons[key] = icon
+	tile.selected = selected
+	if it["kind"] == "relic":
+		tile.accent = Ui.c("gold")
+	tile.tooltip_text = "%s\n%s" % [label, Ui.item_tooltip(it, q)]
+	tile.pressed.connect(func(): main.select_in_shop(sel))
+	pulse_targets[key] = tile
+
+
 ## A loadout (or scouted) slot: the item's picture, the slot and its name.
 ## The stars are on the picture.
-func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, sel, key: String) -> void:
+func _slot_tile(grid: Control, label: String, it, q: int, selected: bool, sel, key: String) -> void:
 	var tile := ClickCard.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.set_padding(8, 6)
@@ -714,7 +781,7 @@ func _build_compact() -> void:
 			else:
 				_discovery(body, 3)
 		"loadout":
-			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 600 else 3)
+			_loadout_body(body)
 		"scout":
 			_scout_head(body)
 			_scout_gear(body, 4 if avail * 1.7 / 2.7 >= 600 else 3)

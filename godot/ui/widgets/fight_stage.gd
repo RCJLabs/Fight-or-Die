@@ -1107,7 +1107,7 @@ func _extent(b: Body) -> Vector2:
 func _cam_for(z: float, cx: float) -> Transform2D:
 	var s := _s()
 	var gy := size.y * GROUND
-	var anchor := Vector2(size.x * 0.5, gy + 16.0 * s * maxf(0.0, z - 1.0) / (MAX_ZOOM - 1.0))
+	var anchor := Vector2(size.x * 0.5, gy + 16.0 * s * clampf(z - 1.0, 0.0, MAX_ZOOM - 1.0) / (MAX_ZOOM - 1.0))
 	return Transform2D(0, Vector2(z, z), 0, anchor - Vector2(cx, gy) * z)
 
 
