@@ -57,6 +57,15 @@ export const AI_TUNING = {
   moveNoise: 0.5,
   /** How much damage taken counts against damage dealt, by tempo. */
   risk: { patient: 1.2, balanced: 1.0, relentless: 0.8 },
+  /**
+   * Risk is multiplied by this while you've less blood left than the
+   * opponent. Behind in a race that ends in a decision on blood, guarding
+   * only loses later: without it, a fighter with a shield facing a stronger
+   * one guarded tick after tick and struck once or twice in a whole fight.
+   * Win rates don't move (duel, 4,800 fights at rounds 3-9); fighters that
+   * guard 4+ times and attack 2 or fewer went from 29 to 2-4.
+   */
+  behindRisk: 0.5,
   /** Stamina each tempo tries to keep in hand. */
   reserve: { patient: 45, balanced: 30, relentless: 15 },
   /** Cost (in damage) of each stamina point below the reserve. */
@@ -207,7 +216,7 @@ function guardReady(c, opp, band, here) {
  */
 function options(me, opp, band, here, pOpp, T) {
   const tempo = me.tactics.tempo;
-  const risk = T.risk[tempo] ?? 1;
+  const risk = (T.risk[tempo] ?? 1) * (me.blood < opp.blood ? (T.behindRisk ?? 1) : 1);
   const reserve = T.reserve[tempo] ?? 30;
   const ripostingNow = me.prevAction === 'guard';
   const restReady = guardReady(me, opp, band, here);

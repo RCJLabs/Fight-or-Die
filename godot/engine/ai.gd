@@ -32,6 +32,9 @@ const AI_TUNING := {
 	"meetHalfway": 1,
 	"moveNoise": 0.5,
 	"risk": {"patient": 1.2, "balanced": 1.0, "relentless": 0.8},
+	## Risk is multiplied by this while you've less blood left than the
+	## opponent: behind in a race decided on blood, guarding only loses later.
+	"behindRisk": 0.5,
 	"reserve": {"patient": 45, "balanced": 30, "relentless": 15},
 	"staminaValue": 0.25,
 	"exhaustCost": 4,
@@ -233,7 +236,7 @@ static func _guard_ready(c: Combatant, neutral: PackedFloat64Array, here) -> Var
 static func _options(me: Combatant, opp: Combatant, band: int, here, p_opp: Dictionary, T: Dictionary,
 		me_neutral: PackedFloat64Array, opp_neutral: PackedFloat64Array, opp_best) -> Array:
 	var tempo = me.tactics["tempo"]
-	var risk: float = T["risk"].get(tempo, 1.0)
+	var risk: float = T["risk"].get(tempo, 1.0) * (float(T.get("behindRisk", 1.0)) if me.blood < opp.blood else 1.0)
 	var reserve: float = T["reserve"].get(tempo, 30.0)
 	var riposting_now: bool = me.prev_action == "guard"
 	var rest_ready = _guard_ready(me, me_neutral, here)
