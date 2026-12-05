@@ -148,6 +148,9 @@ func _daily(server: String, who: String) -> String:
 	var other := _new_main(who + "b")
 	if await other.link_device(server, "FODP-wrong-token") == "":
 		return "a wrong link code worked"
+	# The first device's progress goes up to the server before the link.
+	main.profile["achievements"]["first-blood"] = "e2e"
+	await main.sync_save()
 	var le: String = await other.link_device(server, code)
 	if le != "" or other.online.get("name") != who or not other.is_registered():
 		return "the link code didn't carry %s over: %s" % [who, le]
@@ -155,6 +158,17 @@ func _daily(server: String, who: String) -> String:
 	if not w["ok"]:
 		return "the week's board failed: %s" % w["error"]
 	print("PASS     link code: %s on a second device; week's board lists %d run(s)" % [who, w["data"]["entries"].size()])
+	# Save sync: the second device gets the first's progress, and sends its own back.
+	if not await _until(func(): return other.profile["achievements"].has("first-blood") and not other._sync_busy):
+		return "the second device didn't get the first's achievements"
+	if other.profile["unlocked"].size() < main.profile["unlocked"].size():
+		return "the second device didn't get the first's warriors"
+	other.daily["days"]["2000-01-01"] = {"status": "won", "warriorId": "viking", "wins": 9, "losses": 0}
+	await other.sync_save()
+	await main.sync_save()
+	if not main.daily["days"].has("2000-01-01"):
+		return "the first device didn't get the second's daily day"
+	print("PASS     save sync: progress went both ways between the linked devices")
 	main.queue_free()
 	other.queue_free()
 	return ""

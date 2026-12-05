@@ -151,6 +151,8 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `GET /v1/players/me` | `{ id, name }` |
 | `PATCH /v1/players/me` | `{ name }` → `{ id, name }` |
 | `GET /v1/players/me/ghosts` | `?since=<id>` → `{ fights, record }` |
+| `GET /v1/players/me/save` | → `{ save, updated }`: your save code (`FODS1-…`), or `save: null` |
+| `POST /v1/players/me/save` | `{ save }` → `{ ok, updated }`: replaces it (64 KB at most). The game merges before it sends (`SaveSync`), so devices never lose each other's progress |
 | `GET /v1/runs/week` | `{ entries }` |
 | `POST /v1/runs` | `{ stamp }` → `{ id, seed }` |
 | `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins }` → `{ ghost }` |

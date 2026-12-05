@@ -42,6 +42,8 @@ import { SEATS, createLobbies, lobbyFor } from './lobbies.js';
 export const LIMITS = {
   /** Largest request body, in bytes. */
   body: 512 * 1024,
+  /** A save code's length. */
+  save: 64 * 1024,
   /** Requests per address per minute. */
   perMinute: 240,
   /** Online runs a player may start per day. */
@@ -157,6 +159,26 @@ export function createApp(store, opts = {}) {
     const rows = store.week(stamp, now() - 7 * DAY_MS, LIMITS.board);
     return { entries: rows.map((r, i) => ({ rank: i + 1, name: r.name, warriorId: r.warrior_id, wins: r.wins, losses: r.losses,
       crowned: !!r.crowned, you: player ? r.player_id === player.id : false })) };
+  }
+
+  /**
+   * Your save, shared by every device you play on (the profile, records and
+   * daily days, as the game's save code). The server only keeps it: the
+   * game merges it with its own before sending it back (docs/MULTIPLAYER.md).
+   */
+  function getSave(req) {
+    const player = auth(req);
+    const s = store.save(player.id);
+    return s ? { save: s.data, updated: s.updated } : { save: null, updated: 0 };
+  }
+
+  function putSave(req, body) {
+    const player = auth(req);
+    const save = body.save;
+    if (typeof save !== 'string' || !save.length || save.length > LIMITS.save) throw new HttpError(400, 'Bad save.');
+    const t = now();
+    store.putSave(player.id, save, t);
+    return { ok: true, updated: t };
   }
 
   function rename(req, body) {
@@ -470,6 +492,10 @@ export function createApp(store, opts = {}) {
       if (m === 'GET' && p[2] === 'me' && p.length === 3) return me(req);
       if (m === 'GET' && p[2] === 'me' && p[3] === 'ghosts' && p.length === 4) return ghostNews(req, url);
       if (m === 'PATCH' && p[2] === 'me' && p.length === 3) return rename(req, body);
+      if (p[2] === 'me' && p[3] === 'save' && p.length === 4) {
+        if (m === 'GET') return getSave(req);
+        if (m === 'POST') return putSave(req, body);
+      }
     }
     if (p[1] === 'runs') {
       if (m === 'GET' && p[2] === 'week' && p.length === 3) return week(req);

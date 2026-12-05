@@ -385,9 +385,12 @@ with: the after-fight breakdown (most value for the effort), ascension
   from 15+ blood behind (report.js swing).
 - [ ] **Battle damage on the fighters** (M): dented and torn armor, visible
   wounds, splintered shields, dropped weapons and blood left on the ground.
-- [ ] **Save sync between devices** (S–M): a copyable save code, or a save
-  file in a synced folder, carrying unlocks, achievements and streaks between
-  PC, phone and web. No backend needed.
+- [x] **Save sync between devices** (S–M): done (December 2026). Recruited
+  warriors, achievements, records and finished daily challenges travel in a
+  save code (Online, "Copy this device's save code"; paste it on another
+  device to merge). Devices linked with a link code sync on their own
+  through the server (`/v1/players/me/save`). Merging never loses anything:
+  unions and the higher counts (godot/ui/save_sync.gd).
 - [ ] **Accessibility and input** (M): a colorblind-safe palette (tier
   frames and blood bars lean on hue), text scaling, reduced motion (shake,
   hit-stop, slow motion) and full controller support (Steam Deck, Android TV).

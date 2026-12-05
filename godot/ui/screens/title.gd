@@ -391,6 +391,7 @@ func online_dialog() -> void:
 		link.placeholder_text = Main.LINK_PREFIX + "…"
 		link.custom_minimum_size.y = 40
 		v.add_child(link)
+	_save_section(v)
 	var go := func(_t = ""):
 		status.remove_theme_color_override("font_color")
 		status.text = "Connecting…"
@@ -414,6 +415,47 @@ func online_dialog() -> void:
 	add_child(d)
 	d.popup_centered()
 	(name if server.text != "" else server).grab_focus.call_deferred()
+
+
+## Your progress on other devices: copy this one's save code, or paste
+## another's to merge it in. Online, linked devices sync on their own.
+func _save_section(v: VBoxContainer) -> void:
+	v.add_child(HSeparator.new())
+	Ui.label(v, "Your progress on other devices", "H3", false)
+	var say := Label.new()
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	say.custom_minimum_size.x = 300
+	say.add_theme_font_size_override("font_size", 13)
+	say.text = ("Recruited warriors, achievements, records and daily challenges sync on their own between devices you link with a link code. A save code does it by hand, for any device." if main.is_registered()
+		else "Recruited warriors, achievements, records and daily challenges travel in a save code. Loading one merges it with this device's: nothing is lost.")
+	v.add_child(say)
+	var row := Ui.hbox(v, 6)
+	var code := LineEdit.new()
+	code.placeholder_text = "Paste a save code (%s…)" % SaveSync.PREFIX
+	code.custom_minimum_size.y = 40
+	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(code)
+	var load := func(_t = ""):
+		if code.text.strip_edges() == "":
+			say.text = "Paste a save code from your other device first (Online, Copy save code there)."
+			return
+		var added: String = main.load_save_code(code.text)
+		say.remove_theme_color_override("font_color")
+		if added.begins_with("!"):
+			say.text = added.substr(1)
+			say.add_theme_color_override("font_color", Ui.c("loss"))
+			return
+		code.text = ""
+		say.text = ("Loaded: %s." % added) if added != "" else "Loaded. This device already had everything in it."
+		# The menu's counts catch up once the dialog closes.
+		if not v.tree_exited.is_connected(main.refresh):
+			v.tree_exited.connect(main.refresh, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	code.text_submitted.connect(load)
+	Ui.button(row, "Load", load, "SmallButton").custom_minimum_size.y = 40
+	Ui.button(v, "Copy this device's save code", func():
+		DisplayServer.clipboard_set(main.save_code())
+		say.remove_theme_color_override("font_color")
+		say.text = "Save code copied. On your other device, paste it here, under Online.", "SmallButton")
 
 
 ## How a run works, and the tips again.

@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS players (
   name TEXT NOT NULL,
   created INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS saves (
+  player_id TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
   player_id TEXT NOT NULL,
@@ -129,6 +134,8 @@ export function openStore(path = ':memory:') {
     served: q('SELECT * FROM served WHERE run_id = ? AND round = ?'),
     servedFor: q('SELECT sv.round, sv.seat, sv.side, s.id, s.code, s.name, s.run_id FROM served sv JOIN snapshots s ON s.id = sv.snapshot_id WHERE sv.run_id = ?'),
     serve: q('INSERT OR IGNORE INTO served (run_id, round, snapshot_id, seat, side) VALUES (?, ?, ?, ?, ?)'),
+    save: q('SELECT data, updated FROM saves WHERE player_id = ?'),
+    putSave: q('INSERT INTO saves (player_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, updated = excluded.updated'),
     daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
     addDaily: q(`INSERT INTO daily (date, player_id, warrior_id, wins, losses, lives, crowned, rounds, created)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -161,6 +168,8 @@ export function openStore(path = ':memory:') {
     served: (runId, round) => plain(st.served.get(runId, round)),
     servedFor: (runId) => st.servedFor.all(runId).map(plain),
     serve: (runId, round, snapshotId, seat, side) => st.serve.run(runId, round, snapshotId, seat ?? null, side ?? null),
+    save: (playerId) => plain(st.save.get(playerId)),
+    putSave: (playerId, data, now) => st.putSave.run(playerId, data, now),
     daily: (date, playerId) => plain(st.daily.get(date, playerId)),
     addDaily: (d) => st.addDaily.run(d.date, d.playerId, d.warriorId, d.wins, d.losses, d.lives, d.crowned ? 1 : 0, d.rounds, d.created),
     board: (date) => st.board.all(date).map(plain),

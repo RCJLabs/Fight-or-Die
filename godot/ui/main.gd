@@ -624,6 +624,7 @@ func save_records() -> void:
 	var f := FileAccess.open(records_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"version": 1, "warriors": records}))
+	_sync_soon()
 
 
 ## A run just ended (won or out of lives): count it in the warrior's record.
@@ -760,6 +761,7 @@ func save_profile() -> void:
 	var f := FileAccess.open(profile_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(profile))
+	_sync_soon()
 
 
 ## A run holds only whole numbers; JSON parsing gives floats back.
@@ -835,6 +837,7 @@ func start_daily() -> void:
 
 func save_daily() -> void:
 	Daily.save_to(daily_path, daily)
+	_sync_soon()
 
 
 ## A daily run or draft being thrown away (a new run, Home after the end,
@@ -1736,6 +1739,7 @@ func fetch_ghost_news(force := false) -> void:
 		return
 	_news_busy = true
 	_news_at = Time.get_ticks_msec()
+	sync_save()
 	var r := await net.api(HTTPClient.METHOD_GET, "/v1/players/me/ghosts")
 	_news_busy = false
 	if not r["ok"]:
@@ -1767,6 +1771,96 @@ static func ghost_line(g: Dictionary) -> String:
 	var verb: String = {"win": "beat", "loss": "lost to"}.get(g["outcome"], "drew with")
 	return "Your %s %s %s’s %s in round %d" % [GameData.warrior(g["warriorId"])["name"], verb, g["opponent"],
 		GameData.warrior(g["opponentWarriorId"])["name"], int(g["round"])]
+
+
+# ── Your save on every device ──
+# The profile, records and daily days (SaveSync), as a code to paste, and
+# for a registered player kept on the server: each sync fetches the
+# server's copy, merges it in, and sends the merged save back if it holds
+# anything the server's didn't.
+
+var _sync_busy := false
+var _sync_pending := false
+## The save code last fetched from or sent to the server.
+var _synced_code := ""
+
+
+## This device's progress as a save code.
+func save_code() -> String:
+	return SaveSync.encode(profile, records, daily)
+
+
+## Merges a save code's progress into this device's. Returns what it
+## added, in words, or an error starting "!".
+func load_save_code(code: String) -> String:
+	var d := SaveSync.decode(code)
+	if d.is_empty():
+		return "!That isn't a save code. They start with %s." % SaveSync.PREFIX
+	var added := _merge_save(d)
+	sync_save()
+	return added
+
+
+## Merges a decoded save in and saves the result. Returns what it added.
+func _merge_save(d: Dictionary) -> String:
+	var p := SaveSync.merge_profile(profile, d["profile"])
+	var days := SaveSync.merge_days(daily["days"], d["days"])
+	var added := SaveSync.news(profile, p, daily["days"], days)
+	var recs := SaveSync.merge_records(records, d["records"])
+	var changed := JSON.stringify(p) != JSON.stringify(profile) or JSON.stringify(recs) != JSON.stringify(records) 			or JSON.stringify(days) != JSON.stringify(daily["days"])
+	if changed:
+		profile = p
+		records = recs
+		daily["days"] = days
+		var f := FileAccess.open(profile_path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify(profile))
+		f = FileAccess.open(records_path, FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify({"version": 1, "warriors": records}))
+		Daily.save_to(daily_path, daily)
+	return added
+
+
+## A local save changed: send it to the server shortly (several saves in a
+## row send once).
+func _sync_soon() -> void:
+	if _sync_pending or not is_registered() or not is_inside_tree():
+		return
+	_sync_pending = true
+	get_tree().create_timer(4.0).timeout.connect(func():
+		_sync_pending = false
+		sync_save())
+
+
+## Fetches the server's copy of your save, merges it in, and sends back
+## the merged save if it differs. Quiet unless the server's copy added
+## something here.
+func sync_save() -> void:
+	if not is_registered() or _sync_busy:
+		return
+	_sync_busy = true
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/players/me/save")
+	if not r["ok"]:
+		_sync_busy = false
+		return
+	var theirs = r["data"].get("save")
+	if theirs is String and theirs != "" and theirs != _synced_code:
+		var d := SaveSync.decode(theirs)
+		if not d.is_empty():
+			var added := _merge_save(d)
+			if added != "":
+				toast("From your other devices: %s." % added)
+				if screen != null and screen_name == "title":
+					refresh()
+	var code := save_code()
+	if code != theirs:
+		var w := await net.api(HTTPClient.METHOD_POST, "/v1/players/me/save", {"save": code})
+		if w["ok"]:
+			_synced_code = code
+	else:
+		_synced_code = code
+	_sync_busy = false
 
 
 # ── Linking another device ──

@@ -197,3 +197,21 @@ test('server: bad requests get clear errors', async () => {
   const opts = await fetch(`${base}/v1/players`, { method: 'OPTIONS' });
   assert.equal(opts.headers.get('access-control-allow-origin'), '*');
 });
+
+test('server: a player’s save is kept for their other devices, and only theirs', async () => {
+  const t = await register('Saver');
+  const other = await register('Other');
+  let r = await call('GET', '/v1/players/me/save', undefined, t);
+  assert.equal(r.http, 200);
+  assert.equal(r.save, null);
+  r = await call('POST', '/v1/players/me/save', { save: 'FODS1-abc' }, t);
+  assert.equal(r.ok, true);
+  r = await call('GET', '/v1/players/me/save', undefined, t);
+  assert.equal(r.save, 'FODS1-abc');
+  r = await call('GET', '/v1/players/me/save', undefined, other);
+  assert.equal(r.save, null);
+  r = await call('POST', '/v1/players/me/save', { save: 'x'.repeat(70000) }, t);
+  assert.equal(r.http, 400);
+  r = await call('GET', '/v1/players/me/save');
+  assert.equal(r.http, 401);
+});
