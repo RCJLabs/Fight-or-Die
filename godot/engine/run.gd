@@ -104,7 +104,7 @@ static func market_price(run: Dictionary) -> Variant:
 	var tier := int(run["market"])
 	if tier >= RULES["maxMarket"]:
 		return null
-	var base: int = RULES["marketCosts"][str(tier + 1)]
+	var base: int = int(RULES["marketCosts"][str(tier + 1)]) + int(heroic_rules(run)["marketCost"])
 	return maxi(RULES["marketMinCost"], base - (int(run["round"]) - int(run["marketSince"])))
 
 
@@ -155,14 +155,44 @@ static func streak_bonus(streak: int) -> int:
 	return gold
 
 
+const NO_HEROIC := {
+	"smartRivals": 0, "startGold": 0, "championLead": 0, "marketCost": 0, "rerollCost": 0,
+	"interestMax": 0, "finalRelics": 0, "lives": 0, "rivalLead": 0, "goldPerRound": 0,
+}
+
+
+## A Heroic level as a whole number from 0 to the most (JS heroicLevel).
+static func heroic_level(level) -> int:
+	if not (level is int or level is float):
+		return 0
+	return clampi(floori(float(level)), 0, GameData.max_heroic())
+
+
+## The handicaps a run's Heroic level adds up to, or a level's (JS
+## heroicRules, data in unlocks.json "heroic"): each 0 when not in play.
+static func heroic_rules(run_or_level) -> Dictionary:
+	var level := heroic_level(run_or_level.get("heroic", 0) if run_or_level is Dictionary else run_or_level)
+	if level == 0:
+		return NO_HEROIC
+	var out := NO_HEROIC.duplicate()
+	for l in GameData.heroic_levels():
+		if int(l["level"]) <= level:
+			for k in l["effect"]:
+				out[k] = int(out[k]) + int(l["effect"][k])
+	return out
+
+
 ## JS createRun(warriorId, seed = Date.now()). Pass a seed: the wall-clock
 ## default is only for convenience and makes the run unreproducible.
 ## lobby: from Lobby.lobby_of(draft), the run's rivals. Runs without one
 ## (bots, tests, saves from before the draft) meet a random bot each round.
-static func create_run(warrior_id: String, seed_value = null, lobby = null) -> Dictionary:
+## heroic: the Heroic level; 0 leaves the run without the field.
+static func create_run(warrior_id: String, seed_value = null, lobby = null, heroic = 0) -> Dictionary:
 	if not GameData.warriors().has(warrior_id):
 		push_error("Unknown warrior: %s" % warrior_id)
 		return {}
+	var level := heroic_level(heroic)
+	var h := heroic_rules(level)
 	if seed_value == null:
 		seed_value = int(Time.get_unix_time_from_system() * 1000)
 	var w := GameData.warrior(warrior_id)
@@ -174,8 +204,8 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 		"wins": 0,
 		"losses": 0,
 		"draws": 0,
-		"lives": RULES["lives"],
-		"gold": RULES["startGold"],
+		"lives": int(RULES["lives"]) + int(h["lives"]),
+		"gold": int(RULES["startGold"]) + int(h["startGold"]),
 		"rerolls": 0,
 		"loadout": Builds.kit_to_loadout(w["startingKit"]),
 		"perks": [],
@@ -200,6 +230,8 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null) -> D
 	}
 	if lobby != null:
 		run["lobby"] = lobby.duplicate(true)
+	if level != 0:
+		run["heroic"] = level
 	roll_shop(run)
 	return run
 
@@ -447,7 +479,7 @@ static func sell_perk(run: Dictionary, perk_id: String) -> Dictionary:
 
 ## What the next reroll costs: free while the quartermaster's rerolls last.
 static func reroll_cost(run: Dictionary) -> int:
-	return 0 if int(run["rerolls"]) < relic_econ(run)["freeRerolls"] else int(RULES["rerollCost"])
+	return 0 if int(run["rerolls"]) < relic_econ(run)["freeRerolls"] else int(RULES["rerollCost"]) + int(heroic_rules(run)["rerollCost"])
 
 
 static func reroll(run: Dictionary) -> Dictionary:
@@ -674,16 +706,17 @@ static func interest_for(gold: int, run = null) -> int:
 
 
 static func interest_max(run = null) -> int:
-	return int(RULES["interestMax"]) + (relic_econ(run)["interestMax"] if run != null else 0)
+	return maxi(0, int(RULES["interestMax"]) + (int(relic_econ(run)["interestMax"]) + int(heroic_rules(run)["interestMax"]) if run != null else 0))
 
 
 ## plunder: gold the last fight's win paid (plunder rights).
 static func next_round(run: Dictionary, plunder := 0) -> void:
 	var interest := interest_for(int(run["gold"]), run)
 	var streak := streak_bonus(int(run["streak"]))
-	run["lastIncome"] = {"base": RULES["goldPerRound"], "interest": interest, "streak": streak, "plunder": plunder}
+	var base := int(RULES["goldPerRound"]) + int(heroic_rules(run)["goldPerRound"])
+	run["lastIncome"] = {"base": base, "interest": interest, "streak": streak, "plunder": plunder}
 	run["round"] = int(run["round"]) + 1
-	run["gold"] += RULES["goldPerRound"] + interest + streak + plunder
+	run["gold"] += base + interest + streak + plunder
 	run["rerolls"] = 0
 	run["order"] = null
 	var keep: Array = _frozen_offers(run) if run.get("frozen", false) else []

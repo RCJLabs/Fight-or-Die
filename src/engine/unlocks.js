@@ -11,6 +11,7 @@
  *   achievements, finishedWith  see src/engine/achievements.js
  */
 import { ACHIEVEMENT_IDS } from '../data/achievements.js';
+import { MAX_HEROIC } from '../data/heroic.js';
 import { UNLOCK_RULES } from '../data/unlocks.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 
@@ -45,7 +46,27 @@ export function migrateProfile(p) {
     recruitedIn,
     achievements,
     finishedWith: WARRIOR_IDS.filter((w) => finished.has(w)),
+    // The highest Heroic level unlocked (src/data/heroic.js); left out at 0.
+    ...(heroicOf(p) ? { heroic: heroicOf(p) } : {}),
   };
+}
+
+/** A profile's highest unlocked Heroic level: 0 until a final is won. */
+export function heroicOf(profile) {
+  const n = Math.floor(Number(profile?.heroic));
+  return Number.isFinite(n) ? Math.max(0, Math.min(MAX_HEROIC, n)) : 0;
+}
+
+/**
+ * A finished run: a crowned one unlocks the Heroic level above the one it
+ * was played at. Returns the newly unlocked level, or null.
+ */
+export function recordCrown(profile, run) {
+  if (!run?.crowned) return null;
+  const next = Math.min(MAX_HEROIC, (run.heroic ?? 0) + 1);
+  if (next <= heroicOf(profile)) return null;
+  profile.heroic = next;
+  return next;
 }
 
 export function isUnlocked(profile, warriorId) {

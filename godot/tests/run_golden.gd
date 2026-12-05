@@ -545,6 +545,16 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = {"kind": "profileMigration", "saved": c["saved"], "migrated": Unlocks.migrate_profile(c["saved"])}
 			"achievements":
 				actual = _replay_achievements(c)
+			"heroicRun":
+				actual = _replay_heroic(c)
+			"heroicCrowns":
+				var prof := Unlocks.create_profile()
+				var crowns: Array = []
+				for cr in c["crowns"]:
+					crowns.append({"run": cr["run"], "unlocked": Unlocks.record_crown(prof, cr["run"]), "heroic": Unlocks.heroic_of(prof)})
+				var m: Dictionary = prof.duplicate(true)
+				m["heroic"] = 42
+				actual = {"kind": "heroicCrowns", "crowns": crowns, "profile": prof, "migrated": Unlocks.migrate_profile(m)}
 			"ghost":
 				var opp := Bot.opponent_for_run(c["run"])
 				var gr: Dictionary = c["run"]
@@ -629,6 +639,34 @@ func _replay_lobby(c: Dictionary) -> Dictionary:
 	return {"kind": "lobby", "seed": c["seed"], "created": created, "available": available, "ops": ops,
 		"draft": draft.duplicate(true), "lobby": Lobby.lobby_of(draft), "run": start, "opponents": opponents,
 		"arenas": arenas}
+
+
+func _replay_heroic(c: Dictionary) -> Dictionary:
+	var draft := Lobby.create_draft(c["seed"], null)
+	var k := ["golden:heroic:0", "golden:heroic:1", "golden:heroic:2", "golden:heroic:3", "golden:heroic:4", "golden:heroic:5"].find(c["seed"])
+	Lobby.pick(draft, Lobby.pickable(draft)[k % 3])
+	draft["heroic"] = c["level"]
+	var run := Lobby.start_run(draft)
+	var created := run.duplicate(true)
+	var econ := {"reroll": Run.reroll_cost(run), "market": Run.market_price(run), "interestMax": Run.interest_max(run), "interest": Run.interest_for(40, run)}
+	var after := run.duplicate(true)
+	after["gold"] = 23
+	Run.next_round(after)
+	var opponents: Array = []
+	for rw in [[1, 0], [4, 0], [6, 0], [13, int(Run.RULES["winsToFinish"])]]:
+		run["round"] = rw[0]
+		run["wins"] = rw[1]
+		var o := {"round": rw[0], "wins": rw[1]}
+		o.merge(Bot.opponent_for_run(run))
+		opponents.append(o)
+	var loose := created.duplicate(true)
+	loose["round"] = 3
+	loose.erase("lobby")
+	var lo := {"round": 3, "wins": 0, "lobby": false}
+	lo.merge(Bot.opponent_for_run(loose))
+	opponents.append(lo)
+	return {"kind": "heroicRun", "level": c["level"], "seed": c["seed"], "draft": draft.duplicate(true), "run": created,
+		"econ": econ, "next": after, "opponents": opponents}
 
 
 func _replay_script(c: Dictionary) -> Dictionary:

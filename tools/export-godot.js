@@ -39,6 +39,7 @@ import { championOpponent, draftBot, draftRun, fightOpponent, opponentFor, oppon
 import { arenaForRun } from '../src/engine/arena.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
+import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
 import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
@@ -89,7 +90,7 @@ function exportData() {
     'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
     'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
     'godot/data/gear-values.json': dataFile(gearTables()),
-    'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES }),
+    'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
@@ -1158,6 +1159,41 @@ function ghostCases() {
   return out;
 }
 
+/**
+ * Heroic levels: runs drafted at a level (prices, the next round's income,
+ * opponents with and without a lobby, champions), then crowns unlocking
+ * levels in a profile.
+ */
+function heroicCases() {
+  const out = [];
+  [1, 3, 5, 7, 9, 10].forEach((level, k) => {
+    const seed = `golden:heroic:${k}`;
+    const draft = Lobby.createDraft(seed, null);
+    Lobby.pick(draft, Lobby.pickable(draft)[k % 3]);
+    draft.heroic = level;
+    const run = Lobby.startRun(draft);
+    const created = structuredClone(run);
+    const econ = { reroll: Run.rerollCost(run), market: Run.marketPrice(run), interestMax: Run.interestMax(run), interest: Run.interestFor(40, run) };
+    const after = structuredClone(run);
+    after.gold = 23;
+    Run.nextRound(after);
+    const opponents = [[1], [4], [6], [13, Run.RULES.winsToFinish]].map(([round, wins = 0]) => {
+      run.round = round;
+      run.wins = wins;
+      return { round, wins, ...opponentForRun(run) };
+    });
+    const loose = { ...structuredClone(created), round: 3 };
+    delete loose.lobby;
+    opponents.push({ round: 3, wins: 0, lobby: false, ...opponentForRun(loose) });
+    out.push({ kind: 'heroicRun', level, seed, draft: structuredClone(draft), run: created, econ, next: after, opponents });
+  });
+  const profile = Unlocks.createProfile();
+  const crowns = [{ crowned: false }, { crowned: true }, { crowned: true }, { crowned: true, heroic: 1 }, { crowned: true, heroic: 9 }, { crowned: true, heroic: 10 }]
+    .map((run) => ({ run, unlocked: Unlocks.recordCrown(profile, run), heroic: Unlocks.heroicOf(profile) }));
+  out.push({ kind: 'heroicCrowns', crowns, profile: structuredClone(profile), migrated: Unlocks.migrateProfile({ ...profile, heroic: 42 }) });
+  return out;
+}
+
 // ── replays.json (fight codes) ────────────────────────────
 
 /**
@@ -1248,6 +1284,7 @@ export function exportAll() {
       ...scripts.map((s) => ({ kind: 'script', ...s })),
       ...gearCases().map((g) => ({ kind: 'gear', ...g })),
       ...ghostCases().map((g) => ({ kind: 'ghost', ...g })),
+      ...heroicCases(),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),

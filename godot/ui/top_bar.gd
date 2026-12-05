@@ -105,9 +105,11 @@ func update(r, screen_name: String) -> void:
 		_token_holder.add_child(Ui.token(r["warriorId"], 30))
 		_last = {}
 	_warrior.text = GameData.warrior(r["warriorId"])["name"]
-	_round.text = "Round %d" % int(r["round"])
+	var h := int(r.get("heroic", 0))
+	_round.text = ("Round %d · H%d" % [int(r["round"]), h]) if h > 0 else "Round %d" % int(r["round"])
+	_round.tooltip_text = ("Heroic %d:\n%s" % [h, Main.heroic_text(h)]) if h > 0 else ""
 	_pips(_wins_holder, "Wins", int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8.0)
-	_pips(_lives_holder, "Lives", int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10.0)
+	_pips(_lives_holder, "Lives", int(r["lives"]), int(Run.RULES["lives"]) + int(Run.heroic_rules(r)["lives"]), Ui.c("accent"), 10.0)
 	var gold := int(r["gold"])
 	# The text first: _fit measures it.
 	_gold.text = "%dg" % gold

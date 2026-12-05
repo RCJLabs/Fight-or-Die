@@ -94,13 +94,14 @@ func _menu(body: VBoxContainer) -> void:
 	if going and not main.compact:
 		var info := Ui.hbox(body, 8)
 		info.add_child(Ui.token(r["warriorId"], 24 if main.compact else 28))
-		var l := Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "Small", false)
+		var l := Ui.label(info, "%s · round %d%s" % [GameData.warrior(r["warriorId"])["name"], int(r["round"]),
+			(" · Heroic %d" % int(r["heroic"])) if int(r.get("heroic", 0)) > 0 else ""], "Small", false)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		Ui.spacer(info)
 		var pips := Ui.hbox(info, 6)
 		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 7))
-		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 9))
+		pips.add_child(Pips.new(int(r["lives"]), int(Run.RULES["lives"]) + int(Run.heroic_rules(r)["lives"]), Ui.c("accent"), 9))
 	if not going:
 		pulse_targets["tip:start"] = _item(body, new_text, main.request_draft, "PrimaryButton", "N")
 	_daily(body)

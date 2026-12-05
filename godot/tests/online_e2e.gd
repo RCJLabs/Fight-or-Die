@@ -89,6 +89,9 @@ func _play(server: String, who: String) -> Variant:
 	var e: String = await main.connect_online(server, who, true)
 	if e != "":
 		return "%s couldn't connect: %s" % [who, e]
+	# The second player plays at Heroic 3: the server replays it at that level.
+	if who.begins_with("Bo"):
+		main.profile["heroic"] = 3
 	main.start_draft()
 	if not await _until(func(): return main.draft != null):
 		return "%s's online draft never came" % who
@@ -96,6 +99,8 @@ func _play(server: String, who: String) -> Variant:
 		return "%s's draft is offline" % who
 	main.draft_pick(Lobby.pickable(main.draft)[0])
 	main.start_drafted_run()
+	if who.begins_with("Bo") and int(main.run.get("heroic", 0)) != 3:
+		return "%s's run isn't at Heroic 3" % who
 	var rounds := 0
 	while main.run["status"] == "shopping" and rounds < 40:
 		rounds += 1

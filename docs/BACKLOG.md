@@ -362,9 +362,11 @@ Ten ideas from every part of the game, not yet ordered. Picks to start
 with: the after-fight breakdown (most value for the effort), ascension
 (replay value) and save sync (players on several devices).
 
-- [ ] **Ascension levels** (M): beating the final champion unlocks Heroic
-  1–10, each adding one lasting handicap (dearer tiers, stronger rivals, a
-  relic more for champions, a reroll fewer). Each level tuned with `sim`.
+- [x] **Ascension levels** (M): done (December 2026) as Heroic 1–10
+  (`src/data/heroic.js`, README "Heroic levels"): a crown unlocks the next
+  level, chosen at the top of the draft; each adds a handicap (dearer
+  rerolls and tiers, less gold, smarter and further-ahead rivals, stronger
+  champions, a life fewer). Tuned with `npm run sim -- heroic`.
 - [ ] **Run mutators** (S–M): rule twists such as missiles only, no armor,
   everything ★★ from the start, or a blood moon (bleeds double). The daily
   rolls one; custom runs can pick them.

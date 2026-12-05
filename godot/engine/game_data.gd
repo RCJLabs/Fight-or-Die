@@ -41,6 +41,7 @@ static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
 static var _gear_values: Dictionary = {}
 static var _unlock_rules: Dictionary = {}
+static var _heroic: Dictionary = {}
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
@@ -133,6 +134,7 @@ static func ensure_loaded() -> void:
 	_gear_values = gv if gv is Dictionary else {}
 	var ud = load_json("unlocks.json")
 	_unlock_rules = ud["rules"] if ud is Dictionary else {}
+	_heroic = ud.get("heroic", {"max": 0, "levels": []}) if ud is Dictionary else {"max": 0, "levels": []}
 	var ad = load_json("achievements.json")
 	_achievement_data = ad if ad is Dictionary else {"rules": {}, "groups": [], "achievements": []}
 
@@ -274,6 +276,17 @@ static func order(id: String) -> Variant:
 static func unlock_rules() -> Dictionary:
 	ensure_loaded()
 	return _unlock_rules
+
+
+## Heroic levels (src/data/heroic.js): [{level, text, effect}], easiest first.
+static func heroic_levels() -> Array:
+	ensure_loaded()
+	return _heroic["levels"]
+
+
+static func max_heroic() -> int:
+	ensure_loaded()
+	return int(_heroic["max"])
 
 
 ## ACHIEVEMENTS (src/data/achievements.js), in list order: {id, group, name, desc}.

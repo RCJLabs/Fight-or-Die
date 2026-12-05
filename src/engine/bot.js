@@ -367,16 +367,18 @@ export function orderFor(run, seed, foe) {
  * the final champion also carries war prizes, fight relics drawn from the
  * seed, up to the champion's finalRelics, or CHAMPION_RULES.finalRelics.
  */
-export function championOpponent(seed, round, champ) {
+export function championOpponent(seed, round, champ, heroic = 0) {
   const c = CHAMPIONS[champ.id];
+  const h = Run.heroicRules(heroic);
   const final = champ.kind === 'final';
   const key = `${seed}:champion:${champ.id}`;
-  const { build } = draftBot(c.warriorId, round + (final ? CHAMPION_RULES.finalLead : CHAMPION_RULES.lootLead), key, 'greedy');
+  const lead = (final ? CHAMPION_RULES.finalLead : CHAMPION_RULES.lootLead) + h.championLead;
+  const { build } = draftBot(c.warriorId, round + lead, key, 'greedy');
   const relics = [...c.relics];
   if (final) {
     const rng = createRng(`${key}:prize`);
     let prizes = RELIC_IDS.filter((id) => !ITEMS[id].econ && !relics.includes(id));
-    while (relics.length < (c.finalRelics ?? CHAMPION_RULES.finalRelics) && prizes.length) {
+    while (relics.length < (c.finalRelics ?? CHAMPION_RULES.finalRelics) + h.finalRelics && prizes.length) {
       const id = rng.pick(prizes);
       relics.push(id);
       prizes = prizes.filter((x) => x !== id);
@@ -391,12 +393,13 @@ export function championOpponent(seed, round, champ) {
  * round): a smart bot (BOT_RULES.smartShare) or a random one. foe: the
  * run's shown build (shownBy), for the smart bot's battle order.
  */
-export function opponentFor(seed, round, foe = null) {
+export function opponentFor(seed, round, foe = null, heroic = 0) {
+  const h = Run.heroicRules(heroic);
   const key = `${seed}:opp:${round}`;
   const rng = createRng(key);
   const warriorId = rng.pick(WARRIOR_IDS);
-  const personality = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
-  return draftBot(warriorId, round, key, personality, foe);
+  const personality = rng.chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
+  return draftBot(warriorId, round + h.rivalLead, key, personality, foe);
 }
 
 /**
@@ -404,10 +407,11 @@ export function opponentFor(seed, round, foe = null) {
  * round (one seed per rival), so a rival met again later has grown from
  * the build you saw before.
  */
-export function rivalOpponent(seed, rival, round, foe = null) {
+export function rivalOpponent(seed, rival, round, foe = null, heroic = 0) {
+  const h = Run.heroicRules(heroic);
   const key = `${seed}:rival:${rival.seat}`;
-  const personality = createRng(key).chance(BOT_RULES.smartShare) ? 'smart' : 'random';
-  return { seat: rival.seat, ...draftBot(rival.warriorId, round, key, personality, foe) };
+  const personality = createRng(key).chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
+  return { seat: rival.seat, ...draftBot(rival.warriorId, round + h.rivalLead, key, personality, foe) };
 }
 
 /**
@@ -418,9 +422,11 @@ export function rivalOpponent(seed, rival, round, foe = null) {
  *   onShop(run)          after each round's shopping
  *   onFight(run, fight)  after each result: { outcome, blood, ticks, opponent }
  *   log                  true: the run keeps an action log (run.js)
+ *   heroic               the run's Heroic level (src/data/heroic.js)
  */
 export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
   const draft = createDraft(seed, unlocked);
+  if (hooks.heroic) draft.heroic = hooks.heroic;
   const brain = createRng(`${seed}:player`);
   pick(draft, brain.pick(pickable(draft)));
   const run = startRun(draft);
@@ -450,11 +456,11 @@ export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}
  */
 export function opponentForRun(run) {
   const champ = Run.championRound(run);
-  if (champ) return championOpponent(run.seed, run.round, champ);
+  if (champ) return championOpponent(run.seed, run.round, champ, run.heroic ?? 0);
   const ghost = ghostOpponent(run.ghosts?.[String(run.round)]);
   if (ghost) return run.lobby ? { seat: rivalFor(run.lobby, run.round).seat, ...ghost } : ghost;
-  if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run));
-  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run));
+  if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run), run.heroic ?? 0);
+  return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run), run.heroic ?? 0);
 }
 
 /**

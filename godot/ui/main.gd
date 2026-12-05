@@ -61,6 +61,10 @@ var tips_path := "user://tips.json"
 var records := {}
 var records_path := "user://records.json"
 var record_news := {}
+## The Heroic level a crown just unlocked: {seed, level}, for the end screen.
+var heroic_news := {}
+## The Heroic level chosen for new drafts; -1: the highest unlocked.
+var heroic_pick := -1
 ## You online (Online): {id, token, name}, empty until you register. Saved
 ## at online_path.
 var online := {}
@@ -888,6 +892,12 @@ func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 	save_run()
 	var roster = null if every_warrior else profile["unlocked"].duplicate()
 	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster)
+	# Heroic levels are for your own runs; the daily is the same for everyone.
+	var top := Unlocks.heroic_of(profile)
+	if not every_warrior and top > 0:
+		var level := top if heroic_pick < 0 else mini(heroic_pick, top)
+		if level > 0:
+			draft["heroic"] = level
 	# The roster it was drawn for: a server replays the draft from it (verify.js).
 	draft["roster"] = roster
 	if online_id != "":
@@ -896,6 +906,29 @@ func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 	_set_draft_deadline()
 	save_draft()
 	show_screen("draft")
+
+
+## Chooses the Heroic level for the draft in progress (and the next ones).
+func set_heroic(level: int) -> void:
+	if draft == null or draft.has("live") or draft.get("daily") != null:
+		return
+	level = clampi(level, 0, Unlocks.heroic_of(profile))
+	heroic_pick = level
+	if level > 0:
+		draft["heroic"] = level
+	else:
+		draft.erase("heroic")
+	save_draft()
+	refresh()
+
+
+## Every handicap a Heroic level adds up to, one per line.
+static func heroic_text(level: int) -> String:
+	var lines: Array = []
+	for l in GameData.heroic_levels():
+		if int(l["level"]) <= level:
+			lines.append("%d. %s" % [int(l["level"]), l["text"]])
+	return "\n".join(lines)
 
 
 func draft_pick(warrior_id: String) -> void:
@@ -1325,6 +1358,11 @@ func _resolve_round() -> Dictionary:
 		send_daily(r)
 	if r["status"] != "shopping":
 		_record_run(r)
+		# A crown unlocks the next Heroic level.
+		var up = Unlocks.record_crown(profile, r)
+		if up != null:
+			heroic_news = {"seed": Rng.seed_string(r["seed"]), "level": up}
+			save_profile()
 	if r.get("daily") != null:
 		daily["days"][r["daily"]] = Daily.record_of(r)
 		save_daily()
@@ -1617,7 +1655,8 @@ func _check_run() -> void:
 
 func _send_check() -> void:
 	var id := str(run["online"]["id"])
-	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "log": run.get("log", []), "ghosts": run.get("ghosts", {})}
+	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "heroic": int(run.get("heroic", 0)),
+		"log": run.get("log", []), "ghosts": run.get("ghosts", {})}
 	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/check" % id, claim)
 	if run == null or not (run.get("online") is Dictionary) or str(run["online"]["id"]) != id:
 		return

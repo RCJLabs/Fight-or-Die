@@ -1126,3 +1126,38 @@ test('ghosts: a ghost in the run takes the rival’s place, but never a champion
   r.round = 5;
   assert.equal(opponentForRun(r).warriorId, 'zulu');
 });
+
+test('heroic: each level adds its handicap, a crown unlocks the next, and runs replay at their level', async () => {
+  const { HEROIC_LEVELS, MAX_HEROIC } = await import('../src/data/heroic.js');
+  assert.equal(HEROIC_LEVELS.length, MAX_HEROIC);
+  const plain = Run.createRun('viking', 'h:1');
+  assert.equal(plain.heroic, undefined, 'Heroic 0 leaves runs as they were');
+  const top = Run.createRun('viking', 'h:1', null, MAX_HEROIC);
+  assert.equal(top.heroic, MAX_HEROIC);
+  assert.equal(top.gold, Run.RULES.startGold - 3);
+  assert.equal(top.lives, Run.RULES.lives - 1);
+  assert.equal(Run.rerollCost(top), Run.RULES.rerollCost + 1);
+  assert.equal(Run.marketPrice(top), Run.RULES.marketCosts[2] + 2);
+  assert.equal(Run.interestMax(top), Run.RULES.interestMax - 1);
+  assert.equal(Run.createRun('viking', 'h:1', null, 99).heroic, MAX_HEROIC, 'levels are clamped');
+  // Levels unlock one at a time, from crowns.
+  const p = Unlocks.createProfile();
+  assert.equal(Unlocks.heroicOf(p), 0);
+  assert.equal(Unlocks.recordCrown(p, { crowned: false }), null);
+  assert.equal(Unlocks.recordCrown(p, { crowned: true }), 1);
+  assert.equal(Unlocks.recordCrown(p, { crowned: true }), null, 'a second Heroic 0 crown unlocks nothing new');
+  assert.equal(Unlocks.recordCrown(p, { crowned: true, heroic: 1 }), 2);
+  assert.equal(Unlocks.migrateProfile(p).heroic, 2);
+  assert.equal(Unlocks.migrateProfile({ ...p, heroic: 50 }).heroic, MAX_HEROIC);
+  assert.equal('heroic' in Unlocks.migrateProfile(Unlocks.createProfile()), false);
+  // A Heroic run replays only at its own level.
+  const run = playRun('heroic:verify', 'smart', null, { log: true, heroic: 6 });
+  assert.equal(run.heroic, 6);
+  const claim = { seed: run.seed, unlocked: null, warriorId: run.warriorId, log: run.log, heroic: 6 };
+  const r = replayRun(claim);
+  assert.ok(r.ok, r.error);
+  assert.equal(r.run.wins, run.wins);
+  assert.equal(replayRun({ ...claim, heroic: 0 }).ok && replayRun({ ...claim, heroic: 0 }).run.wins === run.wins
+    && replayRun({ ...claim, heroic: 0 }).run.gold === run.gold, false, 'the same log at Heroic 0 is a different run');
+  assert.equal(replayRun({ ...claim, heroic: 11 }).ok, false);
+});

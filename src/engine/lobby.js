@@ -119,7 +119,7 @@ export function lobbyOf(draft) {
 /** The run that starts from a finished draft. */
 export function startRun(draft) {
   if (!isDone(draft)) throw new Error('The draft is not finished.');
-  return Run.createRun(draft.picks[PLAYER], draft.seed, lobbyOf(draft));
+  return Run.createRun(draft.picks[PLAYER], draft.seed, lobbyOf(draft), draft.heroic ?? 0);
 }
 
 /**

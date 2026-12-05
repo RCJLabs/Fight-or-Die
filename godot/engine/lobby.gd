@@ -118,7 +118,7 @@ static func lobby_of(draft: Dictionary) -> Dictionary:
 ## The run that starts from a finished draft.
 static func start_run(draft: Dictionary) -> Dictionary:
 	assert(is_done(draft), "The draft is not finished.")
-	return Run.create_run(draft["picks"][PLAYER], draft["seed"], lobby_of(draft))
+	return Run.create_run(draft["picks"][PLAYER], draft["seed"], lobby_of(draft), draft.get("heroic", 0))
 
 
 ## The rival a run meets in a round: the rivals in pick order, cycling.

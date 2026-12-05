@@ -366,6 +366,33 @@ The Lab runs N fights between two warriors in one of two modes:
 4. Before acting on a Δ, run `npm run sim -- items --warrior <id>`. Δ also reflects which builds carry an item: by round 9 the cheap gear still carried belongs to the weakest builds. `items` replays the same drafted fights with only one slot changed (every item for that slot, or nothing; each training perk with and without), so the difference is the item's own. The Pākē cloak once scored −16 by Δ at round 9, yet the swap showed it worth +4.9 over no torso armor, against +6.1 for the dearer kahu kurī.
 5. `npm run sim -- fight --seed <seed>` to read a specific fight that looks wrong.
 
+### Heroic levels
+
+Beating the final champion unlocks Heroic 1; beating it at Heroic n unlocks
+n + 1, up to 10 (`src/data/heroic.js`). Each level keeps the handicaps below
+it and adds one. The draft screen picks the level (the daily and live
+lobbies are always Normal). `npm run sim -- heroic -n 3000`, a smart bot
+playing whole runs, December 2026:
+
+| Level | Adds | Crowned | Final reached | Wins |
+|---|---|---|---|---|
+| 0 | | 5.5% | 12.8% | 5.0 |
+| 1 | Rerolls cost 2 gold | 4.3% | 11.8% | 4.9 |
+| 2 | Champions shop a round further ahead | 4.5% | 11.4% | 4.9 |
+| 3 | Start with 7 gold, not 10 | 3.5% | 9.0% | 4.5 |
+| 4 | Market tiers cost 2 gold more | 3.3% | 9.2% | 4.6 |
+| 5 | Rival bots always shop smart | 1.9% | 4.8% | 4.1 |
+| 6 | The bank pays at most 2 interest | 1.8% | 4.7% | 4.2 |
+| 7 | The final champion carries a relic more | 1.7% | 4.7% | 4.2 |
+| 8 | 7 gold a round, not 8 | 1.5% | 3.4% | 3.8 |
+| 9 | 4 lives, not 5 | 0.8% | 1.8% | 3.1 |
+| 10 | Rivals shop a round ahead of you | 0.3% | 0.8% | 2.4 |
+
+The bot crowns far less often than people do; the drop from level to level
+is the useful part. The economic handicaps (1, 4, 6) cost the bot little,
+as it rerolls and saves less than a player does; the order puts the heavy
+ones (lives, rivals ahead) last. Re-run after balance changes.
+
 ### Snapshot
 
 `npm run sim -- drafts --rounds 3,6,9 -n 20000`, seeds `readme` and `readme2` averaged: each warrior's score against the other warriors (mirrors excluded). December 2026.

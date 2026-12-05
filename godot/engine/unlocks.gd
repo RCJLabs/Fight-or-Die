@@ -73,7 +73,27 @@ static func migrate_profile(p) -> Dictionary:
 		"recruitedIn": recruited_in,
 		"achievements": achievements,
 		"finishedWith": GameData.warrior_ids().filter(func(w): return finished.has(w)),
-	}
+	}.merged({"heroic": heroic_of(p)} if heroic_of(p) > 0 else {})
+
+
+## A profile's highest unlocked Heroic level: 0 until a final is won.
+static func heroic_of(profile) -> int:
+	if not (profile is Dictionary):
+		return 0
+	var n := _num(profile.get("heroic"))
+	return clampi(floori(n), 0, GameData.max_heroic())
+
+
+## A finished run: a crowned one unlocks the Heroic level above the one it
+## was played at. Returns the newly unlocked level, or null.
+static func record_crown(profile: Dictionary, run: Dictionary) -> Variant:
+	if not run.get("crowned", false):
+		return null
+	var next := mini(GameData.max_heroic(), int(run.get("heroic", 0)) + 1)
+	if next <= heroic_of(profile):
+		return null
+	profile["heroic"] = next
+	return next
 
 
 static func is_unlocked(profile: Dictionary, warrior_id: String) -> bool:

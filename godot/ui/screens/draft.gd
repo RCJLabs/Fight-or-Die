@@ -13,6 +13,30 @@ var _flip := -1
 var _tiles := {}
 
 
+## The Heroic level for this run, once one is unlocked: − Heroic n +.
+func _heroic(head: HBoxContainer, d: Dictionary) -> void:
+	var top := Unlocks.heroic_of(main.profile)
+	if top == 0 or d.has("live") or d.get("daily") != null:
+		return
+	var level := int(d.get("heroic", 0))
+	var box := Ui.hbox(head, 4)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var less := Ui.button(box, "−", func(): main.set_heroic(level - 1), "SmallButton")
+	less.disabled = level <= 0
+	less.tooltip_text = "Easier"
+	var l := Ui.label(box, ("Heroic %d" % level) if level > 0 else "Normal", "Small", false)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.custom_minimum_size.x = 72
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_STOP
+	l.tooltip_text = ("Heroic %d adds up every handicap to it:\n%s" % [level, Main.heroic_text(level)]) if level > 0 else "No handicaps. Win the final to unlock the next Heroic level."
+	if level > 0:
+		l.add_theme_color_override("font_color", Ui.c("gold"))
+	var more := Ui.button(box, "+", func(): main.set_heroic(level + 1), "SmallButton")
+	more.disabled = level >= top
+	more.tooltip_text = "Harder (Heroic %d is the highest you've unlocked)" % top
+
+
 func build() -> void:
 	var d = main.draft
 	if d == null:
@@ -47,6 +71,7 @@ func build() -> void:
 		status = "Your pick." if my_turn else ("Draft complete. The run starts in a moment." if done else "%s is picking…" % who)
 	var st := Ui.label(head, status, "Muted", false)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_heroic(head, d)
 	if not compact:
 		Ui.spacer(head)
 		var hint := "Each warrior goes to one seat."

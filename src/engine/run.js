@@ -20,6 +20,7 @@ import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactic
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
 import { createRng } from './rng.js';
+import { HEROIC_LEVELS, MAX_HEROIC } from '../data/heroic.js';
 
 export const RULES = {
   startGold: 10,
@@ -99,7 +100,7 @@ function note(run, ...op) {
 /** Price of the next market tier now, or null at the top. */
 export function marketPrice(run) {
   if (run.market >= RULES.maxMarket) return null;
-  const base = RULES.marketCosts[run.market + 1];
+  const base = RULES.marketCosts[run.market + 1] + heroicRules(run).marketCost;
   return Math.max(RULES.marketMinCost, base - (run.round - run.marketSince));
 }
 
@@ -138,14 +139,42 @@ export function streakBonus(streak) {
   return gold;
 }
 
+/** No handicaps: Heroic 0. */
+const NO_HEROIC = Object.freeze({
+  smartRivals: 0, startGold: 0, championLead: 0, marketCost: 0, rerollCost: 0,
+  interestMax: 0, finalRelics: 0, lives: 0, rivalLead: 0, goldPerRound: 0,
+});
+
+/** A Heroic level as a whole number from 0 to MAX_HEROIC. */
+export function heroicLevel(level) {
+  const n = Math.floor(Number(level));
+  return Number.isFinite(n) ? Math.max(0, Math.min(MAX_HEROIC, n)) : 0;
+}
+
+/**
+ * The handicaps a run's Heroic level adds up to (src/data/heroic.js), or
+ * a level's: { smartRivals, startGold, … }, each 0 when not in play.
+ */
+export function heroicRules(runOrLevel) {
+  const level = heroicLevel(typeof runOrLevel === 'object' ? (runOrLevel?.heroic ?? 0) : runOrLevel);
+  if (!level) return NO_HEROIC;
+  const out = { ...NO_HEROIC };
+  for (const l of HEROIC_LEVELS) if (l.level <= level) for (const [k, v] of Object.entries(l.effect)) out[k] += v;
+  return out;
+}
+
 /**
  * @param {object} [lobby] from lobby.js lobbyOf(draft): the run's rivals.
  *   Runs without one (bots, tests, saves from before the draft) meet a
  *   random bot each round.
+ * @param {number} [heroic] the Heroic level (src/data/heroic.js); 0 leaves
+ *   the run without the field.
  */
-export function createRun(warriorId, seed = Date.now(), lobby = null) {
+export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0) {
   const w = WARRIORS[warriorId];
   if (!w) throw new Error(`Unknown warrior: ${warriorId}`);
+  const level = heroicLevel(heroic);
+  const h = heroicRules(level);
   const run = {
     version: 1,
     warriorId,
@@ -154,8 +183,8 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     wins: 0,
     losses: 0,
     draws: 0,
-    lives: RULES.lives,
-    gold: RULES.startGold,
+    lives: RULES.lives + h.lives,
+    gold: RULES.startGold + h.startGold,
     rerolls: 0,
     loadout: kitToLoadout(w.startingKit),
     perks: [],
@@ -179,6 +208,7 @@ export function createRun(warriorId, seed = Date.now(), lobby = null) {
     status: 'shopping', // 'shopping' | 'won' | 'lost'
   };
   if (lobby) run.lobby = structuredClone(lobby);
+  if (level) run.heroic = level;
   rollShop(run);
   return run;
 }
@@ -402,7 +432,7 @@ export function sellPerk(run, perkId) {
 
 /** What the next reroll costs: free while the quartermaster's rerolls last. */
 export function rerollCost(run) {
-  return run.rerolls < relicEcon(run).freeRerolls ? 0 : RULES.rerollCost;
+  return run.rerolls < relicEcon(run).freeRerolls ? 0 : RULES.rerollCost + heroicRules(run).rerollCost;
 }
 
 export function reroll(run) {
@@ -601,16 +631,17 @@ export function interestFor(gold, run = null) {
 }
 
 export function interestMax(run = null) {
-  return RULES.interestMax + (run ? relicEcon(run).interestMax : 0);
+  return Math.max(0, RULES.interestMax + (run ? relicEcon(run).interestMax + heroicRules(run).interestMax : 0));
 }
 
 /** @param {number} [plunder] gold the last fight's win paid (plunder rights) */
 export function nextRound(run, plunder = 0) {
   const interest = interestFor(run.gold, run);
   const streak = streakBonus(run.streak);
-  run.lastIncome = { base: RULES.goldPerRound, interest, streak, plunder };
+  const base = RULES.goldPerRound + heroicRules(run).goldPerRound;
+  run.lastIncome = { base, interest, streak, plunder };
   run.round++;
-  run.gold += RULES.goldPerRound + interest + streak + plunder;
+  run.gold += base + interest + streak + plunder;
   run.rerolls = 0;
   run.order = null;
   const keep = run.frozen ? frozenOffers(run) : [];

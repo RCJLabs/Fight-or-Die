@@ -37,7 +37,17 @@ func build() -> void:
 	var title := Ui.label(text, "Crowned Champion" if r.get("crowned", false) else ("Run complete" if won else "Run over"), "H1" if compact else "Display")
 	title.add_theme_color_override("font_color", color)
 	var n_rounds: int = r["history"].size()
-	Ui.label(text, "%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
+	var hero := int(r.get("heroic", 0))
+	Ui.label(text, "%s%s%s · %d round%s" % ["Daily challenge · " if r.get("daily") != null else "", ("Heroic %d · " % hero) if hero > 0 else "",
+		w["name"], n_rounds, "" if n_rounds == 1 else "s"], "Muted")
+	# A crown unlocks the next Heroic level.
+	var hn: Dictionary = main.heroic_news
+	if hn.get("seed") == Rng.seed_string(r["seed"]):
+		var lv := int(hn["level"])
+		var add: String = GameData.heroic_levels()[lv - 1]["text"]
+		var up := Ui.label(text, "Heroic %d unlocked: %s Choose it at the top of the draft." % [lv, add], "Small")
+		up.add_theme_color_override("font_color", Ui.c("gold"))
+		up.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# A new best with this warrior (Main.records), when there was one to beat.
 	var news: Dictionary = main.record_news
 	if news.get("seed") == Rng.seed_string(r["seed"]) and int(news["runs"]) > 0 and int(r["wins"]) > int(news["prevBest"]):

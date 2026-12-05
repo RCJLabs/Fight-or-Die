@@ -10,6 +10,8 @@
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
  *   node tools/sim.js bots     [--a smart] [--b greedy] [--rounds 3,6,9,12] [-n 2000] [--seed S]
  *   node tools/sim.js achievements [--players 40] [--runs 50] [--seed S] [--tune '{"streak":4}']
+ *   node tools/sim.js heroic   [--levels 0-10] [-n 2000] [--seed S]
+ *       whole runs by a smart bot at each Heroic level: crowns, finals reached, wins
  *   node tools/sim.js items    [--warrior maori] [--rounds 3,6,9] [-n 1000] [--seed S]
  *       what each item is worth to one warrior: drafted fights replayed
  *       with only one slot changed (see cmdItems)
@@ -19,6 +21,7 @@
  * With --round, they use bot-drafted builds from that point in a run.
  */
 import { ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../src/data/achievements.js';
+import { HEROIC_LEVELS } from '../src/data/heroic.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { GEAR_SLOTS } from '../src/data/constants.js';
@@ -576,6 +579,30 @@ function cmdItems(o) {
   }
 }
 
+function cmdHeroic(o) {
+  const n = Number(o.n ?? 2000);
+  const seed = o.seed ?? 'heroic';
+  const [lo, hi] = String(o.levels ?? '0-10').split('-').map(Number);
+  console.log(`Heroic levels: ${n} runs each by a smart bot
+`);
+  console.log(`  ${pad('level', 7)}${lpad('crowned', 9)}${lpad('final', 8)}${lpad('wins', 7)}${lpad('rounds', 8)}  handicap added`);
+  for (let level = lo; level <= (hi ?? lo); level++) {
+    let crowned = 0;
+    let finals = 0;
+    let wins = 0;
+    let rounds = 0;
+    for (let i = 0; i < n; i++) {
+      const run = playRun(`${seed}:${i}`, 'smart', null, { heroic: level });
+      if (run.crowned) crowned++;
+      if (run.status === 'won') finals++;
+      wins += run.wins;
+      rounds += run.history.length;
+    }
+    const text = HEROIC_LEVELS.find((l) => l.level === level)?.text ?? '';
+    console.log(`  ${pad(level, 7)}${lpad(pct(crowned, n), 9)}${lpad(pct(finals, n), 8)}${lpad((wins / n).toFixed(1), 7)}${lpad((rounds / n).toFixed(1), 8)}  ${text}`);
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
 const commands = {
@@ -588,6 +615,7 @@ const commands = {
   bots: cmdBots,
   achievements: cmdAchievements,
   items: cmdItems,
+  heroic: cmdHeroic,
 };
 if (!commands[cmd]) {
   console.log('Usage: node tools/sim.js <fight|replay|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');

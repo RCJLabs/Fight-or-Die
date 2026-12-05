@@ -61,6 +61,9 @@ static func merge_profile(mine: Dictionary, theirs) -> Dictionary:
 	for w in t["finishedWith"]:
 		if not m["finishedWith"].has(w):
 			m["finishedWith"].append(w)
+	var heroic := maxi(Unlocks.heroic_of(m), Unlocks.heroic_of(t))
+	if heroic > 0:
+		m["heroic"] = heroic
 	# Migration puts the roster back in order and drops wins over recruits.
 	return Unlocks.migrate_profile(m)
 
