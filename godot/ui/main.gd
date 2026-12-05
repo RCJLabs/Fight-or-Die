@@ -41,6 +41,8 @@ var screen: Screen
 
 # UI state that survives rebuilds.
 var title_pick := ""
+## Which view the achievements screen shows: "earned" or "stats".
+var achievements_view := "earned"
 ## Daily challenge records (Daily), saved at daily_path.
 var daily := {"days": {}}
 var daily_path := "user://daily.json"
@@ -59,6 +61,8 @@ var tips_path := "user://tips.json"
 ## saved at records_path. record_news: how the run that just ended compares
 ## ({seed, prevBest, runs}), for the end screen.
 var records := {}
+## Your stats across runs beside them (PlayerStats), saved in the same file.
+var stats := PlayerStats.empty()
 var records_path := "user://records.json"
 var record_news := {}
 ## The Heroic level a crown just unlocked: {seed, level}, for the end screen.
@@ -613,6 +617,7 @@ func bar_anchor(name: String) -> Control:
 
 func _load_records() -> void:
 	records = {}
+	stats = PlayerStats.empty()
 	if not FileAccess.file_exists(records_path):
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(records_path))
@@ -621,25 +626,31 @@ func _load_records() -> void:
 	for id in d["warriors"]:
 		var r = d["warriors"][id]
 		if GameData.warriors().has(id) and r is Dictionary:
-			records[id] = {"runs": int(r.get("runs", 0)), "best": int(r.get("best", 0)), "crowns": int(r.get("crowns", 0))}
+			records[id] = PlayerStats.record(r)
+	stats = PlayerStats.from(d.get("stats"))
 
 
 func save_records() -> void:
+	_write_records()
+	_sync_soon()
+
+
+func _write_records() -> void:
 	var f := FileAccess.open(records_path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"version": 1, "warriors": records}))
-	_sync_soon()
+		f.store_string(JSON.stringify({"version": 1, "warriors": records, "stats": stats}))
 
 
 ## A run just ended (won or out of lives): count it in the warrior's record.
 func _record_run(r: Dictionary) -> void:
 	var id: String = r["warriorId"]
-	var rec: Dictionary = records.get(id, {"runs": 0, "best": 0, "crowns": 0})
+	var rec := PlayerStats.record(records.get(id))
 	record_news = {"seed": Rng.seed_string(r["seed"]), "prevBest": int(rec["best"]), "runs": int(rec["runs"])}
 	rec["runs"] = int(rec["runs"]) + 1
 	rec["best"] = maxi(int(rec["best"]), int(r["wins"]))
 	if r.get("crowned", false):
 		rec["crowns"] = int(rec["crowns"]) + 1
+	PlayerStats.record_run(stats, rec, r, Time.get_date_string_from_system())
 	records[id] = rec
 	save_records()
 
@@ -1057,6 +1068,8 @@ func buy(i: int) -> void:
 	var from := _icon_rect("shop:%d" % i)
 	var res: Dictionary = Run.buy(run, i)
 	if res["ok"]:
+		PlayerStats.bought(stats, it["id"])
+		_write_records()
 		# The slot flashes when the picture lands in it (_fly), or now.
 		pulse_key = key if from.size.x <= 0.0 else ""
 		shop_sel = {"kind": "slot", "slot": it["slot"]} if it["slot"] not in ["perk", "relic"] else {"kind": it["slot"], "id": it["id"]}
@@ -1826,7 +1839,7 @@ var _synced_code := ""
 
 ## This device's progress as a save code.
 func save_code() -> String:
-	return SaveSync.encode(profile, records, daily)
+	return SaveSync.encode(profile, records, daily, stats)
 
 
 ## Merges a save code's progress into this device's. Returns what it
@@ -1846,17 +1859,17 @@ func _merge_save(d: Dictionary) -> String:
 	var days := SaveSync.merge_days(daily["days"], d["days"])
 	var added := SaveSync.news(profile, p, daily["days"], days)
 	var recs := SaveSync.merge_records(records, d["records"])
-	var changed := JSON.stringify(p) != JSON.stringify(profile) or JSON.stringify(recs) != JSON.stringify(records) 			or JSON.stringify(days) != JSON.stringify(daily["days"])
+	var st := PlayerStats.merge(stats, d.get("stats"))
+	var changed := JSON.stringify(p) != JSON.stringify(profile) or JSON.stringify(recs) != JSON.stringify(records) 			or JSON.stringify(days) != JSON.stringify(daily["days"]) or JSON.stringify(st) != JSON.stringify(stats)
 	if changed:
 		profile = p
 		records = recs
+		stats = st
 		daily["days"] = days
 		var f := FileAccess.open(profile_path, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(profile))
-		f = FileAccess.open(records_path, FileAccess.WRITE)
-		if f != null:
-			f.store_string(JSON.stringify({"version": 1, "warriors": records}))
+		_write_records()
 		Daily.save_to(daily_path, daily)
 	return added
 

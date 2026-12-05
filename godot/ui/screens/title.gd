@@ -135,7 +135,7 @@ func _menu(body: VBoxContainer) -> void:
 	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
 	var row3 := _pair(body)
 	_item(row3, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
-	pulse_targets["tip:achievements"] = _item(row3, "Achievements", main.open_achievements, "", "V", "%d/%d" % [got, all.size()])
+	pulse_targets["tip:achievements"] = _item(row3, "Stats & awards", main.open_achievements, "", "V", "" if main.compact else "%d/%d" % [got, all.size()])
 	var row4 := _pair(body)
 	_item(row4, "Armory", main.open_armory, "", "A")
 	_item(row4, "Matchup lab", main.open_lab, "", "L")

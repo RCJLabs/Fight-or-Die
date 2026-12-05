@@ -1,9 +1,10 @@
 class_name SaveSync
 extends RefCounted
 ## Your progress on other devices: the profile (recruited warriors,
-## achievements, recruit wins), the warrior records and the daily days, as
-## one code ("FODS1-…": deflated JSON, base64) to paste on another device,
-## or kept on the server for every device you've linked (Main.sync_save).
+## achievements, recruit wins), the warrior records, your stats (PlayerStats)
+## and the daily days, as one code ("FODS1-…": deflated JSON, base64) to
+## paste on another device, or kept on the server for every device you've
+## linked (Main.sync_save).
 ##
 ## Loading a save merges it with this device's and never loses anything:
 ## warriors and achievements are the union, counts and bests the higher of
@@ -15,8 +16,8 @@ extends RefCounted
 const PREFIX := "FODS1-"
 
 
-static func encode(profile: Dictionary, records: Dictionary, daily: Dictionary) -> String:
-	var json := JSON.stringify({"v": 1, "profile": profile, "records": records, "days": daily.get("days", {})})
+static func encode(profile: Dictionary, records: Dictionary, daily: Dictionary, stats := {}) -> String:
+	var json := JSON.stringify({"v": 1, "profile": profile, "records": records, "days": daily.get("days", {}), "stats": stats})
 	var bytes := json.to_utf8_buffer()
 	var packed := bytes.compress(FileAccess.COMPRESSION_DEFLATE)
 	return PREFIX + Marshalls.raw_to_base64(packed).replace("+", "-").replace("/", "_").replace("=", "")
@@ -40,7 +41,7 @@ static func decode(code: String) -> Dictionary:
 	if not (d is Dictionary) or d.get("v") != 1 or not (d.get("profile") is Dictionary):
 		return {}
 	return {"profile": d["profile"], "records": d.get("records") if d.get("records") is Dictionary else {},
-		"days": d.get("days") if d.get("days") is Dictionary else {}}
+		"days": d.get("days") if d.get("days") is Dictionary else {}, "stats": d.get("stats")}
 
 
 ## Two profiles as one: everything either has.
@@ -76,8 +77,8 @@ static func merge_records(mine: Dictionary, theirs: Dictionary) -> Dictionary:
 		var r = theirs[id]
 		if not GameData.warriors().has(id) or not (r is Dictionary):
 			continue
-		var m: Dictionary = out.get(id, {"runs": 0, "best": 0, "crowns": 0})
-		for k in ["runs", "best", "crowns"]:
+		var m := PlayerStats.record(out.get(id))
+		for k in PlayerStats.RECORD_KEYS:
 			m[k] = maxi(int(m.get(k, 0)), int(r.get(k, 0)))
 		out[id] = m
 	return out

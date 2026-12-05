@@ -396,8 +396,12 @@ with: the after-fight breakdown (most value for the effort), ascension
 - [ ] **Accessibility and input** (M): a colorblind-safe palette (tier
   frames and blood bars lean on hue), text scaling, reduced motion (shake,
   hit-stop, slow motion) and full controller support (Steam Deck, Android TV).
-- [ ] **Personal stats screen** (S): win rate by warrior, rounds reached,
-  most-bought items, best runs and deadliest champion, from run history.
+- [x] **Personal stats screen** (S): done (December 2026). "Stats &
+  awards" on the title screen, a "Your stats" tab beside the achievements:
+  runs, crowns, fights won and rounds reached overall and by warrior, the
+  deadliest foes and favorite prey, your record against each champion, the
+  gear you buy most and your five best runs (godot/ui/player_stats.gd, kept
+  in records.json and carried by save sync).
 
 ## Housekeeping and release
 

@@ -56,6 +56,37 @@ static func _expect(cond: bool, what: String) -> String:
 	return "" if cond else what
 
 
+## Your stats (PlayerStats) after the run ended: the run's fights counted,
+## it's among the best runs, the stats view builds, and the stats survive
+## a save, a reload, a save code and a merge with themselves.
+static func _check_stats(main: Main) -> String:
+	var r: Dictionary = main.run
+	var rec := PlayerStats.record(main.records.get(r["warriorId"]))
+	if rec["fights"] != r["history"].size() or rec["tracked"] != 1 or rec["rounds"] != int(r["round"]):
+		return "the run's fights weren't counted: %s" % rec
+	if main.stats["top"].size() != 1 or main.stats["top"][0]["seed"] != Rng.seed_string(r["seed"]):
+		return "the run isn't among the best runs: %s" % main.stats["top"]
+	var bought := 0
+	for id in main.stats["items"]:
+		bought += int(main.stats["items"][id])
+	if bought == 0:
+		return "no buys were counted"
+	main.achievements_view = "stats"
+	main.screen.rebuild()
+	if main.screen.get_child_count() == 0:
+		return "the stats view didn't build"
+	main.achievements_view = "earned"
+	var before := JSON.stringify(main.stats)
+	var recs := JSON.stringify(main.records)
+	main._load_records()
+	if JSON.stringify(main.stats) != before or JSON.stringify(main.records) != recs:
+		return "the stats didn't survive a reload"
+	var d := SaveSync.decode(main.save_code())
+	if JSON.stringify(PlayerStats.merge(main.stats, d.get("stats"))) != before:
+		return "a save code's stats merged with themselves changed them"
+	return ""
+
+
 static func _run(tree: SceneTree, summary: Array) -> String:
 	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE]:
 		if FileAccess.file_exists(f):
@@ -296,6 +327,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		return _done(main, err)
 	main.save_profile()
 	err = GoldenCompare.compare(main.profile, main._load_profile(), "saved profile with achievements")
+	if err != "":
+		return _done(main, err)
+	err = _check_stats(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

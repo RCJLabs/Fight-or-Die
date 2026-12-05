@@ -62,7 +62,7 @@ static func all(main: Main) -> Array:
 		{"id": "fight-recruit", "screen": "fight", "anchor": "tip:recruit", "title": "Recruiting",
 			"text": "Beat a warrior you haven't recruited %s and they join your roster for good." % times},
 		{"id": "fight-achievement", "screen": "fight", "anchor": "tip:achievement", "title": "Achievements",
-			"text": "Goals across runs, from your first win to a flawless crown. The title screen lists them all, with what's left to earn."},
+			"text": "Goals across runs, from your first win to a flawless crown. Stats & awards, on the title screen, lists them all with what's left to earn."},
 	]
 
 
