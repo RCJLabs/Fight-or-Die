@@ -24,9 +24,7 @@ func _ready() -> void:
 	title = "Live lobby"
 	ok_button_text = "Close"
 	min_size = Vector2i(380 if main.compact else 480, 0)
-	_box = VBoxContainer.new()
-	_box.add_theme_constant_override("separation", 8)
-	add_child(_box)
+	_box = Ui.dialog_body(self)
 	confirmed.connect(queue_free)
 	canceled.connect(queue_free)
 	main.live_changed.connect(_fill)

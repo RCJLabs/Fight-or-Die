@@ -236,6 +236,31 @@ static func token(warrior_id: String, diameter := 38) -> PanelContainer:
 	return p
 
 
+## A dialog's content that never outgrows the screen: a column in a scroll
+## box as tall as the column, up to what the screen has room for (a phone
+## held sideways has little), so the dialog's buttons stay in view.
+static func dialog_body(d: AcceptDialog, sep := 8) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	d.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", sep)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(v)
+	var fit := func():
+		if not is_instance_valid(d) or not d.is_inside_tree():
+			return
+		# The title bar, the buttons and the margins take about this much.
+		var room := d.get_tree().root.get_visible_rect().size.y - 150.0
+		scroll.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, maxf(100.0, room))
+		if d.visible:
+			d.reset_size()
+			d.move_to_center()
+	v.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
+	d.about_to_popup.connect(fit)
+	return v
+
+
 ## Asks before doing something that can't be undone.
 static func confirm(host: Node, text: String, on_yes: Callable) -> void:
 	var d := ConfirmationDialog.new()

@@ -399,6 +399,12 @@ func show_backdrop(build: Dictionary, scene := "noon") -> void:
 ## Keeps a solo figure alive between breaths: every few seconds it raises
 ## its weapon, takes guard, shifts its weight or draws another weapon, and
 ## settles back. For show; nothing here is part of a fight.
+## The slots an idle figure draws weapons from (start_idle). The main menu
+## leaves out polearms: two figures that close together can't hold them
+## without each spearhead vanishing behind the other figure.
+var idle_slots: Array = ["ranged", "long", "main", "dagger"]
+
+
 func start_idle() -> void:
 	_idle = true
 	_idle_next = _time + 1.2
@@ -407,7 +413,7 @@ func start_idle() -> void:
 func _flourish() -> void:
 	var b: Body = _bodies["a"]
 	var held: Array = []
-	for slot in ["ranged", "long", "main", "dagger"]:
+	for slot in idle_slots:
 		if b.gear.has(slot) and b.gear[slot] not in held:
 			held.append(b.gear[slot])
 	var moves := ["raise", "guard", "shift"]

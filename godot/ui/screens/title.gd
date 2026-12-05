@@ -70,6 +70,7 @@ func _scene() -> void:
 		fig.anchor_top = 0.4
 		fig.anchor_bottom = 1.0
 		fig.show_figure(FightStage.iconic_build(side[0]), side[1])
+		fig.idle_slots = ["ranged", "main", "dagger"]
 		fig.start_idle()
 
 
@@ -191,9 +192,7 @@ func board_dialog(kind := "daily") -> void:
 	var d := AcceptDialog.new()
 	d.title = "Leaderboards"
 	d.min_size = Vector2i(460 if not main.compact else 360, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	d.add_child(v)
+	var v := Ui.dialog_body(d, 6)
 	var tabs := Ui.hbox(v, 6)
 	for t in [["daily", "Today's daily"], ["week", "Online runs this week"]]:
 		var b := Ui.button(tabs, t[1], func():
@@ -261,9 +260,7 @@ func ghosts_dialog() -> void:
 	var d := AcceptDialog.new()
 	d.title = "Your ghosts"
 	d.min_size = Vector2i(520 if not main.compact else 380, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	d.add_child(v)
+	var v := Ui.dialog_body(d, 6)
 	var status := Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.custom_minimum_size.x = 300
@@ -321,9 +318,7 @@ func online_dialog() -> void:
 	d.ok_button_text = "Connect" if not main.is_registered() else "Save"
 	d.dialog_hide_on_ok = false
 	d.min_size = Vector2i(520 if not main.compact else 360, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	d.add_child(v)
+	var v := Ui.dialog_body(d, 8)
 	var about := Label.new()
 	about.text = "Online runs meet ghosts: other players' builds from the same round, as they fought with them. The server replays each run to check it, and keeps the daily challenge's leaderboard."
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -399,9 +394,8 @@ func _how() -> void:
 	text += "\n\nThe tips that explain each screen come back on with \"Show the tips again\" below."
 	var d := AcceptDialog.new()
 	d.title = "How to play"
-	d.dialog_text = text
-	d.dialog_autowrap = true
-	d.min_size = Vector2i(460, 0)
+	d.min_size = Vector2i(460 if not main.compact else 360, 0)
+	Ui.label(Ui.dialog_body(d), text, "", true).custom_minimum_size.x = 320
 	d.add_button("Show the tips again", true, "tips")
 	d.custom_action.connect(func(_a):
 		d.hide()
@@ -418,9 +412,7 @@ func watch_dialog() -> void:
 	d.ok_button_text = "Watch"
 	d.dialog_hide_on_ok = false
 	d.min_size = Vector2i(520 if not main.compact else 360, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	d.add_child(v)
+	var v := Ui.dialog_body(d, 8)
 	var about := Label.new()
 	about.text = "Paste a fight code. After any fight, Copy fight code gives you one to keep or send."
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -469,9 +461,7 @@ func duel_dialog() -> void:
 	d.ok_button_text = "Fight"
 	d.dialog_hide_on_ok = false
 	d.min_size = Vector2i(520 if not main.compact else 360, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	d.add_child(v)
+	var v := Ui.dialog_body(d, 8)
 	var about := Label.new()
 	about.text = "Swap build codes with a friend (Copy build code, in the shop or at a run's end) and paste both here. You both see the same fight."
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
