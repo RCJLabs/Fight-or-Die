@@ -361,6 +361,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 		panel.mouse_filter = Control.MOUSE_FILTER_PASS
 		hud.add_child(panel)
 		_hud_box(Ui.vbox(panel, 3), side)
+		_stage_view.avoid.append(panel)
 		if side == "a":
 			var gap := Control.new()
 			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL

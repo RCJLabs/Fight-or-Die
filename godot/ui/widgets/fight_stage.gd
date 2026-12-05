@@ -272,6 +272,9 @@ var _portrait := false
 var _item := {}
 ## A figure with no field behind it (show_figure), over whatever is there.
 var _bare := false
+## Controls over the stage (the fight screen's blood bars) that callouts
+## keep clear of, moving aside towards the middle.
+var avoid: Array[Control] = []
 
 
 func _ready() -> void:
@@ -651,8 +654,10 @@ func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
 		att.weapon = wid
 		if e.get("riposte", false):
 			_say(att, "Riposte", Color("#f2d16b"), 13)
+		elif e.get("firstStrike", false) and item.get("firstBlow", false):
+			_say(att, "First blow", Color("#f2d16b"), 13, 0.0, "firstBlow", _ring(wid))
 		elif e.get("firstStrike", false):
-			_say(att, "First blow" if item.get("firstBlow", false) else "First strike", Color("#f2d16b"), 13))
+			_say(att, "First strike", Color("#f2d16b"), 13))
 	if k in RANGED:
 		var aim := {"arm": -0.05, "tilt": 0.0, "extend": -0.6, "lean": 0.0, "lunge": 0.0}
 		if k in THROWN:
@@ -800,7 +805,7 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 		"deflected":
 			_sparks(at, away, 12)
 			if e.get("proof", false):
-				_say(def, "Proof armor!", GOLD, 14, 18.0)
+				_say(def, "Proof armor!", GOLD, 14, 18.0, "proof", _ring(def.gear.get(loc, "")))
 			else:
 				_float_num(at, str(dmg), Color("#c8c8c8"), 15)
 				_say(def, "Turned by armor", Color("#c8ccd2"), 12, 18.0)
@@ -828,17 +833,17 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 				_say(def, "Stunned", Color("#f2d16b"), 14, 40.0)
 			if e.get("bleeding", false):
 				_blood(at, away, 10)
-				_say(def, "Bleeding", Color("#ff6a5a"), 13, 58.0)
+				_say(def, "Bleeding", Color("#ff6a5a"), 13, 58.0, "bleed", _ring(String(e.get("weapon", ""))))
 	# Signature effects of tier-2 and tier-3 gear.
 	if e.get("sundered", false) and death == null:
 		_sparks(at, away, 8)
-		_say(def, "Armor splits", Color("#f2a65a"), 13, 4.0)
+		_say(def, "Armor splits", Color("#f2a65a"), 13, 4.0, "sunder", _ring(String(e.get("weapon", ""))))
 	if e.get("steadied", false) and death == null:
-		_say(def, "Helmet holds", Color("#c8ccd2"), 13, 40.0)
+		_say(def, "Helmet holds", Color("#c8ccd2"), 13, 40.0, "steady", _ring(def.gear.get("head", "")))
 	if e.get("knockedDown", false) and death == null:
 		_react(def, {"recoil": 16.0, "fall": 0.45}, 0.1, 0.55)
 		def.stunned = 1.8
-		_say(def, "Knocked down!", Color("#f2d16b"), 15, 40.0)
+		_say(def, "Knocked down!", Color("#f2d16b"), 15, 40.0, "knockdown", _ring(String(e.get("weapon", ""))))
 		_shake = maxf(_shake, 5.0)
 		_buzz(30)
 	# A blow that lands in the clinch, even one turned by armor, can throw
@@ -951,14 +956,28 @@ func _dust(b: Body) -> void:
 			"size": _rng.randf_range(4, 8) * s})
 
 
-func _say(b: Body, text: String, color: Color, size: int, lift := 0.0) -> void:
+## glyph: a signature effect's key, whose badge (ItemIcon.draw_badge, ringed
+## in ring) goes before the words, as on the item's picture in the shop.
+func _say(b: Body, text: String, color: Color, size: int, lift := 0.0, glyph := "", ring := GOLD) -> void:
 	var head := _to_screen(b, _skeleton(b)["head"])
-	# Keep stacked texts apart.
-	for t in _texts:
-		if t.get("who") == b.side and t["t"] < 0.9:
-			lift += 20.0
-	_texts.append({"who": b.side, "text": text, "pos": head + Vector2(0, -30.0 - lift) * _s(), "t": 0.0, "life": 1.3,
-		"color": color, "size": size, "rise": 26.0})
+	# Keep stacked texts apart: above any of theirs still showing near this
+	# height (a bleeding cut that knocks them down says both).
+	# (At least 22 px apart: text keeps its size on a phone's small stage.)
+	var gap := maxf(22.0, 22.0 / _s())
+	var bumped := true
+	while bumped:
+		bumped = false
+		for t in _texts:
+			if t.get("who") == b.side and t["t"] < 0.9 and absf(float(t["lift"]) - lift) < gap:
+				lift = float(t["lift"]) + gap
+				bumped = true
+	_texts.append({"who": b.side, "text": text, "pos": head + Vector2(0, -30.0 - lift) * _s(), "t": 0.0, "lift": lift,
+		"life": 1.6 if glyph != "" else 1.3, "color": color, "size": size, "rise": 26.0, "glyph": glyph, "ring": ring})
+
+
+## The ring of an effect's badge: the tier color of the item it came from.
+func _ring(id: String) -> Color:
+	return ItemIcon.tier_color(GameData.item(id)) if GameData.items().has(id) else GOLD
 
 
 func _float_num(at: Vector2, text: String, color: Color, size: int) -> void:
@@ -3067,8 +3086,23 @@ func _draw_text(t: Dictionary) -> void:
 		size_px = int(size_px * (1.0 + (0.12 - f) * 4.0))
 	var pos: Vector2 = _cam * t["pos"] + Vector2(0, -t["rise"] * f * _s())
 	var tw := _font.get_string_size(t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-	pos.x = clampf(pos.x - tw * 0.5, 4, size.x - tw - 4)
+	# An effect's badge goes before its words, popping in.
+	var glyph: String = t.get("glyph", "")
+	var br := size_px * 0.75
+	var lead := br * 2.0 + 5.0 if glyph != "" else 0.0
+	pos.x = clampf(pos.x - (tw + lead) * 0.5, 4, size.x - tw - lead - 4)
+	pos.y = maxf(pos.y, size_px * 1.15 + 2.0)
 	var a := 1.0 if f < 0.7 else (1.0 - f) / 0.3
+	for c in avoid:
+		if not is_instance_valid(c) or not c.visible:
+			continue
+		var r := Rect2(c.global_position - global_position, c.size)
+		if r.intersects(Rect2(pos.x, pos.y - size_px, tw + lead, size_px * 1.3)):
+			pos.x = r.end.x + 6.0 if r.get_center().x < size.x * 0.5 else r.position.x - tw - lead - 6.0
+	if glyph != "":
+		var pop := 1.0 + maxf(0.0, 0.12 - f) * 6.0
+		ItemIcon.draw_badge(self, glyph, pos + Vector2(br, -size_px * 0.36), br * pop, t["ring"], a)
+		pos.x += lead
 	var c: Color = t["color"]
 	c.a *= a
 	draw_string_outline(_font, pos, t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 5, Color(0.08, 0.05, 0.04, 0.85 * a))

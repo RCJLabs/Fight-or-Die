@@ -79,9 +79,7 @@ func _draw_over() -> void:
 	if effect != "":
 		var r := maxf(5.0, d * 0.15)
 		var c := Vector2(_over.size.x - r - d * 0.04, r + d * 0.04)
-		_over.draw_circle(c, r + 1.0, tier_color(item), true, -1.0, true)
-		_over.draw_circle(c, r - 0.4, BADGE, true, -1.0, true)
-		_glyph(effect, c, r * 0.62)
+		draw_badge(_over, effect, c, r, tier_color(item))
 
 
 func _star(c: Vector2, r: float, color: Color) -> void:
@@ -92,10 +90,19 @@ func _star(c: Vector2, r: float, color: Color) -> void:
 	_over.draw_colored_polygon(pts, color)
 
 
+## An effect's badge: its glyph on a dark disc ringed in ring (the item's
+## tier color), radius r, at opacity alpha. The shop's pictures and the fight
+## stage's callouts share it.
+static func draw_badge(ci: CanvasItem, key: String, c: Vector2, r: float, ring: Color, alpha := 1.0) -> void:
+	ci.draw_circle(c, r + 1.0, Color(ring, ring.a * alpha), true, -1.0, true)
+	ci.draw_circle(c, r - 0.4, Color(BADGE, alpha), true, -1.0, true)
+	draw_glyph(ci, key, c, r * 0.62, alpha)
+
+
 ## A small picture of an effect, white on the badge, in a circle of radius r.
-func _glyph(key: String, c: Vector2, r: float) -> void:
-	var o := _over
-	var w := Color("#f4efe4")
+static func draw_glyph(ci: CanvasItem, key: String, c: Vector2, r: float, alpha := 1.0) -> void:
+	var o := ci
+	var w := Color("#f4efe4", alpha)
 	var lw := maxf(1.2, r * 0.28)
 	match key:
 		"bleed":
@@ -104,7 +111,7 @@ func _glyph(key: String, c: Vector2, r: float) -> void:
 			for i in 13:
 				var a := lerpf(-0.35, PI + 0.35, i / 12.0)
 				pts.append(c + Vector2(0, r * 0.3) + Vector2(cos(a), sin(a)) * r * 0.62)
-			o.draw_colored_polygon(pts, Color("#e8574a"))
+			o.draw_colored_polygon(pts, Color("#e8574a", alpha))
 		"sunder":
 			# A crack through a plate.
 			o.draw_polyline(PackedVector2Array([c + Vector2(-0.15, -1) * r, c + Vector2(0.25, -0.3) * r, c + Vector2(-0.25, 0.2) * r,
@@ -126,7 +133,7 @@ func _glyph(key: String, c: Vector2, r: float) -> void:
 		"firstBlow":
 			# A bolt.
 			o.draw_colored_polygon(PackedVector2Array([c + Vector2(0.25, -1) * r, c + Vector2(-0.55, 0.15) * r, c + Vector2(-0.05, 0.15) * r,
-				c + Vector2(-0.25, 1) * r, c + Vector2(0.55, -0.15) * r, c + Vector2(0.05, -0.15) * r]), Color("#f2d16b"))
+				c + Vector2(-0.25, 1) * r, c + Vector2(0.55, -0.15) * r, c + Vector2(0.05, -0.15) * r]), Color("#f2d16b", alpha))
 		"proof":
 			# A shield, whole.
 			o.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.8, -0.85) * r, c + Vector2(0.8, -0.85) * r, c + Vector2(0.8, 0.1) * r,
