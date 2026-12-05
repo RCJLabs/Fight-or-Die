@@ -5,6 +5,11 @@
  * server). Functions here mutate it in place and return { ok, error }.
  * Shop rolls are seeded from (run seed, round, reroll count), and a round's
  * event from (run seed, round), so there's no RNG state to serialize.
+ *
+ * A run with a `log` array records each player action that succeeds, as
+ * [name, ...args] (a fight as ['fight', outcome]), so a server can replay
+ * the run from its seed and check it (src/engine/verify.js). Runs without
+ * one, such as bots', record nothing.
  */
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { DRILL, GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
@@ -86,6 +91,11 @@ export function migrate(run) {
   return run;
 }
 
+/** Records a successful player action in the run's log, if it keeps one. */
+function note(run, ...op) {
+  if (Array.isArray(run.log)) run.log.push(op);
+}
+
 /** Price of the next market tier now, or null at the top. */
 export function marketPrice(run) {
   if (run.market >= RULES.maxMarket) return null;
@@ -102,6 +112,7 @@ export function upgradeMarket(run) {
   run.marketSince = run.round;
   // The market restocks from its new tier; a frozen shop keeps its offers.
   rollShop(run, run.frozen ? frozenOffers(run) : []);
+  note(run, 'upgradeMarket');
   return { ok: true };
 }
 
@@ -110,6 +121,7 @@ const frozenOffers = (run) => run.shop.filter((id) => id && stillUseful(run, ITE
 /** Freeze: the offers left in the shop stay for next round. Rerolling unfreezes. */
 export function toggleFreeze(run) {
   run.frozen = !run.frozen;
+  note(run, 'toggleFreeze');
   return { ok: true };
 }
 
@@ -247,6 +259,7 @@ export function buy(run, i) {
   acquire(run, p);
   run.gold -= p.cost;
   run.shop[i] = null;
+  note(run, 'buy', i);
   return { ok: true };
 }
 
@@ -286,6 +299,7 @@ export function sellSlot(run, slot) {
   if (!cur) return { ok: false, error: 'Empty slot.' };
   run.gold += refundFor(cur);
   run.loadout[slot] = null;
+  note(run, 'sellSlot', slot);
   return { ok: true };
 }
 
@@ -356,6 +370,7 @@ export function pickDiscovery(run, i) {
   if (p.action === 'upgrade' && run.loadout[p.item.slot].q >= MAX_QUALITY) return { ok: false, error: 'It can’t be improved further.' };
   run.discoveries.shift();
   acquire(run, p);
+  note(run, 'pickDiscovery', i);
   return { ok: true };
 }
 
@@ -363,6 +378,7 @@ export function pickDiscovery(run, i) {
 export function skipDiscovery(run) {
   if (!run.discoveries.length) return { ok: false, error: 'Nothing to choose.' };
   run.discoveries.shift();
+  note(run, 'skipDiscovery');
   return { ok: true };
 }
 
@@ -371,6 +387,7 @@ export function sellRelic(run, relicId) {
   if (idx < 0) return { ok: false, error: 'Not held.' };
   run.relics.splice(idx, 1);
   run.gold += Math.floor(ITEMS[relicId].cost * RULES.sellRefund);
+  note(run, 'sellRelic', relicId);
   return { ok: true };
 }
 
@@ -379,6 +396,7 @@ export function sellPerk(run, perkId) {
   if (idx < 0) return { ok: false, error: 'Not learned.' };
   run.perks.splice(idx, 1);
   run.gold += Math.floor(ITEMS[perkId].cost * RULES.sellRefund);
+  note(run, 'sellPerk', perkId);
   return { ok: true };
 }
 
@@ -394,6 +412,7 @@ export function reroll(run) {
   run.rerolls++;
   run.frozen = false;
   rollShop(run);
+  note(run, 'reroll');
   return { ok: true };
 }
 
@@ -403,12 +422,14 @@ export function drill(run) {
   if (run.gold < DRILL.cost) return { ok: false, error: 'Not enough gold.' };
   run.gold -= DRILL.cost;
   run.drill++;
+  note(run, 'drill');
   return { ok: true };
 }
 
 export function setTactic(run, key, value) {
   if (!TACTIC_OPTIONS[key]?.some((o) => o.id === value)) return { ok: false, error: 'Unknown tactic.' };
   run.tactics[key] = value;
+  note(run, 'setTactic', key, value);
   return { ok: true };
 }
 
@@ -418,6 +439,12 @@ export function setTactic(run, key, value) {
  * switches to, or null to leave that tactic as it is.
  */
 export function setSwitch(run, key, value) {
+  const res = changeSwitch(run, key, value);
+  if (res.ok) note(run, 'setSwitch', key, value);
+  return res;
+}
+
+function changeSwitch(run, key, value) {
   if (key === 'when') {
     if (value === null) {
       delete run.tactics.switch;
@@ -450,6 +477,7 @@ export function setOrder(run, id) {
   if (next && run.gold + refund < next.cost) return { ok: false, error: 'Not enough gold.' };
   run.gold += refund - (next?.cost ?? 0);
   run.order = next ? next.id : null;
+  note(run, 'setOrder', run.order);
   return { ok: true };
 }
 
@@ -563,6 +591,7 @@ export function takeEvent(run) {
   }
   run.gold -= ev.cost;
   ev.taken = true;
+  note(run, 'takeEvent');
   return { ok: true };
 }
 
@@ -592,6 +621,7 @@ export function nextRound(run, plunder = 0) {
 
 /** @param {'win'|'loss'|'draw'} outcome */
 export function recordResult(run, outcome, summary = {}) {
+  note(run, 'fight', outcome);
   const champ = championRound(run);
   run.history.push({
     round: run.round,

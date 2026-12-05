@@ -1,0 +1,310 @@
+/**
+ * Fight or Die online: ghosts and the daily leaderboard (docs/MULTIPLAYER.md).
+ *
+ * The server never takes a client's word for a build or a result. A client
+ * sends its run's seed, pick and action log, and the server replays the run
+ * with the same engine (src/engine/verify.js). What the replay says is what
+ * counts.
+ *
+ *   GET   /v1/health                 { ok, stamp }
+ *   POST  /v1/players                { name } → { id, token, name }
+ *   PATCH /v1/players/me             { name } → { id, name }
+ *   POST  /v1/runs                   { stamp } → { id, seed }
+ *   POST  /v1/runs/:id/ghost         { round, seat, warriorId, wins } → { ghost: { id, name, code } | null }
+ *   POST  /v1/runs/:id/check         { warriorId, roster, log, ghosts } → { fights, wins, losses, status, crowned }
+ *   POST  /v1/daily/:date            { stamp, warriorId, log } → { rank, entry }
+ *   GET   /v1/daily/:date            → { date, entries, you }
+ *
+ * Players send `Authorization: Bearer <token>`. Errors are { error } with a
+ * 4xx status; 409 with { error, stamp } means the client's game rules
+ * differ from the server's (update one or the other).
+ */
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { encodeBuild, rulesStamp } from '../src/engine/replay.js';
+import { replayRun } from '../src/engine/verify.js';
+
+export const LIMITS = {
+  /** Largest request body, in bytes. */
+  body: 512 * 1024,
+  /** Requests per address per minute. */
+  perMinute: 240,
+  /** Online runs a player may start per day. */
+  runsPerDay: 200,
+  /** Entries a leaderboard lists. */
+  board: 100,
+  /** The latest round a ghost is asked for. */
+  maxRound: 60,
+};
+
+const NAME = /^[\p{L}\p{N} _'.-]{2,20}$/u;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86400000;
+
+class HttpError extends Error {
+  constructor(status, message, extra = {}) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
+const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
+
+function cleanName(name) {
+  const n = String(name ?? '').trim().replace(/\s+/g, ' ');
+  if (!NAME.test(n)) throw new HttpError(400, 'A name is 2 to 20 letters, digits, spaces or - _ \' .');
+  return n;
+}
+
+/** A date string's day number, UTC. */
+const dayOf = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+
+/**
+ * @param {ReturnType<import('./store.js').openStore>} store
+ * @param {{ now?: () => number, random?: () => number }} [opts] clock and
+ *   randomness, for tests
+ */
+export function createApp(store, opts = {}) {
+  const now = opts.now ?? Date.now;
+  const random = opts.random ?? Math.random;
+  const stamp = rulesStamp();
+  const hits = new Map();
+
+  function limited(addr) {
+    const minute = Math.floor(now() / 60000);
+    const h = hits.get(addr);
+    if (!h || h.minute !== minute) {
+      if (hits.size > 10000) hits.clear();
+      hits.set(addr, { minute, n: 1 });
+      return false;
+    }
+    return ++h.n > LIMITS.perMinute;
+  }
+
+  function auth(req) {
+    const m = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '');
+    const player = m ? store.playerByToken(hashToken(m[1])) : null;
+    if (!player) throw new HttpError(401, 'Unknown player. Register again from Online in the game.');
+    return player;
+  }
+
+  function sameRules(claimed) {
+    if (claimed !== stamp) throw new HttpError(409, 'Your game and the server have different rules. Update the game.', { stamp });
+  }
+
+  function ownRun(player, id) {
+    const run = store.run(id);
+    if (!run || run.player_id !== player.id) throw new HttpError(404, 'No such run.');
+    if (run.stamp !== stamp) throw new HttpError(409, 'The rules changed since this run began, so it plays on offline.', { stamp });
+    return run;
+  }
+
+  // ── Routes ──
+
+  function health() {
+    return { ok: true, stamp };
+  }
+
+  function register(body) {
+    const name = cleanName(body.name);
+    const token = randomBytes(24).toString('base64url');
+    const id = randomUUID();
+    store.addPlayer({ id, tokenHash: hashToken(token), name, created: now() });
+    return { id, token, name };
+  }
+
+  function rename(req, body) {
+    const player = auth(req);
+    const name = cleanName(body.name);
+    store.rename(player.id, name);
+    return { id: player.id, name };
+  }
+
+  function startRun(req, body) {
+    const player = auth(req);
+    sameRules(body.stamp);
+    if (store.runsSince(player.id, now() - DAY_MS) >= LIMITS.runsPerDay) throw new HttpError(429, 'That’s a lot of runs today. Play this one offline.');
+    const id = randomUUID();
+    const seed = `online:${randomBytes(9).toString('base64url')}`;
+    store.addRun({ id, playerId: player.id, seed, stamp, created: now() });
+    return { id, seed };
+  }
+
+  /**
+   * A ghost for a round: another player's build from the same round with
+   * about the same record. The same round asked again gets the same ghost.
+   * Preferred: the run this seat met before (a rival who grows), then the
+   * drafted rival's warrior, then the same number of wins; a run already
+   * met in another seat last.
+   */
+  function ghost(req, id, body) {
+    const player = auth(req);
+    const run = ownRun(player, id);
+    const round = Number(body.round);
+    if (!Number.isInteger(round) || round < 1 || round > LIMITS.maxRound) throw new HttpError(400, 'Bad round.');
+    const asText = (s) => ({ id: s.id, name: s.name, code: s.code });
+    const had = store.served(run.id, round);
+    if (had) return { ghost: asText(store.snapshot(had.snapshot_id)) };
+    if (round <= run.fights) throw new HttpError(400, 'That round has been fought.');
+    const wins = Math.max(0, Number(body.wins) || 0);
+    let pool = store.pool(stamp, round, player.id, wins - 1, wins + 1);
+    if (!pool.length) pool = store.pool(stamp, round, player.id, 0, 1000);
+    if (!pool.length) return { ghost: null };
+    const before = store.servedFor(run.id);
+    const seatRun = before.filter((s) => s.seat === body.seat && body.seat).map((s) => s.run_id);
+    const otherRuns = new Set(before.filter((s) => s.seat !== body.seat).map((s) => s.run_id));
+    const score = (s) =>
+      (seatRun.includes(s.run_id) ? 8 : 0) + (s.warrior_id === body.warriorId ? 4 : 0) + (s.wins === wins ? 1 : 0) - (otherRuns.has(s.run_id) ? 16 : 0);
+    const best = Math.max(...pool.map(score));
+    const top = pool.filter((s) => score(s) === best);
+    const pick = top[Math.floor(random() * top.length)];
+    store.serve(run.id, round, pick.id, typeof body.seat === 'string' ? body.seat.slice(0, 8) : null);
+    return { ghost: asText(pick) };
+  }
+
+  /**
+   * Replays the run so far. Each round fought becomes a ghost others can
+   * meet. A round once checked can't change, and every ghost served for a
+   * round that was fought must be the one in the claim.
+   */
+  function check(req, id, body) {
+    const player = auth(req);
+    const run = ownRun(player, id);
+    if (!run.good) throw new HttpError(422, 'This run failed a check before, so it plays on offline.');
+    const ghosts = body.ghosts ?? {};
+    const spoil = (why) => {
+      store.spoilRun(run.id, now());
+      return new HttpError(422, why);
+    };
+    const served = store.servedFor(run.id);
+    for (const [round, g] of Object.entries(ghosts)) {
+      const s = served.find((x) => String(x.round) === round);
+      if (!s || g?.id !== s.id || g?.code !== s.code) throw spoil(`Round ${round}’s ghost isn’t one the server gave.`);
+    }
+    const r = replayRun({ seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, log: body.log, ghosts });
+    if (!r.ok) throw spoil(`The run doesn’t replay: ${r.error}`);
+    for (const s of served) {
+      const fought = r.fights.find((f) => f.round === s.round);
+      if (fought && !fought.champion && fought.ghost !== s.id) throw spoil(`Round ${s.round} didn’t meet its ghost.`);
+    }
+    if (r.fights.length < run.fights) throw spoil('Rounds the server had checked are missing.');
+    for (const f of r.fights) {
+      const code = encodeBuild({ build: f.build, name: player.name, round: f.round });
+      const snapId = `${run.id}:${f.round}`;
+      const had = store.snapshot(snapId);
+      if (had && had.code !== encodeBuild({ build: f.build, name: had.name, round: f.round })) throw spoil(`Round ${f.round} was fought with another build before.`);
+      if (!had) {
+        store.addSnapshot({ id: snapId, runId: run.id, playerId: player.id, stamp, round: f.round, wins: f.wins, losses: f.losses,
+          warriorId: f.build.warriorId, name: player.name, code, created: now() });
+      }
+    }
+    const out = { fights: r.fights.length, wins: r.run.wins, losses: r.run.losses, status: r.run.status, crowned: !!r.run.crowned };
+    store.updateRun(run.id, { updated: now(), warriorId: r.run.warriorId, ...out });
+    return out;
+  }
+
+  function checkDate(date) {
+    if (!DATE.test(date) || Number.isNaN(dayOf(date))) throw new HttpError(400, 'Bad date.');
+    const today = Math.floor(now() / DAY_MS);
+    // Players' local dates run from a day behind UTC to a day ahead; a
+    // finished run may come in a day late.
+    if (dayOf(date) < today - 2 || dayOf(date) > today + 1) throw new HttpError(400, 'That day’s challenge is closed.');
+  }
+
+  function board(date, player) {
+    const rows = store.board(date);
+    const entry = (d, i) => ({ rank: i + 1, name: d.name, warriorId: d.warrior_id, wins: d.wins, losses: d.losses, lives: d.lives,
+      crowned: !!d.crowned, rounds: d.rounds, you: player ? d.player_id === player.id : false });
+    const i = player ? rows.findIndex((d) => d.player_id === player.id) : -1;
+    return { date, entries: rows.slice(0, LIMITS.board).map(entry), players: rows.length, you: i >= 0 ? entry(rows[i], i) : null };
+  }
+
+  function dailyResult(req, date, body) {
+    const player = auth(req);
+    checkDate(date);
+    sameRules(body.stamp);
+    if (store.daily(date, player.id)) throw new HttpError(409, 'You’ve sent that day’s result already.');
+    const r = replayRun({ seed: `daily:${date}`, unlocked: null, warriorId: body.warriorId, log: body.log });
+    if (!r.ok) throw new HttpError(422, `The run doesn’t replay: ${r.error}`);
+    if (r.run.status === 'shopping') throw new HttpError(422, 'The run isn’t over.');
+    store.addDaily({ date, playerId: player.id, warriorId: r.run.warriorId, wins: r.run.wins, losses: r.run.losses,
+      lives: r.run.lives, crowned: r.run.crowned, rounds: r.run.history.length, created: now() });
+    const b = board(date, player);
+    return { rank: b.you.rank, players: b.players, entry: b.you };
+  }
+
+  function dailyBoard(req, date) {
+    if (!DATE.test(date)) throw new HttpError(400, 'Bad date.');
+    let player = null;
+    if (req.headers.authorization) player = auth(req);
+    return board(date, player);
+  }
+
+  function route(req, body) {
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname.split('/').filter(Boolean);
+    const m = req.method;
+    if (p[0] !== 'v1') throw new HttpError(404, 'Not found.');
+    if (m === 'GET' && p[1] === 'health' && p.length === 2) return health();
+    if (p[1] === 'players') {
+      if (m === 'POST' && p.length === 2) return register(body);
+      if (m === 'PATCH' && p[2] === 'me' && p.length === 3) return rename(req, body);
+    }
+    if (p[1] === 'runs') {
+      if (m === 'POST' && p.length === 2) return startRun(req, body);
+      if (m === 'POST' && p.length === 4 && p[3] === 'ghost') return ghost(req, p[2], body);
+      if (m === 'POST' && p.length === 4 && p[3] === 'check') return check(req, p[2], body);
+    }
+    if (p[1] === 'daily' && p.length === 3) {
+      if (m === 'POST') return dailyResult(req, p[2], body);
+      if (m === 'GET') return dailyBoard(req, p[2]);
+    }
+    throw new HttpError(404, 'Not found.');
+  }
+
+  /** The node:http request handler. */
+  return function handle(req, res) {
+    const send = (status, data) => {
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+        'cache-control': 'no-store',
+      });
+      res.end(JSON.stringify(data));
+    };
+    if (req.method === 'OPTIONS') return send(204, {});
+    if (limited(req.socket.remoteAddress ?? '?')) return send(429, { error: 'Too many requests. Wait a minute.' });
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > LIMITS.body) {
+        send(413, { error: 'Too much data.' });
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => {
+      if (size > LIMITS.body) return;
+      try {
+        let body = {};
+        if (chunks.length) {
+          try {
+            body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          } catch {
+            throw new HttpError(400, 'Bad JSON.');
+          }
+          if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Bad JSON.');
+        }
+        send(200, route(req, body));
+      } catch (e) {
+        if (e instanceof HttpError) send(e.status, { error: e.message, ...e.extra });
+        else {
+          console.error(e);
+          send(500, { error: 'The server tripped. Try again.' });
+        }
+      }
+    });
+  };
+}

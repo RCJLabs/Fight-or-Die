@@ -224,6 +224,18 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	err = _expect(main.screen.get_child_count() > 0, "end screen with a recruit did not build")
 	if err != "":
 		return _done(main, err)
+	# The run kept its action log (Run._note): one fight for each round
+	# played. FOD_CLAIM_OUT writes what a server would check (verify.js).
+	var fights: Array = main.run.get("log", []).filter(func(op): return op[0] == "fight")
+	err = _expect(main.run.get("log") is Array and fights.size() == main.run["history"].size() and main.run.has("roster"),
+		"the drafted run kept no action log")
+	if err != "":
+		return _done(main, err)
+	if OS.get_environment("FOD_CLAIM_OUT") != "":
+		var out := FileAccess.open(OS.get_environment("FOD_CLAIM_OUT"), FileAccess.WRITE)
+		out.store_string(JSON.stringify({"seed": main.run["seed"], "unlocked": main.run["roster"], "warriorId": main.run["warriorId"],
+			"log": main.run["log"], "final": {"wins": main.run["wins"], "losses": main.run["losses"], "gold": main.run["gold"], "loadout": main.run["loadout"]}}))
+		out.close()
 	# Fight codes: each round keeps one; watching it replays the same fight
 	# outside the run, then goes back to the end screen.
 	var last: Dictionary = main.run["history"][main.run["history"].size() - 1]

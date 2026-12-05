@@ -6,3 +6,4 @@ dist/
 # Rebuild it with godot/tools/import_audio.gd (see godot/audio/README.md).
 /godot/audio/*
 !/godot/audio/README.md
+server/data/

@@ -439,6 +439,29 @@ static func opponent_for_run(run: Dictionary) -> Dictionary:
 	var champ = Run.champion_round(run)
 	if champ != null:
 		return champion_opponent(run["seed"], int(run["round"]), champ)
+	var ghosts = run.get("ghosts")
+	var ghost = ghost_opponent(ghosts.get(str(int(run["round"]))) if ghosts is Dictionary else null)
+	if ghost != null:
+		if run.has("lobby"):
+			ghost["seat"] = Lobby.rival_for(run["lobby"], int(run["round"]))["seat"]
+		return ghost
 	if not run.has("lobby"):
 		return opponent_for(run["seed"], int(run["round"]), shown_by(run))
 	return rival_opponent(run["seed"], Lobby.rival_for(run["lobby"], int(run["round"])), int(run["round"]), shown_by(run))
+
+
+## A ghost (bot.js ghostOpponent): the build another player took into their
+## fight in the same round, served by the online server and kept in the
+## run's "ghosts" by round ({id, name, code}). Null if there's none or its
+## code doesn't decode, and the rival bot fights instead.
+static func ghost_opponent(ghost) -> Variant:
+	if not (ghost is Dictionary) or str(ghost.get("code", "")) == "":
+		return null
+	var d := Replay.decode_build(ghost["code"])
+	if not d["ok"]:
+		return null
+	var name = ghost.get("name")
+	if name == null:
+		name = d["entry"]["name"]
+	return {"warriorId": d["entry"]["build"]["warriorId"], "personality": "ghost",
+		"ghost": {"id": ghost.get("id"), "name": name}, "build": d["entry"]["build"]}

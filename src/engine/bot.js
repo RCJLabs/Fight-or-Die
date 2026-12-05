@@ -17,6 +17,7 @@ import { simulateFight } from './combat.js';
 import { buildSynergies } from './fighter.js';
 import { gearGain, strength } from './gear-value.js';
 import { createDraft, pick, pickable, rivalFor, startRun } from './lobby.js';
+import { decodeBuild } from './replay.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
 
@@ -416,13 +417,19 @@ export function rivalOpponent(seed, rival, round, foe = null) {
  * the run ends. hooks:
  *   onShop(run)          after each round's shopping
  *   onFight(run, fight)  after each result: { outcome, blood, ticks, opponent }
+ *   log                  true: the run keeps an action log (run.js)
  */
 export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
   const draft = createDraft(seed, unlocked);
   const brain = createRng(`${seed}:player`);
   pick(draft, brain.pick(pickable(draft)));
   const run = startRun(draft);
-  run.tactics = randomTactics(brain);
+  const tactics = randomTactics(brain);
+  if (hooks.log) {
+    // A logged run, as the game keeps them (verify.js): tactics set through the rules.
+    run.log = [];
+    for (const [key, value] of Object.entries(tactics)) Run.setTactic(run, key, value);
+  } else run.tactics = tactics;
   for (let guard = 0; run.status === 'shopping' && guard < 60; guard++) {
     shopRound(run, brain, personality);
     const opp = opponentForRun(run);
@@ -436,10 +443,43 @@ export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}
   return run;
 }
 
-/** The opponent for a run's current round: a champion, its lobby rival, or a random bot for runs without a lobby. */
+/**
+ * The opponent for a run's current round: a champion, a ghost (another
+ * player's build, see ghostOpponent), its lobby rival, or a random bot for
+ * runs without a lobby.
+ */
 export function opponentForRun(run) {
   const champ = Run.championRound(run);
   if (champ) return championOpponent(run.seed, run.round, champ);
+  const ghost = ghostOpponent(run.ghosts?.[String(run.round)]);
+  if (ghost) return run.lobby ? { seat: rivalFor(run.lobby, run.round).seat, ...ghost } : ghost;
   if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run));
   return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run));
+}
+
+/**
+ * A ghost: the build another player took into their fight in the same
+ * round, served by the online server and kept in the run's `ghosts` by
+ * round ({ id, name, code }: a build code, replay.js). It fights exactly as
+ * they did, battle order included. Null if there's none or its code
+ * doesn't decode, and the rival bot fights instead.
+ */
+export function ghostOpponent(ghost) {
+  if (!ghost?.code) return null;
+  const d = decodeBuild(ghost.code);
+  if (!d.ok) return null;
+  return { warriorId: d.entry.build.warriorId, personality: 'ghost', ghost: { id: ghost.id ?? null, name: ghost.name ?? d.entry.name ?? null }, build: d.entry.build };
+}
+
+/**
+ * Fights the run's current round and records the result, as the game does:
+ * the opponent (opponentForRun), the fight's seed and battlefield.
+ * Returns { opponent, result, outcome }.
+ */
+export function playRound(run) {
+  const opponent = opponentForRun(run);
+  const result = simulateFight(Run.toBuild(run), opponent.build, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
+  const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
+  Run.recordResult(run, outcome, { opponent: opponent.warriorId, method: result.method, ticks: result.ticks });
+  return { opponent, result, outcome };
 }

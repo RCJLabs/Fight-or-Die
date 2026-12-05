@@ -1,0 +1,86 @@
+/**
+ * Replays a run from its start and its action log, to check it: what an
+ * online server does before it trusts a run's build or result.
+ *
+ *   replayRun(claim) → { ok: true, run } | { ok: false, error, at }
+ *
+ * claim: { seed, unlocked, warriorId, log, ghosts }
+ *   seed       the draft's seed (the run's seed)
+ *   unlocked   the roster the draft was made for (lobby.js createDraft), or
+ *              null for every warrior (the daily challenge)
+ *   warriorId  your pick
+ *   log        the run's `log` (run.js): [name, ...args] for each action that
+ *              succeeded, and ['fight', outcome] for each round's fight
+ *   ghosts     the run's `ghosts` by round, as served (bot.js ghostOpponent)
+ *
+ * Everything else follows from those: shops, events, rivals, champions and
+ * each fight are replayed with the same rules. An action that fails, or a
+ * fight whose outcome isn't the one logged, makes the claim false. The
+ * replayed run is the truth: its build and record are what count.
+ *
+ * fights: one per round fought, { round, build, wins, losses, outcome,
+ * champion, ghost }: the build taken into it and the record before it (what
+ * the server keeps as a ghost), the champion's id or null, and the id of the
+ * ghost met, or null.
+ */
+import { playRound } from './bot.js';
+import { createDraft, pick, startRun } from './lobby.js';
+import * as Run from './run.js';
+
+/** Log actions the replay may apply, with how many arguments each takes. */
+const ACTIONS = {
+  buy: [Run.buy, 1],
+  sellSlot: [Run.sellSlot, 1],
+  sellPerk: [Run.sellPerk, 1],
+  sellRelic: [Run.sellRelic, 1],
+  reroll: [Run.reroll, 0],
+  upgradeMarket: [Run.upgradeMarket, 0],
+  toggleFreeze: [Run.toggleFreeze, 0],
+  pickDiscovery: [Run.pickDiscovery, 1],
+  skipDiscovery: [Run.skipDiscovery, 0],
+  drill: [Run.drill, 0],
+  setTactic: [Run.setTactic, 2],
+  setSwitch: [Run.setSwitch, 2],
+  setOrder: [Run.setOrder, 1],
+  takeEvent: [Run.takeEvent, 0],
+};
+
+/** The most log entries a run may have: far more than any real run. */
+export const MAX_LOG = 5000;
+
+export function replayRun(claim) {
+  const fail = (error, at = null) => ({ ok: false, error, at });
+  const { seed, warriorId, log } = claim ?? {};
+  if (typeof seed !== 'string' || seed === '') return fail('No seed.');
+  if (!Array.isArray(log)) return fail('No log.');
+  if (log.length > MAX_LOG) return fail('The log is too long.');
+  const unlocked = claim.unlocked ?? null;
+  if (unlocked !== null && !(Array.isArray(unlocked) && unlocked.every((w) => typeof w === 'string'))) return fail('Bad roster.');
+  const draft = createDraft(seed, unlocked);
+  const picked = pick(draft, warriorId);
+  if (!picked.ok) return fail(`The draft: ${picked.error}`);
+  const run = startRun(draft);
+  if (claim.ghosts != null) {
+    if (typeof claim.ghosts !== 'object' || Array.isArray(claim.ghosts)) return fail('Bad ghosts.');
+    run.ghosts = structuredClone(claim.ghosts);
+  }
+  const fights = [];
+  for (let i = 0; i < log.length; i++) {
+    const op = log[i];
+    if (!Array.isArray(op) || typeof op[0] !== 'string') return fail('Bad log entry.', i);
+    if (run.status !== 'shopping') return fail('Actions after the run ended.', i);
+    if (op[0] === 'fight') {
+      const before = { round: run.round, build: Run.toBuild(run), wins: run.wins, losses: run.losses };
+      const champion = Run.championRound(run)?.id ?? null;
+      const { outcome, opponent } = playRound(run);
+      if (outcome !== op[1]) return fail(`Round ${before.round} was a ${outcome}, not a ${op[1]}.`, i);
+      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null });
+      continue;
+    }
+    const action = ACTIONS[op[0]];
+    if (!action || op.length !== action[1] + 1) return fail(`Unknown action ${op[0]}.`, i);
+    const res = action[0](run, ...op.slice(1));
+    if (!res?.ok) return fail(`${op[0]} failed: ${res?.error ?? 'no result'}`, i);
+  }
+  return { ok: true, run, fights };
+}

@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { after, before, test } from 'node:test';
+import { playRun } from '../src/engine/bot.js';
+import { decodeBuild, rulesStamp } from '../src/engine/replay.js';
+import { createApp } from '../server/app.js';
+import { openStore } from '../server/store.js';
+
+let server;
+let base;
+const clock = Date.parse('2026-12-05T12:00:00Z');
+
+before(async () => {
+  const store = openStore(':memory:');
+  server = createServer(createApp(store, { now: () => clock, random: () => 0 }));
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+async function call(method, path, body, token) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { ...(await res.json()), http: res.status };
+}
+
+const register = async (name) => (await call('POST', '/v1/players', { name })).token;
+
+/** A bot plays a logged run, as the game does, from a seed the server issued. */
+const botRun = (seed) => playRun(seed, 'smart', null, { log: true });
+
+test('server: players register and rename, with names checked', async () => {
+  assert.equal((await call('GET', '/v1/health')).stamp, rulesStamp());
+  const p = await call('POST', '/v1/players', { name: '  Ragnar   Lothbrok ' });
+  assert.equal(p.http, 200);
+  assert.equal(p.name, 'Ragnar Lothbrok');
+  assert.equal((await call('POST', '/v1/players', { name: 'x' })).http, 400);
+  assert.equal((await call('POST', '/v1/players', { name: '<script>' })).http, 400);
+  assert.equal((await call('PATCH', '/v1/players/me', { name: 'Bjorn' }, p.token)).name, 'Bjorn');
+  assert.equal((await call('PATCH', '/v1/players/me', { name: 'Bjorn' }, 'wrong')).http, 401);
+});
+
+test('server: online runs are checked by replay, become ghosts, and can’t be rewritten', async () => {
+  const a = await register('Alice');
+  const b = await register('Bob');
+  assert.equal((await call('POST', '/v1/runs', { stamp: 'old' }, a)).http, 409);
+  // Alice plays a run on a server seed; each round checked is a ghost.
+  const ra = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  assert.match(ra.seed, /^online:/);
+  const run = botRun(ra.seed);
+  const claim = { warriorId: run.warriorId, roster: null, log: run.log, ghosts: {} };
+  const checked = await call('POST', `/v1/runs/${ra.id}/check`, claim, a);
+  assert.equal(checked.http, 200, checked.error);
+  assert.deepEqual([checked.wins, checked.losses, checked.status], [run.wins, run.losses, run.status]);
+  assert.equal(checked.fights, run.history.length);
+  // Sending it again is fine; a different history for checked rounds is not.
+  assert.equal((await call('POST', `/v1/runs/${ra.id}/check`, claim, a)).http, 200);
+
+  // Bob's run meets Alice's round-2 build as a ghost.
+  const rb = await call('POST', '/v1/runs', { stamp: rulesStamp() }, b);
+  const g = await call('POST', `/v1/runs/${rb.id}/ghost`, { round: 2, seat: 'r1', warriorId: 'zulu', wins: 1 }, b);
+  assert.ok(g.ghost, 'no ghost served');
+  assert.equal(decodeBuild(g.ghost.code).entry.name, 'Alice');
+  assert.equal(decodeBuild(g.ghost.code).entry.round, 2);
+  // Asking again gives the same ghost; Alice is never her own ghost.
+  assert.deepEqual((await call('POST', `/v1/runs/${rb.id}/ghost`, { round: 2, seat: 'r1', wins: 0 }, b)).ghost, g.ghost);
+  const own = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  assert.equal((await call('POST', `/v1/runs/${own.id}/ghost`, { round: 2, wins: 1 }, a)).ghost, null);
+
+  // Bob's claim must carry the ghost served for a round he fought.
+  const bobRun = botRun(rb.seed);
+  const noGhost = await call('POST', `/v1/runs/${rb.id}/check`, { warriorId: bobRun.warriorId, log: bobRun.log }, b);
+  assert.equal(noGhost.http, 422);
+  // ...and a run that failed a check stays out.
+  assert.equal((await call('POST', `/v1/runs/${rb.id}/check`, { warriorId: bobRun.warriorId, log: bobRun.log }, b)).http, 422);
+
+  // Rounds once checked are fixed: a log that plays them another way is refused.
+  const re = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  const redo = botRun(re.seed);
+  const second = redo.log.findIndex((op, i) => op[0] === 'fight' && redo.log.slice(0, i).some((o) => o[0] === 'fight'));
+  const early = { warriorId: redo.warriorId, log: redo.log.slice(0, second + 1) };
+  assert.equal((await call('POST', `/v1/runs/${re.id}/check`, early, a)).fights, 2);
+  const other = playRun(`${re.seed}`, 'random', null, { log: true });
+  assert.equal(other.warriorId, redo.warriorId);
+  const rewrite = await call('POST', `/v1/runs/${re.id}/check`, { warriorId: other.warriorId, log: other.log }, a);
+  assert.equal(rewrite.http, 422);
+  assert.equal((await call('POST', `/v1/runs/${re.id}/check`, early, a)).http, 422);
+
+  // A lie about a fight is caught by the replay.
+  const rc = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  const liar = botRun(rc.seed);
+  const log = structuredClone(liar.log);
+  const at = log.findIndex((op) => op[0] === 'fight');
+  log[at] = ['fight', log[at][1] === 'win' ? 'loss' : 'win'];
+  const lie = await call('POST', `/v1/runs/${rc.id}/check`, { warriorId: liar.warriorId, log }, a);
+  assert.equal(lie.http, 422);
+  assert.match(lie.error, /doesn’t replay/);
+  // Someone else's run, a made-up ghost.
+  assert.equal((await call('POST', `/v1/runs/${ra.id}/check`, claim, b)).http, 404);
+  const rd = await call('POST', '/v1/runs', { stamp: rulesStamp() }, b);
+  const fake = await call('POST', `/v1/runs/${rd.id}/check`, { warriorId: 'viking', log: [], ghosts: { 2: { id: 'x', code: g.ghost.code } } }, b);
+  assert.equal(fake.http, 422);
+});
+
+test('server: a ghost run checks when the claim carries the ghost it met', async () => {
+  const a = await register('Cora');
+  const b = await register('Dag');
+  // Cora's checked run fills the pool for every round she fought.
+  const ra = await call('POST', '/v1/runs', { stamp: rulesStamp() }, a);
+  const ca = botRun(ra.seed);
+  assert.equal((await call('POST', `/v1/runs/${ra.id}/check`, { warriorId: ca.warriorId, log: ca.log }, a)).http, 200);
+  // Dag's run: fetch a ghost for round 2 and play it, as the game does.
+  const rb = await call('POST', '/v1/runs', { stamp: rulesStamp() }, b);
+  const { ghost } = await call('POST', `/v1/runs/${rb.id}/ghost`, { round: 2, seat: 'r2', wins: 0 }, b);
+  assert.ok(ghost);
+  const { createDraft, pick, pickable, startRun } = await import('../src/engine/lobby.js');
+  const Run = await import('../src/engine/run.js');
+  const { playRound } = await import('../src/engine/bot.js');
+  const draft = createDraft(rb.seed, null);
+  pick(draft, pickable(draft)[0]);
+  const run = startRun(draft);
+  run.log = [];
+  run.ghosts = { 2: ghost };
+  Run.buy(run, 0);
+  playRound(run);
+  Run.reroll(run);
+  const met = playRound(run);
+  assert.equal(met.opponent.personality, 'ghost');
+  const res = await call('POST', `/v1/runs/${rb.id}/check`, { warriorId: run.warriorId, log: run.log, ghosts: run.ghosts }, b);
+  assert.equal(res.http, 200, res.error);
+  assert.equal(res.fights, 2);
+});
+
+test('server: the daily leaderboard ranks checked results, one per player', async () => {
+  const date = '2026-12-05';
+  const players = [];
+  for (const name of ['Erik', 'Freya', 'Gunnar']) players.push({ name, token: await register(name) });
+  const results = [];
+  for (const [i, p] of players.entries()) {
+    // The bot plays the day's draft the same way for each of them.
+    const run = playRun(`daily:${date}`, 'smart', null, { log: true });
+    const res = await call('POST', `/v1/daily/${date}`, { stamp: rulesStamp(), warriorId: run.warriorId, log: run.log }, p.token);
+    assert.equal(res.http, 200, res.error);
+    results.push(res);
+    if (i === 0) assert.equal((await call('POST', `/v1/daily/${date}`, { stamp: rulesStamp(), warriorId: run.warriorId, log: run.log }, p.token)).http, 409);
+  }
+  const board = await call('GET', `/v1/daily/${date}`, undefined, players[1].token);
+  assert.equal(board.entries.length, 3);
+  assert.deepEqual(board.entries.map((e) => e.rank), [1, 2, 3]);
+  assert.equal(board.you.name, 'Freya');
+  assert.equal((await call('GET', `/v1/daily/${date}`)).you, null);
+  // An unfinished run, a closed day, a run that doesn't replay.
+  const half = playRun(`daily:${date}`, 'smart', null, { log: true });
+  const cut = half.log.slice(0, half.log.findIndex((op) => op[0] === 'fight') + 1);
+  const late = await register('Late');
+  assert.equal((await call('POST', `/v1/daily/${date}`, { stamp: rulesStamp(), warriorId: half.warriorId, log: cut }, late)).http, 422);
+  assert.equal((await call('POST', '/v1/daily/2026-11-01', { stamp: rulesStamp(), warriorId: half.warriorId, log: half.log }, late)).http, 400);
+  assert.equal((await call('POST', `/v1/daily/${date}`, { stamp: rulesStamp(), warriorId: half.warriorId, log: [['fight', 'win']] }, late)).http, 422);
+});
+
+test('server: bad requests get clear errors', async () => {
+  assert.equal((await call('GET', '/nope')).http, 404);
+  const res = await fetch(`${base}/v1/players`, { method: 'POST', body: '{bad' });
+  assert.equal(res.status, 400);
+  const big = await fetch(`${base}/v1/players`, { method: 'POST', body: 'x'.repeat(600 * 1024) }).catch(() => ({ status: 413 }));
+  assert.equal(big.status, 413);
+  const opts = await fetch(`${base}/v1/players`, { method: 'OPTIONS' });
+  assert.equal(opts.headers.get('access-control-allow-origin'), '*');
+});

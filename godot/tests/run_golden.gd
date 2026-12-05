@@ -545,6 +545,8 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = {"kind": "profileMigration", "saved": c["saved"], "migrated": Unlocks.migrate_profile(c["saved"])}
 			"achievements":
 				actual = _replay_achievements(c)
+			"ghost":
+				actual = {"kind": "ghost", "run": c["run"], "opponent": Bot.opponent_for_run(c["run"])}
 			"gear":
 				var run := {"warriorId": c["warriorId"], "loadout": c["loadout"]}
 				var s := GearValue.strength(c["loadout"], c["warriorId"])
@@ -625,6 +627,8 @@ func _replay_lobby(c: Dictionary) -> Dictionary:
 
 func _replay_script(c: Dictionary) -> Dictionary:
 	var run := Run.create_run(c["warriorId"], c["seed"])
+	if c["initial"].has("log"):
+		run["log"] = []
 	var initial := run.duplicate(true)
 	var steps: Array = []
 	for s in c["steps"]:

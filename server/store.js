@@ -1,0 +1,127 @@
+/**
+ * The server's storage: SQLite through Node's built-in node:sqlite (Node
+ * 22.13 or later), so the server has no dependencies. ':memory:' for tests.
+ *
+ *   players    who plays online: a name, and a hash of their secret token
+ *   runs       online runs: the seed the server issued, and how far the
+ *              run has been checked (verify.js)
+ *   snapshots  ghosts: the build each checked run took into each round
+ *   served     the ghost each run was given for each round
+ *   daily      each player's checked result in each day's challenge
+ */
+import { DatabaseSync } from 'node:sqlite';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  seed TEXT NOT NULL,
+  stamp TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  warrior_id TEXT,
+  fights INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'shopping',
+  crowned INTEGER NOT NULL DEFAULT 0,
+  -- 1 until a claim fails to replay; the run then leaves the ghost pool.
+  good INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS runs_player ON runs (player_id, created);
+CREATE TABLE IF NOT EXISTS snapshots (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  stamp TEXT NOT NULL,
+  round INTEGER NOT NULL,
+  wins INTEGER NOT NULL,
+  losses INTEGER NOT NULL,
+  warrior_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  UNIQUE (run_id, round)
+);
+CREATE INDEX IF NOT EXISTS snapshots_pool ON snapshots (stamp, round, wins);
+CREATE TABLE IF NOT EXISTS served (
+  run_id TEXT NOT NULL,
+  round INTEGER NOT NULL,
+  snapshot_id TEXT NOT NULL,
+  seat TEXT,
+  PRIMARY KEY (run_id, round)
+);
+CREATE TABLE IF NOT EXISTS daily (
+  date TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  warrior_id TEXT NOT NULL,
+  wins INTEGER NOT NULL,
+  losses INTEGER NOT NULL,
+  lives INTEGER NOT NULL,
+  crowned INTEGER NOT NULL,
+  rounds INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (date, player_id)
+);
+`;
+
+/** Plain objects, not SQLite's null-prototype rows. */
+const plain = (row) => (row ? { ...row } : null);
+
+export function openStore(path = ':memory:') {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec(SCHEMA);
+  const q = (sql) => db.prepare(sql);
+  const st = {
+    addPlayer: q('INSERT INTO players (id, token_hash, name, created) VALUES (?, ?, ?, ?)'),
+    playerByToken: q('SELECT * FROM players WHERE token_hash = ?'),
+    rename: q('UPDATE players SET name = ? WHERE id = ?'),
+    addRun: q('INSERT INTO runs (id, player_id, seed, stamp, created, updated) VALUES (?, ?, ?, ?, ?, ?)'),
+    run: q('SELECT * FROM runs WHERE id = ?'),
+    runsToday: q('SELECT COUNT(*) AS n FROM runs WHERE player_id = ? AND created > ?'),
+    updateRun: q('UPDATE runs SET updated = ?, warrior_id = ?, fights = ?, wins = ?, losses = ?, status = ?, crowned = ? WHERE id = ?'),
+    spoilRun: q('UPDATE runs SET good = 0, updated = ? WHERE id = ?'),
+    addSnapshot: q(`INSERT OR IGNORE INTO snapshots (id, run_id, player_id, stamp, round, wins, losses, warrior_id, name, code, created)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    snapshot: q('SELECT * FROM snapshots WHERE id = ?'),
+    pool: q(`SELECT s.* FROM snapshots s JOIN runs r ON r.id = s.run_id
+      WHERE s.stamp = ? AND s.round = ? AND s.player_id != ? AND r.good = 1 AND s.wins BETWEEN ? AND ?
+      ORDER BY s.created DESC LIMIT 200`),
+    served: q('SELECT * FROM served WHERE run_id = ? AND round = ?'),
+    servedFor: q('SELECT sv.round, sv.seat, s.id, s.code, s.name, s.run_id FROM served sv JOIN snapshots s ON s.id = sv.snapshot_id WHERE sv.run_id = ?'),
+    serve: q('INSERT INTO served (run_id, round, snapshot_id, seat) VALUES (?, ?, ?, ?)'),
+    daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
+    addDaily: q(`INSERT INTO daily (date, player_id, warrior_id, wins, losses, lives, crowned, rounds, created)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    board: q(`SELECT d.*, p.name FROM daily d JOIN players p ON p.id = d.player_id WHERE d.date = ?
+      ORDER BY d.crowned DESC, d.wins DESC, d.lives DESC, d.losses ASC, d.rounds ASC, d.created ASC`),
+  };
+  return {
+    db,
+    addPlayer: (p) => st.addPlayer.run(p.id, p.tokenHash, p.name, p.created),
+    playerByToken: (hash) => plain(st.playerByToken.get(hash)),
+    rename: (id, name) => st.rename.run(name, id),
+    addRun: (r) => st.addRun.run(r.id, r.playerId, r.seed, r.stamp, r.created, r.created),
+    run: (id) => plain(st.run.get(id)),
+    runsSince: (playerId, since) => st.runsToday.get(playerId, since).n,
+    updateRun: (id, u) => st.updateRun.run(u.updated, u.warriorId, u.fights, u.wins, u.losses, u.status, u.crowned ? 1 : 0, id),
+    spoilRun: (id, now) => st.spoilRun.run(now, id),
+    addSnapshot: (s) => st.addSnapshot.run(s.id, s.runId, s.playerId, s.stamp, s.round, s.wins, s.losses, s.warriorId, s.name, s.code, s.created),
+    snapshot: (id) => plain(st.snapshot.get(id)),
+    pool: (stamp, round, playerId, minWins, maxWins) => st.pool.all(stamp, round, playerId, minWins, maxWins).map(plain),
+    served: (runId, round) => plain(st.served.get(runId, round)),
+    servedFor: (runId) => st.servedFor.all(runId).map(plain),
+    serve: (runId, round, snapshotId, seat) => st.serve.run(runId, round, snapshotId, seat ?? null),
+    daily: (date, playerId) => plain(st.daily.get(date, playerId)),
+    addDaily: (d) => st.addDaily.run(d.date, d.playerId, d.warriorId, d.wins, d.losses, d.lives, d.crowned ? 1 : 0, d.rounds, d.created),
+    board: (date) => st.board.all(date).map(plain),
+    close: () => db.close(),
+  };
+}

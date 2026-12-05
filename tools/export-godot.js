@@ -773,9 +773,11 @@ function achievementCases() {
  * the whole run object after each. The port replays `ops` and compares.
  */
 function runScriptCases() {
-  return WARRIOR_IDS.map((warriorId) => {
+  return WARRIOR_IDS.map((warriorId, n) => {
     const seed = `golden:run:${warriorId}`;
     const run = Run.createRun(warriorId, seed);
+    // Half keep an action log (verify.js), which the port must write the same.
+    if (n % 2 === 0) run.log = [];
     const initial = structuredClone(run);
     const rng = createRng(`golden:ops:${warriorId}`);
     const steps = [];
@@ -1120,6 +1122,33 @@ function textCases(fights) {
 // ── Main ──────────────────────────────────────────────────
 
 /** Every output file as { repo-relative path: contents }. */
+/**
+ * Ghosts (bot.js ghostOpponent): a drafted run with ghosts in some rounds,
+ * one a bad code, one on a loot champion's round, and the opponent each
+ * round meets.
+ */
+function ghostCases() {
+  const out = [];
+  for (const [i, seed] of ['golden:ghost:1', 'golden:ghost:2'].entries()) {
+    const draft = Lobby.createDraft(seed, null);
+    Lobby.pick(draft, Lobby.pickable(draft)[i]);
+    const run = Lobby.startRun(draft);
+    const build = draftBot(WARRIOR_IDS[5 + i], 3, `${seed}:g`, 'smart').build;
+    run.ghosts = {
+      2: { id: 'g2', name: 'Their Mongol', code: encodeBuild({ build, name: 'Ignored', round: 2 }) },
+      3: { id: 'g3', code: encodeBuild({ build, name: 'From the code', round: 3 }) },
+      4: { id: 'g4', code: encodeBuild({ build }) },
+      5: { id: 'bad', code: 'DUEL-nope' },
+    };
+    for (let round = 1; round <= 6; round++) {
+      run.round = round;
+      out.push({ run: structuredClone(run), opponent: opponentForRun(run) });
+    }
+  }
+  if (out[1].opponent.personality !== 'ghost' || out[3].opponent.personality !== 'champion') throw new Error('ghost cases');
+  return out;
+}
+
 // ── replays.json (fight codes) ────────────────────────────
 
 /**
@@ -1209,6 +1238,7 @@ export function exportAll() {
       ...achievements.map((a) => ({ kind: 'achievements', ...a })),
       ...scripts.map((s) => ({ kind: 'script', ...s })),
       ...gearCases().map((g) => ({ kind: 'gear', ...g })),
+      ...ghostCases().map((g) => ({ kind: 'ghost', ...g })),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),

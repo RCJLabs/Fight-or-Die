@@ -19,6 +19,7 @@ import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
 import { decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight } from '../src/engine/replay.js';
+import { replayRun } from '../src/engine/verify.js';
 import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
 import { gearGain } from '../src/engine/gear-value.js';
 import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
@@ -1080,4 +1081,48 @@ ${codeA.slice(15)}`);
   assert.equal(duelFight(codeA, codeA).ok, false);
   assert.equal(duelFight(codeA, 'FOD-abc').ok, false);
   assert.equal(decodeBuild('DUEL-' + codeA.slice(5, 20)).ok, false);
+});
+
+test('verify: a logged run replays from its seed to the same run, and a doctored log does not', () => {
+  for (const seed of ['verify:1', 'verify:2', 'verify:3']) {
+    const run = playRun(seed, 'smart', null, { log: true });
+    assert.ok(run.log.length > 20);
+    assert.ok(run.log.some((op) => op[0] === 'fight') && run.log.some((op) => op[0] === 'buy'));
+    const claim = { seed: run.seed, unlocked: null, warriorId: run.warriorId, log: run.log };
+    const r = replayRun(claim);
+    assert.ok(r.ok, r.error);
+    const { log: _, ...want } = run;
+    const { log: __, ...got } = r.run;
+    assert.deepEqual(got, want);
+  }
+  const run = playRun('verify:4', 'smart', null, { log: true });
+  const claim = { seed: run.seed, unlocked: null, warriorId: run.warriorId, log: run.log };
+  const flip = { win: 'loss', loss: 'win', draw: 'win' };
+  const fights = run.log.map((op, i) => [op, i]).filter(([op]) => op[0] === 'fight');
+  const [op, at] = fights[1];
+  const lie = structuredClone(run.log);
+  lie[at] = ['fight', flip[op[1]]];
+  assert.equal(replayRun({ ...claim, log: lie }).at, at);
+  const rich = structuredClone(run.log);
+  rich.splice(fights[0][1], 0, ['drill'], ['drill'], ['drill']);
+  assert.equal(replayRun({ ...claim, log: rich }).ok, false);
+  assert.equal(replayRun({ ...claim, log: [['cheat']] }).ok, false);
+  assert.equal(replayRun({ ...claim, seed: 'other' }).ok, false);
+});
+
+test('ghosts: a ghost in the run takes the rival’s place, but never a champion’s', () => {
+  const ghostBuild = draftBot('mongol', 3, 'ghost:mongol', 'smart').build;
+  const ghosts = { 2: { id: 'g1', name: 'Temujin', code: encodeBuild({ build: ghostBuild, name: 'Temujin', round: 2 }) }, 4: { id: 'g2', code: encodeBuild({ build: ghostBuild }) } };
+  const r = Run.createRun('viking', 'ghost:run', { order: ['you', 'r1'], rivals: [{ seat: 'r1', warriorId: 'zulu' }] });
+  r.ghosts = ghosts;
+  assert.equal(opponentForRun(r).warriorId, 'zulu');
+  r.round = 2;
+  const g = opponentForRun(r);
+  assert.deepEqual([g.warriorId, g.personality, g.ghost.name, g.seat], ['mongol', 'ghost', 'Temujin', 'r1']);
+  assert.deepEqual(g.build, ghostBuild);
+  r.round = 4;
+  assert.equal(opponentForRun(r).personality, 'champion');
+  r.ghosts[5] = { id: 'bad', code: 'DUEL-xyz' };
+  r.round = 5;
+  assert.equal(opponentForRun(r).warriorId, 'zulu');
 });

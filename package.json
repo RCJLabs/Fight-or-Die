@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "serve": "node tools/serve.js",
+    "server": "node server/main.js",
     "sim": "node tools/sim.js",
     "test": "node --test",
     "build:single": "node tools/build-single.js",

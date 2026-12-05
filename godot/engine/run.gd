@@ -93,6 +93,13 @@ static func migrate(run: Dictionary) -> Dictionary:
 
 
 ## Price of the next market tier now, or null at the top.
+## Records a successful player action in the run's log, if it keeps one
+## (run.js note): what a server replays to check the run (verify.js).
+static func _note(run: Dictionary, op: Array) -> void:
+	if run.get("log") is Array:
+		run["log"].append(op)
+
+
 static func market_price(run: Dictionary) -> Variant:
 	var tier := int(run["market"])
 	if tier >= RULES["maxMarket"]:
@@ -112,6 +119,7 @@ static func upgrade_market(run: Dictionary) -> Dictionary:
 	run["marketSince"] = int(run["round"])
 	# The market restocks from its new tier; a frozen shop keeps its offers.
 	roll_shop(run, _frozen_offers(run) if run.get("frozen", false) else [])
+	_note(run, ["upgradeMarket"])
 	return _ok()
 
 
@@ -126,6 +134,7 @@ static func _frozen_offers(run: Dictionary) -> Array:
 ## Freeze: the offers left in the shop stay for next round. Rerolling unfreezes.
 static func toggle_freeze(run: Dictionary) -> Dictionary:
 	run["frozen"] = not run.get("frozen", false)
+	_note(run, ["toggleFreeze"])
 	return _ok()
 
 
@@ -288,6 +297,7 @@ static func buy(run: Dictionary, i: int) -> Dictionary:
 	_acquire(run, p)
 	run["gold"] -= int(p["cost"])
 	run["shop"][i] = null
+	_note(run, ["buy", i])
 	return _ok()
 
 
@@ -327,6 +337,7 @@ static func sell_slot(run: Dictionary, slot: String) -> Dictionary:
 		return _err("Empty slot.")
 	run["gold"] += refund_for(cur)
 	run["loadout"][slot] = null
+	_note(run, ["sellSlot", slot])
 	return _ok()
 
 
@@ -401,6 +412,7 @@ static func pick_discovery(run: Dictionary, i: int) -> Dictionary:
 		return _err("It can’t be improved further.")
 	run["discoveries"].pop_front()
 	_acquire(run, p)
+	_note(run, ["pickDiscovery", i])
 	return _ok()
 
 
@@ -409,6 +421,7 @@ static func skip_discovery(run: Dictionary) -> Dictionary:
 	if run["discoveries"].is_empty():
 		return _err("Nothing to choose.")
 	run["discoveries"].pop_front()
+	_note(run, ["skipDiscovery"])
 	return _ok()
 
 
@@ -418,6 +431,7 @@ static func sell_relic(run: Dictionary, relic_id: String) -> Dictionary:
 		return _err("Not held.")
 	run["relics"].remove_at(idx)
 	run["gold"] += floori(float(GameData.item(relic_id)["cost"]) * RULES["sellRefund"])
+	_note(run, ["sellRelic", relic_id])
 	return _ok()
 
 
@@ -427,6 +441,7 @@ static func sell_perk(run: Dictionary, perk_id: String) -> Dictionary:
 		return _err("Not learned.")
 	run["perks"].remove_at(idx)
 	run["gold"] += floori(float(GameData.item(perk_id)["cost"]) * RULES["sellRefund"])
+	_note(run, ["sellPerk", perk_id])
 	return _ok()
 
 
@@ -443,6 +458,7 @@ static func reroll(run: Dictionary) -> Dictionary:
 	run["rerolls"] = int(run["rerolls"]) + 1
 	run["frozen"] = false
 	roll_shop(run)
+	_note(run, ["reroll"])
 	return _ok()
 
 
@@ -455,6 +471,7 @@ static func drill(run: Dictionary) -> Dictionary:
 		return _err("Not enough gold.")
 	run["gold"] -= int(d["cost"])
 	run["drill"] = int(run.get("drill", 0)) + 1
+	_note(run, ["drill"])
 	return _ok()
 
 
@@ -463,6 +480,7 @@ static func set_tactic(run: Dictionary, key: String, value: String) -> Dictionar
 	if options == null or not options.any(func(o): return o["id"] == value):
 		return _err("Unknown tactic.")
 	run["tactics"][key] = value
+	_note(run, ["setTactic", key, value])
 	return _ok()
 
 
@@ -470,6 +488,13 @@ static func set_tactic(run: Dictionary, key: String, value: String) -> Dictionar
 ## null to remove it; a tactic key ("range", "target", "tempo") sets what it
 ## switches to, or null to leave that tactic as it is.
 static func set_switch(run: Dictionary, key: String, value) -> Dictionary:
+	var res := _change_switch(run, key, value)
+	if res["ok"]:
+		_note(run, ["setSwitch", key, value])
+	return res
+
+
+static func _change_switch(run: Dictionary, key: String, value) -> Dictionary:
 	var tactics: Dictionary = run["tactics"]
 	if key == "when":
 		if value == null:
@@ -512,6 +537,7 @@ static func set_order(run: Dictionary, id) -> Dictionary:
 		return _err("Not enough gold.")
 	run["gold"] = int(run["gold"]) + refund - (int(next["cost"]) if next != null else 0)
 	run["order"] = next["id"] if next != null else null
+	_note(run, ["setOrder", run["order"]])
 	return _ok()
 
 
@@ -638,6 +664,7 @@ static func take_event(run: Dictionary) -> Dictionary:
 		# wound: the surgeon treats it, so it stays out of the next fight.
 	run["gold"] -= int(ev["cost"])
 	ev["taken"] = true
+	_note(run, ["takeEvent"])
 	return _ok()
 
 
@@ -668,6 +695,7 @@ static func next_round(run: Dictionary, plunder := 0) -> void:
 ## outcome: "win" | "loss" | "draw". summary's keys are added to the history entry.
 ## A champion round adds the champion's id to the entry: see champion_round.
 static func record_result(run: Dictionary, outcome: String, summary := {}) -> void:
+	_note(run, ["fight", outcome])
 	var champ = champion_round(run)
 	# style: what the lobby saw you fight with; rival bots read it (Bot.style_of).
 	var entry := {"round": run["round"], "outcome": outcome,

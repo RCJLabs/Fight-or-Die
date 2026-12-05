@@ -830,7 +830,10 @@ func start_draft(seed_value = null, every_warrior := false) -> void:
 	_drop_daily()
 	run = null
 	save_run()
-	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, null if every_warrior else profile["unlocked"])
+	var roster = null if every_warrior else profile["unlocked"].duplicate()
+	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster)
+	# The roster it was drawn for: a server replays the draft from it (verify.js).
+	draft["roster"] = roster
 	draft_seen = 0
 	_set_draft_deadline()
 	save_draft()
@@ -866,6 +869,10 @@ func start_drafted_run() -> void:
 func _begin_drafted_run() -> void:
 	var date = draft.get("daily")
 	run = Lobby.start_run(draft)
+	# A drafted run keeps its action log and roster, so a server can replay
+	# it from the seed (verify.js): online play and the daily's leaderboard.
+	run["roster"] = draft.get("roster")
+	run["log"] = []
 	if date != null:
 		run["daily"] = date
 		daily["days"][date] = Daily.record_of(run)
