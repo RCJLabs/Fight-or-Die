@@ -61,6 +61,10 @@ var tips_path := "user://tips.json"
 var records := {}
 var records_path := "user://records.json"
 var record_news := {}
+## You online (Online): {id, token, name}, empty until you register. Saved
+## at online_path.
+var online := {}
+var online_path := "user://online.json"
 ## The armory's culture and selected item.
 var armory := {"culture": "", "item": ""}
 ## What the shop's inspector shows: {kind: "shop", i} | {kind: "slot", slot} | {kind: "perk", id}
@@ -1276,6 +1280,39 @@ func watch_code(code: String) -> String:
 	if not d["sameRules"]:
 		toast("This code is from another version of the game: the fight may not play out as it did.")
 	return ""
+
+
+## The run's build as a build code (Replay.encode_build), or "" with no run.
+func build_code() -> String:
+	if run == null:
+		return ""
+	var name := "%s %s" % [player_name(), GameData.warrior(run["warriorId"])["name"]] if player_name() != "" else ""
+	return Replay.encode_build({"build": Run.to_build(run), "name": name if name != "" else null, "round": int(run["round"])})
+
+
+## The name you go by online and in duels, or "".
+func player_name() -> String:
+	return str(online.get("name", "")) if online is Dictionary else ""
+
+
+func copy_build_code() -> void:
+	var code := build_code()
+	if code == "":
+		return
+	DisplayServer.clipboard_set(code)
+	toast("Build code copied. Send it to a friend: they paste it in Duel a friend, on the main menu.")
+
+
+## A duel between two build codes (Replay.duel_fight), watched like a fight
+## code: nothing is recorded. Returns "" or why it can't be fought.
+func duel(mine: String, theirs: String) -> String:
+	var d := Replay.duel_fight(mine, theirs)
+	if not d["ok"]:
+		return d["error"]
+	var e := watch_code(Replay.encode_fight(d["fight"]))
+	if e == "" and not d["sameRules"]:
+		toast("A build code is from another version of the game: your friend may see a different fight.")
+	return e
 
 
 ## Copies the fight's code (Replay) to share.

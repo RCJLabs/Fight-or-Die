@@ -18,7 +18,7 @@ import { decide } from '../src/engine/ai.js';
 import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
-import { decodeFight, encodeFight } from '../src/engine/replay.js';
+import { decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight } from '../src/engine/replay.js';
 import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
 import { gearGain } from '../src/engine/gear-value.js';
 import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
@@ -1052,4 +1052,32 @@ ${code.slice(20)} `);
   assert.deepEqual(simulateFight(d.fight.a, d.fight.b, d.fight.seed, opts(d.fight)), simulateFight(a, b, fight.seed, opts(fight)));
   assert.equal(decodeFight('FOD-' + code.slice(4, 30)).ok, false);
   assert.equal(decodeFight('nonsense').ok, false);
+});
+
+test('build codes: a build comes back from its code, and a duel is the same fight from either side', () => {
+  const a = draftBot('viking', 6, 'duel-a', 'smart').build;
+  a.tactics.switch = { when: 'hurt', then: { range: 'hold' } };
+  const b = draftBot('aztec', 8, 'duel-b').build;
+  const codeA = encodeBuild({ build: a, name: 'Ragnar | 100%', round: 6 });
+  const codeB = encodeBuild({ build: b, round: 8 });
+  assert.match(codeA, /^DUEL-[A-Za-z0-9_-]+$/);
+  const d = decodeBuild(`  ${codeA.slice(0, 15)}
+${codeA.slice(15)}`);
+  assert.ok(d.ok && d.sameRules);
+  assert.deepEqual(d.entry, { build: a, name: 'Ragnar | 100%', round: 6 });
+  assert.deepEqual(decodeBuild(codeB).entry.name, null);
+  const one = duelFight(codeA, codeB);
+  const two = duelFight(codeB, ` ${codeA} `);
+  assert.ok(one.ok && one.sameRules);
+  assert.deepEqual(one, two);
+  assert.equal(one.fight.round, 8);
+  assert.match(one.fight.seed, /^duel:/);
+  assert.notEqual(one.fight.arena, null);
+  const names = [one.fight.names.a, one.fight.names.b].sort();
+  assert.deepEqual(names, ['Jaguar Warrior', 'Ragnar | 100%'].sort());
+  // A duel plays like any fight, so its fight code watches it again.
+  assert.deepEqual(decodeFight(encodeFight(one.fight)).fight, one.fight);
+  assert.equal(duelFight(codeA, codeA).ok, false);
+  assert.equal(duelFight(codeA, 'FOD-abc').ok, false);
+  assert.equal(decodeBuild('DUEL-' + codeA.slice(5, 20)).ok, false);
 });

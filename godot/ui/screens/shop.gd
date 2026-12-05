@@ -883,6 +883,9 @@ func _build_compact() -> void:
 	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fight.custom_minimum_size.y = 48
 	fight.add_theme_font_size_override("font_size", 17)
+	var code := Ui.button(row, "Code", main.copy_build_code, "SmallButton")
+	code.custom_minimum_size.y = 48
+	code.tooltip_text = "Copy your build code, for a duel with a friend"
 	var quit := Ui.button(row, "Abandon", main.request_abandon, "SmallButton")
 	quit.custom_minimum_size.y = 48
 
@@ -950,6 +953,8 @@ func _inspector(col: VBoxContainer) -> void:
 	fight.add_theme_font_size_override("font_size", 17)
 	fight.tooltip_text = _fight_tip() + " (F)"
 	var foot := Ui.hbox(col, 8)
+	var code := Ui.button(foot, "Copy build code", main.copy_build_code, "SmallButton")
+	code.tooltip_text = "Your build as a code: send it to a friend, and duel with Duel a friend on the main menu."
 	Ui.spacer(foot)
 	Ui.button(foot, "Abandon run", main.request_abandon, "SmallButton")
 

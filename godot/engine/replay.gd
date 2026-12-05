@@ -4,6 +4,9 @@ class_name Replay
 ## checks this port writes and reads the same codes.
 ##   Replay.encode_fight({a, b, seed, arena, names, round}) -> "FOD-…"
 ##   Replay.decode_fight(code) -> {ok: true, fight, sameRules} | {ok: false, error}
+##   Replay.encode_build({build, name, round}) -> "DUEL-…"
+##   Replay.decode_build(code) -> {ok: true, entry, sameRules} | {ok: false, error}
+##   Replay.duel_fight(code_a, code_b) -> {ok: true, fight, sameRules} | {ok: false, error}
 
 const B64 := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 const TACTIC_KEYS := ["range", "target", "tempo"]
@@ -22,6 +25,10 @@ static func info() -> Dictionary:
 
 static func prefix() -> String:
 	return info()["prefix"]
+
+
+static func build_prefix() -> String:
+	return info().get("buildPrefix", "DUEL-")
 
 
 static func rules_stamp() -> String:
@@ -147,10 +154,15 @@ static func encode_fight(fight: Dictionary) -> String:
 	return prefix() + to_base64_url(text.to_utf8_buffer())
 
 
-static func decode_fight(code) -> Dictionary:
+## Text with every space and line break taken out, as codes are pasted.
+static func _squeeze(code) -> String:
 	if _space == null:
 		_space = RegEx.create_from_string("\\s+")
-	var s := _space.sub(str(code) if code != null else "", "", true)
+	return _space.sub(str(code) if code != null else "", "", true)
+
+
+static func decode_fight(code) -> Dictionary:
+	var s := _squeeze(code)
 	if not s.begins_with(prefix()):
 		return {"ok": false, "error": "That isn’t a fight code. They start with FOD-."}
 	var damaged := {"ok": false, "error": "That fight code is damaged. Copy the whole code and try again."}
@@ -181,6 +193,83 @@ static func decode_fight(code) -> Dictionary:
 		"round": null if p[2] == "" else int(p[2]),
 	}
 	return {"ok": true, "fight": fight, "sameRules": p[1] == rules_stamp()}
+
+
+static func encode_build(entry: Dictionary) -> String:
+	var text := "|".join([
+		str(int(info()["version"])),
+		rules_stamp(),
+		_num(entry["round"]) if entry.get("round") != null else "",
+		_esc(str(entry["name"])) if entry.get("name") != null else "",
+		_build_text(entry["build"]),
+	])
+	return build_prefix() + to_base64_url(text.to_utf8_buffer())
+
+
+static func decode_build(code) -> Dictionary:
+	var s := _squeeze(code)
+	if not s.begins_with(build_prefix()):
+		return {"ok": false, "error": "That isn’t a build code. They start with DUEL-."}
+	var damaged := {"ok": false, "error": "That build code is damaged. Copy the whole code and try again."}
+	var bytes = from_base64_url(s.substr(build_prefix().length()))
+	if bytes == null:
+		return damaged
+	var text: String = bytes.get_string_from_utf8()
+	if text.to_utf8_buffer() != bytes:
+		return damaged
+	var p := text.split("|")
+	if p[0] != str(int(info()["version"])):
+		return {"ok": false, "error": "That build code is from another version of the game."}
+	if p.size() != 5:
+		return damaged
+	var build = _build_from(p[4])
+	if build == null:
+		return {"ok": false, "error": "That build code uses gear or warriors this version of the game doesn’t have."}
+	var entry := {"build": build, "name": null if p[3] == "" else _unesc(p[3]), "round": null if p[2] == "" else int(p[2])}
+	return {"ok": true, "entry": entry, "sameRules": p[1] == rules_stamp()}
+
+
+## The duel between two build codes (replay.js duelFight): the same fight
+## from either side, whichever code comes first.
+static func duel_fight(code_a, code_b) -> Dictionary:
+	var codes := [_squeeze(code_a), _squeeze(code_b)]
+	var decoded := [decode_build(codes[0]), decode_build(codes[1])]
+	for d in decoded:
+		if not d["ok"]:
+			return d
+	if codes[0] == codes[1]:
+		return {"ok": false, "error": "Those are the same build. Paste your friend’s code as the second one."}
+	var order := [0, 1] if codes[0] < codes[1] else [1, 0]
+	var a: Dictionary = decoded[order[0]]["entry"]
+	var b: Dictionary = decoded[order[1]]["entry"]
+	var seed := "duel:%s" % base36(Rng.hash_seed("%s|%s" % [codes[order[0]], codes[order[1]]]))
+	var name_of := func(e: Dictionary) -> String:
+		return e["name"] if e["name"] != null else GameData.warrior(e["build"]["warriorId"])["name"]
+	var round = null
+	for e in [a, b]:
+		if e["round"] != null:
+			round = int(e["round"]) if round == null else maxi(round, int(e["round"]))
+	var fight := {
+		"a": a["build"],
+		"b": b["build"],
+		"seed": seed,
+		"arena": Arena.arena_for(seed, 2),
+		"names": {"a": name_of.call(a), "b": name_of.call(b)},
+		"round": round,
+	}
+	return {"ok": true, "fight": fight, "sameRules": decoded[0]["sameRules"] and decoded[1]["sameRules"]}
+
+
+## A non-negative whole number in base 36, as JS's toString(36).
+static func base36(n: int) -> String:
+	if n == 0:
+		return "0"
+	var digits := "0123456789abcdefghijklmnopqrstuvwxyz"
+	var out := ""
+	while n > 0:
+		out = digits[n % 36] + out
+		n /= 36
+	return out
 
 
 ## base64url without padding.

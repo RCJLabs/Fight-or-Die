@@ -136,6 +136,7 @@ func build() -> void:
 	again.tooltip_text = "Enter"
 	if r.get("daily") != null:
 		Ui.button(actions, "Copy result", func(): main.copy_daily(r["daily"]), "GhostButton").tooltip_text = "To share: one square per round"
+	Ui.button(actions, "Copy build code", main.copy_build_code, "GhostButton").tooltip_text = "Your final build, for a duel with a friend"
 	Ui.button(actions, "Home", main.clear_run, "GhostButton")
 	Ui.button(actions, "Matchup lab", main.open_lab, "GhostButton")
 

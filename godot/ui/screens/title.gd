@@ -5,7 +5,7 @@ extends Screen
 ## achievements and how to play.
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
 ## W warriors, A armory, L lab, V achievements, H how to play, R watch a
-## fight (paste a fight code).
+## fight (paste a fight code), F duel a friend (two build codes).
 
 ## How a run works, for "How to play".
 static func how_lines() -> Array:
@@ -104,6 +104,7 @@ func _menu(body: VBoxContainer) -> void:
 	var pair2 := Ui.hbox(body, 8)
 	for it in [["How to play", _how, "H"], ["Watch a fight", watch_dialog, "R"]]:
 		_item(pair2, it[0], it[1], "", it[2]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_item(body, "Duel a friend", duel_dialog, "", "F")
 	if OS.has_feature("pc"):
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
@@ -218,6 +219,66 @@ func watch_dialog() -> void:
 	field.grab_focus.call_deferred()
 
 
+## Two build codes (Replay.duel_fight): yours, filled in from the run if
+## there is one, and your friend's, from the clipboard if it holds one.
+func duel_dialog() -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Duel a friend"
+	d.ok_button_text = "Fight"
+	d.dialog_hide_on_ok = false
+	d.min_size = Vector2i(520 if not main.compact else 360, 0)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	d.add_child(v)
+	var about := Label.new()
+	about.text = "Swap build codes with a friend (Copy build code, in the shop or at a run's end) and paste both here. You both see the same fight."
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = 300
+	v.add_child(about)
+	var fields: Array = []
+	for label in ["Your build", "Your friend's build"]:
+		Ui.label(v, label, "Small", false)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		v.add_child(row)
+		var field := LineEdit.new()
+		field.placeholder_text = Replay.build_prefix() + "…"
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		field.custom_minimum_size.y = 40
+		row.add_child(field)
+		var paste := Button.new()
+		paste.text = "Paste"
+		paste.pressed.connect(func(): field.text = DisplayServer.clipboard_get().strip_edges())
+		row.add_child(paste)
+		fields.append(field)
+	var mine: String = main.build_code()
+	fields[0].text = mine
+	var clip := DisplayServer.clipboard_get().strip_edges()
+	if clip.begins_with(Replay.build_prefix()) and clip != mine:
+		fields[1].text = clip
+	if mine != "":
+		var copy := Ui.button(v, "Copy my build code to send", func(): DisplayServer.clipboard_set(fields[0].text.strip_edges()), "SmallButton")
+		copy.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var err := Label.new()
+	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	err.add_theme_color_override("font_color", Ui.c("loss"))
+	err.visible = false
+	v.add_child(err)
+	var go := func(_t = ""):
+		var e: String = main.duel(fields[0].text, fields[1].text)
+		if e != "":
+			err.text = e
+			err.visible = true
+		else:
+			d.queue_free()
+	d.confirmed.connect(go)
+	fields[1].text_submitted.connect(go)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+	(fields[1] if mine != "" else fields[0]).grab_focus.call_deferred()
+
+
 func on_key(k: Key) -> bool:
 	match k:
 		KEY_ENTER, KEY_KP_ENTER:
@@ -246,6 +307,8 @@ func on_key(k: Key) -> bool:
 			_how()
 		KEY_R:
 			watch_dialog()
+		KEY_F:
+			duel_dialog()
 		_:
 			return false
 	return true

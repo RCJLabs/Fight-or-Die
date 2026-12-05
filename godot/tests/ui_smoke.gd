@@ -247,6 +247,29 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	err = _expect(main.screen_name == "end" and main.run["history"].size() == n_hist, "the replay did not go back to the end screen, run untouched")
 	if err != "":
 		return _done(main, err)
+	# Duels: the run's build code against a friend's plays a fight outside
+	# the run, the same whichever code comes first.
+	var mine: String = main.build_code()
+	var friend := Replay.encode_build({"build": Bot.draft_bot("viking", 6, "smoke:friend", "smart")["build"], "name": "A friend", "round": 6})
+	err = _expect(mine.begins_with(Replay.build_prefix()) and main.duel(mine, mine) != "", "a duel with your own build was not refused")
+	if err != "":
+		return _done(main, err)
+	err = _expect(main.duel(friend, mine) == "" and main.screen_name == "fight" and main.fight["replay"], "a duel did not open on the fight screen")
+	if err != "":
+		return _done(main, err)
+	var duel_ticks := int(main.fight["result"]["ticks"])
+	main.screen.on_key(KEY_SPACE)
+	main.screen.finish()
+	main.after_fight()
+	err = _expect(main.duel(mine, friend) == "" and int(main.fight["result"]["ticks"]) == duel_ticks, "a duel played differently from the other side")
+	if err != "":
+		return _done(main, err)
+	main.screen.on_key(KEY_SPACE)
+	main.screen.finish()
+	main.after_fight()
+	err = _expect(main.screen_name == "end" and main.run["history"].size() == n_hist, "the duel did not go back to the end screen, run untouched")
+	if err != "":
+		return _done(main, err)
 	# Achievements: the run's wins earned First blood, the end screen and
 	# the list show them, and they're saved with the roster.
 	err = _expect(int(main.run["wins"]) == 0 or Achievements.is_earned(main.profile, "first-blood"), "a win did not earn First blood")

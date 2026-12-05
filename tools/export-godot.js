@@ -50,7 +50,7 @@ import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { describeItem } from '../src/engine/describe.js';
 import { createRng, hashSeed } from '../src/engine/rng.js';
 import * as Run from '../src/engine/run.js';
-import { CODE_PREFIX, CODE_VERSION, decodeFight, encodeFight, rulesStamp } from '../src/engine/replay.js';
+import { BUILD_PREFIX, CODE_PREFIX, CODE_VERSION, decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BAND_IDS = [0, 1, 2, 3];
@@ -96,7 +96,7 @@ function exportData() {
     'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS, switches: TACTIC_SWITCHES }),
     'godot/data/constants.json': dataFile({ ...CONSTANTS }),
     // Fight codes (replay.js) carry this; the port can't hash the JS data itself.
-    'godot/data/replay.json': dataFile({ stamp: rulesStamp(), version: CODE_VERSION, prefix: CODE_PREFIX }),
+    'godot/data/replay.json': dataFile({ stamp: rulesStamp(), version: CODE_VERSION, prefix: CODE_PREFIX, buildPrefix: BUILD_PREFIX }),
     'godot/data/synergies.json': dataFile({
       skirmisherMaxWeight: SKIRMISHER_MAX_WEIGHT,
       // `progress` and `possible` are code in JS. Their source is included so
@@ -1156,6 +1156,30 @@ function replayCases(fights) {
     const d = decodeFight(c.code);
     if (c.fight ? !d.ok || d.sameRules !== c.sameRules : d.ok) throw new Error(`replay case ${c.code}`);
   }
+  return [...out, ...buildCodeCases(fights)];
+}
+
+/**
+ * Build codes and duels: kind "build" (code ⇄ entry, or an error) and kind
+ * "duel" (two codes → the fight, or an error).
+ */
+function buildCodeCases(fights) {
+  const names = [null, 'Ragnar | 100%', 'Été'];
+  const builds = fights
+    .filter((_, i) => i % 15 === 0)
+    .map((c, i) => {
+      const entry = { build: c.builds[i % 2 ? 'b' : 'a'], name: names[i % names.length], round: i % 4 === 0 ? null : 1 + (i % 15) };
+      return { kind: 'build', code: encodeBuild(entry), entry, sameRules: true };
+    });
+  const out = [...builds];
+  for (const code of ['', 'DUEL-', 'DUEL-!!', `${BUILD_PREFIX}${Buffer.from('1|x|3|n|zorro;,,,,,,,,;;-;//;;;').toString('base64url')}`, builds[0].code.slice(0, 30)])
+    out.push({ kind: 'build', code, entry: null, error: decodeBuild(code).error });
+  for (let i = 0; i + 1 < builds.length; i += 2) {
+    const [x, y] = [builds[i].code, builds[i + 1].code];
+    out.push({ kind: 'duel', codes: i % 4 ? [y, x] : [x, ` ${y}`], ...duelFight(x, y) });
+  }
+  out.push({ kind: 'duel', codes: [builds[0].code, builds[0].code], ...duelFight(builds[0].code, builds[0].code) });
+  out.push({ kind: 'duel', codes: [builds[0].code, 'nope'], ...duelFight(builds[0].code, 'nope') });
   return out;
 }
 

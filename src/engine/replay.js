@@ -27,6 +27,16 @@
  * rules still plays, but may not play out the same; decodeFight says so.
  * godot/engine/replay.gd is the port; tests/golden/replays.json checks both
  * write the same codes.
+ *
+ * Build codes carry one build, for duels between friends:
+ *
+ *   encodeBuild({ build, name, round }) → "DUEL-…"
+ *   decodeBuild(code) → { ok: true, entry: { build, name, round }, sameRules } | { ok: false, error }
+ *   duelFight(codeA, codeB) → { ok: true, fight, sameRules } | { ok: false, error }
+ *
+ * The payload is "1|stamp|round|name|build". A duel puts the two codes in
+ * a fixed order and seeds the fight from both, so each side gets the same
+ * fight whichever code they paste first.
  */
 import { ARENAS } from '../data/arenas.js';
 import { CHAMPIONS } from '../data/champions.js';
@@ -38,10 +48,12 @@ import { SYNERGIES } from '../data/synergies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { AI_TUNING } from './ai.js';
+import { arenaFor } from './arena.js';
 import { hashSeed } from './rng.js';
 
 export const CODE_PREFIX = 'FOD-';
 export const CODE_VERSION = 1;
+export const BUILD_PREFIX = 'DUEL-';
 const { GEAR_SLOTS } = CONSTANTS;
 const TACTIC_KEYS = ['range', 'target', 'tempo'];
 
@@ -187,6 +199,66 @@ export function decodeFight(code) {
   } catch {
     return { ok: false, error: 'That fight code uses gear or warriors this version of the game doesn’t have.' };
   }
+}
+
+/** Text with every space and line break taken out, as codes are pasted. */
+const squeeze = (code) => String(code ?? '').replace(/\s+/g, '');
+
+/** @param {{build: object, name?: string|null, round?: number|null}} entry */
+export function encodeBuild(entry) {
+  const text = [CODE_VERSION, rulesStamp(), entry.round ?? '', esc(entry.name ?? ''), buildText(entry.build)].join('|');
+  return BUILD_PREFIX + toBase64Url(new TextEncoder().encode(text));
+}
+
+/** The build a code holds. Spaces and line breaks around and inside it are ignored. */
+export function decodeBuild(code) {
+  const s = squeeze(code);
+  if (!s.startsWith(BUILD_PREFIX)) return { ok: false, error: 'That isn’t a build code. They start with DUEL-.' };
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(s.slice(BUILD_PREFIX.length)));
+  } catch {
+    return { ok: false, error: 'That build code is damaged. Copy the whole code and try again.' };
+  }
+  const p = text.split('|');
+  if (p[0] !== String(CODE_VERSION)) return { ok: false, error: 'That build code is from another version of the game.' };
+  if (p.length !== 5) return { ok: false, error: 'That build code is damaged. Copy the whole code and try again.' };
+  const [, codeStamp, round, name, build] = p;
+  try {
+    const entry = { build: buildFrom(build), name: name === '' ? null : unesc(name), round: round === '' ? null : Number(round) };
+    return { ok: true, entry, sameRules: codeStamp === rulesStamp() };
+  } catch {
+    return { ok: false, error: 'That build code uses gear or warriors this version of the game doesn’t have.' };
+  }
+}
+
+/**
+ * The duel between two build codes. The codes are put in order (the
+ * smaller first, as side a) and the seed and battlefield come from both,
+ * so the same two codes give the same fight on every machine. Names
+ * default to the warrior's; the round is the later of the two.
+ */
+export function duelFight(codeA, codeB) {
+  const codes = [squeeze(codeA), squeeze(codeB)];
+  const decoded = codes.map(decodeBuild);
+  const bad = decoded.find((d) => !d.ok);
+  if (bad) return bad;
+  if (codes[0] === codes[1]) return { ok: false, error: 'Those are the same build. Paste your friend’s code as the second one.' };
+  const order = codes[0] < codes[1] ? [0, 1] : [1, 0];
+  const [a, b] = order.map((i) => decoded[i].entry);
+  const seed = `duel:${hashSeed(`${codes[order[0]]}|${codes[order[1]]}`).toString(36)}`;
+  const nameOf = (e) => e.name ?? WARRIORS[e.build.warriorId].name;
+  const rounds = [a.round, b.round].filter((r) => r != null);
+  const fight = {
+    a: a.build,
+    b: b.build,
+    seed,
+    // Never round 1's open field: any battlefield can come up.
+    arena: arenaFor(seed, 2),
+    names: { a: nameOf(a), b: nameOf(b) },
+    round: rounds.length ? Math.max(...rounds) : null,
+  };
+  return { ok: true, fight, sameRules: decoded.every((d) => d.sameRules) };
 }
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

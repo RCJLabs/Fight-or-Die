@@ -676,6 +676,23 @@ func _suite_replays(cases: Array, _meta: Dictionary, stem: String) -> String:
 	for i in cases.size():
 		var c: Dictionary = cases[i]
 		var at := "%s[%d]" % [stem, i]
+		if c.get("kind") == "build":
+			var err := _build_code_case(c, at)
+			if err != "":
+				return err
+			continue
+		if c.get("kind") == "duel":
+			var dd := Replay.duel_fight(c["codes"][0], c["codes"][1])
+			var want := {"ok": c["ok"]}
+			var got := {"ok": dd["ok"]}
+			for k in ["fight", "sameRules", "error"]:
+				if c.has(k):
+					want[k] = c[k]
+					got[k] = dd.get(k)
+			var derr := GoldenCompare.compare(want, got, at)
+			if derr != "":
+				return derr
+			continue
 		var d := Replay.decode_fight(c["code"])
 		if c["fight"] == null:
 			if d["ok"] or d["error"] != c["error"]:
@@ -691,6 +708,24 @@ func _suite_replays(cases: Array, _meta: Dictionary, stem: String) -> String:
 			var code := Replay.encode_fight(c["fight"])
 			if code != c["code"]:
 				return "%s: encoded %s, expected %s" % [at, code, c["code"]]
+	return ""
+
+
+## A build code (Replay.decode_build / encode_build), or one that fails.
+func _build_code_case(c: Dictionary, at: String) -> String:
+	var d := Replay.decode_build(c["code"])
+	if c["entry"] == null:
+		if d["ok"] or d["error"] != c["error"]:
+			return "%s: %s should fail with %s, got %s" % [at, GoldenCompare.fmt(c["code"]), c["error"], GoldenCompare.fmt(d)]
+		return ""
+	if not d["ok"]:
+		return "%s: %s" % [at, d["error"]]
+	var err := GoldenCompare.compare({"entry": c["entry"], "sameRules": c["sameRules"]}, {"entry": d["entry"], "sameRules": d["sameRules"]}, at)
+	if err != "":
+		return err
+	var code := Replay.encode_build(c["entry"])
+	if code != c["code"]:
+		return "%s: encoded %s, expected %s" % [at, code, c["code"]]
 	return ""
 
 
