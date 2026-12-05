@@ -377,9 +377,12 @@ with: the after-fight breakdown (most value for the effort), ascension
 - [ ] **Historical scenarios** (L): hand-made ladders after real battles
   (Thermopylae, Hastings, Isandlwana) with fixed gear, a short narration and
   three-star goals; the champions and the codex give most of the material.
-- [ ] **After-fight breakdown** (S–M): why you won or lost, from the fight
-  log: damage by weapon, hits and misses, wounds by location, the blood swing
-  over time and the turning point ("his flintlock shot at tick 3").
+- [x] **After-fight breakdown** (S–M): why you won or lost, from the fight
+  log. Done (December 2026): the Breakdown tab (Log & stats) already had
+  damage by weapon, hits and misses, wounds by location and the decisive
+  blow; it now adds a chart of both sides' blood over the fight, the tick
+  the winner took the lead for good and the blow that did it, and comebacks
+  from 15+ blood behind (report.js swing).
 - [ ] **Battle damage on the fighters** (M): dented and torn armor, visible
   wounds, splintered shields, dropped weapons and blood left on the ground.
 - [ ] **Save sync between devices** (S–M): a copyable save code, or a save

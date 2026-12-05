@@ -176,6 +176,7 @@ export function breakdown(result) {
   }
 
   return {
+    swing: swing(result),
     headline: result.winner
       ? `${names[result.winner]} wins (${METHOD_WORDS[result.method]}, ${result.ticks} ticks)`
       : `Draw (${METHOD_WORDS[result.method]}, ${result.ticks} ticks)`,
@@ -199,5 +200,51 @@ export function breakdownLines(result) {
     out.push('');
     out.push(`Decisive blow: ${b.decisive}`);
   }
+  const s = b.swing;
+  if (s && (s.blow !== b.decisive || s.comeback)) {
+    out.push('');
+    out.push(`${result.names[result.winner]} took the lead for good at tick ${s.t}: ${s.blow}`);
+    if (s.comeback) out.push(s.comeback);
+  }
   return out;
+}
+
+/** A deficit in blood this big, overturned, is called a comeback. */
+export const COMEBACK = 15;
+
+/**
+ * How the fight swung, from the blood each side had left at every tick: the
+ * tick its winner went ahead for good, what did it (their biggest blow since
+ * they were last level or behind, or the loser's bleeding), and a comeback
+ * if they were well behind first. Null for a draw, and when the winner was
+ * never ahead in blood (a decision on condition).
+ * Returns { t, blow, comeback } (comeback: a sentence, or null).
+ */
+export function swing(result) {
+  const w = result.winner;
+  if (!w) return null;
+  const l = other(w);
+  const { names } = result;
+  const snaps = result.events.filter((e) => e.type === 'tick');
+  let last = -1;
+  let worst = 0;
+  let worstT = 0;
+  snaps.forEach((s, i) => {
+    const lead = s[w].blood - s[l].blood;
+    if (lead <= 0) last = i;
+    if (lead < worst) {
+      worst = lead;
+      worstT = s.t;
+    }
+  });
+  if (last + 1 >= snaps.length) return null;
+  const t = snaps[last + 1].t;
+  const from = last >= 0 ? snaps[last].t : -1;
+  let blow = null;
+  for (const e of result.events) {
+    if (e.type === 'attack' && e.who === w && e.dmg > 0 && e.t > from && e.t <= t && (!blow || e.dmg > blow.dmg)) blow = e;
+  }
+  const text = blow ? formatEvent(blow, names) : `${names[l]} lost more blood to wounds than ${names[w]}.`;
+  const comeback = -worst >= COMEBACK ? `${names[w]} came back from ${-worst} blood behind (tick ${worstT}).` : null;
+  return { t, blow: text, comeback };
 }

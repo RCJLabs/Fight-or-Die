@@ -251,7 +251,7 @@ static func breakdown(result: Dictionary) -> Dictionary:
 		headline = "%s wins (%s, %s ticks)" % [names[result["winner"]], METHOD_WORDS[result["method"]], ticks]
 	else:
 		headline = "Draw (%s, %s ticks)" % [METHOD_WORDS[result["method"]], ticks]
-	return {"headline": headline, "range": range_text, "fighters": fighters, "decisive": decisive}
+	return {"swing": swing(result), "headline": headline, "range": range_text, "fighters": fighters, "decisive": decisive}
 
 
 static func breakdown_lines(result: Dictionary) -> Array:
@@ -269,4 +269,51 @@ static func breakdown_lines(result: Dictionary) -> Array:
 	if b["decisive"] != null:
 		out.append("")
 		out.append("Decisive blow: %s" % b["decisive"])
+	var sw = b["swing"]
+	if sw != null and (sw["blow"] != b["decisive"] or sw["comeback"] != null):
+		out.append("")
+		out.append("%s took the lead for good at tick %s: %s" % [result["names"][result["winner"]], n.call(sw["t"]), sw["blow"]])
+		if sw["comeback"] != null:
+			out.append(sw["comeback"])
 	return out
+
+
+## A deficit in blood this big, overturned, is called a comeback.
+const COMEBACK := 15
+
+
+## How the fight swung (report.js swing): the tick its winner went ahead in
+## blood for good, what did it, and a comeback if they were well behind
+## first. Null for a draw, or when the winner was never ahead in blood.
+## Returns {t, blow, comeback}.
+static func swing(result: Dictionary) -> Variant:
+	var w = result["winner"]
+	if w == null:
+		return null
+	var l := _other(w)
+	var names: Dictionary = result["names"]
+	var snaps: Array = result["events"].filter(func(e): return e["type"] == "tick")
+	var last := -1
+	var worst := 0.0
+	var worst_t := 0.0
+	for i in snaps.size():
+		var sn: Dictionary = snaps[i]
+		var lead := float(sn[w]["blood"]) - float(sn[l]["blood"])
+		if lead <= 0:
+			last = i
+		if lead < worst:
+			worst = lead
+			worst_t = float(sn["t"])
+	if last + 1 >= snaps.size():
+		return null
+	var t = snaps[last + 1]["t"]
+	var from: float = float(snaps[last]["t"]) if last >= 0 else -1.0
+	var blow = null
+	for e in result["events"]:
+		if e["type"] == "attack" and e.get("who") == w and float(e.get("dmg", 0)) > 0 and float(e["t"]) > from and float(e["t"]) <= float(t) 				and (blow == null or float(e["dmg"]) > float(blow["dmg"])):
+			blow = e
+	var text: String = format_event(blow, names) if blow != null else "%s lost more blood to wounds than %s." % [names[l], names[w]]
+	var comeback = null
+	if -worst >= COMEBACK:
+		comeback = "%s came back from %s blood behind (tick %s)." % [names[w], JsText.js_num(-worst), JsText.js_num(worst_t)]
+	return {"t": t, "blow": text, "comeback": comeback}

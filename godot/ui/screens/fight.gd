@@ -852,6 +852,17 @@ func _fill_sheet() -> void:
 	if why != null:
 		top.add_child(why)
 	Ui.label(top, "Ticks at each range: %s" % b["range"], "SmallMuted")
+	# How it swung: both sides' blood over the fight, and where it turned.
+	var sw = b["swing"]
+	var chart_card := Ui.card(body, "Card", 4)
+	var legend := Ui.rich(chart_card, "[b]Blood over the fight[/b]   [color=%s]%s[/color]  ·  [color=%s]%s[/color]" % [Ui.hex("side_a"),
+		Ui.esc(_result["names"]["a"]), Ui.hex("side_b"), Ui.esc(_result["names"]["b"])], 13)
+	legend.fit_content = true
+	chart_card.add_child(BloodChart.make(_result, sw["t"] if sw != null else null, 110.0 if main.compact else 140.0))
+	if sw != null:
+		Ui.label(chart_card, "%s took the lead for good at tick %d: %s" % [_result["names"][_result["winner"]], int(sw["t"]), sw["blow"]], "Small")
+		if sw["comeback"] != null:
+			Ui.label(chart_card, sw["comeback"], "SmallMuted")
 	var row := Ui.hbox(body, 10)
 	for fi in b["fighters"]:
 		var col := Ui.expand(Ui.vbox(row, 0))
