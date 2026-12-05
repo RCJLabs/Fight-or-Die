@@ -172,6 +172,43 @@ the Godot port (see CLAUDE.md).
   eye, brow, mouth and ear; hair and helmets the right way round; beards
   and moustaches on the jaw; a neck; light and shade on the torso. The
   title and draft cards show the warrior full-length in their kit.
+- [x] **Shop and fight UI pass** (December 2026, Godot):
+  - The fight camera keeps both fighters in view, fallen or knocked back:
+    it may zoom out to 0.7 and pulls back faster than it closes in.
+  - Item pictures on every market card, loadout slot and scout row
+    (ItemIcon, drawn by the fight-stage renderer), framed bronze, silver
+    or gold by tier (violet for relics), with star pips and a badge for
+    the signature effect.
+  - Buy feedback: the picture flies to its slot, a ★★★ gets a gold ring
+    and a chime, and the gold counts down.
+  - Paper-doll loadout: your warrior in their gear, held slots on the
+    left, worn on the right, training and relics below.
+  - A versus card before each fight (tap or Space to start).
+  - Toasts sit in the top bar, clear of the page.
+  - Fight callouts carry the effect's badge, stack without overlapping
+    and keep clear of the blood bars.
+
+Still open from the same UI brainstorm:
+
+- [ ] **"What it changes" on offers** (S–M): each market offer shows ▲/▼
+  against what you hold (damage, coverage, block), and "+1 Bow and
+  saber" when it moves a synergy forward.
+- [ ] **Fill the empty item panel** (S): on desktop, "Nothing selected"
+  takes a third of the shop. Until something is clicked it could show
+  the next opponent (the scout) or your warrior.
+- [ ] **Draft reveal** (S): rival picks revealed one at a time, with a
+  card flip.
+- [ ] **Title screen banner** (S–M): the title is 34 equal tiles today. A
+  large banner with the selected warrior's art in a moving idle pose;
+  locked warriors as silhouettes instead of faded tiles.
+- [ ] **More battlefields** (M): rain, mud, forest, night and heat have
+  their own skies and weather already. Open field could rotate through
+  more landscapes (river ford, steppe, coast), and each warrior could
+  get a home landscape for champion fights. Art only, unless a landscape
+  gets rules of its own (then JS first).
+- [ ] **Look-and-feel pass** (M): a display font for headings, parchment
+  or leather card textures, slot icons. Stay clear of the *Deadliest
+  Warrior* look (CLAUDE.md).
 
 ## Content
 
