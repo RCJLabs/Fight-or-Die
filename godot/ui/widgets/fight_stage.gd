@@ -267,6 +267,9 @@ var _solo := false
 ## Head and shoulders only, drawn once (show_portrait): no backdrop, no
 ## animation.
 var _portrait := false
+## One item on its own, drawn once to fill the control (show_item): for the
+## shop's pictures (ItemIcon).
+var _item := {}
 
 
 func _ready() -> void:
@@ -275,7 +278,7 @@ func _ready() -> void:
 		_font = ThemeDB.fallback_font
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _portrait:
+	if _portrait or not _item.is_empty():
 		set_process(false)
 
 
@@ -353,6 +356,17 @@ func show_portrait(warrior_id: String) -> void:
 	clip_contents = false
 	set_process(false)
 	resized.connect(queue_redraw)
+
+
+## An item drawn on its own, as the fighters carry it, filling the control:
+## weapons across it, a shield face on, a helmet on a head, armor on a
+## torso, arm or leg. Training and relics aren't things you hold: a scroll
+## and a medallion.
+func show_item(item: Dictionary) -> void:
+	_item = item
+	set_process(false)
+	resized.connect(queue_redraw)
+	queue_redraw()
 
 
 func set_speed(v: float) -> void:
@@ -1185,6 +1199,10 @@ func _col(c: Color) -> Color:
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
+	if not _item.is_empty():
+		if w >= 4 and h >= 4:
+			_draw_item()
+		return
 	if w < 10 or h < 10:
 		return
 	if _portrait:
@@ -3067,3 +3085,185 @@ func _draw_banner(w: float, h: float) -> void:
 	if sub != "":
 		var sw := _font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 		draw_string(_font, Vector2((w - sw) * 0.5, y + band_h * 0.85), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color(1, 1, 1, 0.9 * a))
+
+
+# --- Item art (show_item) -----------------------------------------------------
+
+## Arm and leg armor the fighters show only as a color (_arm_color,
+## _shin_color) falls back to its material's.
+const MATERIAL_COLORS := {"padded": Color("#c8b48a"), "mail": Color("#8d939b"), "lamellar": Color("#7a6044"),
+	"bronze": Color("#b5853a"), "plate": Color("#b9c2cb"), "wood": Color("#7a5232")}
+
+
+func _draw_item() -> void:
+	var it := _item
+	var slot := String(it["slot"])
+	var id := String(it["id"])
+	var box := minf(size.x, size.y)
+	var c := size * 0.5
+	var b := Body.new()
+	b.warrior = String(it.get("culture", ""))
+	b.gear[slot] = id
+	var skin: Color = SKIN.get(b.warrior, Color("#d8a87c"))
+	var tunic: Color = UiTheme.WARRIOR_COLORS.get(b.warrior, Color("#7a6a5a"))
+	var up := Vector2(0, -1)
+	var fwd := Vector2(1, 0)
+	match slot:
+		"ranged", "long", "main", "dagger":
+			b.weapon = id
+			_item_weapon(b, box, c)
+		"shield":
+			# Face on: undo the squash it is drawn with in a fight.
+			var k := box * 0.9 / 70.0
+			_draw_shield(id, Vector2.ZERO, Transform2D(0, Vector2(k / 0.55, k), 0, c), tunic)
+		"head":
+			var k := box * 0.86 / 42.0
+			draw_set_transform(c - Vector2(-1, -5.5) * k, 0, Vector2(k, k))
+			var head := Vector2.ZERO
+			_poly(_quad(head - up * 14, head - up * 5 - fwd, 3.8, 3.4), skin.darkened(0.12))
+			var closed := id in CLOSED_HELMS
+			var shape := _head_shape(head, up, fwd, not closed)
+			draw_colored_polygon(shape, skin)
+			var ring := shape.duplicate()
+			ring.append(shape[0])
+			draw_polyline(ring, OUTLINE, 2.0)
+			if not closed:
+				_face(head, up, fwd, HAIR.get(b.warrior, Color("#2a1d14")), skin)
+			_draw_head(b, head, up)
+		"torso":
+			var k := box * 0.86 / 54.0
+			draw_set_transform(c - Vector2(0, -13.5) * k, 0, Vector2(k, k))
+			var waist := Vector2.ZERO
+			var chest := waist + up * 31
+			_poly(_quad(chest + up * 1, chest + up * 9, 3.8, 3.4), skin.darkened(0.12))
+			_poly(_quad(waist - up * 10, waist, 13, 10), tunic.darkened(0.35))
+			_poly(_quad(waist, chest, 10, 12), skin if b.warrior in BARE_CHEST else tunic)
+			_draw_torso_armor(id, waist, chest, up, fwd)
+			draw_colored_polygon(PackedVector2Array([waist - fwd * 10.5, waist - fwd * 3.5, chest - fwd * 4.5, chest - fwd * 12.5]),
+				Color(0, 0, 0, 0.14))
+			draw_line(waist - fwd * 10, waist + fwd * 10, Color("#3a2618"), 3.0)
+		"arms":
+			var k := box * 0.86 / 40.0
+			draw_set_transform(c - Vector2(1, -4) * k, 0, Vector2(k, k))
+			var shoulder := Vector2(-14, -17)
+			var elbow := Vector2(-5, 6)
+			var hand := Vector2(15, -3)
+			var guard := _arm_color(b)
+			if guard == Color.TRANSPARENT:
+				guard = MATERIAL_COLORS.get(String(it.get("material", "")), STEEL)
+			_limb(shoulder, (shoulder + elbow) * 0.5 + Vector2(-2, 0), elbow, 9.0, _sleeve(b, tunic))
+			_limb(elbow, (elbow + hand) * 0.5 + Vector2(0, 2), hand - (hand - elbow).normalized() * 2, 11.0, guard)
+			draw_circle(hand, 4.6, OUTLINE)
+			draw_circle(hand, 3.4, skin)
+		"legs":
+			var k := box * 0.86 / 52.0
+			draw_set_transform(c - Vector2(1, 0) * k, 0, Vector2(k, k))
+			var hip := Vector2(-3, -25)
+			var knee := Vector2(5, 0)
+			var foot := Vector2(-2, 24)
+			var greave := _shin_color(b)
+			if greave == Color.TRANSPARENT:
+				greave = MATERIAL_COLORS.get(String(it.get("material", "")), STEEL)
+			_limb(hip, (hip + knee) * 0.5, knee, 10.0, _leg_color(b, skin))
+			_limb(knee, (knee + foot) * 0.5, foot + Vector2(0, -4), 11.0, greave)
+			_poly(PackedVector2Array([foot + Vector2(-5, -5), foot + Vector2(9, -4), foot + Vector2(10, 0), foot + Vector2(-5, 0)]),
+				Color("#2a1f18"))
+		"perk":
+			_item_scroll(box, c, tunic)
+		"relic":
+			_item_medal(box, c)
+	draw_set_transform(Vector2.ZERO)
+
+
+## A weapon from lower left to upper right (a bow upright), scaled to fit:
+## the head of a polearm, with the shaft running off the corner.
+func _item_weapon(b: Body, box: float, c: Vector2) -> void:
+	var k := _kind(b.weapon)
+	var dir := Vector2(1, -1).normalized()
+	if k == "bow":
+		dir = Vector2(1, 0).rotated(-0.3)
+	var span := _weapon_span(b.weapon, k)
+	var back: float = span[0]
+	var front: float = span[1]
+	var across: float = span[2]
+	var s := box * 0.86 / ((back + front + across * 2.0) * 0.7071)
+	if k == "bow":
+		s = box * 0.86 / 56.0
+	s = minf(s, box / 30.0)
+	var hand := c - dir * ((front - back) * 0.5) * s
+	draw_set_transform(hand, 0, Vector2(s, s))
+	_draw_weapon(b, Vector2.ZERO, dir)
+
+
+## How far a weapon's drawing reaches from the hand (_draw_weapon), design
+## units: [behind the hand, in front, across]. A polearm's "behind" is
+## negative: only its head and the top of the shaft are framed.
+func _weapon_span(id: String, k: String) -> Array:
+	match k:
+		"sword":
+			var grip := 20.0 if id in ["claymore", "kampilan"] else (16.0 if id in ["zweihander", "ssangsudo", "agojie-razor"] else 10.0)
+			return [grip, 8.0 + float(LENGTH.get(id, 44)), 8.0]
+		"dagger":
+			return [13.0 if id == "double-dagger" else 6.0, 24.0 if id in ["katar", "akali-katar"] else 18.0, 5.0]
+		"axe":
+			return [8.0, 38.0, 13.0]
+		"mace", "club":
+			return [8.0, float(LENGTH.get(id, 36)) + 7.0, 8.0]
+		"macuahuitl":
+			return [8.0, float(LENGTH.get(id, 42)), 7.0]
+		"khopesh":
+			return [7.0, 35.0, 9.0]
+		"iklwa":
+			return [10.0, 42.0, 4.0]
+		"patu":
+			return [8.0, 31.0, 6.0]
+		"spear", "glaive", "poleaxe", "longaxe":
+			return [-44.0, 94.0, 16.0]
+		"staff":
+			return [-4.0, 52.0, 12.0]
+		"flail":
+			return [-10.0, 64.0, 20.0]
+		"crossbow":
+			return [12.0, 24.0, 13.0]
+		"gun":
+			return [10.0, 18.0, 7.0] if id in PISTOLS else [18.0, 42.0, 5.0]
+		"javelin":
+			return [-4.0, 42.0, 4.0]
+		"sling", "bolas":
+			return [2.0, 12.0, 16.0]
+		"net":
+			return [8.0, 8.0, 11.0]
+		"chakram":
+			return [2.0, 12.0, 6.0]
+	return [10.0, 50.0, 8.0]
+
+
+## Training: a scroll, tied with a cord in the warrior's color.
+func _item_scroll(box: float, c: Vector2, tie: Color) -> void:
+	var k := box / 50.0
+	draw_set_transform(c, -0.35, Vector2(k, k))
+	var paper := Color("#eadfc4")
+	_poly(PackedVector2Array([Vector2(-15, -14), Vector2(15, -14), Vector2(15, 14), Vector2(-15, 14)]), paper)
+	for i in 4:
+		draw_line(Vector2(-10, -7 + i * 5), Vector2(8 - (i % 2) * 6, -7 + i * 5), Color("#8a7a5a"), 1.4)
+	for x in [-15.0, 15.0]:
+		_poly(PackedVector2Array([Vector2(x - 3, -17), Vector2(x + 3, -17), Vector2(x + 3, 17), Vector2(x - 3, 17)]), paper.darkened(0.12))
+		draw_line(Vector2(x, -17), Vector2(x, 17), Color(OUTLINE, 0.5), 1.0)
+	draw_line(Vector2(2, -15), Vector2(2, 15), tie, 2.6)
+	_poly(PackedVector2Array([Vector2(2, 15), Vector2(-2, 23), Vector2(2, 20), Vector2(6, 23)]), tie)
+
+
+## A relic: a gold medallion with a stone, on a chain.
+func _item_medal(box: float, c: Vector2) -> void:
+	var k := box / 50.0
+	draw_set_transform(c + Vector2(0, 3) * k, 0, Vector2(k, k))
+	draw_arc(Vector2(0, -12), 14.0, PI * 1.05, PI * 1.95, 12, Color("#8a6a12"), 2.0)
+	draw_circle(Vector2.ZERO, 15.5, OUTLINE)
+	draw_circle(Vector2.ZERO, 14.0, GOLD)
+	draw_arc(Vector2.ZERO, 10.5, 0, TAU, 20, Color("#b8891a"), 1.6)
+	for i in 8:
+		var a := TAU * i / 8.0
+		draw_circle(Vector2.from_angle(a) * 12.2, 1.0, Color("#fff0b8"))
+	draw_circle(Vector2.ZERO, 6.0, OUTLINE)
+	draw_circle(Vector2.ZERO, 4.8, Color("#7b4fa8"))
+	draw_circle(Vector2(-1.5, -1.8), 1.6, Color(1, 1, 1, 0.7))

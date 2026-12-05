@@ -9,10 +9,15 @@ extends Screen
 ## E event, T tactics/item, S scout, F fight.
 
 var _r: Dictionary
+## The item pictures on screen, by the same keys as pulse_targets ("shop:2",
+## "slot:main", "perk:<id>", "relic:<id>"): where a bought item flies from
+## and to (Main.buy).
+var icons := {}
 
 
 func build() -> void:
 	_r = main.run
+	icons = {}
 	if main.compact:
 		_build_compact()
 		return
@@ -155,14 +160,23 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 		tile.accent = Ui.c("gold")
 	tile.tooltip_text = Ui.item_tooltip(it)
 	tile.pressed.connect(func(): main.select_in_shop({"kind": "shop", "i": i}))
-	var v := Ui.vbox(tile, 4)
+	# Snug, so three rows of offers fit a 720-pixel window.
+	tile.set_padding(12, 6)
+	var v := Ui.vbox(tile, 2)
 	var top := Ui.hbox(v, 6)
 	Ui.label(top, "%d · %s" % [i + 1, Ui.slot_label(it["slot"]).to_upper()], "Tag", false)
 	Ui.spacer(top)
 	Ui.label(top, "%dg" % int(p["cost"]), "Gold", false)
-	var name := Ui.label(v, it["name"], "H3", false)
+	var head := Ui.hbox(v, 10)
+	var icon := ItemIcon.new(it, 1, 38.0)
+	head.add_child(icon)
+	icons["shop:%d" % i] = icon
+	var nv := Ui.expand(Ui.vbox(head, 1))
+	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var name := Ui.label(nv, it["name"], "H3", false)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
+	_tier_line(nv, it)
 	var d := _synergy_delta(i)
 	var line := _summary(it)
 	var info := Ui.label(v, line, "SmallMuted")
@@ -227,7 +241,12 @@ func _discovery(col: Control, columns: int) -> void:
 		Ui.label(top, "%d · RELIC" % (i + 1), "Tag", false)
 		Ui.spacer(top)
 		Ui.label(top, "free", "Gold", false)
-		Ui.label(v, it["name"], "H3")
+		var pic := Ui.hbox(v, 10)
+		var icon := ItemIcon.new(it, 1, 40.0 if main.compact else 52.0)
+		pic.add_child(icon)
+		icons["discover:%d" % i] = icon
+		var name := Ui.label(pic, it["name"], "H3")
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Ui.label(v, it["effect"], "SmallMuted")
 		if not main.compact:
 			Ui.label(v, it.get("note", ""), "Note")
@@ -237,6 +256,26 @@ func _discovery(col: Control, columns: int) -> void:
 		var b := Ui.button(v, "Relics full" if _full(p) else "Take", func(): main.pick_discovery(i), "SmallButton")
 		b.disabled = _full(p)
 		b.tooltip_text = "Sell a relic first" if _full(p) else "Key %d" % (i + 1)
+
+
+## "Tier 2 · Bleed": what the frame's color means, and the item's
+## signature effect (the badge), if it has one.
+func _tier_line(parent: Control, it: Dictionary) -> void:
+	var text := "Relic" if it["kind"] == "relic" else "Tier %d" % int(it.get("tier", 1))
+	var eff := _effect_name(it)
+	if eff != "":
+		text += " · " + eff
+	var l := Ui.label(parent, text, "Tag", false)
+	var col := ItemIcon.tier_color(it)
+	l.add_theme_color_override("font_color", col.lightened(0.2) if UiTheme.P == UiTheme.DARK else col.darkened(0.3))
+
+
+## The name of an item's signature effect, or "".
+static func _effect_name(it: Dictionary) -> String:
+	for sig in GameData.const_value("SIGNATURES"):
+		if it.has(sig["key"]):
+			return sig["name"]
+	return ""
 
 
 ## One line about an item: its first describeItem group.
@@ -307,7 +346,7 @@ func _loadout(col: VBoxContainer) -> void:
 	weight.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	weight.tooltip_text = "What you carry. Heavier kit makes every action cost more stamina.\n%s: %s" % [w["passive"]["name"], w["passive"]["desc"]]
 
-	_loadout_body(col, 3)
+	_loadout_body(col, 2)
 
 
 func _loadout_body(col: Control, columns: int) -> void:
@@ -387,27 +426,33 @@ func build_synergies_sorted(build: Dictionary) -> Array:
 	return list.filter(func(s): return s["active"]) + list.filter(func(s): return not s["active"])
 
 
+## A loadout (or scouted) slot: the item's picture, the slot and its name.
+## The stars are on the picture.
 func _slot_tile(grid: GridContainer, label: String, it, q: int, selected: bool, sel, key: String) -> void:
 	var tile := ClickCard.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.custom_minimum_size.y = 54 if main.compact else 66
-	if main.compact:
-		tile.set_padding(10, 7)
+	tile.set_padding(8, 6)
 	grid.add_child(tile)
-	var v := Ui.vbox(tile, 2)
+	var row := Ui.hbox(tile, 8)
+	var icon := ItemIcon.new(it, q, 36.0 if main.compact else 42.0)
+	row.add_child(icon)
+	var v := Ui.expand(Ui.vbox(row, 0))
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.label(v, label.to_upper(), "Tag", false)
 	if it == null:
 		tile.dimmed = true
 		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		Ui.label(v, "empty", "SmallMuted", false)
 		return
+	icons[key] = icon
 	tile.selected = selected
 	if it["kind"] == "relic":
 		tile.accent = Ui.c("gold")
 	tile.tooltip_text = Ui.item_tooltip(it, q)
 	tile.pressed.connect(func(): main.select_in_shop(sel))
-	var n := Ui.label(v, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "Small")
+	var n := Ui.label(v, it["name"], "Small")
 	n.max_lines_visible = 2
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	pulse_targets[key] = tile
 
 
@@ -488,8 +533,9 @@ func _scout_rows(box: Control) -> void:
 		list.add_child(tile)
 		var row := Ui.hbox(tile, 8)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(ItemIcon.new(r[2], r[3], 26.0))
 		var tag := Ui.label(row, str(r[0]).to_upper(), "Tag", false)
-		tag.custom_minimum_size.x = 96
+		tag.custom_minimum_size.x = 84
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var it = r[2]
 		if it == null:
@@ -635,6 +681,7 @@ func _build_compact() -> void:
 		main.shop_pane, main.set_shop_pane)
 	pulse_targets["tip:tactics"] = panes
 	pulse_targets["tip:scout"] = panes.get_child(3)
+	pulse_targets["pane:loadout"] = panes.get_child(1)
 	Ui.spacer(head)
 	match main.shop_pane:
 		"market":
@@ -667,10 +714,10 @@ func _build_compact() -> void:
 			else:
 				_discovery(body, 3)
 		"loadout":
-			_loadout_body(body, 5 if avail * 1.7 / 2.7 >= 560 else 4)
+			_loadout_body(body, 4 if avail * 1.7 / 2.7 >= 600 else 3)
 		"scout":
 			_scout_head(body)
-			_scout_gear(body, 5 if avail * 1.7 / 2.7 >= 560 else 4)
+			_scout_gear(body, 4 if avail * 1.7 / 2.7 >= 600 else 3)
 		_:
 			_tactics_compact(body)
 
@@ -893,7 +940,12 @@ func _item_head(box: VBoxContainer, it: Dictionary, q: int, right: String) -> vo
 	Ui.label(row, "%s · %s" % [Ui.slot_label(it["slot"]).to_upper(), tier], "Tag", false)
 	Ui.spacer(row)
 	Ui.label(row, right, "Gold" if right.ends_with("g") else "SmallMuted", false)
-	Ui.label(box, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "H2")
+	var head := Ui.hbox(box, 12)
+	head.add_child(ItemIcon.new(it, q, 56.0 if main.compact else 72.0))
+	var nv := Ui.expand(Ui.vbox(head, 2))
+	nv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.label(nv, it["name"] + ((" " + Describe.stars(q)) if q > 1 else ""), "H2")
+	_tier_line(nv, it)
 
 
 func _item_body(box: VBoxContainer, it: Dictionary, q: int) -> void:
