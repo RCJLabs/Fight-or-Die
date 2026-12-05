@@ -13,6 +13,7 @@ const LAB_ROUND := 6
 const MIN_LAYOUT_H := 440.0
 const SCREENS := {
 	"title": preload("res://ui/screens/title.tscn"),
+	"warriors": preload("res://ui/screens/warriors.tscn"),
 	"draft": preload("res://ui/screens/draft.tscn"),
 	"shop": preload("res://ui/screens/shop.tscn"),
 	"fight": preload("res://ui/screens/fight.tscn"),
@@ -283,7 +284,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "lab", "armory", "achievements":
+		"title", "warriors", "lab", "armory", "achievements":
 			return "menu"
 	return name
 
@@ -661,7 +662,7 @@ func go_back() -> void:
 				screen.finish()
 			else:
 				after_fight()
-		"shop", "lab", "armory", "end", "draft", "achievements":
+		"shop", "lab", "armory", "end", "draft", "achievements", "warriors":
 			home()
 
 
@@ -1278,6 +1279,11 @@ func home() -> void:
 		show_screen("end")
 		return
 	show_screen("title")
+
+
+## The roster: every warrior, the selected one large (Warriors screen).
+func open_warriors() -> void:
+	show_screen("warriors")
 
 
 func open_lab() -> void:

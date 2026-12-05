@@ -23,7 +23,7 @@ static func all(main: Main) -> Array:
 		{"id": "welcome", "screen": "title", "anchor": "tip:start", "title": "Fight or Die",
 			"text": "Draft a warrior, buy their gear between fights and set their tactics. The fights play themselves. %d wins finishes a run; %d losses ends it." % [
 				rules["winsToFinish"], rules["lives"]]},
-		{"id": "roster", "screen": "title", "anchor": "tip:roster", "title": "Your roster",
+		{"id": "roster", "screen": "warriors", "anchor": "tip:roster", "title": "Your roster",
 			"text": "You start with %d warriors. Beat one of the others %s, as a rival or a champion, in any run, and they join you." % [
 				GameData.unlock_rules()["starting"].size(), times]},
 		# Draft

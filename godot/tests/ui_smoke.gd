@@ -72,6 +72,15 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	err = _expect(main.screen_name == "title" and main.screen.get_child_count() > 0, "title screen did not build")
 	if err != "":
 		return _done(main, err)
+	# The Warriors screen, from the menu, and back.
+	main.open_warriors()
+	err = _expect(main.screen_name == "warriors" and main.screen.get_child_count() > 0, "warriors screen did not build")
+	if err != "":
+		return _done(main, err)
+	main.go_back()
+	err = _expect(main.screen_name == "title", "back from the warriors screen did not reach the menu")
+	if err != "":
+		return _done(main, err)
 
 	# The draft: rivals ahead pick, you pick, the rest pick, the run starts.
 	main.start_draft("ui-smoke:1")

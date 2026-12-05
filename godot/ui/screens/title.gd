@@ -1,398 +1,195 @@
 extends Screen
-## Title: continue the saved run, browse the warriors (your roster and the
-## ones still to recruit) and draft a new run, or open the Lab, the armory
-## or the achievements. Arrow keys browse, Enter drafts, C continues, L
-## opens the Lab, A the armory, V the achievements.
+## Main menu (Home): the game's name over a field where two warriors face
+## off, and everything you can do from here: continue the run, start a new
+## one, the daily challenge, the warriors, the armory, the lab, the
+## achievements and how to play.
+## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
+## W warriors, A armory, L lab, V achievements, H how to play.
 
-var _ids: Array[String] = []
-
-
-func build() -> void:
-	_ids = GameData.warrior_ids()
-	if not _ids.has(main.title_pick):
-		main.title_pick = _ids[0]
-	if main.compact:
-		_build_compact()
-		return
-	var r = main.run
-	var page := Ui.hbox(Ui.margin(self, 24), 24)
-
-	# Left: name, continue, daily, lab, how to play. Scrolls if it must.
-	var left_host := Ui.vbox(page, 0)
-	left_host.custom_minimum_size.x = 340
-	left_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := Ui.scroll(left_host, 14)
-	left.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	Ui.label(left, "Fight or Die", "Display")
-	Ui.label(left, "A loadout auto-battler with historical warriors. Gear up between fights; the duel plays itself.", "Muted")
-	if r != null and r["status"] == "shopping":
-		var cont := Ui.card(left, "Card", 8)
-		var head := Ui.hbox(cont, 10)
-		head.add_child(Ui.token(r["warriorId"], 40))
-		var info := Ui.expand(Ui.vbox(head, 2))
-		Ui.label(info, "Run in progress", "Tag")
-		Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "H3")
-		var pips := Ui.hbox(cont, 10)
-		Ui.label(pips, "Wins", "SmallMuted", false)
-		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8))
-		Ui.label(pips, "Lives", "SmallMuted", false)
-		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10))
-		var b := Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
-		b.tooltip_text = "C"
-	_daily_card(left, false)
-	_achievements_card(left)
-	var lab := Ui.card(left, "Card", 6)
-	Ui.label(lab, "Lab and armory", "H3")
-	Ui.label(lab, "Pit any two warriors against each other up to 5,000 times, or browse every item and its history.", "SmallMuted")
-	var lab_row := Ui.hbox(lab, 8)
-	var lb := Ui.button(lab_row, "Matchup lab", main.open_lab)
-	lb.tooltip_text = "L"
-	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var ab := Ui.button(lab_row, "Armory", main.open_armory)
-	ab.tooltip_text = "A"
-	ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var how := Ui.vbox(left, 4)
-	Ui.label(how, "How a run works", "Tag")
-	for line in [
+## How a run works, for "How to play".
+static func how_lines() -> Array:
+	return [
 		"Draft a warrior against five rivals. Each warrior goes to one of you.",
 		"Buy weapons, armor and training in the market, and set your tactics.",
 		"Your warrior then duels the next rival on their own. Rivals gear up too.",
 		"%d wins finishes a run. %d losses ends it." % [Run.RULES["winsToFinish"], Run.RULES["lives"]],
 		"You start with %d warriors. Beat the others twice to recruit them." % GameData.unlock_rules()["starting"].size(),
 		"Buying what you own upgrades it. Banked gold earns interest.",
-	]:
-		Ui.label(how, "•  " + line, "SmallMuted")
-	_tips_button(how)
-
-	# Right: warrior picker and details.
-	var right := Ui.expand(Ui.vbox(page, 12))
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var heading := Ui.hbox(right, 10)
-	Ui.label(heading, "The warriors", "H2", false)
-	_roster_count(heading)
-	pulse_targets["tip:roster"] = heading
-	_banner(right, main.title_pick)
-	var grid := GridContainer.new()
-	# As many across as fit beside the left column (tiles about 84 wide).
-	var avail: float = main.size.x - 24 * 3 - 340
-	grid.columns = clampi(int((avail + 6) / 78.0), 6, 12)
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# The roster takes what the banner leaves, and scrolls if that's short.
-	var roster := ScrollContainer.new()
-	roster.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	roster.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	roster.size_flags_stretch_ratio = 0.75
-	roster.custom_minimum_size.y = 150
-	right.add_child(roster)
-	roster.add_child(grid)
-	for id in _ids:
-		var w := GameData.warrior(id)
-		var tile := ClickCard.new()
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.set_padding(4, 5)
-		tile.selected = id == main.title_pick
-		if tile.selected:
-			_keep_in_view.call_deferred(roster, tile)
-		tile.tooltip_text = w["name"] + "
-" + w["blurb"]
-		grid.add_child(tile)
-		var v := Ui.vbox(tile, 3)
-		var c := CenterContainer.new()
-		v.add_child(c)
-		c.add_child(_token(id, 36))
-		var n := Ui.label(v, w["name"], "Small", false)
-		n.add_theme_font_size_override("font_size", 11)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		n.clip_text = true
-		if not Unlocks.is_unlocked(main.profile, id):
-			n.add_theme_color_override("font_color", Ui.c("muted"))
-			var p := Unlocks.recruit_progress(main.profile, id)
-			tile.tooltip_text += "
-Not recruited: %d of %d wins." % [p["wins"], p["need"]]
-			if int(p["wins"]) > 0:
-				n.text = "%s %d/%d" % [w["name"], p["wins"], p["need"]]
-				n.add_theme_color_override("font_color", Ui.c("gold"))
-		tile.pressed.connect(func(): _pick(id))
+	]
 
 
-## The picked warrior's tile stays in the roster's view across rebuilds.
-func _keep_in_view(roster: ScrollContainer, tile: Control) -> void:
-	if is_instance_valid(roster) and is_instance_valid(tile) and roster.is_inside_tree():
-		roster.ensure_control_visible(tile)
+func build() -> void:
+	_scene()
+	var m := Ui.margin(self, main.pad() if main.compact else 32)
+	var row := Ui.hbox(m, 0)
+	var panel := Ui.panel()
+	panel.add_theme_stylebox_override("panel", UiTheme.box(Color(Ui.c("card"), 0.9), Ui.c("line"), 14, 1,
+		16 if main.compact else 26, 14 if main.compact else 22))
+	panel.custom_minimum_size.x = 300 if main.compact else 380
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_child(panel)
+	var col := Ui.vbox(panel, 0)
+	# Scrolls only if the window is too short for every button.
+	var body := Ui.scroll(col, 8)
+	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	Ui.label(body, "Fight or Die", "Display", false)
+	if not main.compact and not (main.run != null and main.run["status"] == "shopping"):
+		Ui.label(body, "Historical warriors. You buy the gear; the duel plays itself.", "Muted")
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 2 if main.compact else 6
+	body.add_child(gap)
+	_menu(body)
 
 
-## Phone layout: warriors and the saved run on the left, the chosen
-## warrior's details (scrolling) and Start on the right.
-func _build_compact() -> void:
-	var r = main.run
-	var page := Ui.hbox(Ui.margin(self, main.pad()), 12)
-	var col := Ui.expand(Ui.vbox(page, 8), 1.0)
-	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# The picker scrolls if the screen is short; the run card stays in view.
-	var left := Ui.scroll(col, 8)
-	_daily_card(left, true)
-	var heading := Ui.hbox(left, 8)
-	Ui.label(heading, "The warriors", "H2", false)
-	_roster_count(heading)
-	pulse_targets["tip:roster"] = heading
-	Ui.spacer(heading)
-	var got: int = GameData.achievements().filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
-	var ach := Ui.button(heading, "Achievements  %d/%d" % [got, GameData.achievements().size()], main.open_achievements, "SmallButton")
-	pulse_targets["tip:achievements"] = ach
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	left.add_child(grid)
-	for id in _ids:
-		var tile := ClickCard.new()
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.selected = id == main.title_pick
-		grid.add_child(tile)
-		var v := Ui.vbox(tile, 4)
-		var c := CenterContainer.new()
-		v.add_child(c)
-		c.add_child(_token(id, 34))
-		var n := Ui.label(v, GameData.warrior(id)["name"], "Small", false)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		n.clip_text = true
-		_lock_tag(v, id)
-		tile.pressed.connect(func(): _pick(id))
-	_tips_button(left)
-	if r != null and r["status"] == "shopping":
-		var cont := Ui.card(col, "Card", 6)
-		var head := Ui.hbox(cont, 10)
-		head.add_child(Ui.token(r["warriorId"], 32))
-		var info := Ui.expand(Ui.vbox(head, 0))
-		Ui.label(info, "Run in progress", "Tag")
-		Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "H3", false)
-		var pips := Ui.hbox(cont, 8)
-		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 8))
-		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 10))
-		Ui.button(cont, "Continue run", main.continue_run, "PrimaryButton")
-
-	var right := Ui.expand(Ui.vbox(page, 8), 1.3)
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var id := main.title_pick
-	var card := Ui.card(right, "Card", 8)
-	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# The welcome tip has the run's rules; the card is about the warrior.
-	Ui.warrior_summary(Ui.scroll(card, 8), main.profile, id, not Unlocks.is_unlocked(main.profile, id), _LOCKED_EXTRA,
-		Vector2(110, 170) if main.size.x >= 900 else Vector2(76, 120), true, Ui.record_text(main.records, id))
-	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
-	start.custom_minimum_size.y = 48
-	pulse_targets["tip:start"] = start
-
-
-func _scene_for(id: String) -> String:
-	return FightStage.home_scene(id)
-
-
-## The selected warrior large, in their historical kit on their home ground,
-## shifting about (FightStage.start_idle), with who they are beside them. A
-## warrior you haven't recruited stands as a silhouette.
-func _banner(parent: Node, id: String) -> void:
-	var w := GameData.warrior(id)
-	var locked := not Unlocks.is_unlocked(main.profile, id)
-	var card := Ui.card(parent, "Card", 10)
-	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.get_parent().size_flags_stretch_ratio = 1.0
-	var top := Ui.hbox(card, 18)
-	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var frame := Ui.panel()
-	frame.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), Ui.c("line"), 10, 1, 0, 0))
-	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	frame.custom_minimum_size = Vector2(300, 0)
-	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	Ui.expand(frame, 0.8)
-	top.add_child(frame)
-	var build := FightStage.iconic_build(id)
-	var stage := FightStage.new()
-	frame.add_child(stage)
-	if locked:
-		stage.show_backdrop(build, _scene_for(id))
+## The field behind the menu: your warrior (the one picked on the Warriors
+## screen, or your run's) facing a rival, both shifting about, on your
+## warrior's home ground. The rival changes with the day.
+func _scene() -> void:
+	var me: String = main.run["warriorId"] if main.run != null else main.title_pick
+	var ids := GameData.warrior_ids()
+	if not ids.has(me):
+		me = ids[0]
+	var day := Daily.today().hash()
+	var foe: String = ids[posmod(day, ids.size())]
+	if foe == me:
+		foe = ids[posmod(day + 1, ids.size())]
+	var field := FightStage.new()
+	add_child(field)
+	Ui.fill(field)
+	field.show_backdrop(FightStage.iconic_build(me), FightStage.home_scene(me))
+	# The pair stands to the right of the menu, a little apart.
+	# Figures scale with their height: the bottom 60% of the screen, so they
+	# stand on the field's ground line with the sky over them.
+	for side in [[me, false, 0.4 if not main.compact else 0.44, 0.66], [foe, true, 0.62 if not main.compact else 0.66, 0.88]]:
 		var fig := FightStage.new()
-		frame.add_child(fig)
-		fig.show_figure(build)
-		fig.material = FightStage.silhouette_material()
+		add_child(fig)
+		fig.anchor_left = side[2]
+		fig.anchor_right = side[3]
+		fig.anchor_top = 0.4
+		fig.anchor_bottom = 1.0
+		fig.show_figure(FightStage.iconic_build(side[0]), side[1])
 		fig.start_idle()
-	else:
-		stage.show_one(build, "", _scene_for(id))
-		stage.start_idle()
-	pulse_targets["banner"] = frame
 
-	var info := Ui.expand(Ui.vbox(top, 8))
-	var names := Ui.vbox(info, 2)
-	Ui.label(names, w["name"], "H1")
-	Ui.label(names, str(w["era"]).to_upper(), "Tag")
-	Ui.label(info, w["blurb"], "Small")
-	if locked:
-		Ui.recruit_note(info, main.profile, id, _LOCKED_EXTRA)
-	elif Ui.record_text(main.records, id) != "":
-		Ui.rich(info, Ui.record_text(main.records, id), 15)
-	var passive := Ui.vbox(info, 2)
-	Ui.label(passive, "Passive", "Tag")
-	Ui.rich(passive, "[b]%s[/b] · %s" % [Ui.esc(w["passive"]["name"]), Ui.muted(Ui.esc(w["passive"]["desc"]))], 14)
-	var kit := Ui.vbox(info, 4)
-	Ui.label(kit, "Starting kit", "Tag")
-	var icons := HFlowContainer.new()
-	icons.add_theme_constant_override("h_separation", 8)
-	icons.add_theme_constant_override("v_separation", 6)
-	kit.add_child(icons)
-	for slot in w["startingKit"]:
-		var it := GameData.item(w["startingKit"][slot])
-		var row := Ui.hbox(icons, 6)
-		row.tooltip_text = "%s
-%s" % [Ui.slot_label(slot), Ui.item_tooltip(it)]
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		var icon := ItemIcon.new(it, 1, 30.0)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(icon)
-		var l := Ui.label(row, it["name"], "Small", false)
+
+func _menu(body: VBoxContainer) -> void:
+	var r = main.run
+	var going: bool = r != null and r["status"] == "shopping"
+	if going:
+		var cont := _item(body, "Continue run", main.continue_run, "PrimaryButton", "C")
+		pulse_targets["tip:start"] = cont
+		var info := Ui.hbox(body, 8)
+		info.add_child(Ui.token(r["warriorId"], 28))
+		var l := Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "Small", false)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var grow := Control.new()
-	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info.add_child(grow)
-	var foot := Ui.hbox(info, 12)
-	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	Ui.spacer(foot)
-	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
-	start.custom_minimum_size = Vector2(240, 46)
-	pulse_targets["tip:start"] = start
-
-
-## Today's challenge: play it, continue it, or its result and the streak.
-func _daily_card(parent: Node, compact: bool) -> void:
-	var date := Daily.today()
-	var rec = main.daily["days"].get(date)
-	var card := Ui.card(parent, "Card", 4 if compact else 6)
-	var head := Ui.hbox(card, 8)
-	Ui.label(head, "Daily challenge", "H3", false)
-	Ui.spacer(head)
-	var streak := Daily.streak(main.daily["days"], date)
-	if streak > 0:
-		Ui.chip(head, "STREAK %d" % streak, Ui.c("gold")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if Daily.finished(rec):
-		var line := "Abandoned." if rec["status"] == "abandoned" and not rec.has("warriorId") else "%s%s: %d wins, %d losses." % [
-			"Abandoned · " if rec["status"] == "abandoned" else "", GameData.warrior(rec["warriorId"])["name"],
-			int(rec["wins"]), int(rec["losses"])]
-		Ui.label(card, line, "Small")
-		Ui.label(card, "A new challenge comes tomorrow.", "SmallMuted")
-		if rec.has("warriorId"):
-			Ui.button(card, "Copy result", func(): main.copy_daily(date), "SmallButton")
-		return
-	if not compact:
-		Ui.label(card, "%s. The same draft, rivals and shops for everyone today; one try." % Daily.pretty(date), "SmallMuted")
-	var going: bool = rec is Dictionary
-	var b := Ui.button(card, "Continue today's challenge" if going else "Play today's challenge", main.request_daily,
-		"PrimaryButton" if not compact and main.run == null else "")
-	b.tooltip_text = "D"
-
-
-const _LOCKED_EXTRA := "The daily challenge lets anyone play any warrior."
-
-
-## Achievements earned so far, and the way to the list.
-func _achievements_card(parent: Node) -> void:
+		Ui.spacer(info)
+		var pips := Ui.hbox(info, 6)
+		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 7))
+		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 9))
+	var new_run := _item(body, "Back to the draft" if main.draft != null else "New run", main.request_draft,
+		"" if going else "PrimaryButton", "N")
+	if not going:
+		pulse_targets["tip:start"] = new_run
+	_daily(body)
+	_rule(body)
+	var n: int = main.profile["unlocked"].size()
+	_item(body, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
+	var pair := Ui.hbox(body, 8)
+	for it in [["Armory", main.open_armory, "A"], ["Matchup lab", main.open_lab, "L"]]:
+		_item(pair, it[0], it[1], "", it[2]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var all: Array = GameData.achievements()
 	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
-	var card := Ui.card(parent, "Card", 6)
-	var head := Ui.hbox(card, 8)
-	Ui.label(head, "Achievements", "H3", false)
-	Ui.spacer(head)
-	var n := Ui.label(head, "%d of %d" % [got, all.size()], "Gold", false)
-	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bar := ProgressBar.new()
-	bar.max_value = all.size()
-	bar.value = got
-	bar.show_percentage = false
-	bar.custom_minimum_size.y = 6
-	card.add_child(bar)
-	var b := Ui.button(card, "See them all", main.open_achievements)
-	b.tooltip_text = "V"
-	pulse_targets["tip:achievements"] = card
+	pulse_targets["tip:achievements"] = _item(body, "Achievements", main.open_achievements, "", "V", "%d/%d" % [got, all.size()])
+	_item(body, "How to play", _how, "", "H")
+	if OS.has_feature("pc"):
+		_rule(body)
+		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
 
 
-## Shows the tutorial's tips again (Main.replay_tips).
-func _tips_button(parent: Node) -> HBoxContainer:
-	var row := Ui.hbox(parent, 8)
-	var b := Ui.button(row, "Show the tips again" if main.tips_on else "Turn the tips back on", main.replay_tips, "SmallButton")
-	b.tooltip_text = "The short tips that explain each screen"
-	return row
+## A menu button: its name, and on the right a count or its key.
+func _item(parent: Node, text: String, on_press: Callable, variation: String, key: String, extra := "") -> Button:
+	var b := Ui.button(parent, text, on_press, variation)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size.y = 38 if main.compact else 42
+	b.tooltip_text = key
+	if extra != "":
+		var l := Label.new()
+		l.text = extra
+		l.theme_type_variation = "SmallMuted" if variation == "" else "Small"
+		if variation == "PrimaryButton":
+			l.add_theme_color_override("font_color", Ui.c("accent_fg"))
+		l.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE, Control.PRESET_MODE_MINSIZE, 14)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+	return b
 
 
-## "12 of 22 recruited", beside the warriors' heading.
-func _roster_count(parent: Node) -> void:
-	var n: int = main.profile["unlocked"].size()
-	var total := _ids.size()
-	if n >= total:
+func _rule(parent: Node) -> void:
+	var sep := HSeparator.new()
+	sep.add_theme_constant_override("separation", 6)
+	parent.add_child(sep)
+
+
+## Today's challenge: play or continue it, or once done its result to copy.
+func _daily(body: VBoxContainer) -> void:
+	var date := Daily.today()
+	var rec = main.daily["days"].get(date)
+	var streak := Daily.streak(main.daily["days"], date)
+	var tag := ("streak %d" % streak) if streak > 0 else ""
+	if Daily.finished(rec):
+		var line := "abandoned" if rec["status"] == "abandoned" and not rec.has("warriorId") else "%d–%d" % [int(rec["wins"]), int(rec["losses"])]
+		var b := _item(body, "Daily: done today", func(): main.copy_daily(date) if rec.has("warriorId") else null, "", "",
+			line + ((" · " + tag) if tag != "" else ""))
+		b.tooltip_text = "Copy today's result" if rec.has("warriorId") else "A new challenge comes tomorrow"
+		b.disabled = not rec.has("warriorId")
 		return
-	var l := Ui.label(parent, "%d of %d recruited" % [n, total], "SmallMuted", false)
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_item(body, "Continue today's challenge" if rec is Dictionary else "Daily challenge", main.request_daily, "", "D", tag)
 
 
-## A warrior's token; a dark silhouette on grey if you haven't recruited
-## them.
-func _token(id: String, d: int) -> Control:
-	var t := Ui.token(id, d)
-	if not Unlocks.is_unlocked(main.profile, id):
-		var sb: StyleBoxFlat = t.get_theme_stylebox("panel").duplicate()
-		# Light enough behind the dark shape in either palette.
-		sb.bg_color = Ui.c("line") if UiTheme.P == UiTheme.LIGHT else Ui.c("muted").darkened(0.15)
-		t.add_theme_stylebox_override("panel", sb)
-		if t.get_child_count() > 0 and t.get_child(0) is FightStage:
-			t.get_child(0).material = FightStage.silhouette_material()
-		else:
-			t.modulate.a = 0.45
-	return t
-
-
-func _lock_tag(parent: Node, id: String) -> void:
-	if Unlocks.is_unlocked(main.profile, id):
-		return
-	var p := Unlocks.recruit_progress(main.profile, id)
-	var t := Ui.label(parent, "LOCKED %d/%d" % [p["wins"], p["need"]], "Tag", false)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_color_override("font_color", Ui.c("gold"))
-
-
-## Runs start with a draft: you and five rivals take turns picking warriors.
-func _draft_label() -> String:
-	return "Back to the draft  →" if main.draft != null else "Draft your warrior  →"
-
-
-func _pick(id: String) -> void:
-	if main.title_pick != id:
-		main.title_pick = id
-		rebuild()
+## How a run works, and the tips again.
+func _how() -> void:
+	var text := "\n".join(how_lines().map(func(l): return "•  " + l))
+	text += "\n\nThe tips that explain each screen come back on with \"Show the tips again\" below."
+	var d := AcceptDialog.new()
+	d.title = "How to play"
+	d.dialog_text = text
+	d.dialog_autowrap = true
+	d.min_size = Vector2i(460, 0)
+	d.add_button("Show the tips again", true, "tips")
+	d.custom_action.connect(func(_a):
+		d.hide()
+		main.replay_tips())
+	add_child(d)
+	d.popup_centered()
 
 
 func on_key(k: Key) -> bool:
-	var i := _ids.find(main.title_pick)
 	match k:
-		KEY_LEFT, KEY_UP:
-			_pick(_ids[(i - 1 + _ids.size()) % _ids.size()])
-		KEY_RIGHT, KEY_DOWN:
-			_pick(_ids[(i + 1) % _ids.size()])
 		KEY_ENTER, KEY_KP_ENTER:
+			if main.run != null and main.run["status"] == "shopping":
+				main.continue_run()
+			else:
+				main.request_draft()
+		KEY_N:
 			main.request_draft()
 		KEY_C:
 			if main.run != null and main.run["status"] == "shopping":
 				main.continue_run()
 			else:
 				return false
+		KEY_D:
+			main.request_daily()
+		KEY_W:
+			main.open_warriors()
 		KEY_L:
 			main.open_lab()
 		KEY_A:
 			main.open_armory()
 		KEY_V:
 			main.open_achievements()
-		KEY_D:
-			main.request_daily()
+		KEY_H:
+			_how()
 		_:
 			return false
 	return true
