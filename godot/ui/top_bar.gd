@@ -129,6 +129,21 @@ func _count(from: int, to: int) -> void:
 		clampf(absi(to - from) * 0.04, 0.15, 0.45))
 
 
+## Where a toast goes over the bar (Main.toast), as [from x, to x]: on
+## desktop over the run's status, between the game's name and the clock (or
+## the gold, or the navigation); on a phone over sound and navigation.
+func toast_room() -> Vector2:
+	if main.compact:
+		return Vector2(nav_left(), size.x - 6)
+	var x0 := _home.get_global_rect().end.x + 12
+	var x1 := size.x - 6
+	for c in [_clock, _gold, _seps[-1]]:
+		if c.is_visible_in_tree():
+			x1 = c.global_position.x - 12
+			break
+	return Vector2(x0, x1)
+
+
 ## Where the sound and navigation buttons start, from the window's left (a
 ## phone's toasts sit over them).
 func nav_left() -> float:

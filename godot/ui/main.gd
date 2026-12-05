@@ -309,41 +309,60 @@ func _build_toast() -> void:
 	_toast.add_child(_toast_label)
 
 
-## A short message near the bottom of the window. kind: "info", "error" or
-## "achievement" (gold, and it stays a little longer).
-## On a phone the bottom edge holds the main buttons and the top the tabs, so
-## it sits over the top bar's right end (sound and navigation, which matter
-## least there), wrapping rather than cover the gold.
+## A short message over the top bar. kind: "info", "error" or "achievement"
+## (gold, and it stays a little longer). It covers the bar's least needed
+## part for a moment (TopBar.toast_room): on desktop the run's status, on a
+## phone sound and navigation; never the page, the clock or the gold. Too
+## long for that, it wraps.
 func toast(text: String, kind := "info") -> void:
 	_toast_label.text = text
 	var sb: StyleBoxFlat = _toast.get_theme_stylebox("panel").duplicate()
 	sb.bg_color = {"error": Ui.c("loss"), "achievement": Ui.c("gold")}.get(kind, Ui.c("fg"))
 	_toast.add_theme_stylebox_override("panel", sb)
 	_toast_label.add_theme_color_override("font_color", Color.WHITE if kind in ["error", "achievement"] else Ui.c("bg"))
-	_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_toast.custom_minimum_size.x = 0
-	var room := 0.0
-	if compact:
-		room = size.x - _bar.nav_left() - 6
-		var pad: float = sb.content_margin_left + sb.content_margin_right
-		var font := _toast_label.get_theme_font("font")
-		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast_label.get_theme_font_size("font_size")).x + pad
-		if w > room:
-			_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_toast.custom_minimum_size.x = room
-	_toast.reset_size()
-	var place := func():
-		if compact:
-			_toast.position = Vector2(size.x - _toast.size.x - 6, maxf(2.0, (_bar.size.y - _toast.size.y) / 2.0))
-		else:
-			_toast.position = Vector2((size.x - _toast.size.x) / 2.0, size.y - _toast.size.y - 28)
-	place.call_deferred()
+	_toast_serial += 1
+	_place_toast.call_deferred(_toast_serial)
 	if _toast_tween != null:
 		_toast_tween.kill()
+	_toast.modulate.a = 0.0
 	_toast_tween = create_tween()
+	# Shown once placed (the next frame).
+	_toast_tween.tween_interval(0.04)
 	_toast_tween.tween_property(_toast, "modulate:a", 1.0, 0.12)
 	_toast_tween.tween_interval({"error": 2.2, "achievement": 2.8}.get(kind, 1.6))
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)
+
+
+var _toast_serial := 0
+
+
+## Sizes and places the toast once the bar is laid out for the screen it
+## came with (a new run's toast came before the bar showed the run).
+func _place_toast(serial: int) -> void:
+	await get_tree().process_frame
+	if serial != _toast_serial:
+		return
+	var room: Vector2 = _bar.toast_room()
+	var sb: StyleBoxFlat = _toast.get_theme_stylebox("panel")
+	var pad: float = sb.content_margin_left + sb.content_margin_right
+	var font := _toast_label.get_theme_font("font")
+	var w: float = font.get_string_size(_toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast_label.get_theme_font_size("font_size")).x + pad
+	var width := room.y - room.x
+	if w > width:
+		_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_toast_label.custom_minimum_size.x = width - pad
+	else:
+		_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_toast_label.custom_minimum_size.x = 0
+	_toast.custom_minimum_size.x = 0
+	_toast.reset_size()
+	# A wrapped label knows its height once it has its width.
+	await get_tree().process_frame
+	if serial != _toast_serial:
+		return
+	_toast.reset_size()
+	var x := room.y - _toast.size.x if compact else room.x + (width - _toast.size.x) / 2.0
+	_toast.position = Vector2(maxf(4.0, x), maxf(2.0, (_bar.size.y - _toast.size.y) / 2.0))
 
 
 # ── The clock ───────────────────────────────────────────────────────────────
