@@ -195,9 +195,11 @@ Still open from the same UI brainstorm:
   dealt and kept off per tick against every iconic kit: `GearValue.strength`,
   what bots shop by), or "No gain"; the details add the weight change.
   Synergy pills ("+ Bow and saber") were already there.
-- [ ] **Fill the empty item panel** (S): on desktop, "Nothing selected"
-  takes a third of the shop. Until something is clicked it could show
-  the next opponent (the scout) or your warrior.
+- [x] **Fill the empty item panel** (S): on desktop, until something is
+  selected the panel shows the next opponent: who, their figure and
+  passive, their gear as small pictures (click for details), synergies
+  and tactics, and a link to the Scout tab. Escape in the shop lets go of
+  the selection first, back to the opponent.
 - [ ] **Draft reveal** (S): rival picks revealed one at a time, with a
   card flip.
 - [ ] **Title screen banner** (S–M): the title is 34 equal tiles today. A

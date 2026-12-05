@@ -948,12 +948,11 @@ func _item_details(box: VBoxContainer) -> void:
 	var act: VBoxContainer = _actions if _actions != null else box
 	var s = main.shop_sel
 	if not (s is Dictionary):
-		Ui.label(box, "Nothing selected", "H3")
 		if main.compact:
+			Ui.label(box, "Nothing selected", "H3")
 			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 		else:
-			Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
-			Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · T tactics · F fight", "SmallMuted")
+			_next_opponent(box)
 		return
 	match s["kind"]:
 		"shop":
@@ -1057,6 +1056,55 @@ func _item_details(box: VBoxContainer) -> void:
 				var gl := Ui.label(box, "Gives: %s" % syn["effect"], "Small")
 				if syn["active"]:
 					gl.add_theme_color_override("font_color", Ui.c("win"))
+
+
+## Desktop, nothing selected: who you fight next, so the panel helps you shop
+## for them until you click something. The Scout tab has their gear.
+func _next_opponent(box: VBoxContainer) -> void:
+	var row := Ui.hbox(box, 8)
+	Ui.label(row, "NEXT OPPONENT", "Tag", false)
+	Ui.spacer(row)
+	var more := Ui.button(row, "Their gear  →", func(): main.set_shop_tab("scout"), "SmallButton")
+	more.tooltip_text = "The Scout tab: everything they bring (S)"
+	_scout_head(box)
+	_scout_profile(box)
+	_gear_strip(box)
+	Ui.rich(box, _scout_text(main.scout()["build"]), 13)
+	_champion_note(box)
+	var hint := Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
+	hint.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · T tactics · S scout · F fight · Esc back here", "SmallMuted")
+
+
+## Their gear, training and relics as a row of small pictures; click one for
+## its details on the Scout tab.
+func _gear_strip(box: Control) -> void:
+	var build: Dictionary = main.scout()["build"]
+	var entries: Array = []
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = build["loadout"].get(slot)
+		if e != null:
+			entries.append(["slot:" + slot, GameData.item(e["id"]), int(e["q"])])
+	for kind in ["perks", "relics"]:
+		for id in build.get(kind, []):
+			entries.append(["%s:%s" % [kind, id], GameData.item(id), 1])
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	box.add_child(flow)
+	for en in entries:
+		var tile := ClickCard.new()
+		tile.set_padding(2, 2)
+		if en[1]["kind"] == "relic":
+			tile.accent = Ui.c("gold")
+		tile.tooltip_text = Ui.item_tooltip(en[1], en[2])
+		flow.add_child(tile)
+		var icon := ItemIcon.new(en[1], en[2], 30.0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(icon)
+		var sel := {"kind": "foe", "key": en[0]}
+		tile.pressed.connect(func(): main.select_in_shop(sel))
 
 
 func _item_head(box: VBoxContainer, it: Dictionary, q: int, right: String) -> void:

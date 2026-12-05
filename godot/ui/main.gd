@@ -645,6 +645,12 @@ func _notification(what: int) -> void:
 func go_back() -> void:
 	if screen != null and screen.close_overlay():
 		return
+	# In the shop, Escape first lets go of the selected item (the panel goes
+	# back to the next opponent).
+	if screen_name == "shop" and shop_sel != null:
+		shop_sel = null
+		refresh()
+		return
 	match screen_name:
 		"fight":
 			if not fight["revealed"]:
