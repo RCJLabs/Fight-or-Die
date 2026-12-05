@@ -27,19 +27,21 @@ func build() -> void:
 	var panel := Ui.panel()
 	panel.add_theme_stylebox_override("panel", UiTheme.box(Color(Ui.c("card"), 0.9), Ui.c("line"), 14, 1,
 		16 if main.compact else 26, 14 if main.compact else 22))
-	panel.custom_minimum_size.x = 300 if main.compact else 380
+	panel.custom_minimum_size.x = 380 if main.compact else 400
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(panel)
 	var col := Ui.vbox(panel, 0)
 	# Scrolls only if the window is too short for every button.
-	var body := Ui.scroll(col, 8)
+	var body := Ui.scroll(col, 6 if main.compact else 8)
 	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	Ui.label(body, "Fight or Die", "Display", false)
-	if not main.compact and not (main.run != null and main.run["status"] == "shopping"):
-		Ui.label(body, "Historical warriors. You buy the gear; the duel plays itself.", "Muted")
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 2 if main.compact else 6
-	body.add_child(gap)
+	# On a phone the top bar names the game, and the menu needs the room.
+	if not main.compact:
+		Ui.label(body, "Fight or Die", "Display", false)
+		if not (main.run != null and main.run["status"] == "shopping"):
+			Ui.label(body, "Historical warriors. You buy the gear; the duel plays itself.", "Muted")
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 6
+		body.add_child(gap)
 	_menu(body)
 
 
@@ -74,14 +76,24 @@ func _scene() -> void:
 		fig.start_idle()
 
 
+## The menu in three groups, two to a row so it fits a phone held sideways:
+## play (the run, the daily), with others (online), and the collection and
+## help.
 func _menu(body: VBoxContainer) -> void:
 	var r = main.run
 	var going: bool = r != null and r["status"] == "shopping"
+	var new_text := "Back to the draft" if main.draft != null else "New run"
 	if going:
-		var cont := _item(body, "Continue run", main.continue_run, "PrimaryButton", "C")
+		var top := Ui.hbox(body, 8)
+		# On a phone the round rides on the button, instead of a row of its own.
+		var cont := _item(top, ("Continue · round %d" % int(r["round"])) if main.compact else "Continue run", main.continue_run, "PrimaryButton", "C")
+		cont.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cont.size_flags_stretch_ratio = 1.6
 		pulse_targets["tip:start"] = cont
+		_item(top, new_text, main.request_draft, "", "N").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if going and not main.compact:
 		var info := Ui.hbox(body, 8)
-		info.add_child(Ui.token(r["warriorId"], 28))
+		info.add_child(Ui.token(r["warriorId"], 24 if main.compact else 28))
 		var l := Ui.label(info, "%s · round %d" % [GameData.warrior(r["warriorId"])["name"], int(r["round"])], "Small", false)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		Ui.spacer(info)
@@ -89,49 +101,65 @@ func _menu(body: VBoxContainer) -> void:
 		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pips.add_child(Pips.new(int(r["wins"]), Run.RULES["winsToFinish"], Ui.c("win"), 7))
 		pips.add_child(Pips.new(int(r["lives"]), Run.RULES["lives"], Ui.c("accent"), 9))
-	var new_run := _item(body, "Back to the draft" if main.draft != null else "New run", main.request_draft,
-		"" if going else "PrimaryButton", "N")
 	if not going:
-		pulse_targets["tip:start"] = new_run
+		pulse_targets["tip:start"] = _item(body, new_text, main.request_draft, "PrimaryButton", "N")
 	_daily(body)
+
+	# With others.
 	_rule(body)
-	var n: int = main.profile["unlocked"].size()
-	_item(body, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
-	var pair := Ui.hbox(body, 8)
-	for it in [["Armory", main.open_armory, "A"], ["Matchup lab", main.open_lab, "L"]]:
-		_item(pair, it[0], it[1], "", it[2]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var all: Array = GameData.achievements()
-	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
-	pulse_targets["tip:achievements"] = _item(body, "Achievements", main.open_achievements, "", "V", "%d/%d" % [got, all.size()])
-	var pair2 := Ui.hbox(body, 8)
-	for it in [["How to play", _how, "H"], ["Watch a fight", watch_dialog, "R"]]:
-		_item(pair2, it[0], it[1], "", it[2]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var pair3 := Ui.hbox(body, 8)
-	_item(pair3, "Duel a friend", duel_dialog, "", "F").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var who: String = str(main.online.get("name", "")) if main.is_registered() else ""
-	_item(pair3, "Online", online_dialog, "", "O", (who if main.plays_online() else "off") if who != "" else "").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var online_tag: String = (who if main.plays_online() else "off") if who != "" else ""
 	if main.is_registered():
+		var lv := _item(_pair(body), "Live lobby", live_dialog, "", "M", str(main.live_code))
+		lv.tooltip_text = "Play with up to five other people at once: one draft, one clock (M)"
+		var row: HBoxContainer = lv.get_parent()
+		_item(row, "Duel a friend", duel_dialog, "", "F").tooltip_text = "Fight a friend's build code (F)"
 		var news: int = main.ghost_news.size()
 		var rec: Dictionary = main.ghost_record
 		var fought := int(rec.get("wins", 0)) + int(rec.get("losses", 0)) + int(rec.get("draws", 0))
 		var tally := "%d–%d" % [int(rec.get("wins", 0)), int(rec.get("losses", 0))] if fought > 0 else ""
-		var pair4 := Ui.hbox(body, 8)
-		var lv := _item(pair4, "Live lobby", live_dialog, "", "M", str(main.live_code))
-		lv.tooltip_text = "Play with up to five other people at once: one draft, one clock (M)"
-		lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var g := _item(pair4, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
+		var row2 := _pair(body)
+		_item(row2, "Online", online_dialog, "", "O", online_tag)
+		var g := _item(row2, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
 		g.tooltip_text = "How your builds did as ghosts in other players' runs (G)"
-		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if OS.has_feature("pc"):
+	else:
+		var row := _pair(body)
+		_item(row, "Duel a friend", duel_dialog, "", "F").tooltip_text = "Fight a friend's build code (F)"
+		_item(row, "Online", online_dialog, "", "O").tooltip_text = "Play online: ghosts, live lobbies and leaderboards (O)"
+
+	# The collection, and help.
+	_rule(body)
+	var n: int = main.profile["unlocked"].size()
+	var all: Array = GameData.achievements()
+	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
+	var row3 := _pair(body)
+	_item(row3, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
+	pulse_targets["tip:achievements"] = _item(row3, "Achievements", main.open_achievements, "", "V", "%d/%d" % [got, all.size()])
+	var row4 := _pair(body)
+	_item(row4, "Armory", main.open_armory, "", "A")
+	_item(row4, "Matchup lab", main.open_lab, "", "L")
+	var row5 := _pair(body)
+	_item(row5, "How to play", _how, "", "H")
+	_item(row5, "Watch a fight", watch_dialog, "", "R").tooltip_text = "Paste a fight code to watch it (R)"
+	if OS.has_feature("pc") and not main.compact:
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
+
+
+## A row for two menu buttons that share it evenly.
+func _pair(body: VBoxContainer) -> HBoxContainer:
+	var row := Ui.hbox(body, 8)
+	row.child_entered_tree.connect(func(c):
+		if c is Control:
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL)
+	return row
 
 
 ## A menu button: its name, and on the right a count or its key.
 func _item(parent: Node, text: String, on_press: Callable, variation: String, key: String, extra := "") -> Button:
 	var b := Ui.button(parent, text, on_press, variation)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size.y = 38 if main.compact else 42
+	b.custom_minimum_size.y = 34 if main.compact else 40
 	b.tooltip_text = key
 	if extra != "":
 		var l := Label.new()
@@ -148,7 +176,7 @@ func _item(parent: Node, text: String, on_press: Callable, variation: String, ke
 
 func _rule(parent: Node) -> void:
 	var sep := HSeparator.new()
-	sep.add_theme_constant_override("separation", 6)
+	sep.add_theme_constant_override("separation", 4 if main.compact else 8)
 	parent.add_child(sep)
 
 
