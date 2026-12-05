@@ -164,6 +164,14 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 			"the fight did not ask for its battlefield's ambience (%s)" % Ambience.current())
 		if err != "":
 			return _done(main, err)
+		# The versus card holds the fight until it goes (here by Space).
+		err = _expect(main.screen._vs != null and main.screen._timer.is_stopped(), "the versus card did not hold the fight")
+		if err != "":
+			return _done(main, err)
+		main.screen.on_key(KEY_SPACE)
+		err = _expect(main.screen._vs == null and not main.screen._timer.is_stopped(), "Space did not start the fight from the versus card")
+		if err != "":
+			return _done(main, err)
 		# Tapping the stage pauses it, and again plays it.
 		var holder: Control = main.screen._stage_view.get_parent()
 		var tap := InputEventMouseButton.new()

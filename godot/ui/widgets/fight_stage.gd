@@ -270,6 +270,8 @@ var _portrait := false
 ## One item on its own, drawn once to fill the control (show_item): for the
 ## shop's pictures (ItemIcon).
 var _item := {}
+## A figure with no field behind it (show_figure), over whatever is there.
+var _bare := false
 
 
 func _ready() -> void:
@@ -333,6 +335,17 @@ func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
 		b.weapon = _default_weapon(b, 0)
 	_bodies["a"] = b
 	_apply_pose(b, _pose_for(b), 0.0)
+	queue_redraw()
+
+
+## A figure with nothing behind it, for the versus card: facing left (and in
+## the rival's color) for the rival.
+func show_figure(build: Dictionary, face_left := false) -> void:
+	show_one(build, "", "noon")
+	_bare = true
+	if face_left:
+		_bodies["a"].facing = -1.0
+		_bodies["a"].side = "b"
 	queue_redraw()
 
 
@@ -1053,7 +1066,7 @@ func _update_camera(dt: float) -> void:
 	var w := size.x
 	if _solo:
 		_zoom = 2.1
-		_cx = w * 0.5 + 10.0 * s
+		_cx = w * 0.5 + 10.0 * s * _bodies["a"].facing
 		_cam = _cam_for(_zoom, _cx)
 		_cam_set = true
 		return
@@ -1214,7 +1227,8 @@ func _draw() -> void:
 	# _process, and this keeps them in the frame it draws.
 	_update_camera(0.0)
 	var cam := Transform2D(0, shake) * _cam
-	_draw_backdrop(w, h, cam)
+	if not _bare:
+		_draw_backdrop(w, h, cam)
 	draw_set_transform_matrix(cam)
 	for p in _pools:
 		_draw_pool(p)

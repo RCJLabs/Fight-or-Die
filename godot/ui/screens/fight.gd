@@ -52,6 +52,10 @@ var _details_btn: Button = null
 var _sheet: Control = null
 var _sheet_tab := "log"
 var _sheet_at := 0.0
+## The versus card over the stage before the fight plays (_vs_card), and
+## how long it has left; null once it's gone.
+var _vs: Control = null
+var _vs_left := 0.0
 
 
 func build() -> void:
@@ -178,7 +182,119 @@ func build() -> void:
 	_timer.wait_time = TICK_SEC / main.fight_speed
 	_timer.timeout.connect(_on_tick)
 	add_child(_timer)
-	_timer.start()
+	# Playback starts when the versus card goes.
+	_vs_card(_stage_view.get_parent(), f)
+
+
+## Before the fight: the two warriors face each other over the stage, each
+## with their name and the gear they bring, the round and the battlefield
+## between them. Tap (or Space) to start at once; otherwise it goes by
+## itself, sooner at higher speeds, and waits while a tip is open.
+func _vs_card(holder: Control, f: Dictionary) -> void:
+	var compact: bool = main.compact
+	_vs = Control.new()
+	_vs.mouse_filter = Control.MOUSE_FILTER_STOP
+	holder.add_child(_vs)
+	Ui.fill(_vs)
+	var dim := ColorRect.new()
+	dim.color = Color(0.06, 0.04, 0.04, 0.93)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vs.add_child(dim)
+	Ui.fill(dim)
+	var pad := Ui.margin(_vs, 10 if compact else 14)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := Ui.hbox(pad, 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var left := _vs_side(row, "a")
+	var mid := Ui.vbox(row, 2)
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.custom_minimum_size.x = 110 if compact else 150
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rnd := Ui.label(mid, "ROUND %d" % int(f["round"]), "Tag", false)
+	rnd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rnd.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	var vs := Ui.label(mid, "VS", "", false)
+	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vs.add_theme_font_size_override("font_size", 40 if compact else 56)
+	vs.add_theme_color_override("font_color", ItemIcon.TIER_COLORS[2].lightened(0.2))
+	vs.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	vs.add_theme_constant_override("outline_size", 8)
+	var champ = f["opponent"].get("champion")
+	var under := ""
+	if champ is Dictionary:
+		under = "FOR THE CROWN" if champ["kind"] == "final" else "CHAMPION ROUND"
+	var arena_id := str(_result.get("arena", "open-field"))
+	if arena_id != "open-field":
+		under += ("\n" if under != "" else "") + str(GameData.arenas()[arena_id]["name"]).to_upper()
+	if under != "":
+		var u := Ui.label(mid, under, "Tag", false)
+		u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		u.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	var hint := Ui.label(mid, "tap to start", "Tag", false)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
+	var right := _vs_side(row, "b")
+	_vs.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not Ui.was_drag():
+			_end_vs())
+	_vs_left = 2.4 / sqrt(float(main.fight_speed))
+	# In turn: you, the rival, then the VS with a clash.
+	_vs.modulate.a = 0.0
+	left.modulate.a = 0.0
+	right.modulate.a = 0.0
+	vs.modulate.a = 0.0
+	var tw := _vs.create_tween()
+	tw.tween_property(_vs, "modulate:a", 1.0, 0.15)
+	tw.tween_property(left, "modulate:a", 1.0, 0.15)
+	tw.tween_property(right, "modulate:a", 1.0, 0.15)
+	tw.tween_callback(func():
+		vs.pivot_offset = vs.size * 0.5
+		vs.scale = Vector2.ONE * 1.8
+		Sfx.play("clash", -8.0))
+	tw.tween_property(vs, "modulate:a", 1.0, 0.08)
+	tw.parallel().tween_property(vs, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## One side of the versus card: the figure in the build that fights, their
+## name in the side's color, and pictures of what they bring.
+func _vs_side(row: Control, side: String) -> Control:
+	var compact: bool = main.compact
+	var build: Dictionary = _result["builds"][side]
+	var col := Ui.expand(Ui.vbox(row, 2))
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fig := FightStage.new()
+	fig.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	fig.custom_minimum_size.y = 60
+	fig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(fig)
+	fig.show_figure(build, side == "b")
+	var name := Ui.label(col, _result["names"][side], "H2", false)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.add_theme_color_override("font_color", Ui.c("side_a" if side == "a" else "side_b").lightened(0.35))
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var gear := Ui.hbox(col, 4)
+	gear.alignment = BoxContainer.ALIGNMENT_CENTER
+	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for slot in ["ranged", "long", "main", "dagger", "shield", "head", "torso"]:
+		var e = build["loadout"].get(slot)
+		if e != null:
+			gear.add_child(ItemIcon.new(GameData.item(e["id"]), int(e["q"]), 26.0 if compact else 34.0))
+	return col
+
+
+## The versus card goes and the fight plays.
+func _end_vs() -> void:
+	if _vs == null:
+		return
+	var card := _vs
+	_vs = null
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := card.create_tween()
+	tw.tween_property(card, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(card.queue_free)
+	if not _done and _timer != null:
+		_timer.start()
 
 
 func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
@@ -427,6 +543,9 @@ func _finish(snap: bool) -> void:
 	if _done:
 		return
 	_done = true
+	if _vs != null:
+		_vs.queue_free()
+		_vs = null
 	if not main.fight["revealed"]:
 		Sfx.play({"win": "victory", "loss": "defeat"}.get(main.fight["outcome"], "draw"), -4.0, 0.0)
 	if _timer != null:
@@ -485,7 +604,8 @@ var _tip_at := 0.0
 func tip_shown(open: bool) -> void:
 	if open:
 		_tip_at = RunClock.now()
-		if not _done and _timer != null and not _timer.paused:
+		# (The versus card waits by itself.)
+		if not _done and _timer != null and not _timer.paused and _vs == null:
 			toggle_pause()
 			_tip_held = true
 		return
@@ -497,7 +617,11 @@ func tip_shown(open: bool) -> void:
 			toggle_pause()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _vs != null and not main.has_tip():
+		_vs_left -= delta
+		if _vs_left <= 0.0:
+			_end_vs()
 	if _auto_at <= 0.0 or main.has_tip() or (_sheet != null and _sheet.visible):
 		return
 	var left := _auto_at - RunClock.now()
@@ -704,7 +828,10 @@ func _fighter_card(parent: Node, f: Dictionary) -> void:
 func on_key(k: Key) -> bool:
 	match k:
 		KEY_SPACE:
-			toggle_pause()
+			if _vs != null:
+				_end_vs()
+			else:
+				toggle_pause()
 		KEY_1:
 			_set_speed(1)
 			rebuild_controls()
