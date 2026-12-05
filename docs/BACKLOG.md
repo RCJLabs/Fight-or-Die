@@ -198,10 +198,12 @@ Still open from the same UI brainstorm:
 - [x] **Fill the empty item panel** (S): on desktop, until something is
   selected the panel shows the next opponent: who, their figure and
   passive, their gear as small pictures (click for details), synergies
-  and tactics, and a link to the Scout tab. Escape in the shop lets go of
-  the selection first, back to the opponent.
-- [ ] **Draft reveal** (S): rival picks revealed one at a time, with a
-  card flip.
+  and tactics, and a link to the Scout tab; on phones, a shorter version
+  in the details card. Escape in the shop lets go of the selection first,
+  back to the opponent.
+- [x] **Draft reveal** (S): rival picks were already revealed one at a
+  time. A rival picking now shows a face-down card that turns over on
+  their warrior, and the warrior's tile in the grid flashes as it's taken.
 - [ ] **Title screen banner** (S–M): the title is 34 equal tiles today. A
   large banner with the selected warrior's art in a moving idle pose;
   locked warriors as silhouettes instead of faded tiles.

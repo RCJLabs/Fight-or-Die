@@ -6,6 +6,11 @@ extends Screen
 ## rivals but not to you. Keys: ← → browse, Enter picks or starts.
 
 var _ids: Array[String] = []
+## Set by _reveal_next: the seat index (in pick order) whose card turns over
+## on this build, or -1.
+var _flip := -1
+## The warrior tiles in the grid, by id, to pulse the one just taken.
+var _tiles := {}
 
 
 func build() -> void:
@@ -14,6 +19,9 @@ func build() -> void:
 		main.home.call_deferred()
 		return
 	_ids.assign(d["offered"])
+	var flip := _flip
+	_flip = -1
+	_tiles = {}
 	var compact: bool = main.compact
 	var order: Array = d["order"]
 	var turn := int(d["turn"])
@@ -46,7 +54,9 @@ func build() -> void:
 	# The six seats in pick order.
 	var seats := Ui.hbox(page, 6)
 	for i in order.size():
-		_seat(seats, d, i, shown, done)
+		var panel := _seat(seats, d, i, shown, done)
+		if i == flip:
+			_turn_over(panel)
 
 	var body := Ui.hbox(page, 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -92,6 +102,8 @@ func build() -> void:
 		clock_on(btn)
 	pulse_targets["tip:pick"] = btn
 
+	if flip >= 0 and flip < shown:
+		Ui.pulse(_tiles.get(d["picks"][order[flip]]))
 	if revealing:
 		get_tree().create_timer(RunClock.DRAFT_REVEAL_SEC).timeout.connect(_reveal_next)
 
@@ -99,26 +111,50 @@ func build() -> void:
 func _reveal_next() -> void:
 	if not is_inside_tree() or main.draft == null:
 		return
+	_flip = main.draft_seen
 	main.draft_seen += 1
 	Sfx.play("click", -4.0, 0.1)
 	rebuild()
+
+
+## The card flip for a pick just revealed: the seat shows its back (the
+## unrevealed look), narrows to an edge, and opens again on the warrior.
+func _turn_over(panel: PanelContainer) -> void:
+	var face: StyleBox = panel.get_theme_stylebox("panel")
+	var content := panel.get_child(0) as Control
+	panel.add_theme_stylebox_override("panel", _back_style())
+	content.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.tween_callback(func(): panel.pivot_offset = panel.size / 2)
+	tw.tween_property(panel, "scale:x", 0.0, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		panel.add_theme_stylebox_override("panel", face)
+		content.modulate.a = 1.0)
+	tw.tween_property(panel, "scale:x", 1.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A seat card's back: the accent color, as a face-down card.
+static func _back_style() -> StyleBox:
+	return UiTheme.box(Ui.c("accent"), Ui.c("accent").darkened(0.2), 8, 2, 8, 5)
 
 
 func _seat_name(seat: String) -> String:
 	return "You" if seat == Lobby.PLAYER else "Rival %s" % seat.substr(1)
 
 
-func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) -> void:
+func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) -> PanelContainer:
 	var seat: String = d["order"][i]
 	var mine := seat == Lobby.PLAYER
 	var now := i == shown and not done
 	var panel := Ui.panel()
 	var border := Ui.c("accent") if now else (Ui.c("side_a") if mine else Ui.c("line"))
-	panel.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), border, 8, 2 if (now or mine) else 1, 8, 5))
+	# A rival picking shows a face-down card, which turns over on the reveal.
+	var back := now and not mine
+	panel.add_theme_stylebox_override("panel", _back_style() if back else UiTheme.box(Ui.c("card"), border, 8, 2 if (now or mine) else 1, 8, 5))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(panel)
 	var v := Ui.vbox(panel, 2)
-	Ui.label(v, "%d · %s" % [i + 1, _seat_name(seat).to_upper()], "Tag", false)
+	var tag := Ui.label(v, "%d · %s" % [i + 1, _seat_name(seat).to_upper()], "Tag", false)
 	var line := Ui.hbox(v, 6)
 	if i < shown:
 		var w: String = d["picks"][seat]
@@ -128,7 +164,11 @@ func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) ->
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	else:
-		Ui.label(line, "Picking…" if now else "—", "SmallMuted", false)
+		var l := Ui.label(line, "Picking…" if now else "—", "SmallMuted", false)
+		if back:
+			tag.add_theme_color_override("font_color", Ui.c("accent_fg"))
+			l.add_theme_color_override("font_color", Ui.c("accent_fg"))
+	return panel
 
 
 ## A warrior on offer that you haven't recruited (and nobody has taken).
@@ -143,6 +183,7 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 	var locked := taken_by == "" and _locked(main.draft, id)
 	tile.dimmed = (taken_by != "" and taken_by != Lobby.PLAYER) or locked
 	grid.add_child(tile)
+	_tiles[id] = tile
 	var v := Ui.vbox(tile, 4)
 	var c := CenterContainer.new()
 	v.add_child(c)

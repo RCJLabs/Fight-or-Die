@@ -949,8 +949,7 @@ func _item_details(box: VBoxContainer) -> void:
 	var s = main.shop_sel
 	if not (s is Dictionary):
 		if main.compact:
-			Ui.label(box, "Nothing selected", "H3")
-			Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
+			_next_opponent_compact(box)
 		else:
 			_next_opponent(box)
 		return
@@ -1075,6 +1074,20 @@ func _next_opponent(box: VBoxContainer) -> void:
 	hint.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · T tactics · S scout · F fight · Esc back here", "SmallMuted")
+
+
+## Phone, nothing selected: the next opponent, shorter, in the details card.
+## Their gear and figure are on the Scout pane.
+func _next_opponent_compact(box: VBoxContainer) -> void:
+	var row := Ui.hbox(box, 8)
+	var tag := Ui.label(row, "NEXT OPPONENT", "Tag", false)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(row)
+	Ui.button(row, "Scout  →", func(): main.set_shop_pane("scout"), "SmallButton")
+	_scout_head(box)
+	_gear_strip(box)
+	Ui.rich(box, _scout_text(main.scout()["build"]), 12)
+	Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 
 
 ## Their gear, training and relics as a row of small pictures; click one for
