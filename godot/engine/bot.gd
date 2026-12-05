@@ -391,7 +391,7 @@ static func order_for(run: Dictionary, seed_value, foe) -> void:
 ## A champion met in `round`: a greedy draft lootLead or finalLead rounds
 ## ahead, carrying the champion's relic instead of whatever the draft held;
 ## the final champion also carries war prizes, fight relics drawn from the
-## seed, up to finalRelics.
+## seed, up to the champion's finalRelics (or the rule's).
 static func champion_opponent(seed_value, round: int, champ: Dictionary) -> Dictionary:
 	var rules := GameData.champion_rules()
 	var c: Dictionary = GameData.champions()[champ["id"]]
@@ -402,7 +402,7 @@ static func champion_opponent(seed_value, round: int, champ: Dictionary) -> Dict
 	if final:
 		var rng := Rng.new("%s:prize" % key)
 		var prizes: Array = GameData.relic_ids().filter(func(id): return not GameData.item(id).has("econ") and not relics.has(id))
-		while relics.size() < int(rules["finalRelics"]) and not prizes.is_empty():
+		while relics.size() < int(c.get("finalRelics", rules["finalRelics"])) and not prizes.is_empty():
 			var id = rng.pick(prizes)
 			relics.append(id)
 			prizes = prizes.filter(func(x): return x != id)

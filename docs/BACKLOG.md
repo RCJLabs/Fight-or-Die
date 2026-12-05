@@ -58,9 +58,10 @@ the Godot port (see CLAUDE.md).
   the crown. Drafted builds score 42%, 45% and 33–35% against them.
   Rival bots win loot relics 40% of the time; the round-9 spread is
   unchanged (2.7 → 2.8).
-  - [ ] Follow-up: the final ranges from 18% to 45% by champion (all 26,
-    December 2026). Narrow it if players find it unfair (e.g. fewer relics
-    for the strongest).
+  - [x] Follow-up: the final ranged from 28% to 44% by champion (measured
+    again after the turtling fix, 2 × 60,000 fights). Each final champion now
+    carries their own number of relics (1–6, `finalRelics`): 33–38%, 35%
+    overall as before; loot champions unchanged.
 - [x] **Synergy breakpoints** (S), after TFT's trait tiers: seven
   signature sets pay part of their bonus before they're complete (two of
   three jaguar regalia: +3% damage). No warrior moves more than 0.7

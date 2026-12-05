@@ -364,7 +364,7 @@ export function orderFor(run, seed, foe) {
  * A champion met in `round`: a greedy draft lootLead or finalLead rounds
  * ahead, carrying the champion's relic instead of whatever the draft held;
  * the final champion also carries war prizes, fight relics drawn from the
- * seed, up to finalRelics.
+ * seed, up to the champion's finalRelics, or CHAMPION_RULES.finalRelics.
  */
 export function championOpponent(seed, round, champ) {
   const c = CHAMPIONS[champ.id];
@@ -375,7 +375,7 @@ export function championOpponent(seed, round, champ) {
   if (final) {
     const rng = createRng(`${key}:prize`);
     let prizes = RELIC_IDS.filter((id) => !ITEMS[id].econ && !relics.includes(id));
-    while (relics.length < CHAMPION_RULES.finalRelics && prizes.length) {
+    while (relics.length < (c.finalRelics ?? CHAMPION_RULES.finalRelics) && prizes.length) {
       const id = rng.pick(prizes);
       relics.push(id);
       prizes = prizes.filter((x) => x !== id);

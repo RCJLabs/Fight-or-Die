@@ -526,8 +526,14 @@ test('run: loot rounds put a champion in the rival’s place; a win earns a reli
 
   // The final champion is a stronger draft with a war prize.
   const fin = championOpponent('x', 13, { id: 'musashi', kind: 'final' });
-  assert.equal(fin.build.relics.length, CHAMPION_RULES.finalRelics);
+  assert.equal(fin.build.relics.length, CHAMPIONS.musashi.finalRelics ?? CHAMPION_RULES.finalRelics);
   assert.equal(fin.build.relics[0], 'fight-book');
+  // Each champion's own count, signature relic first, no repeats.
+  for (const id of Object.keys(CHAMPIONS)) {
+    const f = championOpponent('y', 13, { id, kind: 'final' }).build.relics;
+    assert.equal(f.length, CHAMPIONS[id].finalRelics ?? CHAMPION_RULES.finalRelics, id);
+    assert.equal(new Set(f).size, f.length, id);
+  }
 });
 
 test('bot drafts produce valid, affordable builds', () => {
