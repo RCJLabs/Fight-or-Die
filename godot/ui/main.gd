@@ -902,13 +902,99 @@ func buy(i: int) -> void:
 	}.get(p["action"], "Bought %s." % it["name"])
 	var key: String = ("slot:" + it["slot"]) if it["slot"] not in ["perk", "relic"] else ("%s:%s" % [it["slot"], it["id"]])
 	var found := int(run["discovered"])
+	var from := _icon_rect("shop:%d" % i)
 	var res: Dictionary = Run.buy(run, i)
 	if res["ok"]:
-		pulse_key = key
+		# The slot flashes when the picture lands in it (_fly), or now.
+		pulse_key = key if from.size.x <= 0.0 else ""
 		shop_sel = {"kind": "slot", "slot": it["slot"]} if it["slot"] not in ["perk", "relic"] else {"kind": it["slot"], "id": it["id"]}
 		shop_tab = "item"
 		text = _masterwork_text(found, text)
 	_after(res, text)
+	if res["ok"] and from.size.x > 0.0:
+		_fly(it, int(p.get("toQ", 1)) if p["action"] == "upgrade" else 1, from, key)
+
+
+## Where a shop picture is on screen ("shop:2"), or an empty rect.
+func _icon_rect(key: String) -> Rect2:
+	if screen_name != "shop" or screen == null or not ("icons" in screen):
+		return Rect2()
+	var icon = screen.icons.get(key)
+	if icon == null or not is_instance_valid(icon) or not icon.is_visible_in_tree():
+		return Rect2()
+	return icon.get_global_rect()
+
+
+## Buy feedback: the item's picture flies from the offer (from) to its slot
+## in the loadout (key, as Shop.icons), which pops as it lands; on a phone,
+## where the loadout is another pane, into that pane's button. A ★★★ shines.
+func _fly(it: Dictionary, q: int, from: Rect2, key: String) -> void:
+	# The shop was rebuilt: lay it out before measuring where to go.
+	await get_tree().process_frame
+	if screen_name != "shop" or screen == null or not ("icons" in screen):
+		return
+	var target = screen.icons.get(key)
+	var tile = screen.pulse_targets.get(key)
+	var land: Control = target if target != null and target.is_visible_in_tree() else null
+	if land == null:
+		land = screen.pulse_targets.get("pane:loadout")
+		tile = land
+	if land == null or not land.is_visible_in_tree():
+		if tile != null:
+			Ui.pulse(tile)
+		return
+	var to := land.get_global_rect()
+	var ghost := ItemIcon.new(it, q, from.size.x)
+	ghost.top_level = true
+	ghost.z_index = 50
+	add_child(ghost)
+	ghost.position = from.position
+	var end_scale := minf(to.size.x, to.size.y) / from.size.x if target == land else 0.5
+	var a := from.get_center()
+	var b := to.get_center()
+	# Up and over: a control point above the higher end.
+	var ctrl := (a + b) * 0.5 + Vector2(0, -absf(b.x - a.x) * 0.25 - 40.0)
+	var half := from.size * 0.5
+	var into_slot: bool = target == land
+	var step := func(t: float) -> void:
+		var p := a.lerp(ctrl, t).lerp(ctrl.lerp(b, t), t)
+		ghost.position = p - half
+		ghost.scale = Vector2.ONE * lerpf(1.0, end_scale, t) * (1.0 + 0.18 * sin(PI * t))
+		ghost.modulate.a = 1.0 if into_slot else 1.0 - t * 0.6
+	var tw := ghost.create_tween()
+	tw.tween_method(step, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		ghost.queue_free()
+		if is_instance_valid(land):
+			_land(land, tile, q))
+
+
+## The slot the picture landed in: a pop, a flash, and for a ★★★ a ring of
+## gold and a chime.
+func _land(icon: Control, tile, q: int) -> void:
+	if tile != null and is_instance_valid(tile):
+		Ui.pulse(tile)
+	icon.pivot_offset = icon.size * 0.5
+	icon.scale = Vector2.ONE * 1.3
+	icon.create_tween().tween_property(icon, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if q < 3:
+		return
+	Sfx.play("ring", -8.0, 0.0)
+	var r := icon.get_global_rect()
+	var ring := Panel.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := UiTheme.box(Color.TRANSPARENT, ItemIcon.TIER_COLORS[2], int(r.size.x * 0.25), 3, 0, 0)
+	ring.add_theme_stylebox_override("panel", sb)
+	ring.top_level = true
+	ring.z_index = 50
+	add_child(ring)
+	ring.position = r.position
+	ring.size = r.size
+	ring.pivot_offset = r.size * 0.5
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector2.ONE * 2.2, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.6)
+	tw.chain().tween_callback(ring.queue_free)
 
 
 ## A buy or the smith that made a ★★★ masterwork says so: a relic awaits.
@@ -942,13 +1028,16 @@ func sell_relic(id: String) -> void:
 ## Takes option i of the pending discovery (a masterwork's free relic).
 func pick_discovery(i: int) -> void:
 	var id: String = run["discoveries"][0]["options"][i] if not run["discoveries"].is_empty() and i < run["discoveries"][0]["options"].size() else ""
+	var from := _icon_rect("discover:%d" % i)
 	var res := Run.pick_discovery(run, i)
 	if res["ok"]:
-		pulse_key = "relic:" + id
+		pulse_key = "relic:" + id if from.size.x <= 0.0 else ""
 		shop_sel = {"kind": "relic", "id": id}
 	elif shop_sel is Dictionary and shop_sel["kind"] == "discover":
 		shop_sel = null
 	_after(res, "Took %s." % GameData.item(id)["name"] if id != "" else "")
+	if res["ok"] and from.size.x > 0.0:
+		_fly(GameData.item(id), 1, from, "relic:" + id)
 
 
 func skip_discovery() -> void:

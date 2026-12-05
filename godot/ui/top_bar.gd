@@ -113,7 +113,20 @@ func update(r, screen_name: String) -> void:
 	relayout()
 	if _last.has("gold") and _last.get("warriorId") == r["warriorId"] and _last["gold"] != gold:
 		_float_delta(gold - int(_last["gold"]))
+		_count(int(_last["gold"]), gold)
 	_last = {"warriorId": r["warriorId"], "gold": gold}
+
+
+var _count_tw: Tween
+
+
+## The counter runs to the new amount rather than jumping there.
+func _count(from: int, to: int) -> void:
+	if _count_tw != null and _count_tw.is_valid():
+		_count_tw.kill()
+	_count_tw = _gold.create_tween()
+	_count_tw.tween_method(func(v: float) -> void: _gold.text = "%dg" % roundi(v), float(from), float(to),
+		clampf(absi(to - from) * 0.04, 0.15, 0.45))
 
 
 ## Where the sound and navigation buttons start, from the window's left (a
