@@ -351,12 +351,20 @@ It predicts the opponent from which way they want to move and from their **habit
 
 The phase-2 AI spent about 60% of ticks walking back and forth. The oracle (`tools/ai-lab.js oracle`) found that moving when it could have attacked was its main mistake. It forces each candidate action for one tick at a sampled state, then plays the fight out 40 times. Its regret numbers run high, since picking the best of five noisy estimates inflates them; the duels are the reliable measure.
 
-## Lab
+## Settle the debate
 
-The Lab runs N fights between two warriors in one of two modes:
+"Who would actually win?" Settle the debate (the Lab: title screen, L) runs 100 to 5,000 fights between two sides (`src/engine/matchup.js` `runDebate`, ported in `godot/engine/matchup.gd`). Each side is one of:
 
-- **Iconic kits:** each warrior's historical loadout. This answers "who wins as history equipped them." It's lopsided on purpose (see below).
-- **Equal budget:** fresh round-6 bot drafts for every fight. This answers "is the warrior balanced in the game."
+- **Kit:** the warrior's historical loadout, every fight. This answers "who wins as history equipped them." It's lopsided on purpose (see below).
+- **Drafts:** a fresh bot draft every fight, from round 3, 6 or 9. This answers "is the warrior balanced in the game." With drafts on both sides it plays the same fights as the old equal-budget mode.
+- **Build:** one build from a build code (`DUEL-…`; Copy build code in the shop, or "My run's build").
+
+It can be fought on any battlefield, the twists' Missile duel and Blood moon included. The result shows:
+
+- the win split and a **verdict**: the leader's share of the fights someone won, with its 95% margin (±3.1 points at 1,000 even fights). A lead inside the margin is "too close to call."
+- how the fights went: endings, time at each range, each side's damage by weapon and kills by weapon, and comebacks from 15+ blood behind.
+- three fights to **watch** on the fight stage: each side's first win and the closest win (the winner with the least blood left).
+- a **debate code** (`DEBATE-…`, `replay.js` `encodeDebate`): the sides, round, battlefield, number of fights and seed. Anyone who opens it (the Lab's "Open a debate code", or Watch a fight on the main menu) gets the same fights and the same answer. `npm run sim -- debate --code DEBATE-…` prints it from the command line.
 
 ## Balancing workflow
 
@@ -760,7 +768,7 @@ The drill (under Run rules) and bots that look ahead (see Rival bots) did the re
 
 ### Iconic kits are lopsided by design
 
-Iconic kit value (items and training) ranges from the Knight's 36g down to the Māori Toa's 10g (Legionary and Mamluk 31g, Ming Soldier 30g, Rajput 29g; Gladiator and Agojie 14g, Shaolin Monk 12g). With those kits the Knight beats 19 of the other 21 warriors 60–90% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 65%, and the Inca is even (47% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why the Lab shows both modes and the kit value instead of nerfing plate.
+Iconic kit value (items and training) ranges from the Knight's 36g down to the Māori Toa's 10g (Legionary and Mamluk 31g, Ming Soldier 30g, Rajput 29g; Gladiator and Agojie 14g, Shaolin Monk 12g). With those kits the Knight beats 19 of the other 21 warriors 60–90% (1,000 fights each way). Plate plus a poleaxe is simply better equipment than a bronze-age or obsidian kit. The exceptions have answers to plate: the Janissary's tüfek, a matchlock musket, scores nearly all its kills and beats the Knight 65%, and the Inca is even (47% for the Knight) with sling stones and a star-headed mace. That's a defensible historical answer, which is why Settle the debate offers kits and drafts and shows the kit value instead of nerfing plate.
 
 ## Known gaps
 

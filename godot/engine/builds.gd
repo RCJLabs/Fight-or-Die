@@ -21,7 +21,7 @@ static func kit_to_loadout(kit: Dictionary) -> Dictionary:
 	return loadout
 
 
-## The "standard" historical loadout, used by the matchup lab.
+## The "standard" historical loadout, used by Settle the debate (kit sides).
 static func iconic_build(warrior_id: String) -> Dictionary:
 	var w := GameData.warrior(warrior_id)
 	var tactics: Dictionary = GameData.default_tactics().duplicate()

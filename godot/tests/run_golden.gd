@@ -836,6 +836,11 @@ func _suite_replays(cases: Array, _meta: Dictionary, stem: String) -> String:
 			if err != "":
 				return err
 			continue
+		if c.get("kind") == "debate":
+			var err := _debate_code_case(c, at)
+			if err != "":
+				return err
+			continue
 		if c.get("kind") == "duel":
 			var dd := Replay.duel_fight(c["codes"][0], c["codes"][1])
 			var want := {"ok": c["ok"]}
@@ -866,6 +871,24 @@ func _suite_replays(cases: Array, _meta: Dictionary, stem: String) -> String:
 	return ""
 
 
+## A debate code (Replay.decode_debate / encode_debate), or one that fails.
+func _debate_code_case(c: Dictionary, at: String) -> String:
+	var d := Replay.decode_debate(c["code"])
+	if c["debate"] == null:
+		if d["ok"] or d["error"] != c["error"]:
+			return "%s: %s should fail with %s, got %s" % [at, GoldenCompare.fmt(c["code"]), c["error"], GoldenCompare.fmt(d)]
+		return ""
+	if not d["ok"]:
+		return "%s: %s" % [at, d["error"]]
+	var err := GoldenCompare.compare({"debate": c["debate"], "sameRules": c["sameRules"]}, {"debate": d["debate"], "sameRules": d["sameRules"]}, at)
+	if err != "":
+		return err
+	var code := Replay.encode_debate(c["debate"])
+	if code != c["code"]:
+		return "%s: encoded %s, expected %s" % [at, code, c["code"]]
+	return ""
+
+
 ## A build code (Replay.decode_build / encode_build), or one that fails.
 func _build_code_case(c: Dictionary, at: String) -> String:
 	var d := Replay.decode_build(c["code"])
@@ -887,6 +910,11 @@ func _build_code_case(c: Dictionary, at: String) -> String:
 func _suite_matchups(cases: Array, _meta: Dictionary, stem: String) -> String:
 	for i in cases.size():
 		var c: Dictionary = cases[i]
+		if c["kind"] == "debate":
+			var derr := _debate_case(c, "%s[%d]" % [stem, i])
+			if derr != "":
+				return derr
+			continue
 		var r: Dictionary
 		if c["kind"] == "drafted":
 			r = Matchup.run_drafted_matchup(c["a"], c["b"], c["opts"])
@@ -913,6 +941,26 @@ func _suite_matchups(cases: Array, _meta: Dictionary, stem: String) -> String:
 			if err != "":
 				return err
 	return ""
+
+
+## {kind: debate, spec, result (all but the sample), verdict}: run whole, and in slices.
+func _debate_case(c: Dictionary, at: String) -> String:
+	var r := Matchup.run_debate(c["spec"])
+	if r.is_empty():
+		return "%s: the debate did not run" % at
+	r.erase("sample")
+	var err := GoldenCompare.compare(c["result"], r, at + ".result")
+	if err != "":
+		return err
+	err = GoldenCompare.compare(c["verdict"], Matchup.verdict(r), at + ".verdict")
+	if err != "":
+		return err
+	var job := Matchup.debate_job(c["spec"])
+	while not job.step(7):
+		pass
+	var sliced := job.result()
+	sliced.erase("sample")
+	return GoldenCompare.compare(c["result"], sliced, at + "(sliced).result")
 
 
 # ── Step 8: player-facing text ──────────────────────────────────────────────

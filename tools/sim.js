@@ -5,6 +5,7 @@
  *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S]
  *   node tools/sim.js replay   --code FOD-…    a fight code (Copy fight code in the game), with its full log
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
+ *   node tools/sim.js debate   --code DEBATE-…  a debate code (Settle the debate in the game), and its result
  *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
@@ -41,7 +42,7 @@ import { SCENARIOS } from '../src/data/scenarios.js';
 import { defaultPicks, scenarioFight } from '../src/engine/scenario.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
-import { GEAR_SLOTS } from '../src/data/constants.js';
+import { BAND_LABELS, GEAR_SLOTS } from '../src/data/constants.js';
 import { ITEMS, itemsForCulture } from '../src/data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SYNERGIES } from '../src/data/synergies.js';
@@ -53,9 +54,9 @@ import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { buildSynergies } from '../src/engine/fighter.js';
-import { buildValue, runMatchup } from '../src/engine/matchup.js';
+import { buildValue, runDebate, runMatchup, sideWarrior, verdict } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
-import { decodeFight } from '../src/engine/replay.js';
+import { decodeDebate, decodeFight } from '../src/engine/replay.js';
 import { rivalFor } from '../src/engine/lobby.js';
 import { createRng } from '../src/engine/rng.js';
 import { RULES, toBuild } from '../src/engine/run.js';
@@ -155,6 +156,35 @@ function cmdMatchup(o) {
     if (k.length) console.log(`${side.toUpperCase()} kills by: ${k.map(([id, c]) => `${ITEMS[id].name} ${c}`).join(' · ')}`);
   }
   console.log(`Replay one: node tools/sim.js fight --seed ${r.sampleSeed}${o.round ? ' (note: drafted builds use a different seed in fight mode)' : ''}`);
+}
+
+function cmdDebate(o) {
+  const d = decodeDebate(o.code);
+  if (!d.ok) {
+    console.log(d.error);
+    process.exit(1);
+  }
+  const spec = d.debate;
+  if (!d.sameRules) console.log('(This code is from other rules: the fights may not play out as they did.)');
+  const label = (s) => (s.from === 'build' ? `${s.name ?? WARRIORS[s.build.warriorId].name} (build: ${describeBuild(s.build)})` : `${WARRIORS[s.warrior].name} (${s.from === 'kit' ? 'historical kit' : `round-${spec.round} drafts`})`);
+  console.log(`A  ${label(spec.a)}`);
+  console.log(`B  ${label(spec.b)}`);
+  console.log(`${spec.n} fights · ${spec.arena ?? 'open field'} · seed ${spec.seed}`);
+  const r = runDebate(spec);
+  const n = r.n;
+  const v = verdict(r);
+  const name = (side) => WARRIORS[sideWarrior(spec[side])].name;
+  console.log('');
+  console.log(`A ${pct(r.wins.a, n)} · B ${pct(r.wins.b, n)} · draw ${pct(r.draws, n)} · avg ${r.avgTicks.toFixed(1)} ticks`);
+  console.log(v.leader ? `Verdict: ${name(v.leader)} (${(v.leader === 'a' ? v.pct : 100 - v.pct).toFixed(1)}% of decided fights, ±${v.margin.toFixed(1)})` : `Verdict: too close to call (±${v.margin.toFixed(1)})`);
+  const allTicks = r.bands.reduce((x, y) => x + y, 0) || 1;
+  console.log(`Time at range: ${r.bands.map((t, k) => `${BAND_LABELS[k]} ${pct(t, allTicks)}`).join(' · ')}`);
+  console.log(`Endings: ${Object.entries(r.methods).map(([m, c]) => `${m} ${pct(c, n)}`).join(' · ')}`);
+  for (const side of ['a', 'b']) {
+    const dmg = Object.entries(r.damage[side]).sort((x, y) => y[1] - x[1]);
+    console.log(`${side.toUpperCase()} damage: ${dmg.map(([id, c]) => `${ITEMS[id].name} ${c}`).join(' · ') || 'none'} · comebacks ${r.comebacks[side]}`);
+  }
+  console.log(`Examples (fight seeds ${spec.seed}:<i>): A wins ${r.examples.a ?? '-'} · B wins ${r.examples.b ?? '-'} · closest ${r.examples.close ?? '-'}`);
 }
 
 function cmdDrafts(o) {
@@ -823,6 +853,7 @@ const commands = {
   fight: cmdFight,
   replay: cmdReplay,
   matchup: cmdMatchup,
+  debate: cmdDebate,
   drafts: cmdDrafts,
   champions: cmdChampions,
   orders: cmdOrders,
@@ -836,7 +867,7 @@ const commands = {
   scenarios: cmdScenarios,
 };
 if (!commands[cmd]) {
-  console.log('Usage: node tools/sim.js <fight|replay|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');
+  console.log('Usage: node tools/sim.js <fight|replay|matchup|debate|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');
   process.exit(cmd === 'help' ? 0 : 1);
 }
 commands[cmd](opts);

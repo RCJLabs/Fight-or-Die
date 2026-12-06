@@ -81,7 +81,7 @@ func _init(m: Main) -> void:
 	row.add_child(sound)
 	for key in ["title", "armory", "lab"]:
 		var b := Button.new()
-		b.text = {"title": "Home", "armory": "Armory", "lab": "Lab"}[key]
+		b.text = {"title": "Home", "armory": "Armory", "lab": "Debate"}[key]
 		b.theme_type_variation = "NavButton"
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_go.bind(key))

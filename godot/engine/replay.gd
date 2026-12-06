@@ -7,9 +7,13 @@ class_name Replay
 ##   Replay.encode_build({build, name, round}) -> "DUEL-…"
 ##   Replay.decode_build(code) -> {ok: true, entry, sameRules} | {ok: false, error}
 ##   Replay.duel_fight(code_a, code_b) -> {ok: true, fight, sameRules} | {ok: false, error}
+##   Replay.encode_debate(spec) -> "DEBATE-…"
+##   Replay.decode_debate(code) -> {ok: true, debate, sameRules} | {ok: false, error}
 
 const B64 := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 const TACTIC_KEYS := ["range", "target", "tempo"]
+const DEBATE_PREFIX := "DEBATE-"
+const DEBATE_SOURCES := ["kit", "drafts", "build"]
 
 static var _info: Dictionary = {}
 static var _space: RegEx = null
@@ -258,6 +262,91 @@ static func duel_fight(code_a, code_b) -> Dictionary:
 		"round": round,
 	}
 	return {"ok": true, "fight": fight, "sameRules": decoded[0]["sameRules"] and decoded[1]["sameRules"]}
+
+
+## A debate side as debate codes write it (replay.js sideText).
+static func _side_text(side: Dictionary) -> String:
+	if side["from"] == "build":
+		var name: String = _esc(str(side["name"])) if side.get("name") != null else ""
+		return "build;%s;%s" % [name.replace(";", "%3B"), _build_text(side["build"])]
+	return "%s;%s" % [side["from"], side["warrior"]]
+
+
+## The side a code's part holds, or null if it doesn't fit this game's data.
+static func _side_from(text: String) -> Variant:
+	var i := text.find(";")
+	if i < 0:
+		return null
+	var from := text.substr(0, i)
+	if not DEBATE_SOURCES.has(from):
+		return null
+	var rest := text.substr(i + 1)
+	if from != "build":
+		if not GameData.warriors().has(rest):
+			return null
+		return {"from": from, "warrior": rest}
+	var j := rest.find(";")
+	if j < 0:
+		return null
+	var build = _build_from(rest.substr(j + 1))
+	if build == null:
+		return null
+	var side := {"from": from, "build": build}
+	var name := _unesc(rest.substr(0, j).replace("%3B", ";"))
+	if name != "":
+		side["name"] = name
+	return side
+
+
+## spec: {a, b, round, arena, n, seed}, as Matchup.debate_job takes it.
+static func encode_debate(spec: Dictionary) -> String:
+	var text := "|".join([
+		str(int(info()["version"])),
+		rules_stamp(),
+		_num(spec["n"]),
+		_num(spec["round"]),
+		str(spec["arena"]) if spec.get("arena") != null else "",
+		_esc(Rng.seed_string(spec["seed"])),
+		_side_text(spec["a"]),
+		_side_text(spec["b"]),
+	])
+	return DEBATE_PREFIX + to_base64_url(text.to_utf8_buffer())
+
+
+static func decode_debate(code) -> Dictionary:
+	var s := _squeeze(code)
+	if not s.begins_with(DEBATE_PREFIX):
+		return {"ok": false, "error": "That isn’t a debate code. They start with DEBATE-."}
+	var damaged := {"ok": false, "error": "That debate code is damaged. Copy the whole code and try again."}
+	var bytes = from_base64_url(s.substr(DEBATE_PREFIX.length()))
+	if bytes == null:
+		return damaged
+	var text: String = bytes.get_string_from_utf8()
+	if text.to_utf8_buffer() != bytes:
+		return damaged
+	var p := text.split("|")
+	if p[0] != str(int(info()["version"])):
+		return {"ok": false, "error": "That debate code is from another version of the game."}
+	if p.size() != 8 or not _digits(p[2]) or not _digits(p[3]) or int(p[2]) < 1:
+		return damaged
+	var unknown := {"ok": false, "error": "That debate code uses gear or warriors this version of the game doesn’t have."}
+	if p[4] != "" and not GameData.arenas().has(p[4]):
+		return unknown
+	var a = _side_from(p[6])
+	var b = _side_from(p[7])
+	if a == null or b == null:
+		return unknown
+	var debate := {"a": a, "b": b, "round": int(p[3]), "arena": null if p[4] == "" else p[4], "n": int(p[2]), "seed": _unesc(p[5])}
+	return {"ok": true, "debate": debate, "sameRules": p[1] == rules_stamp()}
+
+
+static func _digits(s: String) -> bool:
+	if s == "":
+		return false
+	for ch in s:
+		if ch < "0" or ch > "9":
+			return false
+	return true
 
 
 ## A non-negative whole number in base 36, as JS's toString(36).

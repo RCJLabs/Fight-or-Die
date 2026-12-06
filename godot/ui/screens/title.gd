@@ -4,7 +4,7 @@ extends Screen
 ## one, the daily challenge, the warriors, the armory, the lab, the
 ## achievements and how to play.
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
-## W warriors, A armory, L lab, V achievements, H how to play, R watch a
+## W warriors, A armory, L settle the debate, V achievements, H how to play, R watch a
 ## fight (paste a fight code), F duel a friend (two build codes), O online,
 ## B the leaderboards, G your ghosts, M a live lobby.
 
@@ -146,7 +146,7 @@ func _menu(body: VBoxContainer) -> void:
 	_item(body, "Historical battles", main.open_scenarios, "", "T", "%d/%d ★" % [stars, GameData.scenarios().size() * 3]).tooltip_text = 		"Thermopylae, Hastings and more: three fights each, with the gear that fought them (T)"
 	var row4 := _pair(body)
 	_item(row4, "Armory", main.open_armory, "", "A")
-	_item(row4, "Matchup lab", main.open_lab, "", "L")
+	_item(row4, "Settle the debate", main.open_lab, "", "L").tooltip_text = "Who would actually win? Any two warriors, a thousand fights (L)"
 	var row5 := _pair(body)
 	_item(row5, "How to play", _how, "", "H")
 	_item(row5, "Watch a fight", watch_dialog, "", "R").tooltip_text = "Paste a fight code to watch it (R)"
@@ -561,7 +561,9 @@ func watch_dialog() -> void:
 	if clip.begins_with(Replay.prefix()):
 		field.text = clip
 	var go := func(_t = ""):
-		var e: String = main.watch_code(field.text)
+		# A debate code pasted here opens in Settle the debate.
+		var opens_debate: bool = Replay._squeeze(field.text).begins_with(Replay.DEBATE_PREFIX)
+		var e: String = main.open_debate_code(field.text) if opens_debate else main.watch_code(field.text)
 		if e != "":
 			err.text = e
 			err.visible = true

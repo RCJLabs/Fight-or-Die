@@ -769,23 +769,59 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		return _done(main, err)
 	main.clear_run()
 
-	# Lab, both modes, finished synchronously.
+	# Settle the debate: kit, drafts and a build side, finished synchronously;
+	# its debate code runs the same fights again, and a fight from it plays.
 	main.lab["n"] = 100
-	for mode in ["iconic", "drafted"]:
+	var kit_build := Builds.iconic_build("viking")
+	var build_code := Replay.encode_build({"build": kit_build, "name": "Ragnar"})
+	var first = null
+	for srcs in [["kit", "kit"], ["drafts", "kit"], ["build", "drafts"]]:
 		main.open_lab()
-		main.lab["mode"] = mode
+		main.lab["src_a"] = srcs[0]
+		main.lab["src_b"] = srcs[1]
+		main.lab["build_a"] = null
 		main.lab["result"] = null
 		main.screen.rebuild()
+		if srcs[0] == "build":
+			err = _expect(not main.screen._ready_to_run(), "the debate ran with no build for a build side")
+			if err != "":
+				return _done(main, err)
+			err = main.screen._use_code("a", build_code)
+			if err != "":
+				return _done(main, "debate build code: " + err)
 		main.screen._start()
-		err = _expect(main.screen.is_running(), "lab (%s) did not start" % mode)
+		err = _expect(main.screen.is_running(), "debate (%s) did not start" % [srcs])
 		if err != "":
 			return _done(main, err)
 		main.screen.finish_job()
 		var res = main.lab["result"]
-		err = _expect(res != null and res["n"] == 100 and res["mode"] == mode, "lab (%s) produced no result" % mode)
+		err = _expect(res != null and res["n"] == 100 and res["spec"]["a"]["from"] == srcs[0] and res["bands"].size() == 4,
+			"debate (%s) produced no result" % [srcs])
 		if err != "":
 			return _done(main, err)
-	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, a battle order, the final champion, lab iconic + drafted" % [
+		if first == null:
+			first = res
+	var code := Replay.encode_debate(first["spec"])
+	err = main.open_debate_code(code)
+	if err == "":
+		main.screen.finish_job()
+		var again = main.lab["result"]
+		err = _expect(again["wins"] == first["wins"] and again["damage"] == first["damage"] and main.lab["src_b"] == "kit",
+			"a debate code did not give the same fights")
+	if err != "":
+		return _done(main, err)
+	var ex = first["examples"]["a"] if first["examples"]["a"] != null else first["examples"]["b"]
+	err = main.watch_code(main.screen.fight_code(first, int(ex)))
+	if err == "":
+		var winner: String = main.fight["result"]["winner"]
+		err = _expect(main.screen_name == "fight" and winner == ("a" if first["examples"]["a"] == ex else "b"), "a debate's example fight did not play as counted")
+	if err != "":
+		return _done(main, err)
+	main.after_fight()
+	err = _expect(main.screen_name == "lab" and main.lab["result"] != null, "watching a debate's fight did not come back to it")
+	if err != "":
+		return _done(main, err)
+	summary.append("run %s in %d rounds (%s, %d buys, %d events taken), a run left alone played %d rounds, relics, a battle order, the final champion, debates (kit, drafts, build, code, watch)" % [
 		status, rounds, record, buys, events, away_rounds])
 	return _done(main, "")
 

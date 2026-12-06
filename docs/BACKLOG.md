@@ -5,6 +5,25 @@ take them. Effort: S = under a day, M = a couple of days, L = a week or more.
 Rule and data changes still go JS first, then `npm run export:godot`, then
 the Godot port (see CLAUDE.md).
 
+## Next up (6 December 2026)
+
+What's left open after the second brainstorm, in the order we'd take it.
+Details live in the entries below.
+
+1. **Store readiness** (M): release-signed Android AAB, adaptive icons, Play
+   Store listing with screenshots and a privacy policy (the online features
+   send builds and a device id), and a Windows installer. See Far future.
+2. **Host the web build** (S): itch.io or GitHub Pages; the export already
+   works. Gives a link to share alongside the store page.
+3. **Ranked ladder and durable accounts** (M): on the Fly.io server, so a
+   player who loses every linked device keeps their name and rating. See
+   Far future, Multiplayer, and `docs/MULTIPLAYER.md`.
+4. **Warriors the scenarios are waiting for** (M): a British line
+   infantryman (unlocks Isandlwana) and an Anglo-Saxon huscarl (replaces the
+   borrowed Varangian at Hastings). JS data first, then export.
+5. **Android TV** (S–M): banner and leanback listing, and the remote's
+   D-pad, which sends keys, not a controller's buttons.
+
 ## Recommended first
 
 - [x] **Arenas and conditions** (M): open field, rain, mud, forest, night
@@ -428,7 +447,63 @@ with: the after-fight breakdown (most value for the effort), ascension
   gear you buy most and your five best runs (godot/ui/player_stats.gd, kept
   in records.json and carried by save sync).
 
+## Third brainstorm (December 2026)
+
+Ten ideas, not yet ordered. Picks to start with: Settle the debate (the
+game's pitch, and most of the engine is already there), share cards (cheap,
+and they spread the game) and real-player balance data (the balance numbers
+come from bots, which is the biggest known gap).
+
+- [x] **Settle the debate** (S–M): done (6 December 2026) by growing the
+  Matchup lab (README: Settle the debate). Sides from kits, round 3/6/9
+  drafts or build codes, any battlefield, a verdict with its margin, damage
+  by weapon, time at range, comebacks, three fights to watch and a
+  `DEBATE-` code. Not done: a share card for the result (see Share cards).
+  The Matchup lab already ran the fights in slices; this added the rest.
+- [ ] **Share cards** (S): a PNG for the daily, a crowned run, a debate
+  result or a scenario's stars: both fighters drawn by the fight stage, the
+  record, the seed or code. Saved to the device or shared from the phone's
+  share sheet.
+- [ ] **Balance from real players** (M): the server already replays every
+  online run, so it can count win rates by warrior, round, item and
+  synergy. A small `/v1/stats` endpoint and a `sim` command that sets them
+  beside the bot numbers. Real players will find builds the bots don't
+  (README, Known gaps).
+- [ ] **Weekly bracket** (M): an online event. Everyone who enters in the
+  week drafts on the same seed, and on Sunday the server plays the final
+  builds as an elimination bracket, with every fight watchable. Reuses
+  ghosts, verify.js and fight codes.
+- [ ] **Fight commentary** (S–M): a line or two of play-by-play over the
+  fight stage at the moments the breakdown already finds: first blood, the
+  turning point, a shield cracking, a knockdown, a comeback. Short
+  templates per event, warrior and weapon names filled in. Off in settings.
+- [ ] **Sandbox in the client** (M): `tools/ai-lab.js` for players. Build
+  any loadout for any unlocked warrior, set tactics, and fight any other
+  build as often as you like, with the breakdown. Unlocked after a first
+  crown so it doesn't replace the run. Shares its fight runner with Settle
+  the debate.
+- [ ] **Monthly spotlight** (S): one warrior's pool gets a featured item or
+  a mutator for the month, and the daily favors them. Data only; gives
+  returning players something new without new content.
+- [ ] **Fatigue that bites** (M–L): stamina is a minor stat because fights
+  last 7–8 ticks (README, Known gaps). Try exhaustion that starts earlier
+  and costs accuracy, not only dodge, and see whether stamina gear and the
+  +10 stamina passives start to matter. A full rebalance; try it in the lab
+  before committing.
+- [ ] **Hall of fame** (S): keep your best fights (a crown's final, a
+  comeback, a heroic win) by fight code, named and watchable from the stats
+  screen. Fight codes are tiny, so this is a list in records.json that save
+  sync already carries.
+- [ ] **Continuous integration** (S): a GitHub Actions workflow that runs
+  `npm test`, re-exports the golden fixtures and checks they're unchanged,
+  and runs the Godot tests headless. Catches a JS rule change that wasn't
+  ported before it reaches a build.
+
 ## Housekeeping and release
+
+- [ ] **Known gaps is stale** (S): README still says the browser version
+  lags (the Godot web export fixed that) and that online has no live
+  lobbies (they shipped). Update those lines.
 
 - [x] **README refresh** (S): status, the Godot client, all 22 warriors,
   a 2 × 20,000-fight balance snapshot, the iconic-kit and Knight notes, item

@@ -32,7 +32,11 @@ var draft = null
 var draft_seen := 0
 ## {result, opponent, outcome, round, before, revealed}, or null
 var fight = null
-var lab := {"a": "samurai", "b": "knight", "n": 1000, "mode": "iconic", "result": null}
+## Settle the debate (screens/lab.gd): each side's warrior, where its build
+## comes from (kit, drafts or build) and its build code's side; the drafts'
+## round, the battlefield, the number of fights and the last result.
+var lab := {"a": "samurai", "b": "knight", "src_a": "kit", "src_b": "kit", "build_a": null, "build_b": null,
+	"round": 6, "arena": null, "n": 1000, "result": null}
 ## Where the run is saved. Tests point this elsewhere before adding Main to the tree.
 var save_path := SAVE_PATH
 ## Where an unfinished draft is saved; tests point this elsewhere too.
@@ -1686,6 +1690,23 @@ func open_warriors() -> void:
 
 func open_lab() -> void:
 	show_screen("lab")
+
+
+## Opens a debate code (Replay) in Settle the debate and runs it. Returns ""
+## or why the code can't be run.
+func open_debate_code(code: String) -> String:
+	var d := Replay.decode_debate(code)
+	if not d["ok"]:
+		return d["error"]
+	var spec: Dictionary = d["debate"]
+	if spec["n"] > 5000:
+		return "That debate is too long to run here: 5,000 fights at most."
+	if screen_name != "lab":
+		show_screen("lab")
+	screen.start_spec(spec)
+	if not d["sameRules"]:
+		toast("This code is from another version of the game: the answer may differ from the one it was shared with.")
+	return ""
 
 
 func open_armory() -> void:

@@ -53,12 +53,12 @@ import { createFight, fightResult, simulateFight, stepFight } from '../src/engin
 import { buildSynergies, deriveFighter, totalWeight } from '../src/engine/fighter.js';
 import { gearGain, gearTables, strength } from '../src/engine/gear-value.js';
 import * as F from '../src/engine/formulas.js';
-import { buildValue, runDraftedMatchup, runMatchup } from '../src/engine/matchup.js';
+import { buildValue, runDebate, runDraftedMatchup, runMatchup, verdict } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { describeItem } from '../src/engine/describe.js';
 import { createRng, hashSeed } from '../src/engine/rng.js';
 import * as Run from '../src/engine/run.js';
-import { BUILD_PREFIX, CODE_PREFIX, CODE_VERSION, decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
+import { BUILD_PREFIX, CODE_PREFIX, CODE_VERSION, DEBATE_PREFIX, decodeBuild, decodeDebate, decodeFight, duelFight, encodeBuild, encodeDebate, encodeFight, rulesStamp } from '../src/engine/replay.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BAND_IDS = [0, 1, 2, 3];
@@ -1117,6 +1117,20 @@ function matchupCases() {
   }));
 }
 
+/** Debates (runDebate): every field of the result but the sample fight, and its verdict. */
+function debateCases() {
+  const build = draftBot('celt', 6, 'golden:debate-build', 'smart').build;
+  return [
+    { a: { from: 'kit', warrior: 'samurai' }, b: { from: 'drafts', warrior: 'knight' }, round: 9, arena: null, n: 40, seed: 'golden:d1' },
+    { a: { from: 'drafts', warrior: 'roman' }, b: { from: 'drafts', warrior: 'spartan' }, round: 6, arena: 'mud', n: 30, seed: 'golden:d2' },
+    { a: { from: 'build', build, name: 'Brennus' }, b: { from: 'kit', warrior: 'zulu' }, round: 3, arena: 'forest', n: 30, seed: 'golden:d3' },
+    { a: { from: 'kit', warrior: 'viking' }, b: { from: 'kit', warrior: 'viking' }, round: 6, arena: 'night', n: 20, seed: 'golden:d4' },
+  ].map((spec) => {
+    const { sample, ...result } = runDebate(spec);
+    return { kind: 'debate', spec, result, verdict: verdict(result) };
+  });
+}
+
 // ── text.json ─────────────────────────────────────────────
 
 /** Player-facing text: the fight log and breakdown for every golden fight, and every item's stat line. */
@@ -1368,7 +1382,23 @@ function replayCases(fights) {
     const d = decodeFight(c.code);
     if (c.fight ? !d.ok || d.sameRules !== c.sameRules : d.ok) throw new Error(`replay case ${c.code}`);
   }
-  return [...out, ...buildCodeCases(fights)];
+  return [...out, ...buildCodeCases(fights), ...debateCodeCases(fights)];
+}
+
+/** Debate codes: kind "debate" (code ⇄ debate, or an error). */
+function debateCodeCases(fights) {
+  const specs = [
+    { a: { from: 'kit', warrior: 'samurai' }, b: { from: 'kit', warrior: 'knight' }, round: 6, arena: null, n: 1000, seed: 'lab:abc' },
+    { a: { from: 'drafts', warrior: 'zulu' }, b: { from: 'kit', warrior: 'maori' }, round: 9, arena: 'rain', n: 100, seed: 'odd | 100%' },
+    { a: { from: 'build', build: fights[3].builds.a, name: 'Ragnar; | 100%' }, b: { from: 'drafts', warrior: 'mongol' }, round: 3, arena: 'night', n: 5000, seed: 's' },
+    { a: { from: 'build', build: fights[20].builds.b }, b: { from: 'build', build: fights[40].builds.a, name: 'Été' }, round: 6, arena: null, n: 1, seed: '1' },
+  ];
+  const out = specs.map((debate) => ({ kind: 'debate', code: encodeDebate(debate), debate, sameRules: true }));
+  const raw = (text) => DEBATE_PREFIX + Buffer.from(text).toString('base64url');
+  for (const code of ['', 'DEBATE-', 'DEBATE-!!', out[0].code.slice(0, 30), raw('2|x|10|6||s|kit;samurai|kit;knight'), raw('1|x|0|6||s|kit;samurai|kit;knight'),
+    raw('1|x|10|6||s|kit;zorro|kit;knight'), raw('1|x|10|6|moon|s|kit;samurai|kit;knight'), raw('1|x|10|6||s|fist;samurai|kit;knight')])
+    out.push({ kind: 'debate', code, debate: null, error: decodeDebate(code).error });
+  return out;
 }
 
 /**
@@ -1428,7 +1458,7 @@ export function exportAll() {
       ...kitCases(),
       ...scenarioCases(),
     ]),
-    [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
+    [g('matchups')]: fixtureFile({ about: 'Aggregated matchups and debates (end to end).' }, [...matchupCases(), ...debateCases()]),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),
     [g('text')]: fixtureFile({ about: 'report.js and describe.js output. Fight cases match fights.json by seed.' }, textCases(fights.cases)),
   };

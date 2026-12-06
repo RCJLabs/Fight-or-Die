@@ -18,7 +18,8 @@ import { decide } from '../src/engine/ai.js';
 import { createRng } from '../src/engine/rng.js';
 import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
-import { decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight } from '../src/engine/replay.js';
+import { decodeBuild, decodeDebate, decodeFight, duelFight, encodeBuild, encodeDebate, encodeFight } from '../src/engine/replay.js';
+import { runDebate, runDraftedMatchup, runMatchup, verdict } from '../src/engine/matchup.js';
 import { replayRun } from '../src/engine/verify.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
@@ -1357,4 +1358,43 @@ test('historical scenarios: valid data, deterministic fights, stars', async () =
   const w2 = (long) => ({ won: true, blood: 5, ticks: 40, picks: { ...S.defaultPicks(th), long }, tactics: {} });
   assert.equal(S.scenarioStars(th, [[w2('dory')], [w2('dory')], [w2(null)]]).goal, true, 'Thermopylae: the last fight without a spear');
   assert.equal(S.scenarioStars(th, [[w2(null)], [w2(null)], [w2('dory')]]).goal, false);
+});
+
+test('debates: drafted and kit sides give the fights the older matchups do, and the totals add up', () => {
+  const drafted = runDebate({ a: { from: 'drafts', warrior: 'roman' }, b: { from: 'drafts', warrior: 'spartan' }, round: 6, n: 30, seed: 'd' });
+  const old = runDraftedMatchup('roman', 'spartan', { n: 30, round: 6, seed: 'd' });
+  for (const k of ['wins', 'draws', 'methods', 'killers', 'avgTicks']) assert.deepEqual(drafted[k], old[k], k);
+  const kits = runDebate({ a: { from: 'kit', warrior: 'samurai' }, b: { from: 'build', build: iconicBuild('knight') }, n: 40, seed: 'k' });
+  assert.deepEqual(kits.wins, runMatchup(iconicBuild('samurai'), iconicBuild('knight'), { n: 40, seed: 'k' }).wins);
+  const banded = kits.bands.reduce((x, y) => x + y, 0);
+  assert.ok(banded > 0.8 * kits.totalTicks && banded <= kits.totalTicks, 'ticks by range add up to most of the fight');
+  for (const side of ['a', 'b']) {
+    if (kits.examples[side] != null) {
+      const r = simulateFight(iconicBuild('samurai'), iconicBuild('knight'), `k:${kits.examples[side]}`);
+      assert.equal(r.winner, side, 'the example is a win for that side');
+    }
+    assert.ok(kits.comebacks[side] <= kits.wins[side]);
+  }
+  const rain = runDebate({ a: { from: 'kit', warrior: 'samurai' }, b: { from: 'kit', warrior: 'knight' }, arena: 'rain', n: 40, seed: 'k' });
+  assert.equal(rain.sample.arena, 'rain');
+  assert.throws(() => runDebate({ a: { from: 'kit', warrior: 'zorro' }, b: { from: 'kit', warrior: 'knight' }, n: 1 }));
+  assert.throws(() => runDebate({ a: { from: 'kit', warrior: 'samurai' }, b: { from: 'kit', warrior: 'knight' }, arena: 'moon', n: 1 }));
+});
+
+test('debate verdicts call a lead only outside the margin', () => {
+  assert.equal(verdict({ wins: { a: 520, b: 480 }, draws: 0 }).leader, null);
+  assert.equal(verdict({ wins: { a: 600, b: 400 }, draws: 0 }).leader, 'a');
+  assert.equal(verdict({ wins: { a: 30, b: 70 }, draws: 0 }).leader, 'b');
+  assert.equal(verdict({ wins: { a: 0, b: 0 }, draws: 10 }).leader, null);
+  const v = verdict({ wins: { a: 500, b: 500 }, draws: 0 });
+  assert.ok(Math.abs(v.margin - 3.1) < 0.05, `±${v.margin} for 1,000 even fights`);
+});
+
+test('debate codes round-trip, and bad ones say why', () => {
+  const spec = { a: { from: 'build', build: iconicBuild('knight'), name: 'Sir; Ragnar | 100%' }, b: { from: 'drafts', warrior: 'mongol' }, round: 9, arena: 'night', n: 500, seed: 'lab:x|y' };
+  const d = decodeDebate(` ${encodeDebate(spec).replace(/(.{20})/, '$1\n')} `);
+  assert.ok(d.ok && d.sameRules);
+  assert.deepEqual(d.debate, spec);
+  assert.match(decodeDebate('FOD-abc').error, /debate code/);
+  assert.match(decodeDebate('DEBATE-!!').error, /damaged/);
 });

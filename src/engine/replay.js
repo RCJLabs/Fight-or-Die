@@ -277,6 +277,79 @@ export function duelFight(codeA, codeB) {
   return { ok: true, fight, sameRules: decoded.every((d) => d.sameRules) };
 }
 
+/**
+ * Debate codes carry a debate (matchup.js runDebate): the two sides, the
+ * round drafts come from, the battlefield, the number of fights and the
+ * seed, so anyone who opens one gets the same fights and the same answer.
+ *
+ *   encodeDebate(spec) → "DEBATE-…"
+ *   decodeDebate(code) → { ok: true, debate: spec, sameRules } | { ok: false, error }
+ *
+ * The payload is "1|stamp|n|round|arena|seed|sideA|sideB", where a side is
+ * "kit;warrior", "drafts;warrior" or "build;name;" and a build as fight
+ * codes write it.
+ */
+export const DEBATE_PREFIX = 'DEBATE-';
+const DEBATE_SOURCES = ['kit', 'drafts', 'build'];
+
+function sideText(s) {
+  return s.from === 'build' ? `build;${esc(s.name ?? '').replaceAll(';', '%3B')};${buildText(s.build)}` : `${s.from};${s.warrior}`;
+}
+
+function sideFrom(text) {
+  const i = text.indexOf(';');
+  const from = text.slice(0, i);
+  if (i < 0 || !DEBATE_SOURCES.includes(from)) throw new Error('side');
+  const rest = text.slice(i + 1);
+  if (from !== 'build') {
+    if (!WARRIORS[rest]) throw new Error(`warrior ${rest}`);
+    return { from, warrior: rest };
+  }
+  const j = rest.indexOf(';');
+  if (j < 0) throw new Error('side');
+  const name = unesc(rest.slice(0, j).replaceAll('%3B', ';'));
+  const side = { from, build: buildFrom(rest.slice(j + 1)) };
+  if (name !== '') side.name = name;
+  return side;
+}
+
+/** @param {{a: object, b: object, round: number, arena: string|null, n: number, seed: string}} spec */
+export function encodeDebate(spec) {
+  const text = [CODE_VERSION, rulesStamp(), spec.n, spec.round, spec.arena ?? '', esc(spec.seed), sideText(spec.a), sideText(spec.b)].join('|');
+  return DEBATE_PREFIX + toBase64Url(new TextEncoder().encode(text));
+}
+
+/** The debate a code holds. Spaces and line breaks around and inside it are ignored. */
+export function decodeDebate(code) {
+  const s = squeeze(code);
+  if (!s.startsWith(DEBATE_PREFIX)) return { ok: false, error: 'That isn’t a debate code. They start with DEBATE-.' };
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(s.slice(DEBATE_PREFIX.length)));
+  } catch {
+    return { ok: false, error: 'That debate code is damaged. Copy the whole code and try again.' };
+  }
+  const p = text.split('|');
+  if (p[0] !== String(CODE_VERSION)) return { ok: false, error: 'That debate code is from another version of the game.' };
+  const [, codeStamp, n, round, arena, seed, a, b] = p;
+  if (p.length !== 8 || !/^\d+$/.test(n) || !/^\d+$/.test(round) || Number(n) < 1)
+    return { ok: false, error: 'That debate code is damaged. Copy the whole code and try again.' };
+  try {
+    if (arena !== '' && !ARENAS[arena]) throw new Error(`arena ${arena}`);
+    const debate = {
+      a: sideFrom(a),
+      b: sideFrom(b),
+      round: Number(round),
+      arena: arena === '' ? null : arena,
+      n: Number(n),
+      seed: unesc(seed),
+    };
+    return { ok: true, debate, sameRules: codeStamp === rulesStamp() };
+  } catch {
+    return { ok: false, error: 'That debate code uses gear or warriors this version of the game doesn’t have.' };
+  }
+}
+
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 /** base64url without padding. */
