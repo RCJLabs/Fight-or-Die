@@ -397,8 +397,11 @@ with: the after-fight breakdown (most value for the effort), ascension
   blow; it now adds a chart of both sides' blood over the fight, the tick
   the winner took the lead for good and the blow that did it, and comebacks
   from 15+ blood behind (report.js swing).
-- [ ] **Battle damage on the fighters** (M): dented and torn armor, visible
-  wounds, splintered shields, dropped weapons and blood left on the ground.
+- [x] **Battle damage on the fighters** (M): done (December 2026). Dents and
+  holes in armor, torn cloth, wounds that run and drip, shields that crack
+  and lose chips of their rim, the loser's weapon and spent bows dropped,
+  missed arrows and javelins stuck in the ground. Drawn from the fight's
+  events, so a skipped fight shows the same marks (fight_stage.gd).
 - [x] **Save sync between devices** (S–M): done (December 2026). Recruited
   warriors, achievements, records and finished daily challenges travel in a
   save code (Online, "Copy this device's save code"; paste it on another

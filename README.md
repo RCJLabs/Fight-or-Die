@@ -417,6 +417,17 @@ Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
 Plunder is the generous one: only the player collects win gold.
 
+### Battle damage
+
+Visual only (godot/ui/widgets/fight_stage.gd `_mark_hit`): every blow that
+lands leaves a mark where it hit: a dent in armor that turned it, a hole
+with blood where it went through, a tear in cloth where there was none.
+Each blow a shield blocks cracks it, and from the third its rim is notched
+(wooden shields throw chips). Wounds run, deep ones drip. The loser drops
+their weapon, an archer or gunner out of shots drops the bow or gun, and
+missed arrows and javelins stay stuck in the ground. The marks come from
+the fight's events, so skipping a fight leaves the same ones.
+
 ### Warrior mastery
 
 Playing a warrior earns mastery: 1 XP for each fight won and 3 for each

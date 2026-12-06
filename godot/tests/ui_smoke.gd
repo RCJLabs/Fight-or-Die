@@ -76,6 +76,46 @@ static func _check_twist(main: Main) -> String:
 	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
 
 
+## Battle damage: a skipped fight leaves the marks of every blow that
+## landed on the fighters, cracks for the blows a shield blocked, and the
+## loser's weapon on the ground.
+static func _check_damage(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.start_draft("ui-smoke:damage")
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.start_drafted_run()
+	main.start_fight()
+	main.screen.finish()
+	var stage = main.screen._stage_view
+	var result: Dictionary = main.screen._result
+	var err := ""
+	for side in ["a", "b"]:
+		var other := "b" if side == "a" else "a"
+		var landed := 0
+		var blocked := 0
+		for e in result["events"]:
+			if e.get("type") != "attack" or e["who"] != other:
+				continue
+			if int(e.get("dmg", 0)) > 0 or e.get("outcome") == "deflected":
+				landed += 1
+			elif e.get("outcome") == "blocked":
+				blocked += 1
+		var b = stage._bodies[side]
+		if b.marks.size() != mini(landed, 12):
+			err = "%s took %d blows but shows %d marks" % [side, landed, b.marks.size()]
+		if b.gear.has("shield") and b.shield_hits != blocked:
+			err = "%s's shield blocked %d but shows %d cracks" % [side, blocked, b.shield_hits]
+	var died: bool = result["events"].any(func(e): return e.get("type") == "death")
+	if err == "" and died and not stage._litter.any(func(l): return l["kind"] == "weapon"):
+		err = "the fallen fighter's weapon isn't on the ground"
+	main.after_fight()
+	main.clear_run()
+	main.run = keep
+	main.show_screen("end")
+	return err
+
+
 ## Mastery: XP from a warrior's record, the alternate kit refused until
 ## level 3, then chosen in the draft and started with (and sent in the
 ## server's claim); the trims; the Warriors and draft screens build with it;
@@ -479,6 +519,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_mastery(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_damage(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

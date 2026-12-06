@@ -229,6 +229,13 @@ const BAND_SLOTS := [["ranged", "long", "main", "dagger"], ["long", "main", "dag
 class Body extends RefCounted:
 	## Mastery's trim on the tunic (Mastery.trim), or transparent.
 	var trim := Color.TRANSPARENT
+	## Battle damage (_mark_hit): dents and rents in armor, tears in cloth,
+	## as {loc, kind, o} with o an offset in body units; and blows blocked
+	## on the shield, which crack it.
+	var marks: Array = []
+	var shield_hits := 0
+	## The weapon dropped when they fell (one only).
+	var dropped := false
 	var side := "a"
 	var facing := 1.0
 	var warrior := ""
@@ -276,6 +283,10 @@ var _parts: Array = []
 var _texts: Array = []
 var _shots: Array = []
 var _pools: Array = []
+## On the ground (_draw_litter): weapons dropped, and missiles that missed,
+## stuck where they fell. Screen x before the camera, like _pools.
+var _litter: Array = []
+const LITTER_MAX := 24
 var _shake := 0.0
 var _banner := {}
 var _tweens: Array = []
@@ -635,6 +646,14 @@ func snap_to(final: Dictionary, result: Dictionary) -> void:
 	_texts.clear()
 	_parts = _parts.filter(func(p): return p["kind"] == "smoke")
 	_band = int(final["band"])
+	# The whole fight's battle damage, as watching it would have left it.
+	if result.get("events") is Array:
+		for b in _bodies.values():
+			b.marks.clear()
+			b.shield_hits = 0
+		for e in result["events"]:
+			if e.get("type") == "attack":
+				_mark_hit(_bodies["b" if e["who"] == "a" else "a"], e)
 	for side in ["a", "b"]:
 		var b: Body = _bodies[side]
 		var s: Dictionary = final[side]
@@ -653,6 +672,7 @@ func snap_to(final: Dictionary, result: Dictionary) -> void:
 		if s.get("dead", false):
 			b.dead = true
 			b.fall = 1.0
+			_drop(b, b.weapon if b.weapon != "" else _default_weapon(b, _band), 50.0)
 			b.weapon = ""
 			_apply_pose(b, _dead_pose(), 0.0)
 			if not _pools.any(func(p): return p.get("who") == side):
@@ -804,6 +824,12 @@ func _anim_attack(e: Dictionary, delay: float, deaths: Dictionary) -> void:
 			tw.tween_callback(func():
 				att.ranged_spent = true
 				att.weapon = _default_weapon(att, _band))
+		elif e.get("lastShot", false) and k in ["bow", "crossbow", "gun"]:
+			# Out of shots: the bow or gun is dropped for what comes next.
+			tw.tween_callback(func():
+				att.ranged_spent = true
+				_drop(att, wid, -16.0)
+				att.weapon = _default_weapon(att, _band))
 		_parallel(tw, att, _pose_for_weapon(att), 0.2)
 	else:
 		var lunge := _lunge_for(att, k)
@@ -889,12 +915,13 @@ func _release(att: Body, def: Body, e: Dictionary, k: String, death) -> void:
 	var dist := hand.distance_to(target)
 	var shot := {"kind": k, "wid": String(e.get("weapon", "")), "from": hand, "to": target, "t": 0.0,
 		"dur": clampf(dist / (1400.0 * _s()), 0.08, 0.3) if k != "gun" else 0.06,
-		"arc": 0.0 if k == "gun" else dist * (0.14 if k == "javelin" else 0.09), "facing": att.facing,
+		"arc": 0.0 if k == "gun" else dist * (0.14 if k == "javelin" else 0.09), "facing": att.facing, "miss": not hit,
 		"on_hit": func(): _impact(att, def, e, death)}
 	_shots.append(shot)
 
 
 func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
+	_mark_hit(def, e)
 	var loc: String = e.get("loc", "torso")
 	var at := _to_screen(def, _loc_point(def, loc))
 	var outcome: String = e.get("outcome", "miss")
@@ -925,6 +952,8 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			var shield := def.gear.has("shield")
 			var where := _to_screen(def, _skeleton(def)["shield"]) if shield else at
 			_sparks(where, -away, 10)
+			if def.gear.get("shield", "") in WOOD_SHIELDS:
+				_chips(where, -away, 6)
 			_say(def, "Blocked" if shield else "Parried", Color("#e8e2d0"), 15)
 			_react(def, {"shield_up": 1.0, "recoil": 6.0}, 0.05, 0.25)
 			if e.get("fouled", false):
@@ -1027,7 +1056,8 @@ func _kill(b: Body, label: String) -> void:
 		_buzz(50)
 		_dust(b)
 		_pools.append({"who": b.side, "r": 0.0, "grow": 30.0})
-		# The weapon falls from the hand.
+		# The weapon falls from the hand, and lies there.
+		_drop(b, b.weapon, 50.0)
 		b.weapon = "")
 	b.tw = tw
 
@@ -1153,6 +1183,15 @@ func _process(delta: float) -> void:
 			b.walk += dt * 16.0
 		if b.stunned > 0.0:
 			b.stunned = maxf(0.0, b.stunned - dt)
+		# Deep wounds drip, and the ground keeps it (pools, below).
+		var deep := ""
+		for loc in b.wounds:
+			if int(b.wounds[loc]) >= 2:
+				deep = loc
+		if not b.dead and deep != "" and _rng.randf() < dt * 0.8:
+			var wp := _to_screen(b, _loc_point(b, deep))
+			_parts.append({"kind": "blood", "pos": wp, "vel": Vector2(_rng.randf_range(-6, 6), 20) * s, "life": 1.4, "t": 0.0,
+				"size": 1.5 * s, "color": BLOOD_DARK})
 		if b.low and not b.dead and _rng.randf() < dt * 1.5:
 			var p := _to_screen(b, _loc_point(b, "torso"))
 			_parts.append({"kind": "blood", "pos": p, "vel": Vector2(_rng.randf_range(-10, 10), 10) * s, "life": 1.0, "t": 0.0,
@@ -1185,8 +1224,10 @@ func _process(delta: float) -> void:
 		sh["t"] += dt
 		if sh["t"] >= sh["dur"]:
 			sh["on_hit"].call()
-			if sh["kind"] != "gun" and sh.get("stick", true):
-				pass
+			# A missile that missed sticks in the ground where it fell.
+			if sh.get("miss", false) and sh["kind"] in ["bow", "crossbow", "javelin"] and _litter.size() < LITTER_MAX:
+				_litter.append({"kind": "stuck", "k": sh["kind"], "x": float(sh["to"].x), "facing": float(sh["facing"]),
+					"ang": _rng.randf_range(0.35, 0.7)})
 			continue
 		live.append(sh)
 	_shots = live
@@ -1381,6 +1422,9 @@ func _draw() -> void:
 	draw_set_transform_matrix(cam)
 	for p in _pools:
 		_draw_pool(p)
+	for l in _litter:
+		_draw_litter(l, cam)
+	draw_set_transform_matrix(cam)
 	if _bodies.is_empty() or _no_body:
 		return
 	var order: Array = ["a", "b"]
@@ -1779,12 +1823,17 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 	draw_circle(hand, 3.6, OUTLINE)
 	draw_circle(hand, 2.6, _col(skin))
 
-	# Shield in front.
+	# Battle damage on armor and clothes (_mark_hit), under the shield.
+	_draw_marks(b, skin)
+
+	# Shield in front, cracked by the blows it took.
 	if b.gear.has("shield") and not b.dead:
 		_draw_shield(b.gear["shield"], sk["shield"], xf, tunic)
+		if b.shield_hits > 0:
+			_draw_cracks(b, sk["shield"], xf)
 		draw_set_transform_matrix(xf)
 
-	# Wounds.
+	# Wounds, with the blood running from them.
 	for loc in b.wounds:
 		var lvl: int = b.wounds[loc]
 		if lvl <= 0:
@@ -1793,6 +1842,7 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 		for i in lvl:
 			var o := Vector2(-4 + i * 4, -3 + i * 3)
 			draw_line(p + o + Vector2(-3, -3), p + o + Vector2(3, 3), Color(BLOOD, 0.95), 2.0)
+			draw_line(p + o + Vector2(0, 1), p + o + Vector2(0.6, 4.0 + lvl * 3.0), Color(BLOOD_DARK, 0.8), 1.4)
 
 	# Stunned: stars round the head.
 	if b.stunned > 0.0:
@@ -1801,6 +1851,123 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 			var sp := head + Vector2(cos(a) * 14, -16 + sin(a) * 4)
 			_star(sp, 3.5, GOLD)
 	_flash_now = 0.0
+
+
+## Battle damage from a blow (_impact, and snap_to for a whole fight): a
+## dent where armor turned or let it through, a rent in cloth where it hit
+## unarmored, a crack in the shield that blocked it. Offsets come from the
+## event, so a skipped fight shows the same marks as a watched one.
+func _mark_hit(def: Body, e: Dictionary) -> void:
+	var outcome: String = e.get("outcome", "miss")
+	var loc: String = e.get("loc", "torso")
+	if outcome == "blocked":
+		if def.gear.has("shield"):
+			def.shield_hits += 1
+		return
+	if outcome == "miss" or int(e.get("dmg", 0)) <= 0 and outcome != "deflected":
+		return
+	if def.marks.size() >= 12:
+		return
+	var h := hash("%s:%s:%s:%s" % [e.get("t", 0), e.get("who", ""), loc, e.get("dmg", 0)])
+	var o := Vector2(float(h % 9) - 4.0, float((h / 9) % 9) - 4.0)
+	var armored := def.gear.has(loc)
+	var kind := "tear"
+	if armored and outcome == "deflected":
+		kind = "dent"
+	elif armored and outcome == "through":
+		kind = "rent"
+	elif armored and outcome != "gap":
+		kind = "dent"
+	def.marks.append({"loc": loc, "kind": kind, "o": o, "r": float(h % 7) * 0.45})
+
+
+func _draw_marks(b: Body, skin: Color) -> void:
+	for m in b.marks:
+		var p: Vector2 = _loc_point(b, m["loc"]) + m["o"]
+		var r: float = m["r"]
+		match m["kind"]:
+			"dent", "rent":
+				# A dent: a dark dimple with a bright scratch across it.
+				draw_arc(p, 2.4, r, r + PI, 6, Color(0, 0, 0, 0.5), 1.3)
+				var d := Vector2.from_angle(r + 0.6) * 3.5
+				draw_line(p - d, p + d, Color(1, 1, 1, 0.55), 1.0)
+				if m["kind"] == "rent":
+					draw_line(p - d * 0.5, p + d * 0.5, Color(BLOOD, 0.9), 1.4)
+			"tear":
+				# A rent in the cloth: skin and blood showing through.
+				var pts := PackedVector2Array()
+				for i in 6:
+					var a := TAU * i / 6.0 + r
+					pts.append(p + Vector2(cos(a), sin(a)) * (2.6 if i % 2 == 0 else 1.4))
+				draw_colored_polygon(pts, _col(skin.darkened(0.1)))
+				pts.append(pts[0])
+				draw_polyline(pts, Color(OUTLINE, 0.6), 0.8)
+				draw_line(p, p + Vector2(0.4, 2.2), Color(BLOOD, 0.85), 1.0)
+
+
+## Cracks across the shield, one for each blow it blocked (up to five),
+## and notches in its rim after three.
+func _draw_cracks(b: Body, c: Vector2, xf: Transform2D) -> void:
+	draw_set_transform_matrix(xf * Transform2D(0, Vector2(0.55, 1.0), 0, c))
+	var n := mini(b.shield_hits, 5)
+	for i in n:
+		var a := -1.2 + i * 1.35
+		var d := Vector2.from_angle(a)
+		var nrm := d.rotated(PI / 2)
+		draw_polyline(PackedVector2Array([d * 3.0, d * 8.0 + nrm * 2.0, d * 12.0 - nrm * 1.0, d * 15.5]), Color(0, 0, 0, 0.55), 1.3)
+	if b.shield_hits >= 3:
+		for i in mini(b.shield_hits - 2, 3):
+			var d := Vector2.from_angle(0.4 + i * 2.1)
+			draw_colored_polygon(PackedVector2Array([d * 18.0 + d.rotated(PI / 2) * 2.5, d * 13.5, d * 18.0 - d.rotated(PI / 2) * 2.5]),
+				Color(0.1, 0.08, 0.06, 0.75))
+
+
+## A weapon falls to the ground at the fighter's feet (`ahead` units in front).
+func _drop(b: Body, id: String, ahead: float) -> void:
+	if id == "" or _litter.size() >= LITTER_MAX:
+		return
+	if ahead > 0.0:
+		if b.dropped:
+			return
+		b.dropped = true
+	_litter.append({"kind": "weapon", "id": id, "x": _to_screen(b, Vector2(ahead, 0)).x, "facing": b.facing,
+		"rot": _rng.randf_range(-0.08, 0.08)})
+
+
+func _draw_litter(l: Dictionary, cam: Transform2D) -> void:
+	var s := _s()
+	var gy := size.y * GROUND
+	var x: float = clampf(float(l["x"]), -size.x * 0.5, size.x * 1.5)
+	var f: float = l["facing"]
+	if l["kind"] == "weapon":
+		# Lying flat, hilt toward the fighter.
+		draw_set_transform_matrix(cam * Transform2D(float(l["rot"]), Vector2(f * s, s * 0.8), 0.0, Vector2(x - f * 20.0 * s, gy + 1.0 * s)))
+		var held := Body.new()
+		held.weapon = l["id"]
+		held.gear = {}
+		var was := _flash_now
+		_flash_now = 0.0
+		_draw_weapon(held, Vector2.ZERO, Vector2(1, 0))
+		_flash_now = was
+		return
+	# A missile stuck in the ground, at an angle, its tail toward the shooter.
+	draw_set_transform_matrix(cam)
+	var ln := (30.0 if l["k"] == "javelin" else 16.0) * s
+	var tail := Vector2(x, gy) + Vector2(-f * cos(l["ang"]), -sin(l["ang"])) * ln
+	draw_line(Vector2(x, gy + 2.0 * s), tail, Color("#6b4a2a"), (2.2 if l["k"] == "javelin" else 1.3) * s)
+	if l["k"] != "javelin":
+		draw_line(tail, tail + Vector2(-f * 3.0, -2.0) * s, Color("#e8e2d0"), 1.5 * s)
+		draw_line(tail, tail + Vector2(-f * 3.0, 2.0) * s, Color("#e8e2d0"), 1.5 * s)
+
+
+## Wood chips off a shield that took a blow.
+func _chips(at: Vector2, dir: Vector2, n: int) -> void:
+	var s := _s()
+	for i in n:
+		var v := dir.rotated(_rng.randf_range(-1.0, 1.0)) * _rng.randf_range(80, 220)
+		v.y -= _rng.randf_range(40, 140)
+		_parts.append({"kind": "spark", "pos": at, "vel": v * s, "life": _rng.randf_range(0.3, 0.55), "t": 0.0,
+			"color": Color("#a07a4a").lerp(Color("#6b4a2a"), _rng.randf())})
 
 
 func _star(c: Vector2, r: float, color: Color) -> void:
