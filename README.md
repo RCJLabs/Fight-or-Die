@@ -417,6 +417,23 @@ Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
 Plunder is the generous one: only the player collects win gold.
 
+### Warrior mastery
+
+Playing a warrior earns mastery: 1 XP for each fight won and 3 for each
+crown, read from the warrior's record, so runs from before mastery count
+(`src/data/kits.js` MASTERY). Level 1 at 5 XP, 2 at 15, 3 at 30, 4 at 50,
+5 at 80. Levels 1, 4 and 5 give badges; 2 and 5 a silver and a gold trim on
+the tunic. Level 3 unlocks the warrior's alternate starting kit, the same
+warrior from another era or in another role, from its own culture's gear
+(Genpei archer, Republican hastatus, Murmillo…), chosen in the draft for
+your own runs (the daily and live lobbies start with the usual kit). The
+server replays a run with its kit. `npm run sim -- kits -n 500`, December
+2026: each kit against the usual one in the same drafted fights; most
+within ±5 points at rounds 1, 3 and 6. Three were tuned until they were:
+the Varangian's axe alone (it was +10 at round 1 with a seax and coat),
+the Janissary's knife for the yatagan (+4 to +6), and the Gladiator's
+Murmillo for the Thraex (−4 to −7).
+
 ### Rivals and nemeses
 
 Each of the five rival bots in a run has a name and a style

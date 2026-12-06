@@ -454,6 +454,7 @@ func _loadout_body(col: Control) -> void:
 	var sel = main.shop_sel
 	if sel is Dictionary and sel["kind"] == "slot" and sel["slot"] in ["ranged", "long", "main", "dagger"] and _r["loadout"].get(sel["slot"]) != null:
 		held = _r["loadout"][sel["slot"]]["id"]
+	fig.trims = {"a": Mastery.trim(main.records, _r["warriorId"])}
 	fig.show_one(build, held, "noon")
 	pulse_targets["doll"] = frame
 

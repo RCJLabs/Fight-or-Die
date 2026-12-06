@@ -214,8 +214,14 @@ static func daily_mutator(date) -> Variant:
 
 
 ## The starting loadout under a mutator: its stars, empty slots and ranged weapon.
-static func _starting_loadout(w: Dictionary, m: Dictionary) -> Dictionary:
-	var loadout := Builds.kit_to_loadout(w["startingKit"])
+## A run's starting kit (JS kitId): "alt" for the warrior's alternate kit
+## (src/data/kits.js, unlocked by mastery), or null for its usual one.
+static func kit_id(kit, warrior_id: String) -> Variant:
+	return "alt" if kit == "alt" and GameData.alt_kits().has(warrior_id) else null
+
+
+static func _starting_loadout(w: Dictionary, m: Dictionary, kit = null) -> Dictionary:
+	var loadout := Builds.kit_to_loadout(GameData.alt_kits()[w["id"]]["kit"] if kit == "alt" else w["startingKit"])
 	if m["startRanged"] and loadout.get("ranged") == null:
 		# The culture's first ranged weapon: the lowest tier, then the cheapest.
 		var ranged: Array = GameData.items_for_culture(w["culture"]).filter(func(it): return it["slot"] == "ranged" and it["kind"] == "weapon")
@@ -241,7 +247,8 @@ static func _starting_loadout(w: Dictionary, m: Dictionary) -> Dictionary:
 ## (bots, tests, saves from before the draft) meet a random bot each round.
 ## heroic: the Heroic level; 0 leaves the run without the field.
 ## mutator: a run mutator's id; null leaves the run without the field.
-static func create_run(warrior_id: String, seed_value = null, lobby = null, heroic = 0, mutator = null) -> Dictionary:
+## kit: "alt" for the warrior's alternate starting kit; null for its usual one.
+static func create_run(warrior_id: String, seed_value = null, lobby = null, heroic = 0, mutator = null, kit = null) -> Dictionary:
 	if not GameData.warriors().has(warrior_id):
 		push_error("Unknown warrior: %s" % warrior_id)
 		return {}
@@ -249,6 +256,7 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null, hero
 	var h := heroic_rules(level)
 	var mut = mutator_id(mutator)
 	var m := mutator_rules(mut)
+	var k = kit_id(kit, warrior_id)
 	if seed_value == null:
 		seed_value = int(Time.get_unix_time_from_system() * 1000)
 	var w := GameData.warrior(warrior_id)
@@ -263,7 +271,7 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null, hero
 		"lives": int(RULES["lives"]) + int(h["lives"]),
 		"gold": int(RULES["startGold"]) + int(h["startGold"]),
 		"rerolls": 0,
-		"loadout": _starting_loadout(w, m),
+		"loadout": _starting_loadout(w, m, k),
 		"perks": [],
 		"tactics": GameData.default_tactics().duplicate(),
 		"market": 1,
@@ -290,6 +298,8 @@ static func create_run(warrior_id: String, seed_value = null, lobby = null, hero
 		run["heroic"] = level
 	if mut != null:
 		run["mutator"] = mut
+	if k != null:
+		run["kit"] = k
 	roll_shop(run)
 	return run
 

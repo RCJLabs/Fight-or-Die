@@ -373,18 +373,18 @@ static func _issue_order(run: Dictionary, rng: Rng, personality: String, foe: St
 ## the last round, or null. Smart bots issue a battle order only for that
 ## fight, the one played out, and pick it for the matchup (style_of); see
 ## draftBot in bot.js. Returns {warriorId, personality, build}.
-static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null) -> Dictionary:
+static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null, kit = null) -> Dictionary:
 	return {"warriorId": warrior_id, "personality": personality,
-		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator, style))}
+		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator, style, kit))}
 
 
 ## The run behind draft_bot, as it stands after its last round's shopping.
 ## mutator: the rules of the run it's met in. style: a rival's style
 ## (src/data/rivals.js), or null for BOT_RULES as they are.
-static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null) -> Dictionary:
+static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null, kit = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:brain" % seed_s)
-	var run := Run.create_run(warrior_id, "%s:bot" % seed_s, null, 0, mutator)
+	var run := Run.create_run(warrior_id, "%s:bot" % seed_s, null, 0, mutator, kit)
 	run["tactics"] = random_tactics(rng)
 	if style != null:
 		run["botStyle"] = style

@@ -555,6 +555,18 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 					"build": Run.to_build(srun), "gold": srun["gold"]}
 			"nemesisDraft":
 				actual = _replay_nemesis(c)
+			"altKit":
+				var kruns: Array = []
+				for mut in [null, "veterans", "missiles"]:
+					kruns.append(Run.create_run(c["warriorId"], c["seed"], null, 0, mut, "alt"))
+				var drafted = null
+				if c["drafted"] != null:
+					var kd := Lobby.create_draft("%s:draft" % c["seed"], null)
+					Lobby.pick(kd, Lobby.pickable(kd)[0])
+					kd["kit"] = "alt"
+					drafted = Lobby.start_run(kd)
+				var kbot := Run.to_build(Bot.draft_run(c["warriorId"], 4, "%s:bot" % c["seed"], "smart", "viking", null, null, "alt"))
+				actual = {"kind": "altKit", "warriorId": c["warriorId"], "seed": c["seed"], "runs": kruns, "drafted": drafted, "bot": kbot}
 			"dailyMutators":
 				var days: Array = []
 				for d in c["days"]:

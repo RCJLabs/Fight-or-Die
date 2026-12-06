@@ -133,8 +133,11 @@ func build() -> void:
 	var card := Ui.card(right, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if compact:
-		Ui.warrior_summary(Ui.scroll(card, 8), main.profile, main.title_pick, _locked(main.draft, main.title_pick), "Rivals can still draft them.",
-			Vector2(96, 150) if main.size.x >= 900 else Vector2(70, 110), false, Ui.record_text(main.records, main.title_pick))
+		var sum := Ui.scroll(card, 8)
+		Ui.warrior_summary(sum, main.profile, main.title_pick, _locked(main.draft, main.title_pick), "Rivals can still draft them.",
+			Vector2(96, 150) if main.size.x >= 900 else Vector2(70, 110), false, Ui.record_text(main.records, main.title_pick),
+			GameData.alt_kits()[main.title_pick]["kit"] if main.kit_for(main.title_pick) != null and _kits_allowed() else {})
+		_kit_choice(sum, main.title_pick)
 	else:
 		_detail(Ui.scroll(card, 8), main.title_pick)
 	var btn: Button
@@ -311,10 +314,39 @@ func _detail(body: VBoxContainer, id: String) -> void:
 	if _locked(main.draft, id):
 		Ui.recruit_note(body, main.profile, id, "Rivals can still draft them.")
 	Ui.label(body, "Starting kit", "H3")
-	for slot in w["startingKit"]:
+	var kit: Dictionary = GameData.alt_kits()[id]["kit"] if main.kit_for(id) != null and _kits_allowed() else w["startingKit"]
+	for slot in kit:
 		var row := Ui.hbox(body, 8)
 		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 90
-		Ui.label(row, GameData.item(w["startingKit"][slot])["name"], "Small", false)
+		Ui.label(row, GameData.item(kit[slot])["name"], "Small", false)
+	_kit_choice(body, id)
+
+
+## Your own runs may start with a warrior's alternate kit; the daily and a
+## live lobby are the same for everyone.
+func _kits_allowed() -> bool:
+	return main.draft != null and main.draft.get("daily") == null and not main.draft.has("live")
+
+
+## Mastery and the alternate kit: a choice between the two kits once it's
+## unlocked (Main.set_kit), else how far there is to go.
+func _kit_choice(parent: Node, id: String) -> void:
+	if not GameData.alt_kits().has(id) or _locked(main.draft, id):
+		return
+	var alt: Dictionary = GameData.alt_kits()[id]
+	Ui.label(parent, Mastery.progress_text(main.records, id), "SmallMuted")
+	if not Mastery.alt_kit_open(main.records, id):
+		Ui.rich(parent, "%s[b]%s[/b]" % [Ui.muted("Mastery %d unlocks a second kit: " % int(GameData.mastery()["kitLevel"])), Ui.esc(alt["name"])], 13)
+		return
+	if not _kits_allowed():
+		Ui.label(parent, "The daily and live lobbies start with the usual kit.", "SmallMuted")
+		return
+	var seg := Ui.segmented(parent, [["Usual kit", "usual"], [alt["name"], "alt"]], "alt" if main.kit_for(id) != null else "usual",
+		func(key): main.set_kit(id, key == "alt"))
+	seg.tooltip_text = alt["note"]
+	if main.kit_for(id) != null:
+		var items: Array = alt["kit"].values().map(func(i): return Ui.esc(GameData.item(i)["name"]))
+		Ui.rich(parent, "%s %s" % [", ".join(items), Ui.muted("· " + str(alt["note"]))], 12)
 
 
 func on_key(k: Key) -> bool:

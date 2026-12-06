@@ -11,7 +11,8 @@ extends RefCounted
 ##    champions: {championId: {won, lost}},
 ##    top: [{seed, warriorId, wins, losses, round, crowned, heroic, date}],
 ##    nemesis: {name, style, warriorId, beats, since},  # or absent
-##    settled: [{name, warriorId, since, date}]}        # nemeses you beat, latest first
+##    settled: [{name, warriorId, since, date}],        # nemeses you beat, latest first
+##    kits: {warriorId: "alt"}}                         # alternate kits chosen (Mastery)
 ##
 ## Your nemesis is the last rival bot who beat you NEMESIS_RULES.beats
 ## times in one run (src/data/rivals.js). They take a seat in your next
@@ -31,7 +32,7 @@ const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "trac
 
 
 static func empty() -> Dictionary:
-	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": []}
+	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": [], "kits": {}}
 
 
 ## A stats dictionary read back from a file or a save code, cleaned up.
@@ -58,6 +59,10 @@ static func from(d) -> Dictionary:
 					"losses": int(t.get("losses", 0)), "round": int(t.get("round", 0)), "crowned": t.get("crowned", false) == true,
 					"heroic": int(t.get("heroic", 0)), "date": str(t.get("date", ""))})
 		out["top"] = _best(out["top"])
+	if d.get("kits") is Dictionary:
+		for id in d["kits"]:
+			if d["kits"][id] == "alt" and GameData.alt_kits().has(id):
+				out["kits"][id] = "alt"
 	var n = _nemesis(d.get("nemesis"))
 	if n != null:
 		out["nemesis"] = n
@@ -208,6 +213,10 @@ static func merge(mine: Dictionary, theirs) -> Dictionary:
 			var m: Dictionary = out[k].get(id, {"won": 0, "lost": 0})
 			out[k][id] = {"won": maxi(m["won"], t[k][id]["won"]), "lost": maxi(m["lost"], t[k][id]["lost"])}
 	out["top"] = _best(out["top"] + t["top"])
+	# Kit choices: this device's, and the other's for warriors it hasn't set.
+	for id in t["kits"]:
+		if not out["kits"].has(id):
+			out["kits"][id] = t["kits"][id]
 	# Settled scores: both lists, once each, latest first.
 	var seen := {}
 	var settled: Array = []

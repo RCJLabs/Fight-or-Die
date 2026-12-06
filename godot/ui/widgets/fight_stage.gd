@@ -227,6 +227,8 @@ const BAND_SLOTS := [["ranged", "long", "main", "dagger"], ["long", "main", "dag
 
 
 class Body extends RefCounted:
+	## Mastery's trim on the tunic (Mastery.trim), or transparent.
+	var trim := Color.TRANSPARENT
 	var side := "a"
 	var facing := 1.0
 	var warrior := ""
@@ -263,6 +265,9 @@ class Body extends RefCounted:
 
 
 var _bodies := {}
+## Mastery trims by side ("a", "b"): set before setup or show_one, for your
+## own warrior only (Mastery.trim).
+var trims := {}
 var _stamina_max := {"a": 100.0, "b": 100.0}
 var _band := 0
 var _speed := 1.0
@@ -337,6 +342,7 @@ func setup(builds: Dictionary, stamina_max: Dictionary, seed_text: String, scene
 	for side in ["a", "b"]:
 		var b := Body.new()
 		b.side = side
+		b.trim = trims.get(side, Color.TRANSPARENT)
 		b.facing = 1.0 if side == "a" else -1.0
 		var build: Dictionary = builds[side]
 		b.warrior = build["warriorId"]
@@ -362,6 +368,7 @@ func show_one(build: Dictionary, weapon_id := "", scene := "noon") -> void:
 			_scene = sc
 	var b := Body.new()
 	b.side = "a"
+	b.trim = trims.get("a", Color.TRANSPARENT)
 	b.facing = 1.0
 	b.warrior = build["warriorId"]
 	for slot in build["loadout"]:
@@ -1729,6 +1736,9 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 	_poly(_quad(waist - up * 10, waist, 13, 10), dark if not shamma else Color("#ddd6c4"))  # skirt / tunic hem
 	if shamma:
 		draw_line(waist - up * 8 - side * 12, waist - up * 8 + side * 12, _col(tunic), 2.0)
+	if b.trim.a > 0:
+		# Mastery: a band at the hem.
+		draw_line(waist - up * 9 - side * 12.5, waist - up * 9 + side * 12.5, _col(b.trim), 2.5)
 	var bare_chest: bool = b.warrior in BARE_CHEST and torso_id == ""
 	_poly(_quad(waist, chest, 10, 12), skin if bare_chest else (Color("#ece6d6") if shamma else (tunic if not jaguar else Color("#d9a531"))))
 	if torso_id != "":

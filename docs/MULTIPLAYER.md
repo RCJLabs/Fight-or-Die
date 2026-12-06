@@ -164,7 +164,7 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `GET /v1/runs/week` | `{ entries }` |
 | `POST /v1/runs` | `{ stamp }` → `{ id, seed }` |
 | `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins, mutator }` → `{ ghost }` |
-| `POST /v1/runs/:id/check` | `{ warriorId, roster, heroic, mutator, nemesis, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
+| `POST /v1/runs/:id/check` | `{ warriorId, roster, heroic, mutator, nemesis, kit, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
 | `POST /v1/daily/:date` | `{ stamp, warriorId, log }` → `{ rank, players, entry }` |
 | `GET /v1/daily/:date` | `{ date, entries, players, you }` |
 | `POST /v1/lobbies` | `{ stamp, quick }` → lobby |

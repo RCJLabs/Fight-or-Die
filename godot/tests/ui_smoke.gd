@@ -76,6 +76,61 @@ static func _check_twist(main: Main) -> String:
 	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
 
 
+## Mastery: XP from a warrior's record, the alternate kit refused until
+## level 3, then chosen in the draft and started with (and sent in the
+## server's claim); the trims; the Warriors and draft screens build with it;
+## the daily keeps the usual kit.
+static func _check_mastery(main: Main) -> String:
+	var keep = main.run
+	var keep_records: Dictionary = main.records.duplicate(true)
+	var keep_stats: Dictionary = main.stats.duplicate(true)
+	main.run = null
+	main.start_draft("ui-smoke:mastery")
+	var w: String = Lobby.pickable(main.draft)[0]
+	main.records[w] = {"runs": 2, "best": 4, "crowns": 0, "fights": 20, "won": 10, "rounds": 12, "tracked": 2}
+	if Mastery.level(main.records, w) != 1 or Mastery.trim(main.records, w) != Color.TRANSPARENT:
+		return "10 wins isn't mastery 1 without a trim"
+	main.set_kit(w, true)
+	if main.kit_for(w) != null:
+		return "the alternate kit was chosen before mastery %d" % int(GameData.mastery()["kitLevel"])
+	main.records[w]["won"] = 27
+	main.records[w]["crowns"] = 1
+	if Mastery.level(main.records, w) != 3 or Mastery.trim(main.records, w) != Mastery.SILVER:
+		return "27 wins and a crown isn't mastery 3 with a silver trim: %d" % Mastery.level(main.records, w)
+	main.title_pick = w
+	main.screen.rebuild()
+	main.set_kit(w, true)
+	if main.kit_for(w) != "alt":
+		return "the alternate kit couldn't be chosen at mastery 3"
+	main.draft_pick(w)
+	main.start_drafted_run()
+	var alt: Dictionary = GameData.alt_kits()[w]["kit"]
+	var r: Dictionary = main.run
+	if r.get("kit") != "alt" or GameData.const_value("GEAR_SLOTS").any(func(s): return (r["loadout"].get(s).get("id") if r["loadout"].get(s) != null else null) != alt.get(s)):
+		return "the run didn't start with the alternate kit: %s" % r["loadout"]
+	main.show_screen("shop")
+	if main.screen.get_child_count() == 0:
+		return "the shop didn't build with the alternate kit"
+	main.clear_run()
+	main.title_pick = w
+	main.show_screen("warriors")
+	if main.screen.get_child_count() == 0:
+		return "the Warriors screen didn't build with mastery"
+	# The daily is the same for everyone: the usual kit.
+	main.start_draft("ui-smoke:mastery:daily", true)
+	main.draft["daily"] = "2026-12-05"
+	main.draft_pick(Lobby.pickable(main.draft)[0] if not Lobby.pickable(main.draft).has(w) else w)
+	main.start_drafted_run()
+	var daily_kit = main.run.get("kit")
+	main.run["daily"] = null
+	main.clear_run()
+	main.records = keep_records
+	main.stats = keep_stats
+	main.run = keep
+	main.show_screen("end")
+	return "" if daily_kit == null else "the daily started with an alternate kit"
+
+
 ## Nemeses: a rival who beats you twice in a run becomes one, takes a seat
 ## in the next draft with their warrior, is named in the shop and the
 ## server's claim, and beating them settles it; the stats view shows both,
@@ -421,6 +476,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_nemesis(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_mastery(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

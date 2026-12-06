@@ -346,18 +346,19 @@ function issueOrder(run, rng, personality, foe) {
  *   the fight, so a rival met again has still grown from the build you
  *   saw before.
  */
-export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null) {
-  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator, style)) };
+export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null, kit = null) {
+  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator, style, kit)) };
 }
 
 /**
  * The run behind draftBot, as it stands after its last round's shopping.
  * mutator: the rules of the run it's met in (src/data/mutators.js).
  * style: a rival's style (src/data/rivals.js), or null for BOT_RULES as they are.
+ * kit: 'alt' for the warrior's alternate starting kit (src/data/kits.js).
  */
-export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null) {
+export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null, kit = null) {
   const rng = createRng(`${seed}:brain`);
-  const run = Run.createRun(warriorId, `${seed}:bot`, null, 0, mutator);
+  const run = Run.createRun(warriorId, `${seed}:bot`, null, 0, mutator, kit);
   run.tactics = randomTactics(rng);
   if (style) {
     run.botStyle = style;
@@ -455,11 +456,13 @@ export function rivalOpponent(seed, rival, round, foe = null, heroic = 0, mutato
  *   heroic               the run's Heroic level (src/data/heroic.js)
  *   mutator              the run's mutator (src/data/mutators.js)
  *   nemesis              a nemesis in the draft (lobby.js createDraft)
+ *   kit                  'alt': the player's alternate starting kit
  */
 export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
   const draft = createDraft(seed, unlocked, hooks.nemesis ?? null);
   if (hooks.heroic) draft.heroic = hooks.heroic;
   if (hooks.mutator) draft.mutator = hooks.mutator;
+  if (hooks.kit) draft.kit = hooks.kit;
   const brain = createRng(`${seed}:player`);
   pick(draft, brain.pick(pickable(draft)));
   const run = startRun(draft);

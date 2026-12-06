@@ -54,6 +54,16 @@ func build() -> void:
 	if news.get("seed") == Rng.seed_string(r["seed"]) and int(news["runs"]) > 0 and int(r["wins"]) > int(news["prevBest"]):
 		var best := Ui.label(text, "New best: %d wins (was %d)." % [int(r["wins"]), int(news["prevBest"])], "Small")
 		best.add_theme_color_override("font_color", Ui.c("gold"))
+	# A mastery level the run reached (Mastery), and what it unlocks.
+	if news.get("seed") == Rng.seed_string(r["seed"]) and news.has("mastery"):
+		var now := Mastery.level(main.records, r["warriorId"])
+		if now > int(news["mastery"]):
+			var unlock: String = GameData.mastery()["levels"][now - 1]["unlock"]
+			if now == int(GameData.mastery()["kitLevel"]) and GameData.alt_kits().has(r["warriorId"]):
+				unlock = "the %s kit. Choose it in the draft" % GameData.alt_kits()[r["warriorId"]]["name"]
+			var ml := Ui.label(text, "%s mastery %d: %s." % [GameData.warrior(r["warriorId"])["name"], now, unlock.trim_suffix(".")], "Small")
+			ml.add_theme_color_override("font_color", Ui.c("gold"))
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var record := Ui.hbox(row, 16 if compact else 28)
 	for part in [["Wins", r["wins"], "win"], ["Losses", r["losses"], "loss"], ["Draws", r["draws"], "draw"]]:
 		var v := Ui.vbox(record, 0)

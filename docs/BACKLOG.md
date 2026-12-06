@@ -383,9 +383,11 @@ with: the after-fight breakdown (most value for the effort), ascension
 - [x] **Narrow phones clip the shop** (S): done (December 2026). Under
   1000 layout units wide the shop shortens the fight button, the market
   tier button and drops "−1g a round", so the right column fits.
-- [ ] **Warrior mastery** (M): XP per warrior across runs. Milestones unlock
-  an alternate starting kit from another era (early Viking, late Samurai),
-  cosmetic variants and a mastery badge.
+- [x] **Warrior mastery** (M): done (December 2026). XP per warrior from its
+  record (fights won, crowns), five levels: badges, a silver and a gold
+  tunic trim, and at level 3 an alternate starting kit from another era or
+  role for each of the 34 warriors (`src/data/kits.js`, `sim kits`; README:
+  Warrior mastery).
 - [ ] **Historical scenarios** (L): hand-made ladders after real battles
   (Thermopylae, Hastings, Isandlwana) with fixed gear, a short narration and
   three-star goals; the champions and the codex give most of the material.

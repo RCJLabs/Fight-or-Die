@@ -22,6 +22,7 @@ import { kitToLoadout } from './builds.js';
 import { createRng } from './rng.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../data/heroic.js';
 import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js';
+import { ALT_KITS } from '../data/kits.js';
 
 export const RULES = {
   startGold: 10,
@@ -190,9 +191,17 @@ export function dailyMutator(date) {
   return createRng(`daily:${date}:mutator`).pick(MUTATOR_IDS);
 }
 
+/**
+ * A run's starting kit: 'alt' for the warrior's alternate kit (src/data/
+ * kits.js, unlocked by mastery), or null for its usual one.
+ */
+export function kitId(kit, warriorId) {
+  return kit === 'alt' && Object.hasOwn(ALT_KITS, warriorId) ? 'alt' : null;
+}
+
 /** The starting loadout under a mutator: its stars, empty slots and ranged weapon. */
-function startingLoadout(w, m) {
-  const loadout = kitToLoadout(w.startingKit);
+function startingLoadout(w, m, kit = null) {
+  const loadout = kitToLoadout(kit === 'alt' ? ALT_KITS[w.id].kit : w.startingKit);
   if (m.startRanged && !loadout.ranged) {
     // The culture's first ranged weapon: the lowest tier, then the cheapest.
     const ranged = itemsForCulture(w.culture)
@@ -213,14 +222,17 @@ function startingLoadout(w, m) {
  *   the run without the field.
  * @param {string} [mutator] a run mutator's id (src/data/mutators.js); null
  *   leaves the run without the field.
+ * @param {string} [kit] 'alt' to start with the warrior's alternate kit
+ *   (src/data/kits.js); null for its usual one, without the field.
  */
-export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0, mutator = null) {
+export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0, mutator = null, kit = null) {
   const w = WARRIORS[warriorId];
   if (!w) throw new Error(`Unknown warrior: ${warriorId}`);
   const level = heroicLevel(heroic);
   const h = heroicRules(level);
   const mut = mutatorId(mutator);
   const m = mutatorRules(mut);
+  const k = kitId(kit, warriorId);
   const run = {
     version: 1,
     warriorId,
@@ -232,7 +244,7 @@ export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0
     lives: RULES.lives + h.lives,
     gold: RULES.startGold + h.startGold,
     rerolls: 0,
-    loadout: startingLoadout(w, m),
+    loadout: startingLoadout(w, m, k),
     perks: [],
     tactics: { ...DEFAULT_TACTICS },
     market: 1,
@@ -256,6 +268,7 @@ export function createRun(warriorId, seed = Date.now(), lobby = null, heroic = 0
   if (lobby) run.lobby = structuredClone(lobby);
   if (level) run.heroic = level;
   if (mut) run.mutator = mut;
+  if (k) run.kit = k;
   rollShop(run);
   return run;
 }

@@ -365,6 +365,9 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	# A champion meets you on their home ground, if the field is open.
 	var home: String = f["opponent"]["build"]["warriorId"] if f["opponent"].get("champion") is Dictionary else ""
 	var scene := FightStage.scene_for(str(_result.get("arena", "open-field")), int(f["round"]), home)
+	# Your warrior wears mastery's trim; a replay is anyone's fight.
+	if not f.get("replay", false):
+		_stage_view.trims = {"a": Mastery.trim(main.records, _result["builds"]["a"]["warriorId"])}
 	_stage_view.setup({"a": _result["builds"]["a"], "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), scene)
 	Ambience.set_scene(scene)
 	_stage_view.set_speed(main.fight_speed)

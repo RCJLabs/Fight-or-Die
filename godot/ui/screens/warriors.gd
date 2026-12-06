@@ -112,8 +112,11 @@ func _build_compact() -> void:
 	var card := Ui.card(right, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# The welcome tip has the run's rules; the card is about the warrior.
-	Ui.warrior_summary(Ui.scroll(card, 8), main.profile, id, not Unlocks.is_unlocked(main.profile, id), _LOCKED_EXTRA,
+	var sum := Ui.scroll(card, 8)
+	Ui.warrior_summary(sum, main.profile, id, not Unlocks.is_unlocked(main.profile, id), _LOCKED_EXTRA,
 		Vector2(110, 170) if main.size.x >= 900 else Vector2(76, 120), true, Ui.record_text(main.records, id))
+	if Unlocks.is_unlocked(main.profile, id):
+		_mastery(sum, id)
 	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size.y = 48
 	pulse_targets["tip:start"] = start
@@ -152,6 +155,7 @@ func _banner(parent: Node, id: String) -> void:
 		fig.material = FightStage.silhouette_material()
 		fig.start_idle()
 	else:
+		stage.trims = {"a": Mastery.trim(main.records, id)}
 		stage.show_one(build, "", _scene_for(id))
 		stage.start_idle()
 	pulse_targets["banner"] = frame
@@ -165,6 +169,8 @@ func _banner(parent: Node, id: String) -> void:
 		Ui.recruit_note(info, main.profile, id, _LOCKED_EXTRA)
 	elif Ui.record_text(main.records, id) != "":
 		Ui.rich(info, Ui.record_text(main.records, id), 15)
+	if not locked:
+		_mastery(info, id)
 	var passive := Ui.vbox(info, 2)
 	Ui.label(passive, "Passive", "Tag")
 	Ui.rich(passive, "[b]%s[/b] · %s" % [Ui.esc(w["passive"]["name"]), Ui.muted(Ui.esc(w["passive"]["desc"]))], 14)
@@ -194,6 +200,30 @@ func _banner(parent: Node, id: String) -> void:
 	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size = Vector2(240, 46)
 	pulse_targets["tip:start"] = start
+
+
+## Mastery (Mastery): the level and its badge, XP to the next level, and
+## the alternate kit, unlocked or not.
+func _mastery(parent: Node, id: String) -> void:
+	var l := Mastery.level(main.records, id)
+	var row := Ui.hbox(parent, 8)
+	if l > 0:
+		var badge := Ui.chip(row, "MASTERY %d" % l, Mastery.badge_color(l))
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var p := Ui.label(row, Mastery.progress_text(main.records, id).get_slice(" · ", 1) if l > 0 else Mastery.progress_text(main.records, id), "SmallMuted")
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.tooltip_text = "Mastery comes from playing a warrior: 1 XP for each fight won, %d for each crown.
+%s" % [
+		int(GameData.mastery()["crownXp"]), "
+".join(GameData.mastery()["levels"].map(func(x): return "%d. %s (%d XP)" % [int(x["level"]), x["unlock"], int(x["xp"])]))]
+	if GameData.alt_kits().has(id):
+		var alt: Dictionary = GameData.alt_kits()[id]
+		var open := Mastery.alt_kit_open(main.records, id)
+		var items: Array = alt["kit"].values().map(func(i): return str(GameData.item(i)["name"]))
+		var when := "Choose it in the draft." if open else "Unlocks at mastery %d." % int(GameData.mastery()["kitLevel"])
+		var r := Ui.rich(parent, "[b]%s[/b] %s" % [Ui.esc(alt["name"]), Ui.muted("· %s. %s" % [", ".join(items), when])], 13)
+		r.tooltip_text = alt["note"]
 
 
 const _LOCKED_EXTRA := "The daily challenge lets anyone play any warrior."

@@ -40,6 +40,8 @@ static var _orders: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
 static var _rival_styles: Dictionary = {}
+static var _alt_kits: Dictionary = {}
+static var _mastery: Dictionary = {}
 static var _rival_style_ids: Array[String] = []
 static var _rival_names: Array = []
 static var _nemesis_rules: Dictionary = {}
@@ -150,6 +152,9 @@ static func ensure_loaded() -> void:
 	var ud = load_json("unlocks.json")
 	_unlock_rules = ud["rules"] if ud is Dictionary else {}
 	_heroic = ud.get("heroic", {"max": 0, "levels": []}) if ud is Dictionary else {"max": 0, "levels": []}
+	var kd = load_json("kits.json")
+	_alt_kits = kd.get("kits", {}) if kd is Dictionary else {}
+	_mastery = kd.get("mastery", {}) if kd is Dictionary else {}
 	var md = load_json("mutators.json")
 	_mutators = {}
 	_mutator_ids.clear()
@@ -352,6 +357,18 @@ static func achievement_groups() -> Array:
 static func bot_rules() -> Dictionary:
 	ensure_loaded()
 	return _bot_rules
+
+
+## ALT_KITS (src/data/kits.js): {warriorId: {name, kit, note}}.
+static func alt_kits() -> Dictionary:
+	ensure_loaded()
+	return _alt_kits
+
+
+## MASTERY (src/data/kits.js): {crownXp, levels: [{level, xp, unlock}], kitLevel}.
+static func mastery() -> Dictionary:
+	ensure_loaded()
+	return _mastery
 
 
 ## RIVAL_STYLES (src/data/rivals.js): how each rival shops and fights, by id.

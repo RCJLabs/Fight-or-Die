@@ -579,8 +579,9 @@ static func warrior_picker(host: Control, title: String, selected: String, on_pi
 ## beside the name, era, blurb and passive; the starting kit is one line,
 ## and a warrior not yet recruited says so in one line too.
 ## explain: say how to recruit them (the draft leaves that to its tip).
+## kit: the kit the run would start with, if not the usual one (mastery's).
 static func warrior_summary(parent: Node, profile: Dictionary, id: String, locked: bool, extra := "", fig := Vector2(96, 150),
-		explain := true, record := "") -> void:
+		explain := true, record := "", kit := {}) -> void:
 	var w := GameData.warrior(id)
 	var row := hbox(parent, 12)
 	var st := figure(id, fig)
@@ -602,8 +603,8 @@ static func warrior_summary(parent: Node, profile: Dictionary, id: String, locke
 	label(info, str(w["era"]).to_upper(), "Tag")
 	label(info, w["blurb"], "Small")
 	rich(info, "[b]%s[/b] · %s" % [esc(w["passive"]["name"]), muted(esc(w["passive"]["desc"]))], 13)
-	var kit: Array = w["startingKit"].values().map(func(i): return esc(GameData.item(i)["name"]))
-	rich(info, "[b]Starts with[/b] %s" % muted(", ".join(kit)), 13)
+	var names: Array = (kit if not kit.is_empty() else w["startingKit"]).values().map(func(i): return str(GameData.item(i)["name"]))
+	rich(info, "[b]Starts with[/b] %s" % muted(", ".join(names)), 13)
 	if locked:
 		var p := Unlocks.recruit_progress(profile, id)
 		var times := "twice" if int(p["need"]) == 2 else ("once" if int(p["need"]) == 1 else "%d times" % int(p["need"]))

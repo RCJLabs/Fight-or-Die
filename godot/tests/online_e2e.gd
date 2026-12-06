@@ -92,6 +92,11 @@ func _play(server: String, who: String) -> Variant:
 	# The second player plays at Heroic 3: the server replays it at that level.
 	if who.begins_with("Bo"):
 		main.profile["heroic"] = 3
+		# ...with an alternate kit (mastery 3 with every warrior): the server
+		# replays it with that kit.
+		for w in GameData.warrior_ids():
+			main.records[w] = {"runs": 1, "best": 5, "crowns": 0, "fights": 30, "won": 30, "rounds": 10, "tracked": 1}
+			main.stats["kits"][w] = "alt"
 	# Both play under a twist (Veterans): the server checks them under it,
 	# and they meet each other's ghosts from its own pool.
 	main.mutator_pick = "veterans"
@@ -108,6 +113,8 @@ func _play(server: String, who: String) -> Variant:
 	main.start_drafted_run()
 	if who.begins_with("Bo") and int(main.run.get("heroic", 0)) != 3:
 		return "%s's run isn't at Heroic 3" % who
+	if who.begins_with("Bo") and main.run.get("kit") != "alt":
+		return "%s's run didn't start with the alternate kit" % who
 	if main.run.get("mutator") != "veterans":
 		return "%s's run isn't under its twist" % who
 	if who.begins_with("Ada") and Main.nemesis_of_run(main.run) == null:

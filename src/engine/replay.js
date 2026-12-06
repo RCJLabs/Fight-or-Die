@@ -46,6 +46,7 @@ import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { HEROIC_LEVELS } from '../data/heroic.js';
 import { MUTATORS } from '../data/mutators.js';
+import { ALT_KITS } from '../data/kits.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES } from '../data/rivals.js';
 import * as CONSTANTS from '../data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../data/items/index.js';
@@ -89,6 +90,7 @@ export function rulesStamp() {
       MUTATORS,
       HEROIC_LEVELS,
       CHAMPION_RULES,
+      ALT_KITS,
     ]),
   ).toString(36);
   return stamp;

@@ -118,11 +118,11 @@ func _warriors(page: VBoxContainer) -> void:
 	Ui.label(page, "Your warriors", "H2")
 	var card := Ui.card(page, "Card", 6)
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 12 if compact else 24)
 	grid.add_theme_constant_override("v_separation", 6)
 	card.add_child(grid)
-	for h in ["", "Runs", "Fights won", "Avg round" if compact else "Average round", "Best", "Crowns"]:
+	for h in ["", "Mastery", "Runs", "Fights won", "Avg round" if compact else "Average round", "Best", "Crowns"]:
 		var l := Ui.label(grid, h, "Tag", false)
 		if h == "":
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -132,6 +132,8 @@ func _warriors(page: VBoxContainer) -> void:
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		who.add_child(Ui.token(id, 24 if compact else 28))
 		Ui.label(who, GameData.warrior(id)["name"], "", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var ml := Mastery.level(main.records, id)
+		_cell(grid, "[color=%s]%d[/color]  %s" % [Mastery.badge_color(ml).to_html(false), ml, Ui.muted("%d XP" % Mastery.xp(main.records, id))] if ml > 0 else Ui.muted("%d XP" % Mastery.xp(main.records, id)))
 		_cell(grid, str(r["runs"]))
 		_cell(grid, "%d%%  %s" % [Ui.pct(r["won"], r["fights"]), Ui.muted("%d/%d" % [r["won"], r["fights"]])] if r["fights"] > 0 else Ui.muted("—"))
 		_cell(grid, Ui.to_fixed(float(r["rounds"]) / r["tracked"], 1) if r["tracked"] > 0 else Ui.muted("—"))

@@ -285,7 +285,7 @@ export function createApp(store, opts = {}) {
     }
     const claim = run.live
       ? { seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby, log: body.log, ghosts }
-      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, mutator: body.mutator ?? null, nemesis: body.nemesis ?? null, log: body.log, ghosts };
+      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, mutator: body.mutator ?? null, nemesis: body.nemesis ?? null, kit: body.kit ?? null, log: body.log, ghosts };
     const r = replayRun(claim);
     if (!r.ok) throw spoil(`The run doesn’t replay: ${r.error}`);
     before(r);

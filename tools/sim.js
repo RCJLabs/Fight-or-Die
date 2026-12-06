@@ -17,6 +17,9 @@
  *   node tools/sim.js rivals   [--rounds 3,6,9,12] [-n 2000] [--seed S] [--styles '{"hoarder":{"bank":1}}']
  *       each rival style (src/data/rivals.js) against a steady rival, by round,
  *       and whole runs by a smart bot without and with a nemesis
+ *   node tools/sim.js kits     [--rounds 1,3,6] [-n 500] [--seed S] [--warrior zulu]
+ *       each warrior's alternate starting kit (src/data/kits.js) against its
+ *       usual one: the same drafted fights, only the kit changed
  *   node tools/sim.js items    [--warrior maori] [--rounds 3,6,9] [-n 1000] [--seed S]
  *       what each item is worth to one warrior: drafted fights replayed
  *       with only one slot changed (see cmdItems)
@@ -29,6 +32,7 @@ import { ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../src/data/achievements.js';
 import { HEROIC_LEVELS } from '../src/data/heroic.js';
 import { MUTATOR_IDS, MUTATORS } from '../src/data/mutators.js';
 import { RIVAL_STYLE_IDS, RIVAL_STYLES } from '../src/data/rivals.js';
+import { ALT_KITS } from '../src/data/kits.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { GEAR_SLOTS } from '../src/data/constants.js';
@@ -714,6 +718,43 @@ Whole runs by a smart bot, ${n} each (same seeds)
   }
 }
 
+/**
+ * Alternate kits: for each warrior, smart drafts with its usual kit and with
+ * its alternate one meet the same field (random warriors, smart drafts, the
+ * same seeds), each ordering for the other. Scores the two kits get, and the
+ * difference.
+ */
+function cmdKits(o) {
+  const n = Number(o.n ?? 500);
+  const seed = o.seed ?? 'kits';
+  const rounds = String(o.rounds ?? '1,3,6').split(',').map(Number);
+  const ids = o.warrior ? [o.warrior] : WARRIOR_IDS.filter((w) => ALT_KITS[w]);
+  console.log(`Alternate kits: ${n} fights a round, usual kit → alternate (same field and seeds)
+`);
+  console.log(`  ${pad('warrior', 15)}${pad('kit', 22)}${rounds.map((r) => lpad(`r${r}`, 22)).join('')}`);
+  for (const w of ids) {
+    const cells = rounds.map((round) => {
+      const score = [0, 0];
+      for (let i = 0; i < n; i++) {
+        const rng = createRng(`${seed}:${round}:${i}`);
+        const wb = rng.pick(WARRIOR_IDS);
+        const keyA = `${seed}:${w}:${round}:${i}:A`;
+        const keyB = `${seed}:${w}:${round}:${i}:B`;
+        const rb = draftRun(wb, round, keyB, 'smart', w);
+        [null, 'alt'].forEach((kit, k) => {
+          const ra = draftRun(w, round, keyA, 'smart', wb, null, null, kit);
+          orderFor(ra, keyA, shown(toBuild(rb)));
+          const f = simulateFight(toBuild(ra), toBuild(rb), `${seed}:${w}:${round}:${i}:fight`);
+          score[k] += f.winner === 'a' ? 1 : f.winner ? 0 : 0.5;
+        });
+      }
+      const d = (100 * (score[1] - score[0])) / n;
+      return lpad(`${pct(score[0], n)} → ${pct(score[1], n)} ${d >= 0 ? '+' : ''}${d.toFixed(1)}`, 22);
+    });
+    console.log(`  ${pad(WARRIORS[w].name, 15)}${pad(ALT_KITS[w].name, 22)}${cells.join('')}`);
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
 const commands = {
@@ -729,6 +770,7 @@ const commands = {
   heroic: cmdHeroic,
   mutators: cmdMutators,
   rivals: cmdRivals,
+  kits: cmdKits,
 };
 if (!commands[cmd]) {
   console.log('Usage: node tools/sim.js <fight|replay|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');

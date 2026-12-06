@@ -14,6 +14,8 @@
  *   ghosts     the run's `ghosts` by round, as served (bot.js ghostOpponent)
  *   heroic     the run's Heroic level (src/data/heroic.js), 0–10; 0 if left out
  *   mutator    the run's mutator id (src/data/mutators.js), or null
+ *   kit        'alt' for the warrior's alternate starting kit (src/data/kits.js),
+ *              or null
  *   nemesis    the nemesis in the run's draft ({ name, style, warriorId },
  *              lobby.js createDraft), or null
  *   lobby      a live lobby's run: its rivals ({ order, rivals }, as
@@ -73,16 +75,19 @@ export function replayRun(claim) {
   if (!Number.isInteger(heroic) || heroic < 0 || heroic > MAX_HEROIC) return fail('Bad Heroic level.');
   const mutator = claim.mutator ?? null;
   if (mutator !== null && !(typeof mutator === 'string' && Object.hasOwn(MUTATORS, mutator))) return fail('Unknown mutator.');
+  const kit = claim.kit ?? null;
+  if (kit !== null && kit !== 'alt') return fail('Unknown kit.');
   const nemesis = claim.nemesis ?? null;
   if (nemesis !== null && !validNemesis(nemesis)) return fail('Bad nemesis.');
   let run;
   if (claim.lobby != null) {
     if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
-    run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic, mutator);
+    run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic, mutator, kit);
   } else {
     const draft = createDraft(seed, unlocked, nemesis && { name: nemesis.name, style: nemesis.style, warriorId: nemesis.warriorId });
     if (heroic) draft.heroic = heroic;
     if (mutator) draft.mutator = mutator;
+    if (kit) draft.kit = kit;
     const picked = pick(draft, warriorId);
     if (!picked.ok) return fail(`The draft: ${picked.error}`);
     run = startRun(draft);

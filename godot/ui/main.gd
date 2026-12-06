@@ -647,7 +647,8 @@ func _write_records() -> void:
 func _record_run(r: Dictionary) -> void:
 	var id: String = r["warriorId"]
 	var rec := PlayerStats.record(records.get(id))
-	record_news = {"seed": Rng.seed_string(r["seed"]), "prevBest": int(rec["best"]), "runs": int(rec["runs"])}
+	record_news = {"seed": Rng.seed_string(r["seed"]), "prevBest": int(rec["best"]), "runs": int(rec["runs"]),
+		"mastery": Mastery.level(records, id)}
 	rec["runs"] = int(rec["runs"]) + 1
 	rec["best"] = maxi(int(rec["best"]), int(r["wins"]))
 	if r.get("crowned", false):
@@ -1003,7 +1004,8 @@ func start_drafted_run() -> void:
 	save_run()
 	show_screen("shop")
 	var first: Dictionary = Lobby.rival_for(run["lobby"], 1)
-	var text := "You drafted the %s. First up: %s, the %s." % [GameData.warrior(run["warriorId"])["name"],
+	var kit_name := " (%s)" % GameData.alt_kits()[run["warriorId"]]["name"] if run.get("kit") == "alt" else ""
+	var text := "You drafted the %s%s. First up: %s, the %s." % [GameData.warrior(run["warriorId"])["name"], kit_name,
 		rival_label(first), GameData.warrior(first["warriorId"])["name"]]
 	var nem = nemesis_of_run(run)
 	if nem != null:
@@ -1014,6 +1016,11 @@ func start_drafted_run() -> void:
 ## The run from the finished draft, without changing screens.
 func _begin_drafted_run() -> void:
 	var date = draft.get("daily")
+	# Your alternate kit, if mastery has unlocked it and you chose it: your
+	# own runs only, as the daily and a live lobby are the same for everyone.
+	var picked = draft["picks"].get(Lobby.PLAYER)
+	if date == null and not draft.has("live") and picked != null and kit_for(picked) != null:
+		draft["kit"] = "alt"
 	run = Lobby.start_run(draft)
 	# A drafted run keeps its action log and roster, so a server can replay
 	# it from the seed (verify.js): online play and the daily's leaderboard.
@@ -1049,7 +1056,7 @@ func new_run(warrior_id: String, seed_value = null) -> void:
 	_drop_daily()
 	draft = null
 	save_draft()
-	run = Run.create_run(warrior_id, new_seed() if seed_value == null else seed_value)
+	run = Run.create_run(warrior_id, new_seed() if seed_value == null else seed_value, null, 0, null, kit_for(warrior_id))
 	run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
 	title_pick = warrior_id
 	shop_sel = null
@@ -1569,6 +1576,25 @@ func _nemesis_toast() -> void:
 			toast("You beat your nemesis %s. Score settled." % n["name"], "achievement")
 
 
+## The kit your next run as `warrior_id` starts with: "alt" if mastery has
+## unlocked its alternate kit and you chose it (set_kit), else null.
+func kit_for(warrior_id: String) -> Variant:
+	if stats.get("kits", {}).get(warrior_id) == "alt" and Mastery.alt_kit_open(records, warrior_id):
+		return "alt"
+	return null
+
+
+## Chooses a warrior's starting kit for your next runs: its alternate one
+## (once mastery unlocks it) or its usual one.
+func set_kit(warrior_id: String, alt: bool) -> void:
+	if alt and Mastery.alt_kit_open(records, warrior_id):
+		stats["kits"][warrior_id] = "alt"
+	else:
+		stats["kits"].erase(warrior_id)
+	_write_records()
+	refresh()
+
+
 ## A lobby rival as the shop and the draft name them: "Ulla (Hoarder)", or
 ## "Rival 3" for a rival from before names.
 static func rival_label(rival: Dictionary) -> String:
@@ -1760,7 +1786,7 @@ func _check_run() -> void:
 func _send_check() -> void:
 	var id := str(run["online"]["id"])
 	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "heroic": int(run.get("heroic", 0)), "mutator": run.get("mutator"),
-		"nemesis": nemesis_of_run(run), "log": run.get("log", []), "ghosts": run.get("ghosts", {})}
+		"nemesis": nemesis_of_run(run), "kit": run.get("kit"), "log": run.get("log", []), "ghosts": run.get("ghosts", {})}
 	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/check" % id, claim)
 	if run == null or not (run.get("online") is Dictionary) or str(run["online"]["id"]) != id:
 		return

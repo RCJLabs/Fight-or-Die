@@ -71,6 +71,8 @@ func _scene() -> void:
 		fig.anchor_right = side[3]
 		fig.anchor_top = 0.4
 		fig.anchor_bottom = 1.0
+		if not side[1]:
+			fig.trims = {"a": Mastery.trim(main.records, side[0])}
 		fig.show_figure(FightStage.iconic_build(side[0]), side[1])
 		fig.idle_slots = ["ranged", "main", "dagger"]
 		fig.start_idle()

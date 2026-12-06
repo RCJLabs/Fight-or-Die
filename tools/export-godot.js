@@ -43,6 +43,7 @@ import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
+import { ALT_KITS, MASTERY } from '../src/data/kits.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
 import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
@@ -94,6 +95,7 @@ function exportData() {
     'godot/data/bots.json': dataFile({ rules: BOT_RULES, styles: RIVAL_STYLE_IDS.map((id) => RIVAL_STYLES[id]), names: RIVAL_NAMES, nemesis: NEMESIS_RULES }),
     'godot/data/gear-values.json': dataFile(gearTables()),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
+    'godot/data/kits.json': dataFile({ kits: ALT_KITS, mastery: MASTERY }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
@@ -1199,6 +1201,27 @@ function heroicCases() {
 }
 
 /**
+ * Alternate kits (src/data/kits.js): every warrior's run with its alternate
+ * kit, plain and under two mutators that touch the kit, through the draft
+ * for a few; and a bot draft with one at round 4.
+ */
+function kitCases() {
+  return WARRIOR_IDS.filter((w) => ALT_KITS[w]).map((w, k) => {
+    const seed = `golden:kit:${w}`;
+    const runs = [null, 'veterans', 'missiles'].map((mutator) => Run.createRun(w, seed, null, 0, mutator, 'alt'));
+    let drafted = null;
+    if (k % 8 === 0) {
+      const draft = Lobby.createDraft(`${seed}:draft`, null);
+      Lobby.pick(draft, Lobby.pickable(draft)[0]);
+      draft.kit = 'alt';
+      drafted = Lobby.startRun(draft);
+    }
+    const bot = Run.toBuild(draftRun(w, 4, `${seed}:bot`, 'smart', 'viking', null, null, 'alt'));
+    return { kind: 'altKit', warriorId: w, seed, runs, drafted, bot };
+  });
+}
+
+/**
  * Rivals (src/data/rivals.js): each style's draft run at rounds 3 and 9;
  * then drafts with and without a nemesis, and the opponents a nemesis run
  * meets over its first rounds, a ghost served for every round (the
@@ -1366,6 +1389,7 @@ export function exportAll() {
       ...heroicCases(),
       ...mutatorCases(),
       ...rivalCases(),
+      ...kitCases(),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),

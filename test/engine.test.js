@@ -21,6 +21,8 @@ import * as Run from '../src/engine/run.js';
 import { decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight } from '../src/engine/replay.js';
 import { replayRun } from '../src/engine/verify.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
+import { ALT_KITS, MASTERY } from '../src/data/kits.js';
+import { itemsForCulture } from '../src/data/items/index.js';
 import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
 import { gearGain } from '../src/engine/gear-value.js';
 import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
@@ -1295,4 +1297,34 @@ test('rivals: each has a name and a style, a nemesis takes a seat with their war
   for (const bad of [{ ...nemesis, style: 'nope' }, { ...nemesis, warriorId: 'nope' }, { ...nemesis, name: '' }, { ...nemesis, name: 'x'.repeat(40) }, 'Ulla']) {
     assert.equal(replayRun({ ...claim, nemesis: bad }).ok, false);
   }
+});
+
+test('alternate kits: one per warrior from its own culture, a run starts with it, and kit runs replay', () => {
+  for (const w of WARRIOR_IDS) {
+    const alt = ALT_KITS[w];
+    assert.ok(alt?.name && alt.note, `${w} has an alternate kit with a note`);
+    const pool = itemsForCulture(WARRIORS[w].culture);
+    for (const [slot, id] of Object.entries(alt.kit)) {
+      assert.equal(ITEMS[id]?.slot, slot, `${w}: ${id} goes in ${slot}`);
+      assert.ok(pool.includes(ITEMS[id]), `${w}: ${id} is from its culture`);
+    }
+    const run = Run.createRun(w, `k:${w}`, null, 0, null, 'alt');
+    assert.equal(run.kit, 'alt');
+    for (const slot of GEAR_SLOTS) assert.equal(run.loadout[slot]?.id ?? null, alt.kit[slot] ?? null, `${w} ${slot}`);
+    assert.equal(Run.createRun(w, `k:${w}`, null, 0, null, 'nope').kit, undefined);
+  }
+  // Under Veterans the alternate kit comes at ★★ too.
+  assert.ok(Object.values(Run.createRun('viking', 'k', null, 0, 'veterans', 'alt').loadout).every((e) => !e || e.q === 2));
+  assert.deepEqual(MASTERY.levels.map((l) => l.level), [1, 2, 3, 4, 5]);
+  assert.ok(MASTERY.levels.every((l, i) => i === 0 || l.xp > MASTERY.levels[i - 1].xp));
+  // A run with its alternate kit replays with it, and only with it.
+  const played = playRun('k:verify', 'smart', null, { log: true, kit: 'alt' });
+  assert.equal(played.kit, 'alt');
+  const claim = { seed: played.seed, unlocked: null, warriorId: played.warriorId, log: played.log, kit: 'alt' };
+  const r = replayRun(claim);
+  assert.ok(r.ok, r.error);
+  assert.deepEqual([r.run.wins, r.run.gold], [played.wins, played.gold]);
+  const without = replayRun({ ...claim, kit: null });
+  assert.ok(!without.ok || JSON.stringify(without.run.history) !== JSON.stringify(played.history));
+  assert.equal(replayRun({ ...claim, kit: 'other' }).ok, false);
 });
