@@ -887,6 +887,18 @@ func _fighter_card(parent: Node, f: Dictionary) -> void:
 		Ui.label(card, "• " + w, "Small")
 
 
+## Controller (Pad): X pauses, LB and RB slow down and speed up.
+func on_pad(b: int) -> bool:
+	match b:
+		JOY_BUTTON_X:
+			return on_key(KEY_SPACE)
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			var speeds := [1, 2, 4]
+			var i := clampi(speeds.find(main.fight_speed) + (-1 if b == JOY_BUTTON_LEFT_SHOULDER else 1), 0, 2)
+			return on_key([KEY_1, KEY_2, KEY_4][i])
+	return false
+
+
 func on_key(k: Key) -> bool:
 	match k:
 		KEY_SPACE:

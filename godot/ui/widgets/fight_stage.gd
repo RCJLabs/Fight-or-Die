@@ -538,7 +538,7 @@ func _apply_time_scale() -> void:
 ## A heavy blow: the whole stage stops for a beat (hit-stop), unless slow
 ## motion is already running.
 func _hit_stop(sec: float) -> void:
-	if _slow_left > 0.0:
+	if _slow_left > 0.0 or Settings.reduced_motion():
 		return
 	_slow = 0.04
 	_slow_left = sec
@@ -548,12 +548,14 @@ func _hit_stop(sec: float) -> void:
 ## A buzz on phones, for heavy blows and deaths. Follows the sound setting:
 ## muted means no buzz either. Not at 4x, where it would never stop.
 func _buzz(ms: int) -> void:
-	if Sfx.is_on() and _speed < 4.0 and OS.has_feature("mobile"):
+	if Sfx.is_on() and _speed < 4.0 and OS.has_feature("mobile") and not Settings.reduced_motion():
 		Input.vibrate_handheld(ms)
 
 
 ## The killing blow: a moment of slow motion and a push in.
 func _slow_motion() -> void:
+	if Settings.reduced_motion():
+		return
 	_slow = 0.25
 	_slow_left = 0.75
 	_punch = 0.18
@@ -1237,7 +1239,7 @@ func _process(delta: float) -> void:
 	for p in _pools:
 		if p.has("who") and p["r"] < p["grow"]:
 			p["r"] = minf(p["grow"], p["r"] + dt * 20.0)
-	_shake = maxf(0.0, _shake - dt * 30.0)
+	_shake = 0.0 if Settings.reduced_motion() else maxf(0.0, _shake - dt * 30.0)
 	if _idle and _solo and _time >= _idle_next and not _bodies.is_empty():
 		_flourish()
 	if not _banner.is_empty():

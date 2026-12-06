@@ -1334,6 +1334,26 @@ func _plan_b(box: VBoxContainer) -> void:
 		Ui.option(r, items, sw["then"].get(key), func(v): main.set_switch(key, v)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
+## Controller (Pad): X rerolls, Y freezes, LB and RB step through the
+## panels (phone) or the inspector's tabs (desktop).
+func on_pad(b: int) -> bool:
+	match b:
+		JOY_BUTTON_X:
+			return on_key(KEY_R)
+		JOY_BUTTON_Y:
+			return on_key(KEY_L)
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			var step := -1 if b == JOY_BUTTON_LEFT_SHOULDER else 1
+			if main.compact:
+				var panes := ["market", "loadout", "tactics", "scout"]
+				main.set_shop_pane(panes[(panes.find(main.shop_pane) + step + panes.size()) % panes.size()])
+			else:
+				var tabs := ["item", "tactics", "scout"]
+				main.set_shop_tab(tabs[(tabs.find(main.shop_tab) + step + tabs.size()) % tabs.size()])
+			return true
+	return false
+
+
 func on_key(k: Key) -> bool:
 	if k >= KEY_1 and k <= KEY_9:
 		var i := int(k - KEY_1)
@@ -1357,7 +1377,7 @@ func on_key(k: Key) -> bool:
 			main.upgrade_market()
 		KEY_D:
 			main.drill()
-		KEY_F:
+		KEY_F, KEY_ENTER, KEY_KP_ENTER:
 			main.start_fight()
 		KEY_E:
 			var ev = _r.get("event")

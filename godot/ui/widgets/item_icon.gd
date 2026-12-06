@@ -7,6 +7,9 @@ extends PanelContainer
 
 ## Frame colors: tiers 1-3 (bronze, silver, gold), then relics.
 const TIER_COLORS := [Color("#a8743e"), Color("#8f9aa6"), Color("#c9a227"), Color("#7b4fa8")]
+## Settings.colors "safe": the tiers apart in brightness too, dark bronze,
+## pale silver, bright yellow gold, and a blue-violet for relics.
+const SAFE_TIER_COLORS := [Color("#6e4318"), Color("#c3ccd6"), Color("#f2c80f"), Color("#4b3fd1")]
 const STAR := Color("#e3b341")
 const BADGE := Color("#2a1f18")
 
@@ -101,9 +104,10 @@ static func _ghost_material() -> ShaderMaterial:
 static func tier_color(it) -> Color:
 	if it == null:
 		return Ui.c("line")
+	var tiers: Array = SAFE_TIER_COLORS if Settings.safe_colors() else TIER_COLORS
 	if it["kind"] == "relic":
-		return TIER_COLORS[3]
-	return TIER_COLORS[clampi(int(it.get("tier", 1)) - 1, 0, 2)]
+		return tiers[3]
+	return tiers[clampi(int(it.get("tier", 1)) - 1, 0, 2)]
 
 
 ## Stars and the effect badge, over the art.

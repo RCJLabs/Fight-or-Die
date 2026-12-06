@@ -145,6 +145,8 @@ func _menu(body: VBoxContainer) -> void:
 	var row5 := _pair(body)
 	_item(row5, "How to play", _how, "", "H")
 	_item(row5, "Watch a fight", watch_dialog, "", "R").tooltip_text = "Paste a fight code to watch it (R)"
+	var row6 := _pair(body)
+	_item(row6, "Settings", settings_dialog, "", "S").tooltip_text = "Colors, interface size, motion and controller (S)"
 	if OS.has_feature("pc") and not main.compact:
 		_rule(body)
 		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
@@ -482,6 +484,43 @@ func _how() -> void:
 	d.popup_centered()
 
 
+## Accessibility (Settings): colors, interface size, motion; and what the
+## controller's buttons do. Saved and applied with Save.
+func settings_dialog() -> void:
+	var pick := {"colors": Settings.colors, "size": Settings.size, "motion": Settings.motion}
+	var d := ConfirmationDialog.new()
+	d.title = "Settings"
+	d.ok_button_text = "Save"
+	d.min_size = Vector2i(500 if not main.compact else 380, 0)
+	var v := Ui.dialog_body(d, 6)
+	var section := func(head: String, about: String, items: Array, key: String):
+		Ui.label(v, head, "H3")
+		var a := Ui.label(v, about, "SmallMuted")
+		a.custom_minimum_size.x = 320
+		Ui.segmented(v, items, pick[key], func(val): pick[key] = val)
+		Ui.spacer(v).custom_minimum_size.y = 4
+	section.call("Colors", "Colorblind-safe: wins and losses in blue and orange instead of green and red, and item tiers told apart by brightness as well as color.",
+		[["Standard", "standard"], ["Colorblind-safe", "safe"]], "colors")
+	section.call("Interface size", "Text, buttons and everything else, larger. On a small screen this can switch to the compact layout.",
+		[["100%", 1.0], ["115%", 1.15], ["130%", 1.3]], "size")
+	section.call("Motion", "Reduced: no screen shake, pauses on heavy blows, slow motion or vibration in fights.",
+		[["Full", "full"], ["Reduced", "reduced"]], "motion")
+	Ui.label(v, "Controller", "H3")
+	var pad := Ui.label(v, "D-pad or left stick: move between buttons  ·  A: press  ·  B: back  ·  Start: the screen's main action (draft, fight, skip, continue)  ·  "
+		+ "Shop: X reroll, Y freeze, LB/RB switch panels  ·  Fight: X pause, LB/RB speed", "SmallMuted")
+	pad.custom_minimum_size.x = 320
+	d.confirmed.connect(func():
+		Settings.colors = pick["colors"]
+		Settings.size = pick["size"]
+		Settings.motion = pick["motion"]
+		main.apply_settings.call_deferred())
+	main.add_child(d)
+	d.visibility_changed.connect(func():
+		if not d.visible:
+			d.queue_free())
+	d.popup_centered()
+
+
 ## Paste a fight code (Replay) to watch that fight. Opens with the code
 ## already in if one is on the clipboard.
 func watch_dialog() -> void:
@@ -615,6 +654,8 @@ func on_key(k: Key) -> bool:
 			main.open_achievements()
 		KEY_H:
 			_how()
+		KEY_S:
+			settings_dialog()
 		KEY_R:
 			watch_dialog()
 		KEY_F:

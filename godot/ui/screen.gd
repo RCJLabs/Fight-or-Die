@@ -27,6 +27,12 @@ func on_key(_keycode: Key) -> bool:
 	return false
 
 
+## A controller button (JoyButton) beyond A, B, Start and the D-pad
+## (Pad): X, Y, LB, RB. Returns true if it did something.
+func on_pad(_button: int) -> bool:
+	return false
+
+
 ## Shows the time left on this button (the screen's main action).
 func clock_on(b: Button) -> void:
 	_clock_btn = b
@@ -51,7 +57,16 @@ func clock_tick(left: float) -> void:
 		_clock_btn.text = "%s   %s" % [_clock_text, RunClock.fmt(left)]
 
 
+func _refocus(path: Array) -> void:
+	if not is_inside_tree():
+		return
+	Pad.prepare(self)
+	if not Pad.restore(self, path):
+		main.pad_input.focus_first()
+
+
 func rebuild() -> void:
+	var focus := Pad.path_of(self) if Pad.active else []
 	_clock_btn = null
 	for child in get_children():
 		remove_child(child)
@@ -61,5 +76,8 @@ func rebuild() -> void:
 	if main.pulse_key != "" and pulse_targets.has(main.pulse_key):
 		Ui.pulse(pulse_targets[main.pulse_key])
 	main.pulse_key = ""
+	# With a controller: focus back where it was, or on the main action.
+	if Pad.active:
+		_refocus.call_deferred(focus)
 	# A tip about what this build put on screen, once laid out.
 	main.show_tips.call_deferred()

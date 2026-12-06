@@ -408,9 +408,14 @@ with: the after-fight breakdown (most value for the effort), ascension
   device to merge). Devices linked with a link code sync on their own
   through the server (`/v1/players/me/save`). Merging never loses anything:
   unions and the higher counts (godot/ui/save_sync.gd).
-- [ ] **Accessibility and input** (M): a colorblind-safe palette (tier
-  frames and blood bars lean on hue), text scaling, reduced motion (shake,
-  hit-stop, slow motion) and full controller support (Steam Deck, Android TV).
+- [x] **Accessibility and input** (M): done (December 2026). Settings on the
+  title screen (godot/ui/settings.gd): a colorblind-safe palette (win/loss
+  blue and orange, tiers apart in brightness), interface size 100/115/130%,
+  reduced motion (no shake, hit-stop, slow motion, push-in or vibration),
+  and controller support (godot/ui/pad.gd): focus moves over the same
+  buttons and cards, A/B/Start, and X/Y/LB/RB in the shop and fights.
+  Not done: an Android TV listing (banner, leanback) and the TV remote's
+  D-pad, which sends keys, not a controller's buttons.
 - [x] **Personal stats screen** (S): done (December 2026). "Stats &
   awards" on the title screen, a "Your stats" tab beside the achievements:
   runs, crowns, fights won and rounds reached overall and by warrior, the

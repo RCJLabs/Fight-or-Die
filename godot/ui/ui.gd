@@ -110,6 +110,8 @@ static func _scroll_container() -> ScrollContainer:
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# A finger resting on a card shouldn't nudge the list.
 	s.scroll_deadzone = int(DRAG_PX)
+	# A controller's focus scrolls the list to it.
+	s.follow_focus = true
 	return s
 
 
@@ -242,6 +244,7 @@ static func token(warrior_id: String, diameter := 38) -> PanelContainer:
 static func dialog_body(d: AcceptDialog, sep := 8) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	d.add_child(scroll)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", sep)

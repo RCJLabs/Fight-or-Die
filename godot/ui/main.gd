@@ -56,6 +56,8 @@ var profile_path := "user://profile.json"
 var tips_on := true
 var tips_seen := {}
 var tips_path := "user://tips.json"
+## Accessibility settings (Settings), on this device.
+var settings_path := "user://settings.json"
 ## Your record with each warrior across runs: {warriorId: {runs, best,
 ## crowns}}, best being the most wins in a run. UI only, like the daily;
 ## saved at records_path. record_news: how the run that just ended compares
@@ -106,12 +108,15 @@ var _end_unseen := false
 ## The tip on screen (TipOverlay), and when it opened: the clock waits.
 var _tip: TipOverlay = null
 var _tip_since := 0.0
+## Controller input (Pad).
+var pad_input: Pad
 ## The page behind everything (parchment, UiTheme.paper_material).
 var _bg: ColorRect
 
 
 func _ready() -> void:
 	Ui.fill(self)
+	Settings.load_from(settings_path)
 	_apply_scale()
 	compact = _wants_compact()
 	theme = UiTheme.build(DisplayServer.is_dark_mode(), compact)
@@ -138,6 +143,8 @@ func _ready() -> void:
 	_build_toast()
 	_apply_safe_area()
 	add_child(Sfx.new())
+	pad_input = Pad.new(self)
+	add_child(pad_input)
 	add_child(Music.new())
 	add_child(Ambience.new())
 	run = load_run()
@@ -203,6 +210,9 @@ func _apply_scale() -> void:
 		if win.size != fake:
 			win.size = fake
 	elif not OS.has_feature("mobile") and not OS.has_feature("web"):
+		# Desktop: the design scaled to the window, times the chosen size.
+		if absf(win.content_scale_factor - Settings.size) > 0.001:
+			win.content_scale_factor = Settings.size
 		return
 	var dpi := 200.0 if fake != Vector2i.ZERO else float(DisplayServer.screen_get_dpi())
 	# In a browser a CSS pixel is about one dp (it is on phones), so the
@@ -218,7 +228,8 @@ func _apply_scale() -> void:
 	var base := minf(px.x / 1280.0, px.y / 720.0)
 	var by_dp := (dpi / 160.0) / base
 	var to_fit := px.y / (MIN_LAYOUT_H * base)
-	var f := clampf(minf(by_dp, to_fit), 1.0, 4.0)
+	# The chosen size (Settings) on top, as far as the floor allows.
+	var f := clampf(minf(by_dp * Settings.size, maxf(to_fit, by_dp)), 1.0, 4.0)
 	if absf(win.content_scale_factor - f) > 0.001:
 		win.content_scale_factor = f
 
@@ -279,6 +290,22 @@ func _on_resized() -> void:
 	_bar.relayout()
 	# Don't restart a fight that's playing; it picks up the layout next screen.
 	if screen != null and not (screen_name == "fight" and not fight["revealed"]):
+		refresh()
+
+
+## After the Settings dialog: the new scale, palette and layout, and the
+## screen rebuilt with them.
+func apply_settings() -> void:
+	Settings.save()
+	_scaling = true
+	_apply_scale()
+	_scaling = false
+	_apply_safe_area()
+	compact = _wants_compact()
+	theme = UiTheme.build(DisplayServer.is_dark_mode(), compact)
+	_bg.color = UiTheme.P["bg"]
+	_bar.relayout()
+	if screen != null:
 		refresh()
 
 

@@ -12,6 +12,7 @@ const SAVE := "user://ui_smoke_test.json"
 const DRAFT := "user://ui_smoke_draft.json"
 const PROFILE := "user://ui_smoke_profile.json"
 const TIPS := "user://ui_smoke_tips.json"
+const SETTINGS := "user://ui_smoke_settings.json"
 const RECORDS := "user://ui_smoke_records.json"
 const ONLINE := "user://ui_smoke_online.json"
 const LOGGER_SOURCE := """extends Logger
@@ -34,7 +35,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -74,6 +75,76 @@ static func _check_twist(main: Main) -> String:
 	main.run = keep
 	main.show_screen("end")
 	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
+
+
+## Accessibility: the colorblind-safe palette and tiers, the interface
+## size, reduced motion in fights; and a controller (Pad) moving focus,
+## pressing, going back and starting the main action.
+static func _check_access(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.home()
+	var err := ""
+	Settings.colors = "safe"
+	Settings.size = 1.3
+	Settings.motion = "reduced"
+	main.apply_settings()
+	if Ui.c("win") == UiTheme.LIGHT["win"] and Ui.c("win") == UiTheme.DARK["win"]:
+		err = "the colorblind-safe palette didn't change the win color"
+	elif ItemIcon.tier_color({"kind": "weapon", "tier": 3}) != ItemIcon.SAFE_TIER_COLORS[2]:
+		err = "the colorblind-safe tiers aren't in use"
+	elif absf(main.get_window().content_scale_factor - 1.3) > 0.001:
+		err = "the interface size didn't scale the window: %s" % main.get_window().content_scale_factor
+	elif not FileAccess.file_exists(SETTINGS):
+		err = "the settings weren't saved"
+	if err == "":
+		var stage := FightStage.new()
+		stage._slow_motion()
+		stage._hit_stop(0.1)
+		if stage._slow != 1.0 or stage._punch != 0.0:
+			err = "reduced motion still slows the fight"
+		stage.free()
+	Settings.colors = "standard"
+	Settings.size = 1.0
+	Settings.motion = "full"
+	main.apply_settings()
+	if err == "" and Ui.c("win") != UiTheme.P["win"]:
+		err = "the standard palette didn't come back"
+	if err != "":
+		return err
+	# The controller: focus lands on the menu's main action, moves, presses.
+	Pad.active = true
+	var p: Pad = main.pad_input
+	p.press(JOY_BUTTON_DPAD_DOWN)
+	var f: Control = main.get_viewport().gui_get_focus_owner()
+	if not (f is Button and f.theme_type_variation == "PrimaryButton"):
+		err = "the controller's first press didn't focus the main action: %s" % f
+	if err == "":
+		var before := f
+		p.press(JOY_BUTTON_DPAD_DOWN)
+		if main.get_viewport().gui_get_focus_owner() == before:
+			err = "the D-pad didn't move the focus"
+	if err == "":
+		main.open_warriors()
+		p.press(JOY_BUTTON_B)
+		if main.screen_name != "title":
+			err = "B didn't go back from the Warriors screen"
+	if err == "":
+		p.press(JOY_BUTTON_START)
+		if main.screen_name != "draft":
+			err = "Start on the menu didn't open the draft"
+	if err == "":
+		var pick := main.title_pick
+		p.press(JOY_BUTTON_DPAD_RIGHT)
+		p.press(JOY_BUTTON_A)
+		if main.get_viewport().gui_get_focus_owner() == null:
+			err = "focus was lost after a press in the draft"
+	Pad.active = false
+	main.draft = null
+	main.clear_run()
+	main.run = keep
+	main.show_screen("end")
+	return err
 
 
 ## Battle damage: a skipped fight leaves the marks of every blow that
@@ -268,7 +339,7 @@ static func _check_stats(main: Main) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
@@ -280,6 +351,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	main.records_path = RECORDS
 	# Offline: never the player's server or name.
 	main.online_path = ONLINE
+	# Never the player's own settings.
+	main.settings_path = SETTINGS
 	main.tips_on = false
 	tree.root.add_child(main)
 	var err := ""
@@ -522,6 +595,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_damage(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_access(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

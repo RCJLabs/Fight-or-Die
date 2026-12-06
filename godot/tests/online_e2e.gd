@@ -65,7 +65,7 @@ func _main() -> void:
 
 func _new_main(who: String) -> Main:
 	var main: Main = load("res://ui/main.tscn").instantiate()
-	for k in ["save", "draft", "profile", "tips", "records", "online", "daily"]:
+	for k in ["save", "draft", "profile", "tips", "records", "online", "daily", "settings"]:
 		main.set("%s_path" % k, "%s%s_%s.json" % [PREFIX, who, k])
 	main.tips_on = false
 	root.add_child(main)

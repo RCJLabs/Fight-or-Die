@@ -417,6 +417,29 @@ Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
 Plunder is the generous one: only the player collects win gold.
 
+### Settings and controller
+
+Settings (title screen, S) are kept on the device, not synced
+(`godot/ui/settings.gd`):
+
+- **Colors:** colorblind-safe swaps win/loss green and red for blue and
+  orange (Okabe–Ito) and gives the item tiers different brightness:
+  dark bronze, pale silver, yellow gold, blue-violet relics.
+- **Interface size:** 100, 115 or 130%. It scales everything, so a small
+  window or phone can switch to the compact layout; phones keep at least
+  440 layout units of height.
+- **Motion:** reduced turns off screen shake, hit-stop, the killing blow's
+  slow motion and push-in, and vibration.
+
+A controller (`godot/ui/pad.gd`) moves focus over the buttons and cards the
+mouse and touch use, so every screen works with it. D-pad or left stick
+moves, A presses, B goes back (or cancels a dialog), Start is the screen's
+main action (draft, fight, skip, continue). In the shop X rerolls, Y
+freezes and LB/RB switch panels; in a fight X pauses and LB/RB change
+speed. Focus shows as a thick accent ring and comes back to the same
+place after the screen rebuilds. A click or a touch hands back to the
+mouse.
+
 ### Battle damage
 
 Visual only (godot/ui/widgets/fight_stage.gd `_mark_hit`): every blow that

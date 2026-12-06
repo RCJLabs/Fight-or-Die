@@ -20,6 +20,17 @@ const DARK := {
 	"win": Color("#6fbf7e"), "loss": Color("#e0705e"), "draw": Color("#d3bd6a"), "gold": Color("#e2bd52"),
 	"card_hover": Color("#27241f"), "side_a": Color("#e3907a"), "side_b": Color("#86abd4"),
 }
+## Settings.colors "safe": over the palette, colors told apart without
+## red-green (Okabe and Ito's): win blue, loss vermilion, draw grey; the
+## fighters' sides orange and blue.
+const SAFE_LIGHT := {
+	"win": Color("#0a5f9e"), "loss": Color("#b34700"), "draw": Color("#666666"),
+	"side_a": Color("#a85400"), "side_b": Color("#1f5f96"),
+}
+const SAFE_DARK := {
+	"win": Color("#56b4e9"), "loss": Color("#f08a3c"), "draw": Color("#b0b0b0"),
+	"side_a": Color("#f0a050"), "side_b": Color("#7cc0ef"),
+}
 ## Placeholder art: one color per warrior token.
 const WARRIOR_COLORS := {
 	"samurai": Color("#a33a2a"), "knight": Color("#4a5a6e"), "viking": Color("#2f6b5a"),
@@ -82,6 +93,9 @@ static func _add_fallbacks() -> void:
 static func build(dark: bool, compact := false) -> Theme:
 	_add_fallbacks()
 	P = DARK if dark else LIGHT
+	if Settings.safe_colors():
+		P = P.duplicate()
+		P.merge(SAFE_DARK if dark else SAFE_LIGHT, true)
 	COMPACT = compact
 	var t := Theme.new()
 	t.default_font_size = 15
@@ -112,7 +126,10 @@ static func build(dark: bool, compact := false) -> Theme:
 	var hover := box(P["card"], P["fg"])
 	var pressed := box(P["line"], P["fg"])
 	var disabled := box(P["card"], P["line"])
-	var focus := box(Color.TRANSPARENT, P["accent"])
+	# A ring a controller's focus (Pad) can be seen by from a sofa.
+	var focus := box(Color.TRANSPARENT, P["accent"], 9, 3)
+	focus.draw_center = false
+	focus.set_expand_margin_all(3)
 	for state in [["normal", normal], ["hover", hover], ["pressed", pressed], ["disabled", disabled], ["focus", focus], ["hover_pressed", pressed]]:
 		t.set_stylebox(state[0], "Button", state[1])
 	t.set_color("font_color", "Button", P["fg"])

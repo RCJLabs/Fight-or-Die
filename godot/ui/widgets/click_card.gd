@@ -40,6 +40,13 @@ func _init() -> void:
 	mouse_exited.connect(func():
 		_hover = false
 		_restyle())
+	# A controller's focus (Pad) shows as hover.
+	focus_entered.connect(func():
+		_hover = true
+		_restyle())
+	focus_exited.connect(func():
+		_hover = false
+		_restyle())
 	_restyle()
 
 
@@ -61,6 +68,11 @@ func _restyle() -> void:
 		sb = sb.duplicate()
 		sb.border_color = accent
 		sb.border_width_left = 4
+	# A controller's focus (Pad): a thick accent ring.
+	if has_focus():
+		sb = sb.duplicate()
+		sb.border_color = Ui.c("accent")
+		sb.set_border_width_all(3)
 	add_theme_stylebox_override("panel", sb)
 
 
@@ -70,6 +82,11 @@ var _down := false
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_accept") and has_focus():
+		accept_event()
+		Sfx.play("click", -10.0)
+		pressed.emit()
+		return
 	if not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if event.pressed:
