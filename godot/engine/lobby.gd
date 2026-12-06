@@ -7,7 +7,9 @@ extends RefCounted
 ## the run, in pick order, cycling (Bot.opponent_for_run). The draft is a
 ## plain Dictionary like the run. Rivals may take any offered warrior; you
 ## may take only ones you've recruited (Unlocks), and the draft offers
-## enough of those that one is always left for you.
+## enough of those that one is always left for you. Each rival has a name
+## and a style (src/data/rivals.js); a nemesis can take a seat with their
+## warrior.
 
 const PLAYER := "you"
 const RIVAL_SEATS := ["r1", "r2", "r3", "r4", "r5"]
@@ -29,8 +31,9 @@ static func _shuffled(rng: Rng, arr: Array) -> Array:
 ## A new draft, with the bots ahead of you already picked. unlocked: the
 ## warriors you may pick (your profile's roster), or null for all of them,
 ## as in the daily challenge. Warriors you may not pick are listed in the
-## draft's "locked".
-static func create_draft(seed_value, unlocked = null) -> Dictionary:
+## draft's "locked". nemesis: {name, style, warriorId}, your nemesis, who
+## takes a rival seat (NEMESIS_RULES.seat) with their warrior, or null.
+static func create_draft(seed_value, unlocked = null, nemesis = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:draft" % seed_s)
 	var order := _shuffled(rng, [PLAYER] + RIVAL_SEATS)
@@ -51,12 +54,48 @@ static func create_draft(seed_value, unlocked = null) -> Dictionary:
 	var prefs := {}
 	for seat in RIVAL_SEATS:
 		prefs[seat] = _shuffled(rng, offered)
-	var draft := {"version": 1, "seed": seed_s, "order": order, "offered": offered, "prefs": prefs, "picks": {}, "turn": 0}
+	var rivals := rivals_of(seed_s, nemesis.get("name") if nemesis is Dictionary else null)
+	var picks := {}
+	if nemesis is Dictionary:
+		# The nemesis brings their warrior: it's theirs from the start, and
+		# they're the third rival you meet.
+		var seat: String = order.filter(func(s): return s != PLAYER)[int(GameData.nemesis_rules()["seat"])]
+		rivals[seat] = {"name": nemesis["name"], "style": nemesis["style"], "nemesis": true}
+		picks[seat] = nemesis["warriorId"]
+		if not field.has(nemesis["warriorId"]):
+			field.append(nemesis["warriorId"])
+			offered = GameData.warrior_ids().filter(func(w): return field.has(w))
+	var draft := {"version": 1, "seed": seed_s, "order": order, "offered": offered, "prefs": prefs, "picks": picks, "turn": 0, "rivals": rivals}
 	var locked: Array = offered.filter(func(w): return not open.has(w))
 	if not locked.is_empty():
 		draft["locked"] = locked
 	_bots_pick(draft)
 	return draft
+
+
+## Each rival seat's name and style (JS rivalsOf), from rngs of their own.
+static func rivals_of(seed_s: String, taken = null) -> Dictionary:
+	var names: Array = _shuffled(Rng.new("%s:names" % seed_s), GameData.rival_names()).filter(func(n): return n != taken)
+	var styles := GameData.rival_styles()
+	var smart: Array = GameData.rival_style_ids().filter(func(id): return float(styles[id]["weight"]) > 0)
+	var total := 0.0
+	for id in smart:
+		total += float(styles[id]["weight"])
+	var out := {}
+	for i in RIVAL_SEATS.size():
+		var seat: String = RIVAL_SEATS[i]
+		var rng := Rng.new("%s:rival:%s" % [seed_s, seat])
+		var style := "wildcard"
+		if rng.chance(float(GameData.bot_rules()["smartShare"])):
+			var x := rng.next() * total
+			style = smart[0]
+			for id in smart:
+				x -= float(styles[id]["weight"])
+				if x < 0:
+					style = id
+					break
+		out[seat] = {"name": names[i], "style": style}
+	return out
 
 
 ## Offered warriors nobody has taken yet, in roster order.
@@ -85,6 +124,10 @@ static func _bots_pick(draft: Dictionary) -> void:
 	while not is_done(draft) and on_the_clock(draft) != PLAYER:
 		var seat: String = on_the_clock(draft)
 		var free := available(draft)
+		# A nemesis came with their warrior.
+		if draft["picks"].has(seat):
+			draft["turn"] = int(draft["turn"]) + 1
+			continue
 		for w in draft["prefs"][seat]:
 			if free.has(w):
 				draft["picks"][seat] = w
@@ -111,7 +154,9 @@ static func lobby_of(draft: Dictionary) -> Dictionary:
 	var rivals: Array = []
 	for seat in draft["order"]:
 		if seat != PLAYER:
-			rivals.append({"seat": seat, "warriorId": draft["picks"][seat]})
+			var r := {"seat": seat, "warriorId": draft["picks"][seat]}
+			r.merge(draft.get("rivals", {}).get(seat, {}))
+			rivals.append(r)
 	return {"order": draft["order"].duplicate(), "rivals": rivals}
 
 

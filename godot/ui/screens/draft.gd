@@ -199,7 +199,19 @@ func _seat_name(seat: String) -> String:
 		return "You"
 	# A live draft names the players in it.
 	var names = main.draft.get("names", {}) if main.draft != null else {}
-	return str(names[seat]) if names is Dictionary and names.has(seat) else "Rival %s" % seat.substr(1)
+	if names is Dictionary and names.has(seat):
+		return str(names[seat])
+	# Rival bots have names of their own (src/data/rivals.js).
+	var rival = _rival(seat)
+	return str(rival["name"]) if rival != null else "Rival %s" % seat.substr(1)
+
+
+## A rival bot's {name, style, nemesis?} in this draft, or null.
+func _rival(seat: String) -> Variant:
+	var rivals = main.draft.get("rivals") if main.draft != null else null
+	if main.draft == null or main.draft.has("names") or not (rivals is Dictionary) or not rivals.has(seat):
+		return null
+	return rivals[seat]
 
 
 func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) -> PanelContainer:
@@ -215,6 +227,20 @@ func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) ->
 	row.add_child(panel)
 	var v := Ui.vbox(panel, 2)
 	var tag := Ui.label(v, "%d · %s" % [i + 1, _seat_name(seat).to_upper()], "Tag", false)
+	var rival = null if mine else _rival(seat)
+	if rival != null:
+		var st: Dictionary = GameData.rival_styles().get(rival.get("style"), {})
+		var nem: bool = rival.get("nemesis", false)
+		var sl := Ui.label(v, ("Nemesis · " if nem else "") + str(st.get("name", "")), "SmallMuted", false)
+		sl.clip_text = true
+		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if nem:
+			sl.add_theme_color_override("font_color", Ui.c("loss"))
+			if not back:
+				panel.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), Ui.c("loss"), 8, 2, 8, 5))
+		elif back:
+			sl.add_theme_color_override("font_color", Ui.c("accent_fg"))
+		panel.tooltip_text = ("%s, your nemesis: beat them to settle the score. " % rival["name"] if nem else "") + str(st.get("desc", ""))
 	var line := Ui.hbox(v, 6)
 	if i < shown:
 		var w: String = d["picks"][seat]
@@ -257,7 +283,7 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var tag := "Yours" if taken_by == Lobby.PLAYER else (("Taken · " + _seat_name(taken_by)) if taken_by != "" else "Available")
 	if compact and taken_by != "" and taken_by != Lobby.PLAYER:
-		tag = "R" + taken_by.substr(1)
+		tag = _seat_name(taken_by) if _rival(taken_by) != null else "R" + taken_by.substr(1)
 	if locked:
 		tag = "Locked" if compact else "Not recruited"
 	var t := Ui.label(v, tag, "Tag", false)

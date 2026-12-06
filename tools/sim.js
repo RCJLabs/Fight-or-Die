@@ -14,6 +14,9 @@
  *       whole runs by a smart bot at each Heroic level: crowns, finals reached, wins
  *   node tools/sim.js mutators [-n 2000] [--seed S]
  *       whole runs by a smart bot under each run mutator, and without one
+ *   node tools/sim.js rivals   [--rounds 3,6,9,12] [-n 2000] [--seed S] [--styles '{"hoarder":{"bank":1}}']
+ *       each rival style (src/data/rivals.js) against a steady rival, by round,
+ *       and whole runs by a smart bot without and with a nemesis
  *   node tools/sim.js items    [--warrior maori] [--rounds 3,6,9] [-n 1000] [--seed S]
  *       what each item is worth to one warrior: drafted fights replayed
  *       with only one slot changed (see cmdItems)
@@ -25,6 +28,7 @@
 import { ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../src/data/achievements.js';
 import { HEROIC_LEVELS } from '../src/data/heroic.js';
 import { MUTATOR_IDS, MUTATORS } from '../src/data/mutators.js';
+import { RIVAL_STYLE_IDS, RIVAL_STYLES } from '../src/data/rivals.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { GEAR_SLOTS } from '../src/data/constants.js';
@@ -42,6 +46,7 @@ import { buildSynergies } from '../src/engine/fighter.js';
 import { buildValue, runMatchup } from '../src/engine/matchup.js';
 import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { decodeFight } from '../src/engine/replay.js';
+import { rivalFor } from '../src/engine/lobby.js';
 import { createRng } from '../src/engine/rng.js';
 import { RULES, toBuild } from '../src/engine/run.js';
 import { createProfile, recordFight } from '../src/engine/unlocks.js';
@@ -641,6 +646,74 @@ function cmdMutators(o) {
   }
 }
 
+/**
+ * Each rival style against a steady rival: the same warriors and seeds for
+ * every style, both drafted as rivals are (bot.js draftRun with a style),
+ * each ordering for the other. Then whole runs by a smart bot, as `heroic`
+ * plays them, with no nemesis and with one (a steady Persian Immortal).
+ */
+function cmdRivals(o) {
+  const n = Number(o.n ?? 2000);
+  const seed = o.seed ?? 'rivals';
+  const rounds = String(o.rounds ?? '3,6,9,12').split(',').map(Number);
+  if (o.styles) for (const [id, t] of Object.entries(JSON.parse(o.styles))) Object.assign(RIVAL_STYLES[id], t);
+  console.log(`Rival styles: ${n} fights a round against a steady rival (same warriors and seeds)
+`);
+  console.log(`  ${pad('style', 10)}${rounds.map((r) => lpad(`r${r}`, 8)).join('')}`);
+  for (const id of RIVAL_STYLE_IDS) {
+    const cells = rounds.map((round) => {
+      let score = 0;
+      for (let i = 0; i < n; i++) {
+        const rng = createRng(`${seed}:${round}:${i}`);
+        const wa = rng.pick(WARRIOR_IDS);
+        const wb = rng.pick(WARRIOR_IDS);
+        const keyA = `${seed}:${round}:${i}:A`;
+        const keyB = `${seed}:${round}:${i}:B`;
+        const pa = RIVAL_STYLES[id].personality;
+        const ra = draftRun(wa, round, keyA, pa, wb, null, id);
+        const rb = draftRun(wb, round, keyB, 'smart', wa, null, 'steady');
+        if (pa === 'smart') orderFor(ra, keyA, shown(rb));
+        orderFor(rb, keyB, shown(ra));
+        const f = simulateFight(toBuild(ra), toBuild(rb), `${seed}:${round}:${i}:fight`);
+        score += f.winner === 'a' ? 1 : f.winner ? 0 : 0.5;
+      }
+      return lpad(pct(score, n), 8);
+    });
+    console.log(`  ${pad(RIVAL_STYLES[id].name, 10)}${cells.join('')}`);
+  }
+  console.log(`
+Whole runs by a smart bot, ${n} each (same seeds)
+`);
+  console.log(`  ${pad('', 14)}${lpad('crowned', 9)}${lpad('final', 8)}${lpad('wins', 7)}${lpad('rounds', 8)}${lpad('nemesis', 9)}`);
+  const nemesis = { name: 'Test', style: 'steady', warriorId: 'persian' };
+  for (const [label, hooks] of [['no nemesis', {}], ['a nemesis', { nemesis }]]) {
+    let crowned = 0;
+    let finals = 0;
+    let wins = 0;
+    let rounds = 0;
+    let met = 0;
+    let beat = 0;
+    for (let i = 0; i < n; i++) {
+      const run = playRun(`${seed}:run:${i}`, 'smart', null, {
+        ...hooks,
+        onFight: (r, f) => {
+          const h = r.history.at(-1);
+          if (h.champion || !r.lobby) return;
+          if (!rivalFor(r.lobby, h.round).nemesis) return;
+          met++;
+          if (f.outcome === 'win') beat++;
+        },
+      });
+      if (run.crowned) crowned++;
+      if (run.status === 'won') finals++;
+      wins += run.wins;
+      rounds += run.history.length;
+    }
+    const nem = met ? `${pct(beat, met)} won` : '';
+    console.log(`  ${pad(label, 14)}${lpad(pct(crowned, n), 9)}${lpad(pct(finals, n), 8)}${lpad((wins / n).toFixed(1), 7)}${lpad((rounds / n).toFixed(1), 8)}  ${nem}`);
+  }
+}
+
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
 const commands = {
@@ -655,6 +728,7 @@ const commands = {
   items: cmdItems,
   heroic: cmdHeroic,
   mutators: cmdMutators,
+  rivals: cmdRivals,
 };
 if (!commands[cmd]) {
   console.log('Usage: node tools/sim.js <fight|replay|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');

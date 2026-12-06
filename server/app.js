@@ -285,13 +285,13 @@ export function createApp(store, opts = {}) {
     }
     const claim = run.live
       ? { seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby, log: body.log, ghosts }
-      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, mutator: body.mutator ?? null, log: body.log, ghosts };
+      : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, mutator: body.mutator ?? null, nemesis: body.nemesis ?? null, log: body.log, ghosts };
     const r = replayRun(claim);
     if (!r.ok) throw spoil(`The run doesn’t replay: ${r.error}`);
     before(r);
     for (const s of served) {
       const fought = r.fights.find((f) => f.round === s.round);
-      if (fought && !fought.champion && fought.ghost !== s.id) throw spoil(`Round ${s.round} didn’t meet its ghost.`);
+      if (fought && !fought.champion && !fought.nemesis && fought.ghost !== s.id) throw spoil(`Round ${s.round} didn’t meet its ghost.`);
     }
     const key = poolKey(r.run.mutator);
     for (const f of r.fights) pin(player, run, f.round, f.build, f.wins, f.losses, spoil, key);

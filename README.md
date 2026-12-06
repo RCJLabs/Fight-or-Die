@@ -417,6 +417,42 @@ Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
 Plunder is the generous one: only the player collects win gold.
 
+### Rivals and nemeses
+
+Each of the five rival bots in a run has a name and a style
+(`src/data/rivals.js`), shown on the draft seats and in the shop. A
+quarter are Wildcards, who buy at random (the old random bots, the same
+seats as before); the rest shop smart, in one of five styles:
+
+| Style | How it shops and fights |
+|---|---|
+| Steady | Banks for interest and buys what's worth the gold (the plain smart bot) |
+| Hoarder | Saves harder and spends late (bank from round 3, spend down from 11, 1 reroll) |
+| Gambler | Never banks, rerolls 4 times a round |
+| Turtle | Values armor gains 1.6×, fights patiently |
+| Brawler | Values weapon gains 1.6×, presses in relentlessly |
+
+A rival bot who beats you twice in one run becomes your nemesis (kept in
+your stats, so it syncs between devices). They take a seat in your next
+drafts, always the third rival you meet, with the warrior they beat you
+with, shopping a round ahead of the others, and no ghost takes their
+place online. Beat them to settle the score. The daily and live lobbies
+have no nemesis. `npm run sim -- rivals -n 2000`, December 2026: each
+style's score against a Steady rival (same warriors and seeds, ±2), and
+whole runs by a smart bot:
+
+| Style | Round 3 | Round 6 | Round 9 | Round 12 |
+|---|---|---|---|---|
+| Steady | 51.5% | 50.8% | 48.1% | 50.8% |
+| Hoarder | 50.5% | 51.3% | 46.9% | 53.4% |
+| Gambler | 51.5% | 56.0% | 46.9% | 48.0% |
+| Turtle | 52.4% | 51.5% | 49.1% | 52.1% |
+| Brawler | 50.2% | 51.1% | 48.8% | 49.0% |
+| Wildcard | 40.0% | 40.6% | 32.5% | 28.4% |
+
+Whole runs: 6.3% crowned without a nemesis (5.0% on the same seeds before
+styles), 4.7% with one; the bot beats its nemesis 47% of the time.
+
 ### Snapshot
 
 `npm run sim -- drafts --rounds 3,6,9 -n 20000`, seeds `readme` and `readme2` averaged: each warrior's score against the other warriors (mirrors excluded). December 2026.

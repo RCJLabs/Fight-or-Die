@@ -908,7 +908,9 @@ func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 	run = null
 	save_run()
 	var roster = null if every_warrior else profile["unlocked"].duplicate()
-	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster)
+	# Your nemesis comes to your own runs; the daily is the same for everyone.
+	var nemesis = null if every_warrior else PlayerStats.nemesis_for_draft(stats)
+	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster, nemesis)
 	# Heroic levels are for your own runs; the daily is the same for everyone.
 	var top := Unlocks.heroic_of(profile)
 	if not every_warrior and top > 0:
@@ -1001,8 +1003,12 @@ func start_drafted_run() -> void:
 	save_run()
 	show_screen("shop")
 	var first: Dictionary = Lobby.rival_for(run["lobby"], 1)
-	toast("You drafted the %s. First up: Rival %s, the %s." % [GameData.warrior(run["warriorId"])["name"],
-		str(first["seat"]).substr(1), GameData.warrior(first["warriorId"])["name"]])
+	var text := "You drafted the %s. First up: %s, the %s." % [GameData.warrior(run["warriorId"])["name"],
+		rival_label(first), GameData.warrior(first["warriorId"])["name"]]
+	var nem = nemesis_of_run(run)
+	if nem != null:
+		text += " Your nemesis %s is here." % nem["name"]
+	toast(text)
 
 
 ## The run from the finished draft, without changing screens.
@@ -1348,6 +1354,11 @@ func scout() -> Dictionary:
 	if key != _scout_key:
 		_scout = Bot.opponent_for_run(run)
 		_scout_key = key
+		# A lobby rival bot: their name, style and whether they're your nemesis.
+		if _scout.has("seat") and not _scout.has("ghost") and run.get("lobby") is Dictionary:
+			var rival: Dictionary = Lobby.rival_for(run["lobby"], int(run["round"]))
+			if rival.get("name") is String:
+				_scout["rival"] = {"name": rival["name"], "style": rival.get("style"), "nemesis": rival.get("nemesis", false)}
 	return _scout
 
 
@@ -1398,6 +1409,12 @@ func _resolve_round() -> Dictionary:
 	Run.record_result(r, outcome, summary)
 	save_run()
 	_check_run()
+	# A rival who beats you twice becomes your nemesis; beating one settles it.
+	if not is_live_run() and not r.has("live"):
+		var ev := PlayerStats.rival_fight(stats, r, Daily.today())
+		if ev != "":
+			nemesis_news = {"event": ev, "name": opponent.get("rival", {}).get("name", ""), "warriorId": opponent["warriorId"]}
+			_write_records()
 	if r.get("daily") != null and r["status"] != "shopping":
 		send_daily(r)
 	if r["status"] != "shopping":
@@ -1524,11 +1541,51 @@ func after_fight() -> void:
 	if fight is Dictionary and fight.get("replay", false):
 		show_screen(_replay_back if _replay_back != "end" or run != null else "title")
 		return
+	_nemesis_toast()
 	if run["status"] == "shopping":
 		# The shop's full time, from when you get there.
 		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
 		save_run()
 	show_screen("shop" if run["status"] == "shopping" else "end")
+
+
+## What the last fight changed about your nemesis (PlayerStats.rival_fight),
+## told once the fight is over: {event, name, warriorId}, or {}.
+var nemesis_news := {}
+
+
+func _nemesis_toast() -> void:
+	if nemesis_news.is_empty():
+		return
+	var n := nemesis_news
+	nemesis_news = {}
+	var w: String = GameData.warrior(n["warriorId"])["name"]
+	match n["event"]:
+		"new":
+			toast("%s’s %s has beaten you twice. %s is your nemesis now, and will be back in your next runs." % [n["name"], w, n["name"]], "error")
+		"again":
+			toast("Your nemesis %s beat you again." % n["name"])
+		"settled":
+			toast("You beat your nemesis %s. Score settled." % n["name"], "achievement")
+
+
+## A lobby rival as the shop and the draft name them: "Ulla (Hoarder)", or
+## "Rival 3" for a rival from before names.
+static func rival_label(rival: Dictionary) -> String:
+	if not (rival.get("name") is String):
+		return "Rival %s" % str(rival.get("seat", "")).substr(1)
+	var style := PlayerStats.style_name(rival.get("style"))
+	return "%s (%s)" % [rival["name"], style] if style != "" else str(rival["name"])
+
+
+## The nemesis in a run's lobby: {name, style, warriorId}, or null.
+static func nemesis_of_run(r) -> Variant:
+	if not (r is Dictionary) or not (r.get("lobby") is Dictionary):
+		return null
+	for rival in r["lobby"]["rivals"]:
+		if rival.get("nemesis", false):
+			return {"name": rival["name"], "style": rival["style"], "warriorId": rival["warriorId"]}
+	return null
 
 
 func request_abandon() -> void:
@@ -1640,6 +1697,9 @@ func ghost_ready() -> bool:
 		return true
 	if run["online"]["asked"].has(str(int(run["round"]))):
 		return true
+	# A nemesis comes in person: no ghost to ask for.
+	if Lobby.rival_for(run["lobby"], int(run["round"])).get("nemesis", false):
+		return true
 	_ask_ghost()
 	return false
 
@@ -1700,7 +1760,7 @@ func _check_run() -> void:
 func _send_check() -> void:
 	var id := str(run["online"]["id"])
 	var claim := {"warriorId": run["warriorId"], "roster": run.get("roster"), "heroic": int(run.get("heroic", 0)), "mutator": run.get("mutator"),
-		"log": run.get("log", []), "ghosts": run.get("ghosts", {})}
+		"nemesis": nemesis_of_run(run), "log": run.get("log", []), "ghosts": run.get("ghosts", {})}
 	var r := await net.api(HTTPClient.METHOD_POST, "/v1/runs/%s/check" % id, claim)
 	if run == null or not (run.get("online") is Dictionary) or str(run["online"]["id"]) != id:
 		return
@@ -1988,13 +2048,16 @@ func link_device(server: String, code: String) -> String:
 
 
 ## Who an opponent is, as the fight and the shop name them: a champion by
-## name, a ghost as "Alice's Viking", a rival as "Rival Viking".
+## name, a ghost as "Alice's Viking", a rival bot as "Ulla's Viking" (or
+## "Rival Viking" from before names).
 static func opponent_name(opp: Dictionary) -> String:
 	var w: String = GameData.warrior(opp["warriorId"])["name"]
 	if opp.has("champion"):
 		return opp["champion"]["name"]
 	if opp.get("ghost") is Dictionary and opp["ghost"].get("name") != null:
 		return "%s’s %s" % [opp["ghost"]["name"], w]
+	if opp.get("rival") is Dictionary:
+		return "%s’s %s" % [opp["rival"]["name"], w]
 	return "Rival %s" % w
 
 

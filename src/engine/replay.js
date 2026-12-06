@@ -23,8 +23,11 @@
  *   drill    a number, or ""
  *   wounds   loc:level, "," between, or ""
  *
- * stamp is rulesStamp(): a hash of the data and AI tuning. A code from other
- * rules still plays, but may not play out the same; decodeFight says so.
+ * stamp is rulesStamp(): a hash of the data and AI tuning, and of the rules
+ * a run is replayed by (how bots and rivals shop, twists, Heroic levels), so
+ * the online server can turn away a build whose runs it would replay
+ * differently. A code from other rules still plays, but may not play out
+ * the same; decodeFight says so.
  * godot/engine/replay.gd is the port; tests/golden/replays.json checks both
  * write the same codes.
  *
@@ -39,7 +42,11 @@
  * fight whichever code they paste first.
  */
 import { ARENAS } from '../data/arenas.js';
-import { CHAMPIONS } from '../data/champions.js';
+import { BOT_RULES } from '../data/bots.js';
+import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
+import { HEROIC_LEVELS } from '../data/heroic.js';
+import { MUTATORS } from '../data/mutators.js';
+import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES } from '../data/rivals.js';
 import * as CONSTANTS from '../data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
@@ -59,7 +66,7 @@ const TACTIC_KEYS = ['range', 'target', 'tempo'];
 
 let stamp = null;
 
-/** A short hash of everything that decides a fight: data and AI tuning. */
+/** A short hash of everything that decides a fight (data and AI tuning) or how a run replays (bots, rivals, twists, Heroic levels). */
 export function rulesStamp() {
   stamp ??= hashSeed(
     JSON.stringify([
@@ -75,6 +82,13 @@ export function rulesStamp() {
       TACTIC_SWITCHES,
       DEFAULT_TACTICS,
       AI_TUNING,
+      BOT_RULES,
+      RIVAL_STYLES,
+      RIVAL_NAMES,
+      NEMESIS_RULES,
+      MUTATORS,
+      HEROIC_LEVELS,
+      CHAMPION_RULES,
     ]),
   ).toString(36);
   return stamp;

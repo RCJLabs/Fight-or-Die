@@ -86,6 +86,7 @@ func _stats(page: VBoxContainer) -> void:
 	var cols: BoxContainer = Ui.hbox(page, 12 if compact else 18) if main.size.x >= 900 else Ui.vbox(page, 10)
 	var left := Ui.expand(Ui.vbox(cols, 8))
 	var right := Ui.expand(Ui.vbox(cols, 8))
+	_nemesis(left, st)
 	_foes(left, st)
 	_champions(left, st)
 	_items(right, st)
@@ -162,6 +163,36 @@ func _foes(parent: Node, st: Dictionary) -> void:
 		Ui.label(card, "Favorite prey", "Tag")
 		for row in prey:
 			_foe_row(card, row[0], st["foes"][row[0]], false)
+
+
+## Your nemesis, a rival bot who beat you twice in a run, and the scores
+## you've settled (PlayerStats.rival_fight).
+func _nemesis(parent: Node, st: Dictionary) -> void:
+	var n = st.get("nemesis")
+	var settled: Array = st.get("settled", [])
+	if not (n is Dictionary) and settled.is_empty():
+		return
+	Ui.label(parent, "Nemesis", "H2")
+	var card := Ui.card(parent, "Card", 6)
+	if n is Dictionary:
+		var row := Ui.hbox(card, 8)
+		row.add_child(Ui.token(n["warriorId"], 32))
+		var v := Ui.expand(Ui.vbox(row, 0))
+		var h := Ui.label(v, "%s · %s" % [n["name"], GameData.warrior(n["warriorId"])["name"]], "H3")
+		h.add_theme_color_override("font_color", Ui.c("loss"))
+		Ui.label(v, "%s. Has beaten you %d times. They take a seat in your next draft: beat them to settle the score." % [
+			PlayerStats.style_name(n["style"]), int(n["beats"])], "SmallMuted")
+	else:
+		Ui.label(card, "No nemesis now. A rival who beats you twice in a run becomes one.", "SmallMuted")
+	if not settled.is_empty():
+		Ui.label(card, "Scores settled", "Tag")
+		for s in settled.slice(0, 3):
+			var row := Ui.hbox(card, 8)
+			row.add_child(Ui.token(s["warriorId"], 24))
+			var l := Ui.label(row, "%s’s %s" % [s["name"], GameData.warrior(s["warriorId"])["name"]], "", false)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			Ui.spacer(row)
+			Ui.label(row, s["date"], "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func _foe_row(parent: Node, id: String, f: Dictionary, deadly: bool) -> void:

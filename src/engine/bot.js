@@ -9,6 +9,7 @@ import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
 import { DRILL, MAX_QUALITY } from '../data/constants.js';
 import { ITEMS, RELIC_IDS } from '../data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../data/orders.js';
+import { NEMESIS_RULES, RIVAL_STYLES } from '../data/rivals.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { arenaForRun } from './arena.js';
@@ -29,6 +30,20 @@ export function randomTactics(rng) {
   };
 }
 
+/** The rival style a bot's run shops by (src/data/rivals.js), or {} for plain BOT_RULES. */
+function styleRules(run) {
+  return RIVAL_STYLES[run.botStyle] ?? {};
+}
+
+const ARMOR_SLOTS = ['head', 'torso', 'arms', 'legs', 'shield'];
+
+/** A style's gearBias for a gain in `slot`: armor or weapon, else 1. */
+function slotBias(run, slot) {
+  const b = styleRules(run).gearBias;
+  if (!b) return 1;
+  return (ARMOR_SLOTS.includes(slot) ? b.armor : b.weapon) ?? 1;
+}
+
 /** How much a bot wants shop slot `i`. Above 1 = worth buying. `now`: the run's strength (gear-value.js). */
 function valueOf(run, i, rng, personality, now) {
   const p = Run.previewBuy(run, i);
@@ -44,9 +59,11 @@ function valueOf(run, i, rng, personality, now) {
  * opening or the spend-down, else its share of the interest cap.
  */
 export function bankTarget(run) {
-  if (run.round <= BOT_RULES.openRounds) return 0;
-  if (BOT_RULES.spendFrom && run.round >= BOT_RULES.spendFrom) return 0;
-  return Math.floor(BOT_RULES.bank * Run.interestMax(run) * Run.RULES.interestPer);
+  const st = styleRules(run);
+  if (run.round <= (st.openRounds ?? BOT_RULES.openRounds)) return 0;
+  const spendFrom = st.spendFrom ?? BOT_RULES.spendFrom;
+  if (spendFrom && run.round >= spendFrom) return 0;
+  return Math.floor((st.bank ?? BOT_RULES.bank) * Run.interestMax(run) * Run.RULES.interestPer);
 }
 
 /** May a bot spend `cost` on something worth `v`? Smart bots keep their bank, unless it's a strong buy. */
@@ -119,9 +136,9 @@ function worth(run, p, rng, personality = 'greedy', now = undefined) {
     case 'equip':
       // Shields are dead weight if every weapon is two-handed.
       if (item.kind === 'shield' && !shieldHand(run, item)) return 0.5 * rng.next();
-      return 3 + Math.min(1, Math.max(0, gearGain(run, item.slot, { id: item.id, q: 1 }, now))) + rng.next();
+      return 3 + Math.min(1, Math.max(0, slotBias(run, item.slot) * gearGain(run, item.slot, { id: item.id, q: 1 }, now))) + rng.next();
     case 'upgrade':
-      return gainWorth(gearGain(run, item.slot, { id: item.id, q: p.toQ }, now), rng, 0.6);
+      return gainWorth(slotBias(run, item.slot) * gearGain(run, item.slot, { id: item.id, q: p.toQ }, now), rng, 0.6);
     case 'replace': {
       if (badSwap(run, item)) return 0.3 * rng.next();
       let gain = gearGain(run, item.slot, { id: item.id, q: 1 }, now);
@@ -129,7 +146,7 @@ function worth(run, p, rng, personality = 'greedy', now = undefined) {
         const maxed = maxedOut(run);
         if (maxed || BOT_RULES.pathEarly) gain = Math.max(gain, BOT_RULES.pathShare * pathGain(run, item, p, now, maxed ? 1 : BOT_RULES.pathEarly));
       }
-      return gainWorth(gain, rng, 0.5);
+      return gainWorth(slotBias(run, item.slot) * gain, rng, 0.5);
     }
     default:
       return 0;
@@ -228,7 +245,7 @@ function shopRound(run, rng, personality) {
   if (wantsEvent(run, rng, personality)) Run.takeEvent(run);
   resolveDiscoveries(run, rng, personality);
   const smart = personality === 'smart';
-  let rerollsLeft = smart ? BOT_RULES.rerolls : 2;
+  let rerollsLeft = smart ? (styleRules(run).rerolls ?? BOT_RULES.rerolls) : 2;
   for (let guard = 0; guard < 30; guard++) {
     let best = -1;
     let bestV = 1;
@@ -329,18 +346,23 @@ function issueOrder(run, rng, personality, foe) {
  *   the fight, so a rival met again has still grown from the build you
  *   saw before.
  */
-export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null) {
-  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator)) };
+export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null) {
+  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator, style)) };
 }
 
 /**
  * The run behind draftBot, as it stands after its last round's shopping.
  * mutator: the rules of the run it's met in (src/data/mutators.js).
+ * style: a rival's style (src/data/rivals.js), or null for BOT_RULES as they are.
  */
-export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null) {
+export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null) {
   const rng = createRng(`${seed}:brain`);
   const run = Run.createRun(warriorId, `${seed}:bot`, null, 0, mutator);
   run.tactics = randomTactics(rng);
+  if (style) {
+    run.botStyle = style;
+    Object.assign(run.tactics, RIVAL_STYLES[style].tactics ?? {});
+  }
   for (let r = 1; r <= rounds; r++) {
     if (r > 1) {
       // Rival bots meet the loot champions too, and sometimes win a relic.
@@ -408,13 +430,18 @@ export function opponentFor(seed, round, foe = null, heroic = 0, mutator = null)
 /**
  * A lobby rival's build in a given round. The same bot shops round after
  * round (one seed per rival), so a rival met again later has grown from
- * the build you saw before.
+ * the build you saw before. It shops by its style (src/data/rivals.js); a
+ * rival from before styles (an old save) is smart or random as it was. A
+ * nemesis shops NEMESIS_RULES.lead rounds ahead.
  */
 export function rivalOpponent(seed, rival, round, foe = null, heroic = 0, mutator = null) {
   const h = Run.heroicRules(heroic);
   const key = `${seed}:rival:${rival.seat}`;
-  const personality = createRng(key).chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
-  return { seat: rival.seat, ...draftBot(rival.warriorId, round + h.rivalLead, key, personality, foe, mutator) };
+  let style = Object.hasOwn(RIVAL_STYLES, rival.style ?? '') ? rival.style : null;
+  if (style === 'wildcard' && h.smartRivals) style = 'steady';
+  const personality = style ? RIVAL_STYLES[style].personality : createRng(key).chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
+  const lead = h.rivalLead + (rival.nemesis ? NEMESIS_RULES.lead : 0);
+  return { seat: rival.seat, ...(style ? { style } : {}), ...draftBot(rival.warriorId, round + lead, key, personality, foe, mutator, style) };
 }
 
 /**
@@ -427,9 +454,10 @@ export function rivalOpponent(seed, rival, round, foe = null, heroic = 0, mutato
  *   log                  true: the run keeps an action log (run.js)
  *   heroic               the run's Heroic level (src/data/heroic.js)
  *   mutator              the run's mutator (src/data/mutators.js)
+ *   nemesis              a nemesis in the draft (lobby.js createDraft)
  */
 export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
-  const draft = createDraft(seed, unlocked);
+  const draft = createDraft(seed, unlocked, hooks.nemesis ?? null);
   if (hooks.heroic) draft.heroic = hooks.heroic;
   if (hooks.mutator) draft.mutator = hooks.mutator;
   const brain = createRng(`${seed}:player`);
@@ -463,8 +491,10 @@ export function opponentForRun(run) {
   const champ = Run.championRound(run);
   const mut = run.mutator ?? null;
   if (champ) return championOpponent(run.seed, run.round, champ, run.heroic ?? 0, mut);
-  const ghost = ghostOpponent(run.ghosts?.[String(run.round)]);
-  if (ghost) return run.lobby ? { seat: rivalFor(run.lobby, run.round).seat, ...ghost } : ghost;
+  // A nemesis comes in person: no ghost takes their place.
+  const rival = run.lobby ? rivalFor(run.lobby, run.round) : null;
+  const ghost = rival?.nemesis ? null : ghostOpponent(run.ghosts?.[String(run.round)]);
+  if (ghost) return rival ? { seat: rival.seat, ...ghost } : ghost;
   if (!run.lobby) return opponentFor(run.seed, run.round, shownBy(run), run.heroic ?? 0, mut);
   return rivalOpponent(run.seed, rivalFor(run.lobby, run.round), run.round, shownBy(run), run.heroic ?? 0, mut);
 }

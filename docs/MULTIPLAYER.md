@@ -51,6 +51,10 @@ rival bot fights as offline.
   with a twist (a run mutator, `src/data/mutators.js`) sends it as
   `mutator` and draws from that twist's own pool: its builds are kept under
   `<stamp>:<mutator>`, so an unarmored run never meets an armored ghost.
+- A run with a nemesis (a rival bot who beat the player twice before,
+  `src/data/rivals.js`) sends it as `nemesis` (`{ name, style, warriorId }`)
+  with each check, and the replay puts them in the draft. The client asks
+  for no ghost in the nemesis's rounds: the nemesis fights in person.
 - **No dodging a ghost.** The server remembers the ghost it gave for each
   round and asking again returns the same one. A check fails if a round that
   was fought didn't meet its ghost. So the client won't fight a round until
@@ -160,7 +164,7 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `GET /v1/runs/week` | `{ entries }` |
 | `POST /v1/runs` | `{ stamp }` → `{ id, seed }` |
 | `POST /v1/runs/:id/ghost` | `{ round, seat, warriorId, wins, mutator }` → `{ ghost }` |
-| `POST /v1/runs/:id/check` | `{ warriorId, roster, heroic, mutator, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
+| `POST /v1/runs/:id/check` | `{ warriorId, roster, heroic, mutator, nemesis, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
 | `POST /v1/daily/:date` | `{ stamp, warriorId, log }` → `{ rank, players, entry }` |
 | `GET /v1/daily/:date` | `{ date, entries, players, you }` |
 | `POST /v1/lobbies` | `{ stamp, quick }` → lobby |

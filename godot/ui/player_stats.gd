@@ -9,11 +9,20 @@ extends RefCounted
 ##   {items: {itemId: times bought},
 ##    foes: {warriorId: {won, lost}},       # ordinary rounds
 ##    champions: {championId: {won, lost}},
-##    top: [{seed, warriorId, wins, losses, round, crowned, heroic, date}]}
+##    top: [{seed, warriorId, wins, losses, round, crowned, heroic, date}],
+##    nemesis: {name, style, warriorId, beats, since},  # or absent
+##    settled: [{name, warriorId, since, date}]}        # nemeses you beat, latest first
+##
+## Your nemesis is the last rival bot who beat you NEMESIS_RULES.beats
+## times in one run (src/data/rivals.js). They take a seat in your next
+## drafts (Main._make_draft, Lobby.create_draft) until you beat them.
+## `since` ("seed:round") tells one nemesis from another of the same name.
 ##
 ## UI layer only, like the records: nothing here touches a run.
 
 const TOP := 5
+## Settled scores kept.
+const SETTLED := 10
 ## A warrior record's counts: runs, the best wins in one run, crowns, fights
 ## fought and won, and the rounds reached added up (for the average) over
 ## the runs `tracked` (records from before these stats have runs but no
@@ -22,7 +31,7 @@ const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "trac
 
 
 static func empty() -> Dictionary:
-	return {"items": {}, "foes": {}, "champions": {}, "top": []}
+	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": []}
 
 
 ## A stats dictionary read back from a file or a save code, cleaned up.
@@ -49,7 +58,82 @@ static func from(d) -> Dictionary:
 					"losses": int(t.get("losses", 0)), "round": int(t.get("round", 0)), "crowned": t.get("crowned", false) == true,
 					"heroic": int(t.get("heroic", 0)), "date": str(t.get("date", ""))})
 		out["top"] = _best(out["top"])
+	var n = _nemesis(d.get("nemesis"))
+	if n != null:
+		out["nemesis"] = n
+	if d.get("settled") is Array:
+		for s in d["settled"]:
+			if s is Dictionary and s.get("name") is String and GameData.warriors().has(s.get("warriorId")):
+				out["settled"].append({"name": s["name"], "warriorId": s["warriorId"], "since": str(s.get("since", "")), "date": str(s.get("date", ""))})
+		out["settled"] = out["settled"].slice(0, SETTLED)
 	return out
+
+
+## A nemesis read back, or null if it isn't one.
+static func _nemesis(n) -> Variant:
+	if not (n is Dictionary) or not (n.get("name") is String) or n["name"] == "":
+		return null
+	if str(n["name"]).length() > int(GameData.nemesis_rules()["maxName"]):
+		return null
+	if not GameData.rival_styles().has(n.get("style")) or not GameData.warriors().has(n.get("warriorId")):
+		return null
+	return {"name": n["name"], "style": n["style"], "warriorId": n["warriorId"], "beats": int(n.get("beats", 0)), "since": str(n.get("since", ""))}
+
+
+## Your nemesis as a draft takes them (Lobby.create_draft), or null.
+static func nemesis_for_draft(stats: Dictionary) -> Variant:
+	var n = stats.get("nemesis")
+	if not (n is Dictionary):
+		return null
+	return {"name": n["name"], "style": n["style"], "warriorId": n["warriorId"]}
+
+
+## After a run's fight against its lobby rival (not a champion, a ghost or
+## a live lobby's player): what it changed about your nemesis.
+##   "new"      the rival just beat you for the NEMESIS_RULES.beats-th time
+##              this run, and is your nemesis now
+##   "again"    your nemesis beat you again
+##   "settled"  you beat your nemesis: they're gone, the score settled
+##   ""         nothing
+## date: "YYYY-MM-DD".
+static func rival_fight(stats: Dictionary, r: Dictionary, date: String) -> String:
+	if not (r.get("lobby") is Dictionary) or r["history"].is_empty():
+		return ""
+	var h: Dictionary = r["history"].back()
+	if h.has("champion") or h.has("ghost"):
+		return ""
+	var rival: Dictionary = Lobby.rival_for(r["lobby"], int(h["round"]))
+	if not (rival.get("name") is String):
+		return ""
+	var n = stats.get("nemesis")
+	var theirs: bool = rival.get("nemesis", false) and n is Dictionary and n["name"] == rival["name"]
+	if theirs and h["outcome"] == "win":
+		stats["settled"].push_front({"name": n["name"], "warriorId": n["warriorId"], "since": n["since"], "date": date})
+		stats["settled"] = stats["settled"].slice(0, SETTLED)
+		stats.erase("nemesis")
+		return "settled"
+	if h["outcome"] != "loss":
+		return ""
+	if theirs:
+		n["beats"] = int(n["beats"]) + 1
+		return "again"
+	if rival.get("nemesis", false):
+		return ""
+	var beats := 0
+	for e in r["history"]:
+		if e["outcome"] == "loss" and not e.has("champion") and not e.has("ghost") 				and Lobby.rival_for(r["lobby"], int(e["round"]))["seat"] == rival["seat"]:
+			beats += 1
+	if beats != int(GameData.nemesis_rules()["beats"]):
+		return ""
+	stats["nemesis"] = {"name": rival["name"], "style": rival.get("style", "steady"), "warriorId": rival["warriorId"],
+		"beats": beats, "since": "%s:%d" % [Rng.seed_string(r["seed"]), int(h["round"])]}
+	return "new"
+
+
+## A style's name ("Hoarder"), or "" for none.
+static func style_name(style) -> String:
+	var st = GameData.rival_styles().get(style)
+	return str(st["name"]) if st is Dictionary else ""
 
 
 ## A warrior record with every count, zero for those it lacks.
@@ -124,6 +208,23 @@ static func merge(mine: Dictionary, theirs) -> Dictionary:
 			var m: Dictionary = out[k].get(id, {"won": 0, "lost": 0})
 			out[k][id] = {"won": maxi(m["won"], t[k][id]["won"]), "lost": maxi(m["lost"], t[k][id]["lost"])}
 	out["top"] = _best(out["top"] + t["top"])
+	# Settled scores: both lists, once each, latest first.
+	var seen := {}
+	var settled: Array = []
+	for s in out["settled"] + t["settled"]:
+		var key := "%s|%s" % [s["name"], s["since"]]
+		if not seen.has(key):
+			seen[key] = true
+			settled.append(s)
+	settled.sort_custom(func(a, b): return a["date"] > b["date"])
+	out["settled"] = settled.slice(0, SETTLED)
+	# A nemesis either has, unless it's one this device already beat.
+	if not out.has("nemesis") and t.has("nemesis") and not seen.has("%s|%s" % [t["nemesis"]["name"], t["nemesis"]["since"]]):
+		out["nemesis"] = t["nemesis"]
+	elif out.has("nemesis") and seen.has("%s|%s" % [out["nemesis"]["name"], out["nemesis"]["since"]]):
+		out.erase("nemesis")
+	elif out.has("nemesis") and t.has("nemesis") and t["nemesis"]["since"] == out["nemesis"]["since"]:
+		out["nemesis"]["beats"] = maxi(int(out["nemesis"]["beats"]), int(t["nemesis"]["beats"]))
 	return out
 
 

@@ -84,10 +84,20 @@ func _market_bar(parent: Control) -> void:
 		up.disabled = _r["gold"] < price
 		up.tooltip_text = "Better gear in the market. The price drops 1g each round you wait (U)"
 		pulse_targets["tip:tier"] = up
-		Ui.label(row, "−1g a round", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if _narrow():
+			up.text = "Tier %d  %dg" % [int(_r["market"]) + 1, price]
+		if not _narrow():
+			Ui.label(row, "−1g a round", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	else:
 		Ui.label(row, "Top market tier", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_drill_button(row)
+
+
+## A phone narrow enough (under 1000 layout units wide) that the shop's two
+## columns can't hold their full labels side by side: shorter ones, with the
+## long text in tooltips.
+func _narrow() -> bool:
+	return main.compact and main.size.x < 1000
 
 
 ## Drill (Run.drill): a level for gold with nothing better to buy.
@@ -620,6 +630,19 @@ func _scout_head(box: Control) -> void:
 		if opp.has("ghost"):
 			Ui.label(v, Main.opponent_name(opp), "H3")
 			Ui.label(v, "A ghost: another player's build from round %d, as they fought with it" % int(_r["round"]), "SmallMuted")
+		elif opp.get("rival") is Dictionary:
+			# A rival bot: their name and style, and whether they're your nemesis.
+			var rv: Dictionary = opp["rival"]
+			var nem: bool = rv.get("nemesis", false)
+			var st: Dictionary = GameData.rival_styles().get(rv.get("style"), {})
+			var h := Ui.label(v, "%s%s · %s" % ["Nemesis " if nem else "", rv["name"], w["name"]], "H3")
+			if nem:
+				h.add_theme_color_override("font_color", Ui.c("loss"))
+				Ui.label(v, "Beat them to settle the score. They shop a round ahead of the others.", "SmallMuted")
+			if not st.is_empty():
+				var sl := Ui.rich(v, "[b]%s.[/b] %s" % [st["name"], st["desc"]], 12)
+				sl.tooltip_text = "Each rival shops and fights in a style of their own."
+			Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
 		else:
 			Ui.label(v, ("Rival %s · %s" % [seat.substr(1), w["name"]]) if seat != "" else w["name"], "H3")
 			Ui.label(v, _met_text(opp["warriorId"]), "SmallMuted")
@@ -887,10 +910,11 @@ func _build_compact() -> void:
 		_actions = null
 	_arena_line(right)
 	var row := Ui.hbox(right, 8)
-	var fight := Ui.button(row, _fight_label(), main.start_fight, "PrimaryButton")
+	var label := _fight_label()
+	var fight := Ui.button(row, "Fight  →" if _narrow() and not label.begins_with("Ready") else label, main.start_fight, "PrimaryButton")
 	clock_on(fight)
 	pulse_targets["tip:fight"] = fight
-	fight.tooltip_text = _fight_tip()
+	fight.tooltip_text = (label.trim_suffix("  →") + ". " if _narrow() else "") + _fight_tip()
 	fight.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fight.custom_minimum_size.y = 48
 	fight.add_theme_font_size_override("font_size", 17)
@@ -929,6 +953,8 @@ func _fight_label() -> String:
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
 	if rival.has("name") and main.is_live_run():
 		return "Fight %s’s %s  →" % [rival["name"], GameData.warrior(rival["warriorId"])["name"]]
+	if rival.get("nemesis", false):
+		return "Settle it with %s  →" % rival["name"]
 	return "Fight the %s  →" % GameData.warrior(rival["warriorId"])["name"]
 
 
@@ -950,7 +976,7 @@ func _fight_tip() -> String:
 		return "Round %d: %s, a ghost: another player's build from this round, as they fought with it%s" % [int(_r["round"]), Main.opponent_name(opp), where]
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
 	var met: bool = Lobby.rival_fights(int(_r["round"])) >= _r["lobby"]["rivals"].size()
-	return "Round %d: Rival %s, the %s%s%s" % [int(_r["round"]), str(rival["seat"]).substr(1),
+	return "Round %d: %s%s, the %s%s%s" % [int(_r["round"]), "your nemesis " if rival.get("nemesis", false) else "", Main.rival_label(rival),
 		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else "", where]
 
 

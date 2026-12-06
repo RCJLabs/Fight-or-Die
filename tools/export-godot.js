@@ -42,6 +42,7 @@ import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
+import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
 import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
@@ -90,7 +91,7 @@ function exportData() {
     'godot/data/events.json': dataFile({ rules: EVENT_RULES, events: EVENT_IDS.map((id) => EVENTS[id]) }),
     'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
     'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
-    'godot/data/bots.json': dataFile({ rules: BOT_RULES }),
+    'godot/data/bots.json': dataFile({ rules: BOT_RULES, styles: RIVAL_STYLE_IDS.map((id) => RIVAL_STYLES[id]), names: RIVAL_NAMES, nemesis: NEMESIS_RULES }),
     'godot/data/gear-values.json': dataFile(gearTables()),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
@@ -1198,6 +1199,39 @@ function heroicCases() {
 }
 
 /**
+ * Rivals (src/data/rivals.js): each style's draft run at rounds 3 and 9;
+ * then drafts with and without a nemesis, and the opponents a nemesis run
+ * meets over its first rounds, a ghost served for every round (the
+ * nemesis's round keeps the nemesis).
+ */
+function rivalCases() {
+  const styles = RIVAL_STYLE_IDS.flatMap((style, k) =>
+    [3, 9].map((rounds) => {
+      const seed = `golden:style:${style}:${rounds}`;
+      const warriorId = WARRIOR_IDS[(k * 5 + rounds) % WARRIOR_IDS.length];
+      const run = draftRun(warriorId, rounds, seed, RIVAL_STYLES[style].personality, 'viking', null, style);
+      return { kind: 'rivalStyle', style, rounds, seed, warriorId, build: Run.toBuild(run), gold: run.gold };
+    }),
+  );
+  const ghostCode = encodeBuild({ build: draftBot('knight', 3, 'golden:nemesis-ghost', 'smart').build, name: 'Ghost' });
+  const nemeses = [null, { name: 'Ulla', style: 'hoarder', warriorId: 'zulu' }, { name: 'Wren', style: 'wildcard', warriorId: 'samurai' }].map((nemesis, k) => {
+    const seed = `golden:nemesis:${k}`;
+    const draft = Lobby.createDraft(seed, k === 2 ? ['viking', 'knight', 'samurai', 'spartan', 'apache', 'aztec'] : null, nemesis);
+    const before = structuredClone(draft);
+    Lobby.pick(draft, Lobby.pickable(draft)[0]);
+    if (k === 2) draft.heroic = 5;
+    const run = Lobby.startRun(draft);
+    run.ghosts = Object.fromEntries([1, 2, 3, 4, 5].map((r) => [String(r), { id: `g${r}`, name: 'Ghost', code: ghostCode }]));
+    const opponents = [1, 2, 3, 6, 7].map((round) => {
+      run.round = round;
+      return { round, ...opponentForRun(run) };
+    });
+    return { kind: 'nemesisDraft', seed, nemesis, before, draft: structuredClone(draft), lobby: run.lobby, ghosts: run.ghosts, opponents };
+  });
+  return [...styles, ...nemeses];
+}
+
+/**
  * Run mutators (src/data/mutators.js): for each, a drafted run under it
  * (its kit, shop and economy), the shop after buying everything at 99
  * gold, a few arenas, the opponents it meets and a fight on its field;
@@ -1331,6 +1365,7 @@ export function exportAll() {
       ...ghostCases().map((g) => ({ kind: 'ghost', ...g })),
       ...heroicCases(),
       ...mutatorCases(),
+      ...rivalCases(),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),

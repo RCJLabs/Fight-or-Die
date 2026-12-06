@@ -95,6 +95,10 @@ func _play(server: String, who: String) -> Variant:
 	# Both play under a twist (Veterans): the server checks them under it,
 	# and they meet each other's ghosts from its own pool.
 	main.mutator_pick = "veterans"
+	# The first has a nemesis: the server replays the draft with them in it,
+	# and their round has no ghost.
+	if who.begins_with("Ada"):
+		main.stats["nemesis"] = {"name": "Ulla", "style": "hoarder", "warriorId": "zulu", "beats": 2, "since": "e2e"}
 	main.start_draft()
 	if not await _until(func(): return main.draft != null):
 		return "%s's online draft never came" % who
@@ -106,6 +110,8 @@ func _play(server: String, who: String) -> Variant:
 		return "%s's run isn't at Heroic 3" % who
 	if main.run.get("mutator") != "veterans":
 		return "%s's run isn't under its twist" % who
+	if who.begins_with("Ada") and Main.nemesis_of_run(main.run) == null:
+		return "%s's run has no nemesis" % who
 	var rounds := 0
 	while main.run["status"] == "shopping" and rounds < 40:
 		rounds += 1
@@ -126,6 +132,9 @@ func _play(server: String, who: String) -> Variant:
 		return "%s's last check never came back" % who
 	if main.run["online"].get("off", false):
 		return "%s's run failed its check: %s" % [who, main.run["online"].get("why", "")]
+	var nem_round := int(GameData.nemesis_rules()["seat"]) + 1
+	if who.begins_with("Ada") and main.run["history"].size() >= nem_round and main.run["history"][nem_round - 1].has("ghost"):
+		return "%s met a ghost in the nemesis's round" % who
 	var out := {"name": who, "checked": int(main.run["online"]["checked"]), "ghosts": main.run["ghosts"].size(), "main": main}
 	return out
 

@@ -31,5 +31,116 @@
    "4": 5
   },
   "orderChance": 0.5
+ },
+ "styles": [
+  {
+   "id": "steady",
+   "name": "Steady",
+   "personality": "smart",
+   "weight": 2,
+   "desc": "Banks for interest and buys what’s worth the gold."
+  },
+  {
+   "id": "hoarder",
+   "name": "Hoarder",
+   "personality": "smart",
+   "weight": 1,
+   "bank": 1,
+   "openRounds": 2,
+   "spendFrom": 11,
+   "rerolls": 1,
+   "desc": "Saves hard and spends late: thin early, dangerous late."
+  },
+  {
+   "id": "gambler",
+   "name": "Gambler",
+   "personality": "smart",
+   "weight": 1,
+   "bank": 0,
+   "rerolls": 4,
+   "desc": "Never saves: rerolls for strong gear now, and runs short later."
+  },
+  {
+   "id": "turtle",
+   "name": "Turtle",
+   "personality": "smart",
+   "weight": 1,
+   "gearBias": {
+    "armor": 1.6
+   },
+   "tactics": {
+    "tempo": "patient"
+   },
+   "desc": "Armor first, and waits for you to come."
+  },
+  {
+   "id": "brawler",
+   "name": "Brawler",
+   "personality": "smart",
+   "weight": 1,
+   "gearBias": {
+    "weapon": 1.6
+   },
+   "tactics": {
+    "range": "press",
+    "tempo": "relentless"
+   },
+   "desc": "Weapons first, and goes straight at you."
+  },
+  {
+   "id": "wildcard",
+   "name": "Wildcard",
+   "personality": "random",
+   "weight": 0,
+   "desc": "Buys whatever catches the eye."
+  }
+ ],
+ "names": [
+  "Aldo",
+  "Brann",
+  "Cato",
+  "Dagny",
+  "Edda",
+  "Fenn",
+  "Gisla",
+  "Halvard",
+  "Ines",
+  "Jorund",
+  "Kasimir",
+  "Lio",
+  "Mabyn",
+  "Nok",
+  "Orrin",
+  "Petra",
+  "Quill",
+  "Runa",
+  "Saba",
+  "Tamsin",
+  "Ulla",
+  "Vasco",
+  "Wren",
+  "Ximena",
+  "Yara",
+  "Zeno",
+  "Ash",
+  "Bex",
+  "Corvin",
+  "Dov",
+  "Elo",
+  "Fara",
+  "Gage",
+  "Hana",
+  "Ivo",
+  "Juno",
+  "Kit",
+  "Lark",
+  "Milo",
+  "Nell"
+ ],
+ "nemesis": {
+  "beats": 2,
+  "lead": 1,
+  "seat": 2,
+  "maxName": 24
  }
 }

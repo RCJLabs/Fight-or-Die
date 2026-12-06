@@ -549,6 +549,12 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				actual = _replay_heroic(c)
 			"mutatorRun":
 				actual = _replay_mutator(c)
+			"rivalStyle":
+				var srun := Bot.draft_run(c["warriorId"], int(c["rounds"]), c["seed"], GameData.rival_styles()[c["style"]]["personality"], "viking", null, c["style"])
+				actual = {"kind": "rivalStyle", "style": c["style"], "rounds": c["rounds"], "seed": c["seed"], "warriorId": c["warriorId"],
+					"build": Run.to_build(srun), "gold": srun["gold"]}
+			"nemesisDraft":
+				actual = _replay_nemesis(c)
 			"dailyMutators":
 				var days: Array = []
 				for d in c["days"]:
@@ -674,6 +680,27 @@ func _replay_heroic(c: Dictionary) -> Dictionary:
 	opponents.append(lo)
 	return {"kind": "heroicRun", "level": c["level"], "seed": c["seed"], "draft": draft.duplicate(true), "run": created,
 		"econ": econ, "next": after, "opponents": opponents}
+
+
+## export-godot.js rivalCases' nemesis drafts, step for step.
+func _replay_nemesis(c: Dictionary) -> Dictionary:
+	var seed: String = c["seed"]
+	var k := int(seed.get_slice(":", 2))
+	var draft := Lobby.create_draft(seed, ["viking", "knight", "samurai", "spartan", "apache", "aztec"] if k == 2 else null, c["nemesis"])
+	var before := draft.duplicate(true)
+	Lobby.pick(draft, Lobby.pickable(draft)[0])
+	if k == 2:
+		draft["heroic"] = 5
+	var run := Lobby.start_run(draft)
+	run["ghosts"] = c["ghosts"]
+	var opponents: Array = []
+	for round in [1, 2, 3, 6, 7]:
+		run["round"] = round
+		var o := {"round": round}
+		o.merge(Bot.opponent_for_run(run))
+		opponents.append(o)
+	return {"kind": "nemesisDraft", "seed": seed, "nemesis": c["nemesis"], "before": before, "draft": draft.duplicate(true),
+		"lobby": run["lobby"], "ghosts": run["ghosts"], "opponents": opponents}
 
 
 ## export-godot.js mutatorCases, step for step.

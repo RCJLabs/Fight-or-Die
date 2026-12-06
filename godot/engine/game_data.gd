@@ -39,6 +39,10 @@ static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
+static var _rival_styles: Dictionary = {}
+static var _rival_style_ids: Array[String] = []
+static var _rival_names: Array = []
+static var _nemesis_rules: Dictionary = {}
 static var _gear_values: Dictionary = {}
 static var _unlock_rules: Dictionary = {}
 static var _heroic: Dictionary = {}
@@ -133,6 +137,14 @@ static func ensure_loaded() -> void:
 
 	var bd = load_json("bots.json")
 	_bot_rules = bd["rules"] if bd is Dictionary else {}
+	_rival_styles = {}
+	_rival_style_ids.clear()
+	if bd is Dictionary:
+		for st in bd.get("styles", []):
+			_rival_styles[st["id"]] = st
+			_rival_style_ids.append(st["id"])
+		_rival_names = bd.get("names", [])
+		_nemesis_rules = bd.get("nemesis", {})
 	var gv = load_json("gear-values.json")
 	_gear_values = gv if gv is Dictionary else {}
 	var ud = load_json("unlocks.json")
@@ -340,6 +352,29 @@ static func achievement_groups() -> Array:
 static func bot_rules() -> Dictionary:
 	ensure_loaded()
 	return _bot_rules
+
+
+## RIVAL_STYLES (src/data/rivals.js): how each rival shops and fights, by id.
+static func rival_styles() -> Dictionary:
+	ensure_loaded()
+	return _rival_styles
+
+
+static func rival_style_ids() -> Array[String]:
+	ensure_loaded()
+	return _rival_style_ids
+
+
+## RIVAL_NAMES (src/data/rivals.js).
+static func rival_names() -> Array:
+	ensure_loaded()
+	return _rival_names
+
+
+## NEMESIS_RULES (src/data/rivals.js).
+static func nemesis_rules() -> Dictionary:
+	ensure_loaded()
+	return _nemesis_rules
 
 
 ## The bots' cached gear values (src/engine/gear-value.js gearTables):

@@ -11,10 +11,16 @@
  * only warriors you've recruited (src/engine/unlocks.js), and the draft
  * offers enough of those that one is always left for you.
  *
+ * Each rival has a name and a style (src/data/rivals.js), the way it shops
+ * and fights. A nemesis, a rival who beat you twice in an earlier run, can
+ * take a seat with the warrior it had then.
+ *
  * The draft is plain JSON like the run, and everything in it follows from
- * the seed and the player's pick.
+ * the seed, the nemesis and the player's pick.
  */
+import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES } from '../data/champions.js';
+import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../data/rivals.js';
 import { UNLOCK_RULES } from '../data/unlocks.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { createRng } from './rng.js';
@@ -40,8 +46,10 @@ function shuffled(rng, arr) {
  * @param {string[]|null} [unlocked] the warriors you may pick (your
  *   profile's roster); null for all of them, as in the daily challenge.
  *   Warriors you may not pick are listed in the draft's `locked`.
+ * @param {object|null} [nemesis] { name, style, warriorId }: your nemesis,
+ *   who takes a rival seat (NEMESIS_RULES.seat) with their warrior.
  */
-export function createDraft(seed, unlocked = null) {
+export function createDraft(seed, unlocked = null, nemesis = null) {
   const rng = createRng(`${seed}:draft`);
   const order = shuffled(rng, [PLAYER, ...RIVAL_SEATS]);
   const pool = shuffled(rng, WARRIOR_IDS);
@@ -57,14 +65,49 @@ export function createDraft(seed, unlocked = null) {
   }
   // This draft's field, kept in roster order.
   const drawn = new Set(field);
-  const offered = WARRIOR_IDS.filter((w) => drawn.has(w));
+  let offered = WARRIOR_IDS.filter((w) => drawn.has(w));
   // Each rival's favourite warriors, best first.
   const prefs = Object.fromEntries(RIVAL_SEATS.map((seat) => [seat, shuffled(rng, offered)]));
-  const draft = { version: 1, seed: String(seed), order, offered, prefs, picks: {}, turn: 0 };
+  const rivals = rivalsOf(seed, nemesis?.name);
+  const picks = {};
+  if (nemesis) {
+    // The nemesis brings their warrior: it's theirs from the start. They're
+    // the third rival you meet (rivalFor), so not your first fight.
+    const seat = order.filter((s) => s !== PLAYER)[NEMESIS_RULES.seat];
+    rivals[seat] = { name: nemesis.name, style: nemesis.style, nemesis: true };
+    picks[seat] = nemesis.warriorId;
+    if (!drawn.has(nemesis.warriorId)) {
+      drawn.add(nemesis.warriorId);
+      offered = WARRIOR_IDS.filter((w) => drawn.has(w));
+    }
+  }
+  const draft = { version: 1, seed: String(seed), order, offered, prefs, picks, turn: 0, rivals };
   const locked = offered.filter((w) => !open.has(w));
   if (locked.length) draft.locked = locked;
   botsPick(draft);
   return draft;
+}
+
+/**
+ * Each rival seat's name and style, from rngs of their own so the draft's
+ * draws are as before. The style's first draw is the one that always made
+ * a rival smart or random (bot.js rivalOpponent before styles).
+ */
+export function rivalsOf(seed, taken = null) {
+  const names = shuffled(createRng(`${seed}:names`), RIVAL_NAMES).filter((n) => n !== taken);
+  const smart = RIVAL_STYLE_IDS.filter((id) => RIVAL_STYLES[id].weight > 0);
+  const total = smart.reduce((t, id) => t + RIVAL_STYLES[id].weight, 0);
+  return Object.fromEntries(
+    RIVAL_SEATS.map((seat, i) => {
+      const rng = createRng(`${seed}:rival:${seat}`);
+      let style = 'wildcard';
+      if (rng.chance(BOT_RULES.smartShare)) {
+        let x = rng.next() * total;
+        style = smart.find((id) => (x -= RIVAL_STYLES[id].weight) < 0) ?? smart[0];
+      }
+      return [seat, { name: names[i], style }];
+    }),
+  );
 }
 
 /** Offered warriors nobody has taken yet, in roster order. */
@@ -92,7 +135,8 @@ function botsPick(draft) {
   while (!isDone(draft) && onTheClock(draft) !== PLAYER) {
     const seat = onTheClock(draft);
     const free = available(draft);
-    draft.picks[seat] = draft.prefs[seat].find((w) => free.includes(w));
+    // A nemesis came with their warrior.
+    if (!draft.picks[seat]) draft.picks[seat] = draft.prefs[seat].find((w) => free.includes(w));
     draft.turn++;
   }
 }
@@ -112,7 +156,7 @@ export function pick(draft, warriorId) {
 export function lobbyOf(draft) {
   return {
     order: [...draft.order],
-    rivals: draft.order.filter((s) => s !== PLAYER).map((seat) => ({ seat, warriorId: draft.picks[seat] })),
+    rivals: draft.order.filter((s) => s !== PLAYER).map((seat) => ({ seat, warriorId: draft.picks[seat], ...draft.rivals?.[seat] })),
   };
 }
 

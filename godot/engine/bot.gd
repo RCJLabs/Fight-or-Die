@@ -18,6 +18,23 @@ static func random_tactics(rng: Rng) -> Dictionary:
 	}
 
 
+## The rival style a bot's run shops by (src/data/rivals.js), or {} for
+## plain BOT_RULES.
+static func _style_rules(run: Dictionary) -> Dictionary:
+	return GameData.rival_styles().get(run.get("botStyle", ""), {})
+
+
+const ARMOR_SLOTS := ["head", "torso", "arms", "legs", "shield"]
+
+
+## A style's gearBias for a gain in `slot`: armor or weapon, else 1.
+static func _slot_bias(run: Dictionary, slot: String) -> float:
+	var b = _style_rules(run).get("gearBias")
+	if not (b is Dictionary):
+		return 1.0
+	return float(b.get("armor" if ARMOR_SLOTS.has(slot) else "weapon", 1.0))
+
+
 ## How much a bot wants shop slot `i`. Above 1 = worth buying.
 static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String, now = null) -> float:
 	var p = Run.preview_buy(run, i)
@@ -35,12 +52,14 @@ static func _value_of(run: Dictionary, i: int, rng: Rng, personality: String, no
 ## opening or the spend-down, else its share of the interest cap.
 static func bank_target(run: Dictionary) -> int:
 	var rules := GameData.bot_rules()
+	var st := _style_rules(run)
 	var round := int(run["round"])
-	if round <= int(rules["openRounds"]):
+	if round <= int(st.get("openRounds", rules["openRounds"])):
 		return 0
-	if int(rules["spendFrom"]) > 0 and round >= int(rules["spendFrom"]):
+	var spend_from := int(st.get("spendFrom", rules["spendFrom"]))
+	if spend_from > 0 and round >= spend_from:
 		return 0
-	return floori(float(rules["bank"]) * Run.interest_max(run) * int(Run.RULES["interestPer"]))
+	return floori(float(st.get("bank", rules["bank"])) * Run.interest_max(run) * int(Run.RULES["interestPer"]))
 
 
 ## May a bot spend `cost` on something worth `v`? Smart bots keep their
@@ -89,9 +108,9 @@ static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "gre
 			# Shields are dead weight if every weapon is two-handed.
 			if item["kind"] == "shield" and not _shield_hand(run, item):
 				return 0.5 * rng.next()
-			return 3 + minf(1.0, maxf(0.0, GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": 1}, now))) + rng.next()
+			return 3 + minf(1.0, maxf(0.0, _slot_bias(run, item["slot"]) * GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": 1}, now))) + rng.next()
 		"upgrade":
-			return _gain_worth(GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": int(p["toQ"])}, now), rng, 0.6)
+			return _gain_worth(_slot_bias(run, item["slot"]) * GearValue.gear_gain(run, item["slot"], {"id": item["id"], "q": int(p["toQ"])}, now), rng, 0.6)
 		"replace":
 			if _bad_swap(run, item):
 				return 0.3 * rng.next()
@@ -102,7 +121,7 @@ static func _worth(run: Dictionary, p: Dictionary, rng: Rng, personality := "gre
 				var early := float(GameData.bot_rules().get("pathEarly", 0.0))
 				if maxed or early != 0:
 					gain = maxf(gain, share * _path_gain(run, item, p, now, 1.0 if maxed else early))
-			return _gain_worth(gain, rng, 0.5)
+			return _gain_worth(_slot_bias(run, item["slot"]) * gain, rng, 0.5)
 	return 0.0
 
 
@@ -251,7 +270,7 @@ static func _shop_round(run: Dictionary, rng: Rng, personality: String) -> void:
 		Run.take_event(run)
 	_resolve_discoveries(run, rng, personality)
 	var smart := personality == "smart"
-	var rerolls_left: int = int(GameData.bot_rules()["rerolls"]) if smart else 2
+	var rerolls_left: int = int(_style_rules(run).get("rerolls", GameData.bot_rules()["rerolls"])) if smart else 2
 	for _guard in 30:
 		var best := -1
 		var best_v := 1.0
@@ -354,18 +373,22 @@ static func _issue_order(run: Dictionary, rng: Rng, personality: String, foe: St
 ## the last round, or null. Smart bots issue a battle order only for that
 ## fight, the one played out, and pick it for the matchup (style_of); see
 ## draftBot in bot.js. Returns {warriorId, personality, build}.
-static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null) -> Dictionary:
+static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null) -> Dictionary:
 	return {"warriorId": warrior_id, "personality": personality,
-		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator))}
+		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator, style))}
 
 
 ## The run behind draft_bot, as it stands after its last round's shopping.
-## mutator: the rules of the run it's met in.
-static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null) -> Dictionary:
+## mutator: the rules of the run it's met in. style: a rival's style
+## (src/data/rivals.js), or null for BOT_RULES as they are.
+static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:brain" % seed_s)
 	var run := Run.create_run(warrior_id, "%s:bot" % seed_s, null, 0, mutator)
 	run["tactics"] = random_tactics(rng)
+	if style != null:
+		run["botStyle"] = style
+		run["tactics"].merge(GameData.rival_styles()[style].get("tactics", {}), true)
 	var rules := GameData.champion_rules()
 	for r in range(1, rounds + 1):
 		if r > 1:
@@ -428,13 +451,27 @@ static func opponent_for(seed_value, round: int, foe = null, heroic = 0, mutator
 
 
 ## A lobby rival's build in a given round. The same bot shops round after
-## round (one seed per rival), so a rival met again has grown.
+## round (one seed per rival), so a rival met again has grown. It shops by
+## its style (src/data/rivals.js); a rival from before styles (an old save)
+## is smart or random as it was. A nemesis shops NEMESIS_RULES.lead ahead.
 static func rival_opponent(seed_value, rival: Dictionary, round: int, foe = null, heroic = 0, mutator = null) -> Dictionary:
 	var h := Run.heroic_rules(heroic)
 	var key := "%s:rival:%s" % [Rng.seed_string(seed_value), rival["seat"]]
-	var personality := "smart" if Rng.new(key).chance(float(GameData.bot_rules()["smartShare"])) or int(h["smartRivals"]) else "random"
+	var style = rival.get("style")
+	if not GameData.rival_styles().has(style):
+		style = null
+	if style == "wildcard" and int(h["smartRivals"]):
+		style = "steady"
+	var personality: String
+	if style != null:
+		personality = GameData.rival_styles()[style]["personality"]
+	else:
+		personality = "smart" if Rng.new(key).chance(float(GameData.bot_rules()["smartShare"])) or int(h["smartRivals"]) else "random"
+	var lead := int(h["rivalLead"]) + (int(GameData.nemesis_rules()["lead"]) if rival.get("nemesis", false) else 0)
 	var out := {"seat": rival["seat"]}
-	out.merge(draft_bot(rival["warriorId"], round + int(h["rivalLead"]), key, personality, foe, mutator))
+	if style != null:
+		out["style"] = style
+	out.merge(draft_bot(rival["warriorId"], round + lead, key, personality, foe, mutator, style))
 	return out
 
 
@@ -445,10 +482,14 @@ static func opponent_for_run(run: Dictionary) -> Dictionary:
 	if champ != null:
 		return champion_opponent(run["seed"], int(run["round"]), champ, run.get("heroic", 0), run.get("mutator"))
 	var ghosts = run.get("ghosts")
-	var ghost = ghost_opponent(ghosts.get(str(int(run["round"]))) if ghosts is Dictionary else null)
+	# A nemesis comes in person: no ghost takes their place.
+	var rival = Lobby.rival_for(run["lobby"], int(run["round"])) if run.has("lobby") else null
+	var ghost = null
+	if not (rival is Dictionary and rival.get("nemesis", false)):
+		ghost = ghost_opponent(ghosts.get(str(int(run["round"]))) if ghosts is Dictionary else null)
 	if ghost != null:
-		if run.has("lobby"):
-			ghost["seat"] = Lobby.rival_for(run["lobby"], int(run["round"]))["seat"]
+		if rival is Dictionary:
+			ghost["seat"] = rival["seat"]
 		return ghost
 	if not run.has("lobby"):
 		return opponent_for(run["seed"], int(run["round"]), shown_by(run), run.get("heroic", 0), run.get("mutator"))

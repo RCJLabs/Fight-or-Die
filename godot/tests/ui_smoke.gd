@@ -76,6 +76,71 @@ static func _check_twist(main: Main) -> String:
 	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
 
 
+## Nemeses: a rival who beats you twice in a run becomes one, takes a seat
+## in the next draft with their warrior, is named in the shop and the
+## server's claim, and beating them settles it; the stats view shows both,
+## and a merge with the older stats doesn't bring them back.
+static func _check_nemesis(main: Main) -> String:
+	var keep = main.run
+	var keep_stats: Dictionary = main.stats.duplicate(true)
+	main.stats.erase("nemesis")
+	main.run = null
+	main.start_draft("ui-smoke:nemesis")
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.start_drafted_run()
+	var r: Dictionary = main.run
+	var rival: Dictionary = Lobby.rival_for(r["lobby"], 1)
+	if not (rival.get("name") is String) or not GameData.rival_styles().has(rival.get("style")):
+		return "a rival has no name or style: %s" % rival
+	var again := 2
+	var loot: Array = GameData.champion_rules()["lootRounds"]
+	while Lobby.rival_for(r["lobby"], again)["seat"] != rival["seat"] or loot.any(func(x): return int(x) == again):
+		again += 1
+	r["history"] = [{"round": 1, "outcome": "loss", "opponent": rival["warriorId"]}]
+	if PlayerStats.rival_fight(main.stats, r, "2026-12-05") != "":
+		return "one loss made a nemesis"
+	r["history"].append({"round": again, "outcome": "loss", "opponent": rival["warriorId"]})
+	if PlayerStats.rival_fight(main.stats, r, "2026-12-05") != "new" or main.stats.get("nemesis", {}).get("name") != rival["name"]:
+		return "two losses to %s didn't make a nemesis: %s" % [rival["name"], main.stats.get("nemesis")]
+	var before := main.stats.duplicate(true)
+	main.clear_run()
+	main.start_draft("ui-smoke:nemesis:2")
+	var seat: String = main.draft["order"].filter(func(s): return s != Lobby.PLAYER)[int(GameData.nemesis_rules()["seat"])]
+	if main.draft["picks"].get(seat) != rival["warriorId"] or not main.draft["rivals"][seat].get("nemesis", false):
+		return "the nemesis didn't take a seat in the next draft: %s" % main.draft["rivals"]
+	main.screen.rebuild()
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.start_drafted_run()
+	r = main.run
+	var nem = Main.nemesis_of_run(r)
+	if not (nem is Dictionary) or nem["name"] != rival["name"]:
+		return "the run has no nemesis: %s" % nem
+	var round := int(GameData.nemesis_rules()["seat"]) + 1
+	r["round"] = round
+	main._scout_key = ""
+	if not main.scout().get("rival", {}).get("nemesis", false) or main.scout()["warriorId"] != rival["warriorId"]:
+		return "the shop's scout doesn't show the nemesis: %s" % main.scout().get("rival")
+	main.show_screen("shop")
+	if main.screen.get_child_count() == 0:
+		return "the shop didn't build against the nemesis"
+	r["history"] = [{"round": round, "outcome": "win", "opponent": rival["warriorId"]}]
+	if PlayerStats.rival_fight(main.stats, r, "2026-12-06") != "settled" or main.stats.has("nemesis") or main.stats["settled"].size() != 1:
+		return "beating the nemesis didn't settle it: %s" % main.stats
+	if PlayerStats.merge(main.stats, before).has("nemesis"):
+		return "merging the stats from before brought the nemesis back"
+	if not PlayerStats.merge(PlayerStats.empty(), before).has("nemesis"):
+		return "a merge lost the nemesis"
+	main.achievements_view = "stats"
+	main.show_screen("achievements")
+	var built: bool = main.screen.get_child_count() > 0
+	main.achievements_view = "earned"
+	main.clear_run()
+	main.stats = keep_stats
+	main.run = keep
+	main.show_screen("end")
+	return "" if built else "the stats view didn't build with a settled score"
+
+
 ## Your stats (PlayerStats) after the run ended: the run's fights counted,
 ## it's among the best runs, the stats view builds, and the stats survive
 ## a save, a reload, a save code and a merge with themselves.
@@ -353,6 +418,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_twist(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_nemesis(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

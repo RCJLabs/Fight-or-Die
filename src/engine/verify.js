@@ -14,6 +14,8 @@
  *   ghosts     the run's `ghosts` by round, as served (bot.js ghostOpponent)
  *   heroic     the run's Heroic level (src/data/heroic.js), 0–10; 0 if left out
  *   mutator    the run's mutator id (src/data/mutators.js), or null
+ *   nemesis    the nemesis in the run's draft ({ name, style, warriorId },
+ *              lobby.js createDraft), or null
  *   lobby      a live lobby's run: its rivals ({ order, rivals }, as
  *              server/lobbies.js deals them). The draft happened on the
  *              server, so the run starts from warriorId and this lobby, and
@@ -25,14 +27,16 @@
  * replayed run is the truth: its build and record are what count.
  *
  * fights: one per round fought, { round, build, wins, losses, outcome,
- * champion, ghost }: the build taken into it and the record before it (what
- * the server keeps as a ghost), the champion's id or null, and the id of the
- * ghost met, or null.
+ * champion, ghost, nemesis }: the build taken into it and the record before
+ * it (what the server keeps as a ghost), the champion's id or null, the id
+ * of the ghost met, or null, and whether it was the nemesis (who no ghost
+ * replaces).
  */
 import { playRound } from './bot.js';
-import { createDraft, pick, startRun } from './lobby.js';
+import { createDraft, pick, rivalFor, startRun } from './lobby.js';
 import { MAX_HEROIC } from '../data/heroic.js';
 import { MUTATORS } from '../data/mutators.js';
+import { NEMESIS_RULES, RIVAL_STYLES } from '../data/rivals.js';
 import { WARRIORS } from '../data/warriors.js';
 import * as Run from './run.js';
 
@@ -69,12 +73,14 @@ export function replayRun(claim) {
   if (!Number.isInteger(heroic) || heroic < 0 || heroic > MAX_HEROIC) return fail('Bad Heroic level.');
   const mutator = claim.mutator ?? null;
   if (mutator !== null && !(typeof mutator === 'string' && Object.hasOwn(MUTATORS, mutator))) return fail('Unknown mutator.');
+  const nemesis = claim.nemesis ?? null;
+  if (nemesis !== null && !validNemesis(nemesis)) return fail('Bad nemesis.');
   let run;
   if (claim.lobby != null) {
     if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
     run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic, mutator);
   } else {
-    const draft = createDraft(seed, unlocked);
+    const draft = createDraft(seed, unlocked, nemesis && { name: nemesis.name, style: nemesis.style, warriorId: nemesis.warriorId });
     if (heroic) draft.heroic = heroic;
     if (mutator) draft.mutator = mutator;
     const picked = pick(draft, warriorId);
@@ -93,9 +99,10 @@ export function replayRun(claim) {
     if (op[0] === 'fight') {
       const before = { round: run.round, build: Run.toBuild(run), wins: run.wins, losses: run.losses };
       const champion = Run.championRound(run)?.id ?? null;
+      const nemesis = !champion && !!run.lobby && !!rivalFor(run.lobby, run.round).nemesis;
       const { outcome, opponent } = playRound(run);
       if (outcome !== op[1]) return fail(`Round ${before.round} was a ${outcome}, not a ${op[1]}.`, i);
-      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null });
+      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis });
       continue;
     }
     const action = ACTIONS[op[0]];
@@ -104,4 +111,18 @@ export function replayRun(claim) {
     if (!res?.ok) return fail(`${op[0]} failed: ${res?.error ?? 'no result'}`, i);
   }
   return { ok: true, run, fights };
+}
+
+/** A claim's nemesis: a name, a rival style and a warrior. */
+function validNemesis(n) {
+  return (
+    typeof n === 'object' &&
+    typeof n.name === 'string' &&
+    n.name.length > 0 &&
+    n.name.length <= NEMESIS_RULES.maxName &&
+    typeof n.style === 'string' &&
+    Object.hasOwn(RIVAL_STYLES, n.style) &&
+    typeof n.warriorId === 'string' &&
+    Object.hasOwn(WARRIORS, n.warriorId)
+  );
 }

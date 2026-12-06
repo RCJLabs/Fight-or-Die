@@ -20,6 +20,7 @@ import { formatLog } from '../src/engine/report.js';
 import * as Run from '../src/engine/run.js';
 import { decodeBuild, decodeFight, duelFight, encodeBuild, encodeFight } from '../src/engine/replay.js';
 import { replayRun } from '../src/engine/verify.js';
+import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { buildSynergies, deriveFighter } from '../src/engine/fighter.js';
 import { gearGain } from '../src/engine/gear-value.js';
 import { SYNERGIES, synergiesFor } from '../src/data/synergies.js';
@@ -1223,7 +1224,75 @@ test('mutators: each changes the run for you and your rivals, the daily rolls on
     assert.ok(r.ok, r.error);
     assert.deepEqual([r.run.wins, r.run.gold, r.run.history.length], [run.wins, run.gold, run.history.length]);
     const without = replayRun({ ...claim, mutator: null });
-    assert.ok(!without.ok || without.run.gold !== run.gold || without.run.wins !== run.wins, `${mutator}: the log without it is another run`);
+    assert.ok(!without.ok || JSON.stringify(without.run.history) !== JSON.stringify(run.history) || without.run.gold !== run.gold, `${mutator}: the log without it is another run`);
   }
   assert.equal(replayRun({ seed: 's', unlocked: null, warriorId: 'viking', log: [], mutator: 'nope' }).ok, false);
+});
+
+test('rivals: each has a name and a style, a nemesis takes a seat with their warrior, and nemesis runs replay', () => {
+  for (let i = 0; i < 20; i++) {
+    const d = Lobby.createDraft(`rv:${i}`);
+    const names = Lobby.RIVAL_SEATS.map((s) => d.rivals[s].name);
+    assert.equal(new Set(names).size, 5, 'no two rivals share a name');
+    for (const s of Lobby.RIVAL_SEATS) {
+      assert.ok(RIVAL_NAMES.includes(d.rivals[s].name));
+      assert.ok(RIVAL_STYLE_IDS.includes(d.rivals[s].style));
+    }
+  }
+  // The same rivals shop at random as before styles: the seat's first draw.
+  let wild = 0;
+  for (let i = 0; i < 200; i++) wild += Object.values(Lobby.rivalsOf(`rv:w:${i}`)).filter((r) => r.style === 'wildcard').length;
+  assert.ok(wild > 150 && wild < 350, `about a quarter of rivals are wildcards (${wild} of 1000)`);
+  // A style changes how a rival shops, from the same seed.
+  const gold = (style) => draftRun('viking', 8, 'rv:style', 'smart', null, null, style).gold;
+  assert.ok(gold('hoarder') > gold('gambler'), 'a hoarder banks more than a gambler');
+  const turtle = draftRun('viking', 4, 'rv:t', 'smart', null, null, 'turtle');
+  assert.equal(turtle.tactics.tempo, RIVAL_STYLES.turtle.tactics.tempo);
+  // Heroic levels with smart rivals: a wildcard shops as a steady one.
+  const wildSeat = { seat: 'r1', warriorId: 'zulu', style: 'wildcard' };
+  assert.equal(rivalOpponent('rv:h', wildSeat, 5, null, 5).personality, 'smart');
+  assert.equal(rivalOpponent('rv:h', wildSeat, 5, null, 0).personality, 'random');
+  // A nemesis: the third rival you meet, with their warrior, the rest of the draft as it was.
+  const nemesis = { name: 'Ulla', style: 'hoarder', warriorId: 'zulu' };
+  for (let i = 0; i < 20; i++) {
+    const plain = Lobby.createDraft(`rv:n:${i}`);
+    const d = Lobby.createDraft(`rv:n:${i}`, null, nemesis);
+    assert.deepEqual(d.order, plain.order);
+    const seat = d.order.filter((s) => s !== Lobby.PLAYER)[NEMESIS_RULES.seat];
+    assert.equal(d.picks[seat], 'zulu');
+    assert.ok(d.offered.includes('zulu'));
+    assert.deepEqual(d.rivals[seat], { name: 'Ulla', style: 'hoarder', nemesis: true });
+    assert.ok(!Object.entries(d.rivals).some(([s, r]) => s !== seat && r.name === 'Ulla'));
+    assert.ok(!Lobby.pickable(d).includes('zulu'), 'nobody else can take their warrior');
+    Lobby.pick(d, Lobby.pickable(d)[0]);
+    const lobby = Lobby.lobbyOf(d);
+    assert.equal(Lobby.rivalFor(lobby, NEMESIS_RULES.seat + 1).nemesis, true, 'met in round 3');
+    assert.equal(new Set(Object.values(d.picks)).size, 6);
+  }
+  // No ghost takes the nemesis's place, and they shop a round ahead.
+  const d = Lobby.createDraft('rv:g', null, nemesis);
+  Lobby.pick(d, Lobby.pickable(d)[0]);
+  const run = Lobby.startRun(d);
+  const code = encodeBuild({ build: draftBot('knight', 2, 'rv:gh', 'smart').build, name: 'G' });
+  run.ghosts = { 2: { id: 'a', code }, 3: { id: 'b', code } };
+  run.round = 2;
+  assert.equal(opponentForRun(run).personality, 'ghost');
+  run.round = 3;
+  const opp = opponentForRun(run);
+  assert.equal(opp.warriorId, 'zulu');
+  assert.equal(opp.style, 'hoarder');
+  const rival = Lobby.rivalFor(run.lobby, 3);
+  assert.deepEqual(opp.build, rivalOpponent(run.seed, { ...rival, nemesis: false }, 3 + NEMESIS_RULES.lead, run.warriorId).build);
+  // A run with a nemesis replays with it, and only with it.
+  const played = playRun('rv:verify', 'smart', null, { log: true, nemesis });
+  const claim = { seed: played.seed, unlocked: null, warriorId: played.warriorId, log: played.log, nemesis };
+  const r = replayRun(claim);
+  assert.ok(r.ok, r.error);
+  assert.ok(r.fights.some((f) => f.nemesis));
+  assert.deepEqual([r.run.wins, r.run.gold], [played.wins, played.gold]);
+  const without = replayRun({ ...claim, nemesis: null });
+  assert.ok(!without.ok || JSON.stringify(without.run.history) !== JSON.stringify(played.history));
+  for (const bad of [{ ...nemesis, style: 'nope' }, { ...nemesis, warriorId: 'nope' }, { ...nemesis, name: '' }, { ...nemesis, name: 'x'.repeat(40) }, 'Ulla']) {
+    assert.equal(replayRun({ ...claim, nemesis: bad }).ok, false);
+  }
 });

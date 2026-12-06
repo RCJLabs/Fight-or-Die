@@ -374,9 +374,15 @@ with: the after-fight breakdown (most value for the effort), ascension
   daily rolls one from 7 December 2026; online runs meet ghosts from the
   same twist only. More twists are data: an effect from the list in
   mutators.js, or a new arena with no weight.
-- [ ] **Rival personalities and nemeses** (M): rival bots get names and
-  styles (the hoarder, the gambler, the turtle). A rival who beats you twice
-  becomes a nemesis who returns in later runs with a grudge.
+- [x] **Rival personalities and nemeses** (M): done (December 2026). Rival
+  bots have names and styles (Steady, Hoarder, Gambler, Turtle, Brawler,
+  Wildcard; `src/data/rivals.js`). A rival who beats you twice in a run
+  becomes your nemesis: they take a seat in your next drafts, a round
+  ahead, until you beat them (stats screen: Nemesis; README: Rivals and
+  nemeses).
+- [x] **Narrow phones clip the shop** (S): done (December 2026). Under
+  1000 layout units wide the shop shortens the fight button, the market
+  tier button and drops "−1g a round", so the right column fits.
 - [ ] **Warrior mastery** (M): XP per warrior across runs. Milestones unlock
   an alternate starting kit from another era (early Viking, late Samurai),
   cosmetic variants and a mastery badge.
