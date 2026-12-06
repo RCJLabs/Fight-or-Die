@@ -13,6 +13,7 @@ const DRAFT := "user://ui_smoke_draft.json"
 const PROFILE := "user://ui_smoke_profile.json"
 const TIPS := "user://ui_smoke_tips.json"
 const SETTINGS := "user://ui_smoke_settings.json"
+const SCENARIO := "user://ui_smoke_scenario.json"
 const RECORDS := "user://ui_smoke_records.json"
 const ONLINE := "user://ui_smoke_online.json"
 const LOGGER_SOURCE := """extends Logger
@@ -35,7 +36,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -75,6 +76,70 @@ static func _check_twist(main: Main) -> String:
 	main.run = keep
 	main.show_screen("end")
 	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
+
+
+## Historical battles: the list and a briefing build; choices and tactics
+## stick and reach the build; each fight is logged before it's shown, a
+## loss stays on that fight and a win moves on; the battle is saved and
+## read back; finishing records its stars; the stars merge between devices.
+static func _check_scenarios(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.open_scenarios()
+	if main.screen_name != "scenarios" or main.screen.get_child_count() == 0:
+		return "the battles list didn't build"
+	main.open_scenario("hastings")
+	var scn = Scenario.by_id("hastings")
+	main.set_scenario_pick("long", "varangian-spear")
+	main.set_scenario_pick("shield", null)
+	main.set_scenario_tactic("tempo", "patient")
+	var b := Scenario.build(scn, main.scenario["picks"], main.scenario["tactics"])
+	if b["loadout"]["long"]["id"] != "varangian-spear" or b["loadout"]["shield"] != null or b["tactics"]["tempo"] != "patient":
+		return "the battle's choices didn't reach the build: %s" % b
+	main.set_scenario_pick("long", "varangian-axe")
+	main.set_scenario_pick("shield", "kite-shield")
+	var fights := 0
+	while int(main.scenario["fight"]) < scn["fights"].size() and fights < 40:
+		var at := int(main.scenario["fight"])
+		var before: int = main.scenario["log"][at].size()
+		main.scenario_fight()
+		fights += 1
+		if main.screen_name != "fight":
+			return "a battle's fight didn't show"
+		var e: Dictionary = main.scenario["log"][at][-1]
+		if main.scenario["log"][at].size() != before + 1:
+			return "the fight wasn't logged"
+		if int(main.scenario["fight"]) != (at + 1 if e["won"] else at):
+			return "a %s didn't %s" % ["win" if e["won"] else "loss", "move on" if e["won"] else "stay on the fight"]
+		# Saved and read back as it was.
+		var copy: Dictionary = main.scenario.duplicate(true)
+		main._load_scenario()
+		if JSON.stringify(main.scenario) != JSON.stringify(copy):
+			return "the battle didn't read back as saved"
+		main.screen.finish()
+		main.after_fight()
+		if main.screen_name != "scenarios" or not main.scenario_open or main.screen.get_child_count() == 0:
+			return "after a battle's fight, the briefing didn't come back"
+	if int(main.scenario["fight"]) < scn["fights"].size():
+		return "40 attempts didn't finish Hastings"
+	var got: Dictionary = main.scenario_stars("hastings")
+	var st := Scenario.stars(scn, main.scenario["log"])
+	if not got.get("done", false) or got.get("flawless", false) != st["flawless"] or got.get("goal", false) != st["goal"]:
+		return "the battle's stars weren't recorded: %s vs %s" % [got, st]
+	var merged := PlayerStats.merge(main.stats, {"scenarios": {"hastings": {"done": true, "flawless": true, "goal": true}, "nowhere": {"done": true}}})
+	if not merged["scenarios"]["hastings"]["flawless"] or merged["scenarios"].has("nowhere"):
+		return "battle stars didn't merge: %s" % merged["scenarios"]
+	# Fight it again: a fresh log, the choices kept.
+	main.open_scenario("hastings", true)
+	if int(main.scenario["fight"]) != 0 or not main.scenario["log"][0].is_empty() or main.scenario["tactics"]["tempo"] != "patient":
+		return "Fight it again didn't start over with the same choices"
+	main.go_back()
+	if main.scenario_open or main.screen_name != "scenarios":
+		return "back from a battle didn't reach the list"
+	main.go_back()
+	main.run = keep
+	main.show_screen("end")
+	return "" if main.screen_name == "end" else "back from the battles didn't leave"
 
 
 ## Accessibility: the colorblind-safe palette and tiers, the interface
@@ -339,7 +404,7 @@ static func _check_stats(main: Main) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
@@ -353,6 +418,7 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	main.online_path = ONLINE
 	# Never the player's own settings.
 	main.settings_path = SETTINGS
+	main.scenario_path = SCENARIO
 	main.tips_on = false
 	tree.root.add_child(main)
 	var err := ""
@@ -598,6 +664,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_access(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_scenarios(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

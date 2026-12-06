@@ -42,6 +42,7 @@ static var _bot_rules: Dictionary = {}
 static var _rival_styles: Dictionary = {}
 static var _alt_kits: Dictionary = {}
 static var _mastery: Dictionary = {}
+static var _scenarios: Array = []
 static var _rival_style_ids: Array[String] = []
 static var _rival_names: Array = []
 static var _nemesis_rules: Dictionary = {}
@@ -155,6 +156,8 @@ static func ensure_loaded() -> void:
 	var kd = load_json("kits.json")
 	_alt_kits = kd.get("kits", {}) if kd is Dictionary else {}
 	_mastery = kd.get("mastery", {}) if kd is Dictionary else {}
+	var sd = load_json("scenarios.json")
+	_scenarios = sd.get("scenarios", []) if sd is Dictionary else []
 	var md = load_json("mutators.json")
 	_mutators = {}
 	_mutator_ids.clear()
@@ -363,6 +366,12 @@ static func bot_rules() -> Dictionary:
 static func alt_kits() -> Dictionary:
 	ensure_loaded()
 	return _alt_kits
+
+
+## SCENARIOS (src/data/scenarios.js): the historical scenarios, in order.
+static func scenarios() -> Array:
+	ensure_loaded()
+	return _scenarios
 
 
 ## MASTERY (src/data/kits.js): {crownXp, levels: [{level, xp, unlock}], kitLevel}.

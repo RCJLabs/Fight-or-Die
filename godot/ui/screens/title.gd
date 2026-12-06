@@ -139,6 +139,11 @@ func _menu(body: VBoxContainer) -> void:
 	var row3 := _pair(body)
 	_item(row3, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
 	pulse_targets["tip:achievements"] = _item(row3, "Stats & awards", main.open_achievements, "", "V", "" if main.compact else "%d/%d" % [got, all.size()])
+	var stars := 0
+	for scn in GameData.scenarios():
+		for k in ["done", "flawless", "goal"]:
+			stars += int(main.scenario_stars(scn["id"]).get(k, false))
+	_item(body, "Historical battles", main.open_scenarios, "", "T", "%d/%d ★" % [stars, GameData.scenarios().size() * 3]).tooltip_text = 		"Thermopylae, Hastings and more: three fights each, with the gear that fought them (T)"
 	var row4 := _pair(body)
 	_item(row4, "Armory", main.open_armory, "", "A")
 	_item(row4, "Matchup lab", main.open_lab, "", "L")
@@ -656,6 +661,8 @@ func on_key(k: Key) -> bool:
 			_how()
 		KEY_S:
 			settings_dialog()
+		KEY_T:
+			main.open_scenarios()
 		KEY_R:
 			watch_dialog()
 		KEY_F:

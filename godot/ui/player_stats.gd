@@ -32,7 +32,7 @@ const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "trac
 
 
 static func empty() -> Dictionary:
-	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": [], "kits": {}}
+	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": [], "kits": {}, "scenarios": {}}
 
 
 ## A stats dictionary read back from a file or a save code, cleaned up.
@@ -63,6 +63,13 @@ static func from(d) -> Dictionary:
 		for id in d["kits"]:
 			if d["kits"][id] == "alt" and GameData.alt_kits().has(id):
 				out["kits"][id] = "alt"
+	# Historical battles' stars: {id: {done, flawless, goal}}.
+	if d.get("scenarios") is Dictionary:
+		for id in d["scenarios"]:
+			var s = d["scenarios"][id]
+			if s is Dictionary and Scenario.by_id(str(id)) != null:
+				out["scenarios"][id] = {"done": s.get("done", false) == true, "flawless": s.get("flawless", false) == true,
+					"goal": s.get("goal", false) == true}
 	var n = _nemesis(d.get("nemesis"))
 	if n != null:
 		out["nemesis"] = n
@@ -213,6 +220,12 @@ static func merge(mine: Dictionary, theirs) -> Dictionary:
 			var m: Dictionary = out[k].get(id, {"won": 0, "lost": 0})
 			out[k][id] = {"won": maxi(m["won"], t[k][id]["won"]), "lost": maxi(m["lost"], t[k][id]["lost"])}
 	out["top"] = _best(out["top"] + t["top"])
+	# Battles' stars: each star either device earned.
+	for id in t["scenarios"]:
+		var m: Dictionary = out["scenarios"].get(id, {})
+		var o: Dictionary = t["scenarios"][id]
+		out["scenarios"][id] = {"done": m.get("done", false) or o["done"], "flawless": m.get("flawless", false) or o["flawless"],
+			"goal": m.get("goal", false) or o["goal"]}
 	# Kit choices: this device's, and the other's for warriors it hasn't set.
 	for id in t["kits"]:
 		if not out["kits"].has(id):

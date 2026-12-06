@@ -314,6 +314,8 @@ func _end_vs() -> void:
 
 ## "Round 5"; a replay says so ("Replay · round 5", or just "Replay").
 func _heading(compact: bool) -> String:
+	if main.fight.get("title", "") != "":
+		return main.fight["title"]
 	var r := int(main.fight["round"])
 	if _replay:
 		return "Replay" if r <= 0 or compact else "Replay · round %d" % r
@@ -321,6 +323,8 @@ func _heading(compact: bool) -> String:
 
 
 func _round_tag(f: Dictionary) -> String:
+	if f.get("title", "") != "":
+		return str(f["title"]).to_upper()
 	var r := int(f["round"])
 	if _replay:
 		return "REPLAY" if r <= 0 else "REPLAY · ROUND %d" % r
@@ -338,6 +342,10 @@ func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.label(n, Ui.champion_who(champ["id"]), "H3")
 		n.tooltip_text = GameData.champions()[champ["id"]]["note"]
 		n.mouse_filter = Control.MOUSE_FILTER_PASS
+	elif f["opponent"].get("name", "") != "":
+		# A historical battle's foe (Scenario).
+		Ui.label(n, "Your foe · the %s" % GameData.warrior(f["opponent"]["warriorId"])["name"], "Tag")
+		Ui.label(n, f["opponent"]["name"], "H3")
 	else:
 		Ui.label(n, "Your rival", "Tag")
 		Ui.label(n, GameData.warrior(f["opponent"]["warriorId"])["name"], "H3")

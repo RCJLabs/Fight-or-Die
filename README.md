@@ -417,6 +417,41 @@ Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
 Plunder is the generous one: only the player collects win gold.
 
+### Historical battles
+
+Six scenarios (`src/data/scenarios.js`, `src/engine/scenario.js`; in the
+Godot game only, "Historical battles" on the title screen): three fights
+after a real battle, as the warrior who fought it. The kit is fixed except
+for a few slots where you choose (the spear or none, sword or kopis, linen
+or bronze); you set tactics before each fight; nothing is bought and blood
+doesn't carry over. Narration comes before each fight and at the end, with
+a note on the sources and the liberties taken.
+
+Stars: win all three (retry as often as you like; each retry is a new
+seed); win every fight at the first attempt; and the battle's goal: no
+spear in Thermopylae's last fight, 40+ blood left at Gqokli Hill, Patient
+tempo at Hastings, holding distance at Mohi, the last fight at
+Constantinople in 5 ticks or fewer, aiming at the legs on the Noche Triste.
+Stars are kept per device and merged by save sync; a battle in progress is
+saved.
+
+`npm run sim -- scenarios -n 200`, December 2026: your win rate in each
+fight with the default choices, and with the best picks and tactics:
+
+| Battle | Fight 1 | Fight 2 | Fight 3 |
+|---|---|---|---|
+| Thermopylae | 57% → 76% | 45% → 65% | 31% → 64% |
+| Gqokli Hill | 59% → 71% | 52% → 74% | 51% → 62% |
+| Hastings | 57% → 77% | 57% → 74% | 53% → 71% |
+| Mohi | 55% → 75% | 48% → 86% | 45% → 78% |
+| Constantinople | 66% → 82% | 39% → 63% | 33% → 75% |
+| La Noche Triste | 65% → 88% | 43% → 66% | 40% → 65% |
+
+The goals cost a few points where they constrain the choice (Thermopylae's
+last fight without a spear: 51%; Constantinople's 5 ticks: about half the
+wins). Scenarios use the existing battlefields and no run rules, so the
+rules stamp and the online server are unchanged.
+
 ### Settings and controller
 
 Settings (title screen, S) are kept on the device, not synced

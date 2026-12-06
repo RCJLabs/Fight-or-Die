@@ -20,6 +20,10 @@
  *   node tools/sim.js kits     [--rounds 1,3,6] [-n 500] [--seed S] [--warrior zulu]
  *       each warrior's alternate starting kit (src/data/kits.js) against its
  *       usual one: the same drafted fights, only the kit changed
+ *   node tools/sim.js scenarios [-n 60] [--scenario thermopylae]
+ *       each historical scenario fight (src/data/scenarios.js): your win
+ *       rate with the default choices, and with the best picks and tactics
+ *       (every pick, range and tempo; then the best of those with each target)
  *   node tools/sim.js items    [--warrior maori] [--rounds 3,6,9] [-n 1000] [--seed S]
  *       what each item is worth to one warrior: drafted fights replayed
  *       with only one slot changed (see cmdItems)
@@ -33,6 +37,8 @@ import { HEROIC_LEVELS } from '../src/data/heroic.js';
 import { MUTATOR_IDS, MUTATORS } from '../src/data/mutators.js';
 import { RIVAL_STYLE_IDS, RIVAL_STYLES } from '../src/data/rivals.js';
 import { ALT_KITS } from '../src/data/kits.js';
+import { SCENARIOS } from '../src/data/scenarios.js';
+import { defaultPicks, scenarioFight } from '../src/engine/scenario.js';
 import { BOT_RULES } from '../src/data/bots.js';
 import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { GEAR_SLOTS } from '../src/data/constants.js';
@@ -757,6 +763,62 @@ function cmdKits(o) {
 
 const { cmd, opts } = parseArgs(process.argv.slice(2));
 if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
+/**
+ * Historical scenarios: each fight's win rate with the defaults, and with
+ * the best choices, over attempts 0..n-1 (the seeds a player's retries get).
+ */
+function cmdScenarios(o) {
+  const n = Number(o.n ?? 60);
+  const rate = (scn, i, picks, tactics) => {
+    let won = 0;
+    for (let k = 0; k < n; k++) if (scenarioFight(scn, i, picks, tactics, k).entry.won) won++;
+    return won / n;
+  };
+  const pct = (x) => `${(x * 100).toFixed(0)}%`.padStart(4);
+  const combos = (choices) => {
+    let out = [{}];
+    for (const [slot, opts] of Object.entries(choices ?? {})) out = out.flatMap((p) => opts.map((id) => ({ ...p, [slot]: id })));
+    return out;
+  };
+  console.log(`Historical scenarios: ${n} attempts a fight
+`);
+  console.log('  fight                              default   best   goal   good  best choices');
+  for (const scn of SCENARIOS) {
+    if (o.scenario && o.scenario !== scn.id) continue;
+    console.log(scn.name);
+    scn.fights.forEach((f, i) => {
+      const def = rate(scn, i, defaultPicks(scn), {});
+      let best = { r: -1 };
+      let good = 0;
+      let total = 0;
+      // The goal's constraint on this fight, if it has one.
+      const g = scn.goal;
+      const last = i === scn.fights.length - 1;
+      const fits = (picks, tactics) =>
+        g.kind === 'tactic' ? tactics[g.key] === g.value : g.kind === 'without' && last ? picks[g.slot] === null : true;
+      let goalBest = -1;
+      for (const picks of combos(scn.choices))
+        for (const range of TACTIC_OPTIONS.range)
+          for (const tempo of TACTIC_OPTIONS.tempo) {
+            const tactics = { range: range.id, target: g.kind === 'tactic' && g.key === 'target' ? g.value : 'any', tempo: tempo.id };
+            const r = rate(scn, i, picks, tactics);
+            total++;
+            if (r >= 0.6) good++;
+            if (r > best.r) best = { r, picks, tactics };
+            if (fits(picks, tactics)) goalBest = Math.max(goalBest, r);
+          }
+      for (const target of TACTIC_OPTIONS.target) {
+        const tactics = { ...best.tactics, target: target.id };
+        const r = rate(scn, i, best.picks, tactics);
+        if (r > best.r) best = { r, picks: best.picks, tactics };
+      }
+      const picks = Object.values(best.picks).map((id) => id ?? '—').join(' ');
+      const t = best.tactics;
+      console.log(`  ${(i + 1 + '. ' + f.name).padEnd(34)} ${pct(def)}    ${pct(best.r)}   ${pct(goalBest)}  ${String(good).padStart(2)}/${total}  ${picks} · ${t.range} ${t.target} ${t.tempo}`);
+    });
+  }
+}
+
 const commands = {
   fight: cmdFight,
   replay: cmdReplay,
@@ -771,6 +833,7 @@ const commands = {
   mutators: cmdMutators,
   rivals: cmdRivals,
   kits: cmdKits,
+  scenarios: cmdScenarios,
 };
 if (!commands[cmd]) {
   console.log('Usage: node tools/sim.js <fight|replay|matchup|drafts|champions|orders|bots|achievements|items> [options]  (see header of tools/sim.js)');

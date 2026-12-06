@@ -21,6 +21,7 @@ const SCREENS := {
 	"lab": preload("res://ui/screens/lab.tscn"),
 	"armory": preload("res://ui/screens/armory.tscn"),
 	"achievements": preload("res://ui/screens/achievements.tscn"),
+	"scenarios": preload("res://ui/screens/scenarios.tscn"),
 }
 
 var run = null ## the run Dictionary, or null
@@ -56,6 +57,13 @@ var profile_path := "user://profile.json"
 var tips_on := true
 var tips_seen := {}
 var tips_path := "user://tips.json"
+## A historical battle in progress (Scenario): {id, fight (the next to
+## fight; past the last when done), log: [[attempt, ...] per fight], picks,
+## tactics}, or null. Saved, so it can be left and resumed.
+var scenario = null
+var scenario_path := "user://scenario.json"
+## The scenarios screen shows that battle (true) or the list.
+var scenario_open := false
 ## Accessibility settings (Settings), on this device.
 var settings_path := "user://settings.json"
 ## Your record with each warrior across runs: {warriorId: {runs, best,
@@ -156,6 +164,7 @@ func _ready() -> void:
 	daily = Daily.load_from(daily_path)
 	profile = _load_profile()
 	_load_records()
+	_load_scenario()
 	_load_tips()
 	net = Online.new()
 	add_child(net)
@@ -344,7 +353,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "warriors", "lab", "armory", "achievements":
+		"title", "warriors", "lab", "armory", "achievements", "scenarios":
 			return "menu"
 	return name
 
@@ -749,6 +758,11 @@ func go_back() -> void:
 				screen.finish()
 			else:
 				after_fight()
+		"scenarios":
+			if scenario_open:
+				close_scenario()
+			else:
+				home()
 		"shop", "lab", "armory", "end", "draft", "achievements", "warriors":
 			home()
 
@@ -1572,6 +1586,10 @@ func achievements_text(ids: Array) -> String:
 
 
 func after_fight() -> void:
+	if fight is Dictionary and fight.get("scenario", false):
+		scenario_open = true
+		show_screen("scenarios")
+		return
 	if fight is Dictionary and fight.get("replay", false):
 		show_screen(_replay_back if _replay_back != "end" or run != null else "title")
 		return
@@ -1676,6 +1694,132 @@ func open_armory() -> void:
 
 func open_achievements() -> void:
 	show_screen("achievements")
+
+
+# ── Historical scenarios (Scenario; ui/screens/scenarios.gd) ───────────────
+
+func open_scenarios() -> void:
+	scenario_open = false
+	show_screen("scenarios")
+
+
+## Opens a battle: the one in progress if it's this one (unless fresh),
+## else from the start with the default choices.
+func open_scenario(id: String, fresh := false) -> void:
+	var scn = Scenario.by_id(id)
+	if scn == null:
+		return
+	if fresh or not (scenario is Dictionary) or scenario["id"] != id:
+		var log: Array = []
+		for f in scn["fights"]:
+			log.append([])
+		var tactics: Dictionary = scenario["tactics"] if scenario is Dictionary and scenario["id"] == id else GameData.default_tactics().duplicate()
+		var picks: Dictionary = scenario["picks"] if scenario is Dictionary and scenario["id"] == id else Scenario.default_picks(scn)
+		scenario = {"id": id, "fight": 0, "log": log, "picks": picks, "tactics": tactics}
+		save_scenario()
+	scenario_open = true
+	if screen_name == "scenarios":
+		refresh()
+	else:
+		show_screen("scenarios")
+
+
+func close_scenario() -> void:
+	scenario_open = false
+	if screen_name == "scenarios":
+		refresh()
+	else:
+		show_screen("scenarios")
+
+
+func set_scenario_pick(slot: String, id) -> void:
+	if scenario is Dictionary:
+		scenario["picks"][slot] = id
+		save_scenario()
+		refresh()
+
+
+func set_scenario_tactic(key: String, value: String) -> void:
+	if scenario is Dictionary:
+		scenario["tactics"][key] = value
+		save_scenario()
+		refresh()
+
+
+## The stars earned in a battle, best of every time it was played:
+## {done, flawless, goal} (PlayerStats).
+func scenario_stars(id: String) -> Dictionary:
+	return stats.get("scenarios", {}).get(id, {})
+
+
+## Fights the battle's next fight and shows it. The attempt is logged first,
+## so leaving mid-fight doesn't undo it.
+func scenario_fight() -> void:
+	if not (scenario is Dictionary):
+		return
+	var scn = Scenario.by_id(scenario["id"])
+	var i := int(scenario["fight"])
+	if scn == null or i >= scn["fights"].size():
+		return
+	var f: Dictionary = scn["fights"][i]
+	var names := {"a": "Your %s" % GameData.warrior(scn["warriorId"])["name"], "b": f["name"]}
+	var attempt: int = scenario["log"][i].size()
+	var r := Scenario.fight(scn, i, scenario["picks"], scenario["tactics"], attempt, names)
+	scenario["log"][i].append(r["entry"])
+	if r["entry"]["won"]:
+		scenario["fight"] = i + 1
+		if i + 1 >= scn["fights"].size():
+			_record_scenario(scn)
+	save_scenario()
+	var result: Dictionary = r["result"]
+	var foe := Scenario.foe_build(scn, i)
+	var code := Replay.encode_fight({"round": null, "seed": result["seed"], "arena": f.get("arena"), "names": names,
+		"a": result["builds"]["a"], "b": foe})
+	shop_sel = null
+	fight = {"result": result, "opponent": {"warriorId": f["warriorId"], "build": foe, "name": f["name"]},
+		"outcome": "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw"),
+		"round": 0, "before": null, "revealed": false, "replay": true, "scenario": true,
+		"title": "%s · fight %d of %d" % [scn["name"], i + 1, scn["fights"].size()], "code": code}
+	show_screen("fight")
+
+
+## A finished battle's stars, kept with the best of every time (stats).
+func _record_scenario(scn: Dictionary) -> void:
+	var st := Scenario.stars(scn, scenario["log"])
+	var all: Dictionary = stats.get("scenarios", {})
+	var had: Dictionary = all.get(scn["id"], {})
+	all[scn["id"]] = {"done": had.get("done", false) or st["done"], "flawless": had.get("flawless", false) or st["flawless"],
+		"goal": had.get("goal", false) or st["goal"]}
+	stats["scenarios"] = all
+	save_records()
+
+
+func save_scenario() -> void:
+	if scenario == null:
+		if FileAccess.file_exists(scenario_path):
+			DirAccess.remove_absolute(scenario_path)
+		return
+	var f := FileAccess.open(scenario_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(scenario))
+
+
+func _load_scenario() -> void:
+	scenario = null
+	if not FileAccess.file_exists(scenario_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(scenario_path))
+	if not (d is Dictionary) or Scenario.by_id(str(d.get("id", ""))) == null:
+		return
+	var scn = Scenario.by_id(d["id"])
+	var log: Array = []
+	for k in scn["fights"].size():
+		var attempts = d.get("log", [])[k] if d.get("log") is Array and k < d["log"].size() else []
+		log.append((attempts if attempts is Array else []).filter(func(a): return a is Dictionary).map(func(a):
+			return {"won": a.get("won", false) == true, "blood": int(a.get("blood", 0)), "ticks": int(a.get("ticks", 0)),
+				"picks": a.get("picks", {}), "tactics": a.get("tactics", {})}))
+	scenario = {"id": d["id"], "fight": clampi(int(d.get("fight", 0)), 0, scn["fights"].size()), "log": log,
+		"picks": Scenario.clean_picks(scn, d.get("picks")), "tactics": Scenario.clean_tactics(d.get("tactics"))}
 
 
 # ── Online (Online, server/app.js; docs/MULTIPLAYER.md) ─────────────────────

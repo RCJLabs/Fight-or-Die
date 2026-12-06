@@ -555,6 +555,28 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 					"build": Run.to_build(srun), "gold": srun["gold"]}
 			"nemesisDraft":
 				actual = _replay_nemesis(c)
+			"scenario":
+				var scn = Scenario.by_id(c["id"])
+				var other := {}
+				for slot in scn["choices"]:
+					other[slot] = scn["choices"][slot][-1]
+				var odd := other.duplicate()
+				odd["head"] = "nope"
+				odd[scn["choices"].keys()[0]] = "nope"
+				var tac := {"range": "hold", "target": "legs", "tempo": "patient", "bogus": 1}
+				var sfights: Array = []
+				for fi in scn["fights"].size():
+					var brief := func(r: Dictionary) -> Dictionary:
+						return {"winner": r["result"]["winner"], "method": r["result"]["method"], "ticks": r["result"]["ticks"],
+							"final": r["result"]["final"], "entry": r["entry"],
+							"events": r["result"]["events"].filter(func(e): return e["type"] != "tick").slice(0, 10)}
+					sfights.append({"you": Scenario.build(scn, other, tac), "foe": Scenario.foe_build(scn, fi),
+						"plain": brief.call(Scenario.fight(scn, fi, Scenario.default_picks(scn), {}, 0, {"a": "You", "b": "Foe"})),
+						"retry": brief.call(Scenario.fight(scn, fi, odd, tac, 3))})
+				var sstars: Array = []
+				for s in c["stars"]:
+					sstars.append({"log": s["log"], "stars": Scenario.stars(scn, s["log"])})
+				actual = {"kind": "scenario", "id": c["id"], "fights": sfights, "stars": sstars}
 			"altKit":
 				var kruns: Array = []
 				for mut in [null, "veterans", "missiles"]:

@@ -388,9 +388,14 @@ with: the after-fight breakdown (most value for the effort), ascension
   tunic trim, and at level 3 an alternate starting kit from another era or
   role for each of the 34 warriors (`src/data/kits.js`, `sim kits`; README:
   Warrior mastery).
-- [ ] **Historical scenarios** (L): hand-made ladders after real battles
-  (Thermopylae, Hastings, Isandlwana) with fixed gear, a short narration and
-  three-star goals; the champions and the codex give most of the material.
+- [x] **Historical scenarios** (L): done (December 2026). Six battles,
+  three fights each (src/data/scenarios.js, engine/scenario.js, Godot
+  "Historical battles" on the title screen): Thermopylae, Gqokli Hill,
+  Hastings, Mohi, the fall of Constantinople, La Noche Triste. A fixed kit
+  with a few item choices, your tactics, narration before each fight, and
+  three stars (win; every fight at the first try; the battle's own goal).
+  Isandlwana waits for a British line infantryman; Hastings borrows the
+  Varangian until there is an Anglo-Saxon warrior. More battles are data.
 - [x] **After-fight breakdown** (S–M): why you won or lost, from the fight
   log. Done (December 2026): the Breakdown tab (Log & stats) already had
   damage by weapon, hits and misses, wounds by location and the decisive

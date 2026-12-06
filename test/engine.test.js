@@ -1328,3 +1328,33 @@ test('alternate kits: one per warrior from its own culture, a run starts with it
   assert.ok(!without.ok || JSON.stringify(without.run.history) !== JSON.stringify(played.history));
   assert.equal(replayRun({ ...claim, kit: 'other' }).ok, false);
 });
+
+test('historical scenarios: valid data, deterministic fights, stars', async () => {
+  const S = await import('../src/engine/scenario.js');
+  assert.ok(S.SCENARIOS.length >= 3);
+  for (const scn of S.SCENARIOS) {
+    assert.deepEqual(S.scenarioProblems(scn), [], scn.id);
+    assert.ok(scn.intro && scn.outro && scn.lost && scn.note && scn.goal.text, `${scn.id} has its narration`);
+    // The same attempt with the same choices plays out the same; a retry differs.
+    const a = S.scenarioFight(scn, 0, {}, {}, 0);
+    const b = S.scenarioFight(scn, 0, {}, {}, 0);
+    assert.deepEqual(a.entry, b.entry);
+    assert.equal(S.scenarioSeed(scn, 0, 1), `scenario:${scn.id}:0:1`);
+    // Odd picks and tactics fall back to the defaults.
+    const build = S.scenarioBuild(scn, { head: 'katana', [Object.keys(scn.choices)[0]]: 'nope' }, { range: 'sideways' });
+    assert.equal(build.tactics.range, 'balanced');
+    for (const [slot, id] of Object.entries(S.defaultPicks(scn))) assert.equal(build.loadout[slot]?.id ?? null, id);
+  }
+  const scn = S.scenarioById('hastings');
+  const win = (t = {}) => ({ won: true, blood: 50, ticks: 5, picks: S.defaultPicks(scn), tactics: { range: 'balanced', target: 'any', tempo: 'patient', ...t } });
+  const loss = { won: false, blood: 0, ticks: 9, picks: {}, tactics: {} };
+  assert.equal(S.scenarioStars(scn, []).stars, 0);
+  assert.equal(S.scenarioStars(scn, [[win()], [win()]]).stars, 0, 'two of three fights is no star');
+  assert.deepEqual(S.scenarioStars(scn, [[win()], [win()], [win()]]), { stars: 3, done: true, flawless: true, goal: true });
+  assert.deepEqual(S.scenarioStars(scn, [[loss, win()], [win()], [win()]]), { stars: 2, done: true, flawless: false, goal: true });
+  assert.equal(S.scenarioStars(scn, [[win()], [win({ tempo: 'relentless' })], [win()]]).stars, 2, 'Hastings: every win with Patient');
+  const th = S.scenarioById('thermopylae');
+  const w2 = (long) => ({ won: true, blood: 5, ticks: 40, picks: { ...S.defaultPicks(th), long }, tactics: {} });
+  assert.equal(S.scenarioStars(th, [[w2('dory')], [w2('dory')], [w2(null)]]).goal, true, 'Thermopylae: the last fight without a spear');
+  assert.equal(S.scenarioStars(th, [[w2(null)], [w2(null)], [w2('dory')]]).goal, false);
+});

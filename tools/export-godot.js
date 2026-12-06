@@ -44,6 +44,8 @@ import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
+import { SCENARIOS } from '../src/data/scenarios.js';
+import * as Scenario from '../src/engine/scenario.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
 import { playRun } from '../src/engine/bot.js';
 import { iconicBuild, kitToLoadout } from '../src/engine/builds.js';
@@ -96,6 +98,7 @@ function exportData() {
     'godot/data/gear-values.json': dataFile(gearTables()),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
     'godot/data/kits.json': dataFile({ kits: ALT_KITS, mastery: MASTERY }),
+    'godot/data/scenarios.json': dataFile({ scenarios: SCENARIOS }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
@@ -1222,6 +1225,39 @@ function kitCases() {
 }
 
 /**
+ * Historical scenarios (src/data/scenarios.js): each fight's builds and two
+ * attempts, with the default choices and with the last option of each
+ * choice and other tactics (with odd picks and tactics cleaned up), and the
+ * stars of a few logs.
+ */
+function scenarioCases() {
+  return SCENARIOS.map((scn) => {
+    const other = Object.fromEntries(Object.entries(scn.choices).map(([slot, opts]) => [slot, opts[opts.length - 1]]));
+    const odd = { ...other, head: 'nope', [Object.keys(scn.choices)[0]]: 'nope' };
+    const tactics = { range: 'hold', target: 'legs', tempo: 'patient', bogus: 1 };
+    const fights = scn.fights.map((_, i) => {
+      const brief = (r) => ({ winner: r.result.winner, method: r.result.method, ticks: r.result.ticks, final: r.result.final, entry: r.entry,
+        events: r.result.events.filter((e) => e.type !== 'tick').slice(0, 10) });
+      return {
+        you: Scenario.scenarioBuild(scn, other, tactics),
+        foe: Scenario.foeBuild(scn, i),
+        plain: brief(Scenario.scenarioFight(scn, i, Scenario.defaultPicks(scn), {}, 0, { a: 'You', b: 'Foe' })),
+        retry: brief(Scenario.scenarioFight(scn, i, odd, tactics, 3)),
+      };
+    });
+    const won = (extra = {}) => ({ won: true, blood: 50, ticks: 5, picks: other, tactics, ...extra });
+    const lost = { won: false, blood: 0, ticks: 9, picks: other, tactics };
+    const logs = [
+      [],
+      [[won()], [won()], [won()]],
+      [[lost, won()], [won()], [won({ blood: 10, ticks: 30, picks: Scenario.defaultPicks(scn) })]],
+      [[won({ tactics: { range: 'press', target: 'any', tempo: 'relentless' } })], [lost], []],
+    ];
+    return { kind: 'scenario', id: scn.id, fights, stars: logs.map((log) => ({ log, stars: Scenario.scenarioStars(scn, log) })) };
+  });
+}
+
+/**
  * Rivals (src/data/rivals.js): each style's draft run at rounds 3 and 9;
  * then drafts with and without a nemesis, and the opponents a nemesis run
  * meets over its first rounds, a ghost served for every round (the
@@ -1390,6 +1426,7 @@ export function exportAll() {
       ...mutatorCases(),
       ...rivalCases(),
       ...kitCases(),
+      ...scenarioCases(),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups (end to end).' }, matchupCases()),
     [g('replays')]: fixtureFile({ about: 'replay.js fight codes: encode the fight, decode the code.' }, replayCases(fights.cases)),
