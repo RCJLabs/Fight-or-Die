@@ -18,6 +18,7 @@ var marks: Array = []  ## {k, side, kind: "blow"|"down"|"death", text}
 var turn := -1  ## tick index of the turn, or -1
 var turn_text := ""
 var spoilers := false  ## show every mark and the ★
+var on_dark := false  ## drawn over the stage (phone): light bar and playhead
 var on_seek: Callable
 
 var _drag := -1
@@ -103,15 +104,17 @@ func _draw() -> void:
 	if n <= 0:
 		return
 	var mid := size.y / 2.0
-	var line := Ui.c("line")
+	var line := Color(1, 1, 1, 0.28) if on_dark else Ui.c("line")
 	draw_rect(Rect2(_x(0), mid - BAR_H / 2.0, _x(n) - _x(0), BAR_H), line, true)
 	var played := float(_drag if _drag >= 0 else cur)
-	draw_rect(Rect2(_x(0), mid - BAR_H / 2.0, _x(played) - _x(0), BAR_H), Ui.c("muted"), true)
+	draw_rect(Rect2(_x(0), mid - BAR_H / 2.0, _x(played) - _x(0), BAR_H), Color(1, 1, 1, 0.75) if on_dark else Ui.c("muted"), true)
 	for m in marks:
 		if not spoilers and int(m["k"]) >= cur:
 			continue
 		var x := _x(int(m["k"]) + 0.5)
 		var col := Ui.c("side_a" if m["side"] == "a" else "side_b")
+		if on_dark:
+			col = col.lightened(0.3)
 		# Side a above the bar, side b below: a triangle pointing at it.
 		var up: bool = m["side"] == "a"
 		var y0 := mid - BAR_H / 2.0 - 2.0 if up else mid + BAR_H / 2.0 + 2.0
@@ -129,7 +132,7 @@ func _draw() -> void:
 		var tx := _x(turn) - 8.0
 		draw_string(font, Vector2(tx, mid + fs * 0.35), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Ui.c("gold"))
 	# The playhead.
-	draw_circle(Vector2(_x(played), mid), 6.0, Ui.c("fg"), true, -1.0, true)
+	draw_circle(Vector2(_x(played), mid), 6.0, Color.WHITE if on_dark else Ui.c("fg"), true, -1.0, true)
 
 
 func _gui_input(event: InputEvent) -> void:

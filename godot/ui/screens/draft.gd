@@ -91,13 +91,18 @@ func build() -> void:
 
 	var page := Ui.vbox(Ui.margin(self, main.pad()), 8 if compact else 12)
 	var head := Ui.hbox(page, 10)
-	Ui.label(head, "Daily draft" if main.draft.get("daily") != null else ("Live draft" if main.draft.has("live") else "Warrior draft"), "H2" if compact else "H1", false)
+	var title := "Daily draft" if main.draft.get("daily") != null else ("Live draft" if main.draft.has("live") else "Warrior draft")
+	Ui.label(head, title, "H3" if compact else "H1", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var status := "Your pick." if my_turn else ("Draft complete. You meet the rivals in pick order." if done else "Rivals are picking…")
 	if d.has("live"):
 		var who := _seat_name(str(Lobby.on_the_clock(d))) if not done else ""
 		status = "Your pick." if my_turn else ("Draft complete. The run starts in a moment." if done else "%s is picking…" % who)
-	var st := Ui.label(head, status, "Muted", false)
+	if compact and done and not d.has("live"):
+		status = "Done: you meet them in pick order."
+	var st := Ui.label(head, status, "SmallMuted" if compact else "Muted", false)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if compact:
+		Ui.spacer(head)
 	_heroic(head, d)
 	_twist(head, d)
 	if not compact:
@@ -108,22 +113,23 @@ func build() -> void:
 		Ui.label(head, hint, "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	# The six seats in pick order.
-	var seats := Ui.hbox(page, 6)
+	var seats := Ui.hbox(page, 4 if compact else 6)
 	for i in order.size():
 		var panel := _seat(seats, d, i, shown, done)
 		if i == flip:
 			_turn_over(panel)
 
-	var body := Ui.hbox(page, 12)
+	var body := Ui.hbox(page, 8 if compact else 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := Ui.expand(Ui.vbox(body, 8), 1.0)
+	var left := Ui.expand(Ui.vbox(body, 8), 1.2 if compact else 1.7)
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var grid := GridContainer.new()
-	grid.columns = 5 if compact else 3
+	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 6 if compact else 8)
 	grid.add_theme_constant_override("v_separation", 6 if compact else 8)
-	Ui.scroll(left, 0).add_child(grid)
+	# All ten fit: two rows of five, no scrolling.
+	left.add_child(grid)
 	pulse_targets["tip:seats"] = seats
 	for id in _ids:
 		_tile(grid, id, seat_of.get(id, ""), compact)
@@ -133,11 +139,7 @@ func build() -> void:
 	var card := Ui.card(right, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if compact:
-		var sum := Ui.scroll(card, 8)
-		Ui.warrior_summary(sum, main.profile, main.title_pick, _locked(main.draft, main.title_pick), "Rivals can still draft them.",
-			Vector2(96, 150) if main.size.x >= 900 else Vector2(70, 110), false, Ui.record_text(main.records, main.title_pick),
-			GameData.alt_kits()[main.title_pick]["kit"] if main.kit_for(main.title_pick) != null and _kits_allowed() else {})
-		_kit_choice(sum, main.title_pick)
+		_detail_compact(Ui.scroll(card, 4), main.title_pick)
 	else:
 		_detail(Ui.scroll(card, 8), main.title_pick)
 	var btn: Button
@@ -155,7 +157,7 @@ func build() -> void:
 	else:
 		btn = Ui.button(right, "Rivals are picking…", func(): pass, "PrimaryButton")
 		btn.disabled = true
-	btn.custom_minimum_size.y = 48
+	btn.custom_minimum_size.y = 44 if compact else 48
 	btn.tooltip_text = "Enter"
 	if done or my_turn:
 		clock_on(btn)
@@ -228,9 +230,49 @@ func _seat(row: HBoxContainer, d: Dictionary, i: int, shown: int, done: bool) ->
 	panel.add_theme_stylebox_override("panel", _back_style() if back else UiTheme.box(Ui.c("card"), border, 8, 2 if (now or mine) else 1, 8, 5))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(panel)
-	var v := Ui.vbox(panel, 2)
+	var compact: bool = main.compact
+	if compact:
+		var sb: StyleBox = panel.get_theme_stylebox("panel").duplicate()
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
+		panel.add_theme_stylebox_override("panel", sb)
+	var v := Ui.vbox(panel, 0 if compact else 2)
 	var tag := Ui.label(v, "%d · %s" % [i + 1, _seat_name(seat).to_upper()], "Tag", false)
+	tag.clip_text = true
+	tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var rival = null if mine else _rival(seat)
+	if compact:
+		var line_c := Ui.hbox(v, 4)
+		var text := "Picking…" if now else "—"
+		var nem := false
+		if rival != null:
+			var st: Dictionary = GameData.rival_styles().get(rival.get("style"), {})
+			nem = rival.get("nemesis", false)
+			if not now:
+				text = ("Nemesis" if nem else str(st.get("name", "")))
+			panel.tooltip_text = ("%s, your nemesis: beat them to settle the score. " % rival["name"] if nem else "%s: " % str(st.get("name", ""))) + str(st.get("desc", ""))
+			if nem and not back:
+				var nb: StyleBox = UiTheme.box(Ui.c("card"), Ui.c("loss"), 8, 2, 6, 3)
+				panel.add_theme_stylebox_override("panel", nb)
+		var l: Label
+		if i < shown:
+			var w: String = d["picks"][seat]
+			line_c.add_child(Ui.token(w, 18))
+			l = Ui.label(line_c, GameData.warrior(w)["name"], "Small", false)
+		else:
+			l = Ui.label(line_c, text, "SmallMuted", false)
+			if nem:
+				l.add_theme_color_override("font_color", Ui.c("loss"))
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.custom_minimum_size.x = 20
+		if back:
+			tag.add_theme_color_override("font_color", Ui.c("accent_fg"))
+			l.add_theme_color_override("font_color", Ui.c("accent_fg"))
+		return panel
 	if rival != null:
 		var st: Dictionary = GameData.rival_styles().get(rival.get("style"), {})
 		var nem: bool = rival.get("nemesis", false)
@@ -273,14 +315,18 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 	tile.dimmed = (taken_by != "" and taken_by != Lobby.PLAYER) or locked
 	grid.add_child(tile)
 	_tiles[id] = tile
-	var v := Ui.vbox(tile, 4)
+	if compact:
+		tile.set_padding(4, 4)
+	var v := Ui.vbox(tile, 2 if compact else 4)
 	var c := CenterContainer.new()
 	v.add_child(c)
-	var token := Ui.token(id, 28 if compact else 48)
+	var token := Ui.token(id, 26 if compact else 40)
 	if tile.dimmed:
 		token.modulate.a = 0.45
 	c.add_child(token)
 	var n := Ui.label(v, GameData.warrior(id)["name"], "Small" if compact else "H3", false)
+	if not compact:
+		n.add_theme_font_size_override("font_size", 15)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.clip_text = true
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -289,7 +335,12 @@ func _tile(grid: GridContainer, id: String, taken_by: String, compact: bool) -> 
 		tag = _seat_name(taken_by) if _rival(taken_by) != null else "R" + taken_by.substr(1)
 	if locked:
 		tag = "Locked" if compact else "Not recruited"
+	if tag == "Available":
+		tag = " "
+	tile.tooltip_text = "%s: %s" % [GameData.warrior(id)["name"], tag if tag != " " else "available"]
 	var t := Ui.label(v, tag, "Tag", false)
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if taken_by == Lobby.PLAYER:
 		t.add_theme_color_override("font_color", Ui.c("win"))
@@ -313,13 +364,53 @@ func _detail(body: VBoxContainer, id: String) -> void:
 	Ui.label(body, w["passive"]["desc"], "SmallMuted")
 	if _locked(main.draft, id):
 		Ui.recruit_note(body, main.profile, id, "Rivals can still draft them.")
-	Ui.label(body, "Starting kit", "H3")
 	var kit: Dictionary = GameData.alt_kits()[id]["kit"] if main.kit_for(id) != null and _kits_allowed() else w["startingKit"]
-	for slot in kit:
-		var row := Ui.hbox(body, 8)
-		Ui.label(row, Ui.slot_label(slot), "SmallMuted", false).custom_minimum_size.x = 90
-		Ui.label(row, GameData.item(kit[slot])["name"], "Small", false)
+	var kit_names: Array = kit.values().map(func(i): return str(GameData.item(i)["name"]))
+	Ui.rich(body, "[b]Starts with[/b] %s" % Ui.muted(Ui.esc(", ".join(kit_names))), 15)
 	_kit_choice(body, id)
+
+
+## Phone: the picked warrior in a few lines beside their figure, sized to
+## fit without scrolling: name, passive, starting kit, then mastery.
+func _detail_compact(body: VBoxContainer, id: String) -> void:
+	var w := GameData.warrior(id)
+	var locked := _locked(main.draft, id)
+	var row := Ui.hbox(body, 10)
+	var fig := Vector2(64, 104)
+	var st := Ui.figure(id, fig)
+	st.tooltip_text = "%s. %s" % [str(w["era"]), w["blurb"]]
+	if locked:
+		# Not recruited: a silhouette, over a backdrop of its own.
+		var back := FightStage.new()
+		back.custom_minimum_size = fig
+		back.show_backdrop(FightStage.iconic_build(id))
+		row.add_child(back)
+		st.show_figure(FightStage.iconic_build(id))
+		st.material = FightStage.silhouette_material()
+		st.set_anchors_preset(Control.PRESET_FULL_RECT)
+		back.add_child(st)
+	else:
+		st.start_idle()
+		row.add_child(st)
+	var info := Ui.expand(Ui.vbox(row, 1))
+	var name_row := Ui.hbox(info, 8)
+	Ui.label(name_row, w["name"], "H3", false)
+	var era := Ui.label(name_row, str(w["era"]).to_upper(), "Tag", false)
+	era.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	era.clip_text = true
+	era.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	era.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	era.custom_minimum_size.x = 20
+	Ui.rich(info, "[b]%s[/b] · %s" % [Ui.esc(w["passive"]["name"]), Ui.muted(Ui.esc(w["passive"]["desc"]))], 12)
+	var kit: Dictionary = GameData.alt_kits()[id]["kit"] if main.kit_for(id) != null and _kits_allowed() else w["startingKit"]
+	var names: Array = kit.values().map(func(i): return str(GameData.item(i)["name"]))
+	Ui.rich(info, "[b]Starts with[/b] %s" % Ui.muted(Ui.esc(", ".join(names))), 12)
+	if locked:
+		var p := Unlocks.recruit_progress(main.profile, id)
+		Ui.rich(info, "[color=%s][b]Not recruited[/b] (%d of %d wins).[/color] %s" % [Ui.hex("gold"), int(p["wins"]), int(p["need"]),
+			Ui.muted("Rivals can still draft them.")], 12)
+		return
+	_kit_choice(info, id, true)
 
 
 ## Your own runs may start with a warrior's alternate kit; the daily and a
@@ -330,10 +421,21 @@ func _kits_allowed() -> bool:
 
 ## Mastery and the alternate kit: a choice between the two kits once it's
 ## unlocked (Main.set_kit), else how far there is to go.
-func _kit_choice(parent: Node, id: String) -> void:
+func _kit_choice(parent: Node, id: String, short := false) -> void:
 	if not GameData.alt_kits().has(id) or _locked(main.draft, id):
 		return
 	var alt: Dictionary = GameData.alt_kits()[id]
+	if short:
+		# Phone: one line, the rest in its tooltip; the choice once it's open.
+		var l := Ui.label(parent, Mastery.progress_text(main.records, id).get_slice(":", 0), "SmallMuted")
+		l.add_theme_font_size_override("font_size", 12)
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+		l.tooltip_text = "%s\nMastery %d unlocks a second kit: %s." % [Mastery.progress_text(main.records, id), int(GameData.mastery()["kitLevel"]), alt["name"]]
+		if Mastery.alt_kit_open(main.records, id) and _kits_allowed():
+			var seg := Ui.segmented(parent, [["Usual kit", "usual"], [alt["name"], "alt"]], "alt" if main.kit_for(id) != null else "usual",
+				func(key): main.set_kit(id, key == "alt"))
+			seg.tooltip_text = alt["note"]
+		return
 	Ui.label(parent, Mastery.progress_text(main.records, id), "SmallMuted")
 	if not Mastery.alt_kit_open(main.records, id):
 		Ui.rich(parent, "%s[b]%s[/b]" % [Ui.muted("Mastery %d unlocks a second kit: " % int(GameData.mastery()["kitLevel"])), Ui.esc(alt["name"])], 13)

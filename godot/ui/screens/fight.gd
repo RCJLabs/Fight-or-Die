@@ -61,6 +61,8 @@ var _vs_left := 0.0
 ## Watching a fight code (Main.watch_code): no run, nothing recorded.
 var _replay := false
 var _timeline: FightTimeline = null
+var _stage_card: Control = null
+var _hud_row: Control = null
 ## Copies the fight's code; shows once the fight is over.
 var _code_btn: Button = null
 
@@ -154,7 +156,20 @@ func build() -> void:
 	_timeline.setup(_result, _lines)
 	_timeline.spoilers = f["revealed"] or _replay
 	_timeline.on_seek = _seek
-	page.add_child(_timeline)
+	if compact:
+		# Phone: along the stage's foot, so it takes none of the height the
+		# result needs.
+		var holder := _stage_view.get_parent() as Control
+		var strip := PanelContainer.new()
+		strip.add_theme_stylebox_override("panel", UiTheme.box(Color(0.06, 0.04, 0.04, 0.55), Color.TRANSPARENT, 0, 0, 4, 0))
+		holder.add_child(strip)
+		strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		strip.offset_top = -_timeline.custom_minimum_size.y
+		_timeline.on_dark = true
+		strip.add_child(_timeline)
+		_stage_view.avoid.append(strip)
+	else:
+		page.add_child(_timeline)
 	pulse_targets["tip:timeline"] = _timeline
 
 	var cols := Ui.hbox(page, 10 if compact else 16)
@@ -410,6 +425,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	card.custom_minimum_size.y = 170 if main.compact else 250
 	card.clip_contents = true
 	parent.add_child(card)
+	_stage_card = card
 	var holder := Control.new()
 	holder.clip_contents = true
 	card.add_child(holder)
@@ -439,6 +455,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	var hud := HBoxContainer.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(hud)
+	_hud_row = hud
 	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hud.offset_left = 12
 	hud.offset_right = -12
@@ -666,6 +683,14 @@ func _finish(snap: bool) -> void:
 		_details_btn.visible = true
 		_log_col.visible = false
 		_summary_col.visible = true
+		# The result needs the room more than the stage does now.
+		_stage_card.custom_minimum_size.y = 140
+		# The summary has the blood left; the stage keeps the banner.
+		_hud_row.visible = false
+		_stage_card.size_flags_stretch_ratio = 1.0
+		var cols := _summary_col.get_parent() as Control
+		cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cols.size_flags_stretch_ratio = 1.0
 	else:
 		_side.visible = true
 		_side_live.get_parent().visible = false
@@ -823,7 +848,11 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 	sb.border_width_left = 5
 	res.add_theme_stylebox_override("panel", sb)
 	res.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(res)
+	# Whatever doesn't fit scrolls, never cut off.
+	var sc := Ui.scroll(box, 0)
+	sc.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.add_child(res)
 	pulse_targets["tip:result"] = res
 	var rb := Ui.vbox(res, 3)
 	if b["decisive"] != null:
