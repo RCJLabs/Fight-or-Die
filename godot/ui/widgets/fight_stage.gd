@@ -633,7 +633,10 @@ func play_tick(snap: Dictionary, events: Array) -> void:
 
 ## Jumps to a finished state: used by Skip and when the fight was already
 ## seen. final: the last tick snapshot. result: the whole fight result.
-func snap_to(final: Dictionary, result: Dictionary) -> void:
+## Jumps the stage to a tick's state. up_to_t: a tick mid-fight (the
+## replay timeline): battle damage, wounds and spent missile weapons only
+## from the blows up to it; -1 for the fight's end.
+func snap_to(final: Dictionary, result: Dictionary, up_to_t := -1) -> void:
 	for tw in _tweens:
 		if tw.is_valid():
 			tw.kill()
@@ -654,8 +657,22 @@ func snap_to(final: Dictionary, result: Dictionary) -> void:
 			b.marks.clear()
 			b.shield_hits = 0
 		for e in result["events"]:
-			if e.get("type") == "attack":
+			if e.get("type") == "attack" and (up_to_t < 0 or int(e["t"]) <= up_to_t):
 				_mark_hit(_bodies["b" if e["who"] == "a" else "a"], e)
+	var wounds := {}
+	if up_to_t >= 0:
+		_banner = {}
+		for side in ["a", "b"]:
+			wounds[side] = {}
+			_bodies[side].ranged_spent = false
+		for e in result.get("events", []):
+			if e.get("type") != "attack" or int(e["t"]) > up_to_t:
+				continue
+			if e.get("lastShot", false):
+				_bodies[e["who"]].ranged_spent = true
+			if e.get("woundLevel") != null and e.get("loc") != null:
+				var hurt: Dictionary = wounds["b" if e["who"] == "a" else "a"]
+				hurt[e["loc"]] = maxi(int(hurt.get(e["loc"], 0)), int(e["woundLevel"]))
 	for side in ["a", "b"]:
 		var b: Body = _bodies[side]
 		var s: Dictionary = final[side]
@@ -667,7 +684,13 @@ func snap_to(final: Dictionary, result: Dictionary) -> void:
 		b.flash = 0.0
 		b.stunned = 0.0
 		b.act = String(s.get("act", ""))
-		b.wounds = result["final"][side]["wounds"].duplicate()
+		if up_to_t < 0:
+			b.wounds = result["final"][side]["wounds"].duplicate()
+		else:
+			var w: Dictionary = result["final"][side]["wounds"].duplicate()
+			for loc in w:
+				w[loc] = int(wounds[side].get(loc, 0))
+			b.wounds = w
 		b.low = int(s["blood"]) < 35
 		if not b.ranged_spent:
 			b.weapon = _default_weapon(b, _band)

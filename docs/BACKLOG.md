@@ -602,8 +602,13 @@ Kept for later; not planned any time soon (December 2026).
   price, and which items need a later tier. Saved in plans.json (UI only:
   no rules, no server). Also fixed: three narrow discovery cards on a
   wide window broke names mid-word; the name now goes under the icon.
-- [ ] **Fight replay timeline** (S–M): a scrub bar with markers for big
-  blows, the swing and comebacks; jump to where it turned.
+- [x] **Fight replay timeline** (S–M): done (7 December 2026). A bar
+  under the stage (godot/ui/widgets/fight_timeline.gd): marks for blows
+  that wound badly, knock down or stun, and the death (side a above the
+  line, side b below), and a ★ where the winner took the lead for good
+  ("The comeback" if they'd been behind). Click or drag to jump; the
+  screen rebuilds from that tick (FightStage.snap_to up_to_t). On a first
+  watch only the marks already played show, and no ★.
 - [x] **Colorblind-safe results** (S): done (7 December 2026). The
   blue/orange palette was already in Settings (Colorblind-safe). Added:
   lives drawn as hearts (the phone's bar has no labels), ✓ ✗ – in the

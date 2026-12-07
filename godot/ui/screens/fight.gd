@@ -60,6 +60,7 @@ var _vs: Control = null
 var _vs_left := 0.0
 ## Watching a fight code (Main.watch_code): no run, nothing recorded.
 var _replay := false
+var _timeline: FightTimeline = null
 ## Copies the fight's code; shows once the fight is over.
 var _code_btn: Button = null
 
@@ -146,6 +147,15 @@ func build() -> void:
 	pulse_targets["tip:controls"] = _controls
 
 	_stage(page, f)
+	# The replay timeline (FightTimeline): jump to a big moment.
+	_timeline = FightTimeline.new()
+	_timeline.custom_minimum_size.y = 34 if compact else 28
+	_timeline.tooltip_text = " "
+	_timeline.setup(_result, _lines)
+	_timeline.spoilers = f["revealed"] or _replay
+	_timeline.on_seek = _seek
+	page.add_child(_timeline)
+	pulse_targets["tip:timeline"] = _timeline
 
 	var cols := Ui.hbox(page, 10 if compact else 16)
 	# On a phone the stage takes what the box under it doesn't need.
@@ -194,15 +204,47 @@ func build() -> void:
 	_apply_tick({"band": 0, "a": {"blood": 100, "stamina": _result["staminaMax"]["a"]},
 		"b": {"blood": 100, "stamina": _result["staminaMax"]["b"]}}, false)
 	_update_tick_label()
-	if f["revealed"]:
+	# A seek on the timeline rebuilds the screen to play on from a tick.
+	var start := int(f.get("start_at", -1))
+	f.erase("start_at")
+	if f["revealed"] and start < 0:
 		finish.call_deferred()
 		return
 	_timer = Timer.new()
 	_timer.wait_time = TICK_SEC / main.fight_speed
 	_timer.timeout.connect(_on_tick)
 	add_child(_timer)
+	if start >= 0:
+		_start_from.call_deferred(start)
+		return
 	# Playback starts when the versus card goes.
 	_vs_card(_stage_view.get_parent(), f)
+
+
+## The timeline's seek: the fight again from tick index k (after the
+## fight's over too, as a replay from there).
+func _seek(k: int) -> void:
+	main.fight["start_at"] = k
+	main.show_screen("fight")
+
+
+## Plays on from tick index k: the stage, bars and log as they stood then.
+func _start_from(k: int) -> void:
+	k = clampi(k, 0, _ticks.size())
+	if k >= _ticks.size():
+		finish()
+		return
+	_k = k
+	if k > 0:
+		var tick: Dictionary = _ticks[k - 1]
+		_reveal_lines(int(tick["t"]))
+		_apply_tick(tick, false)
+		_stage_view.snap_to(tick, _result, int(tick["t"]))
+		_raise_music(tick)
+	_update_tick_label()
+	_timeline.cur = k
+	_timeline.queue_redraw()
+	_timer.start()
 
 
 ## Before the fight: the two warriors face each other over the stage, each
@@ -485,6 +527,8 @@ func _on_tick() -> void:
 	_raise_music(tick)
 	_k += 1
 	_update_tick_label()
+	_timeline.cur = _k
+	_timeline.queue_redraw()
 
 
 ## The music rises with the fight and never falls back: calm at long range,
@@ -610,6 +654,10 @@ func _finish(snap: bool) -> void:
 		Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw")).lightened(0.25))
 	_k = _ticks.size()
 	_update_tick_label()
+	_timeline.cur = _k
+	_timeline.spoilers = true
+	_timeline.tooltip_text = " "
+	_timeline.queue_redraw()
 	_controls.visible = false
 	_head_continue.visible = main.compact
 	if _code_btn != null:
