@@ -339,6 +339,7 @@ static func _check_access(main: Main) -> String:
 	Settings.colors = "safe"
 	Settings.size = 1.3
 	Settings.motion = "reduced"
+	Settings.vibration = "off"
 	main.apply_settings()
 	if Ui.c("win") == UiTheme.LIGHT["win"] and Ui.c("win") == UiTheme.DARK["win"]:
 		err = "the colorblind-safe palette didn't change the win color"
@@ -349,6 +350,14 @@ static func _check_access(main: Main) -> String:
 	elif not FileAccess.file_exists(SETTINGS):
 		err = "the settings weren't saved"
 	if err == "":
+		# Read back from the file: vibration off survives.
+		Settings.vibration = "on"
+		Settings.load_from(SETTINGS)
+		if Settings.vibration != "off" or Settings.motion != "reduced":
+			err = "vibration or motion didn't read back from the settings file"
+		elif Haptics.on():
+			err = "vibration is off but Haptics would buzz"
+	if err == "":
 		var stage := FightStage.new()
 		stage._slow_motion()
 		stage._hit_stop(0.1)
@@ -358,6 +367,7 @@ static func _check_access(main: Main) -> String:
 	Settings.colors = "standard"
 	Settings.size = 1.0
 	Settings.motion = "full"
+	Settings.vibration = "on"
 	main.apply_settings()
 	if err == "" and Ui.c("win") != UiTheme.P["win"]:
 		err = "the standard palette didn't come back"

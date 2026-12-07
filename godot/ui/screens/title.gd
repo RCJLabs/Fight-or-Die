@@ -197,7 +197,7 @@ func _menu(body: VBoxContainer) -> void:
 	_foot(foot, "Watch", watch_dialog, "Paste a fight or debate code (R)")
 	if duel_in_footer:
 		_foot(foot, "Duel", duel_dialog, "Fight a friend's build code (F)")
-	_foot(foot, "Settings", settings_dialog, "Colors, interface size, motion and controller (S)")
+	_foot(foot, "Settings", settings_dialog, "Colors, interface size, motion, vibration and controller (S)")
 	if OS.has_feature("pc") and not main.compact:
 		_foot(foot, "Quit", func(): get_tree().quit(), "")
 
@@ -550,7 +550,7 @@ func _how() -> void:
 ## Accessibility (Settings): colors, interface size, motion; and what the
 ## controller's buttons do. Saved and applied with Save.
 func settings_dialog() -> void:
-	var pick := {"colors": Settings.colors, "size": Settings.size, "motion": Settings.motion}
+	var pick := {"colors": Settings.colors, "size": Settings.size, "motion": Settings.motion, "vibration": Settings.vibration}
 	var d := ConfirmationDialog.new()
 	d.title = "Settings"
 	d.ok_button_text = "Save"
@@ -566,8 +566,11 @@ func settings_dialog() -> void:
 		[["Standard", "standard"], ["Colorblind-safe", "safe"]], "colors")
 	section.call("Interface size", "Text, buttons and everything else, larger. On a small screen this can switch to the compact layout.",
 		[["100%", 1.0], ["115%", 1.15], ["130%", 1.3]], "size")
-	section.call("Motion", "Reduced: no screen shake, pauses on heavy blows, slow motion or vibration in fights.",
+	section.call("Motion", "Reduced: no screen shake, pauses on heavy blows or slow motion in fights.",
 		[["Full", "full"], ["Reduced", "reduced"]], "motion")
+	if Haptics.available():
+		section.call("Vibration", "A buzz for heavy blows, knockdowns and deaths, two taps for a win and a long buzz for a loss. Sound on or off.",
+			[["On", "on"], ["Off", "off"]], "vibration")
 	Ui.label(v, "Controller", "H3")
 	var pad := Ui.label(v, "D-pad or left stick: move between buttons  ·  A: press  ·  B: back  ·  Start: the screen's main action (draft, fight, skip, continue)  ·  "
 		+ "Shop: X reroll, Y freeze, LB/RB switch panels  ·  Fight: X pause, LB/RB speed", "SmallMuted")
@@ -576,6 +579,7 @@ func settings_dialog() -> void:
 		Settings.colors = pick["colors"]
 		Settings.size = pick["size"]
 		Settings.motion = pick["motion"]
+		Settings.vibration = pick["vibration"]
 		main.apply_settings.call_deferred())
 	main.add_child(d)
 	d.visibility_changed.connect(func():

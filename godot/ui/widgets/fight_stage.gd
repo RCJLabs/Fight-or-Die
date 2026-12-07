@@ -545,11 +545,11 @@ func _hit_stop(sec: float) -> void:
 	_apply_time_scale()
 
 
-## A buzz on phones, for heavy blows and deaths. Follows the sound setting:
-## muted means no buzz either. Not at 4x, where it would never stop.
+## A buzz on phones, for heavy blows and deaths (Haptics, its own setting).
+## At 4x only the big ones, or it would never stop.
 func _buzz(ms: int) -> void:
-	if Sfx.is_on() and _speed < 4.0 and OS.has_feature("mobile") and not Settings.reduced_motion():
-		Input.vibrate_handheld(ms)
+	if _speed < 4.0 or ms >= 50:
+		Haptics.buzz(ms)
 
 
 ## The killing blow: a moment of slow motion and a push in.

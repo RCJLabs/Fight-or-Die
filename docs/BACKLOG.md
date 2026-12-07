@@ -653,8 +653,12 @@ In the order we'd take them.
   In the item card as a table, and in the offer's tooltip as lines.
   Phones got tooltips at last: hold a finger on anything with one
   (godot/ui/widgets/hold_tip.gd); the lift doesn't tap.
-- [ ] **Phone vibration** (S): a short buzz on big blows, knockdowns and
-  the death, a longer one at the end. A setting turns it off.
+- [x] **Phone vibration** (S): done (7 December 2026). Blows, knockdowns
+  and deaths already buzzed, but only with the sound on and never in a
+  phone's browser. Now godot/ui/haptics.gd: its own setting
+  (Settings.vibration, in the Settings dialog on touch devices), phone
+  browsers too (navigator.vibrate), at 4x only the big ones, and the
+  verdict: two taps for a win, a long buzz for a loss.
 - [ ] **What would have won** (S–M): after a loss, rerun the fight a few
   hundred times with your build plus one change (vambraces, another
   target) and say "with Vambraces you win 61% instead of 34%".

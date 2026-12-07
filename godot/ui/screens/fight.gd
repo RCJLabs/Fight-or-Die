@@ -677,6 +677,7 @@ func _finish(snap: bool) -> void:
 		_vs = null
 	if not main.fight["revealed"]:
 		Sfx.play({"win": "victory", "loss": "defeat"}.get(main.fight["outcome"], "draw"), -4.0, 0.0)
+		Haptics.verdict(self, main.fight["outcome"])
 	if _timer != null:
 		_timer.stop()
 	_reveal_lines(1 << 30)
