@@ -20,29 +20,63 @@ static func how_lines() -> Array:
 	]
 
 
+## How tightly the menu is packed: 0 as designed; 1 without the dividers
+## and the tagline; 2 also with shorter buttons and no big title; 3 a wider
+## panel with the buttons four to a row. Raised
+## one step at a time while the menu would have to scroll in this window
+## (phones differ in height, and interface size multiplies it).
+var _dense := 0
+var _dense_for := Vector2.ZERO
+var _menu_scroll: ScrollContainer = null
+## Packing 3: the grid every _pair row goes into.
+var _grid: GridContainer = null
+
+
 func build() -> void:
+	var view := get_viewport_rect().size
+	if view != _dense_for:
+		_dense = 0
+		_dense_for = view
 	_scene()
+	var tight := main.compact or _dense >= 2
 	var m := Ui.margin(self, main.pad() if main.compact else 32)
 	var row := Ui.hbox(m, 0)
 	var panel := Ui.panel()
 	panel.add_theme_stylebox_override("panel", UiTheme.box(Color(Ui.c("card"), 0.9), Ui.c("line"), 14, 1,
-		16 if main.compact else 26, 14 if main.compact else 22))
-	panel.custom_minimum_size.x = 380 if main.compact else 400
+		16 if main.compact else 26, (8 if _dense >= 2 else 14) if tight else 22))
+	panel.custom_minimum_size.x = (620 if _dense >= 3 else 380) if main.compact else (640 if _dense >= 3 else 400)
+	_grid = null
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(panel)
 	var col := Ui.vbox(panel, 0)
-	# Scrolls only if the window is too short for every button.
-	var body := Ui.scroll(col, 6 if main.compact else 8)
+	# Scrolls only if the window is too short for every button, at the
+	# tightest packing.
+	var body := Ui.scroll(col, (4 if _dense >= 2 else 6) if main.compact else 8)
 	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_menu_scroll = body.get_parent()
 	# On a phone the top bar names the game, and the menu needs the room.
-	if not main.compact:
+	if not main.compact and _dense < 2:
 		Ui.label(body, "Fight or Die", "Display", false)
-		if not (main.run != null and main.run["status"] == "shopping"):
+		if not (main.run != null and main.run["status"] == "shopping") and _dense == 0:
 			Ui.label(body, "Historical warriors. You buy the gear; the duel plays itself.", "Muted")
 		var gap := Control.new()
 		gap.custom_minimum_size.y = 6
 		body.add_child(gap)
 	_menu(body)
+	_check_fit.call_deferred()
+
+
+## Packs the menu tighter if it doesn't fit without scrolling.
+func _check_fit() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if not is_inside_tree() or _dense >= 3 or _menu_scroll == null or not is_instance_valid(_menu_scroll):
+		return
+	var content: Control = _menu_scroll.get_child(0)
+	if content.get_combined_minimum_size().y > _menu_scroll.size.y + 0.5:
+		_dense += 1
+		rebuild()
 
 
 ## The field behind the menu: your warrior (the one picked on the Warriors
@@ -150,8 +184,8 @@ func _menu(body: VBoxContainer) -> void:
 	_item(row3, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
 	_item(row3, "Armory", main.open_armory, "", "A")
 	var row4 := _pair(body)
-	_item(row4, "Settle the debate" if not main.compact else "Debate", main.open_lab, "", "L").tooltip_text = "Who would actually win? Any two warriors, a thousand fights (L)"
-	pulse_targets["tip:achievements"] = _item(row4, "Stats & awards", main.open_achievements, "", "V", "" if main.compact else "%d/%d" % [got, all.size()])
+	_item(row4, "Settle the debate" if not _short() else "Debate", main.open_lab, "", "L").tooltip_text = "Who would actually win? Any two warriors, a thousand fights (L)"
+	pulse_targets["tip:achievements"] = _item(row4, "Stats & awards", main.open_achievements, "", "V", "" if _short() else "%d/%d" % [got, all.size()])
 
 	# Help, codes and settings: small, in one row.
 	_rule(body)
@@ -159,7 +193,7 @@ func _menu(body: VBoxContainer) -> void:
 	foot.add_theme_constant_override("h_separation", 4)
 	foot.add_theme_constant_override("v_separation", 4)
 	body.add_child(foot)
-	_foot(foot, "How to play" if not main.compact else "Help", _how, "How a run works (H)")
+	_foot(foot, "How to play" if not _short() else "Help", _how, "How a run works (H)")
 	_foot(foot, "Watch", watch_dialog, "Paste a fight or debate code (R)")
 	if duel_in_footer:
 		_foot(foot, "Duel", duel_dialog, "Fight a friend's build code (F)")
@@ -168,16 +202,33 @@ func _menu(body: VBoxContainer) -> void:
 		_foot(foot, "Quit", func(): get_tree().quit(), "")
 
 
+## Short button names: on a phone, and four to a row.
+func _short() -> bool:
+	return main.compact or _dense >= 3
+
+
 ## A footer button: small and plain.
 func _foot(parent: Node, text: String, on_press: Callable, tip: String) -> Button:
 	var b := Ui.button(parent, text, on_press, "GhostButton")
 	b.tooltip_text = tip
-	b.custom_minimum_size.y = 30 if main.compact else 34
+	b.custom_minimum_size.y = (30 if main.compact else 34) - (4 if _dense >= 2 else 0)
 	return b
 
 
-## A row for two menu buttons that share it evenly.
-func _pair(body: VBoxContainer) -> HBoxContainer:
+## A row for two menu buttons that share it evenly; at packing 3, the one
+## grid they all share, four to a row.
+func _pair(body: VBoxContainer) -> Container:
+	if _dense >= 3:
+		if _grid == null:
+			_grid = GridContainer.new()
+			_grid.columns = 4
+			_grid.add_theme_constant_override("h_separation", 6)
+			_grid.add_theme_constant_override("v_separation", 4)
+			body.add_child(_grid)
+			_grid.child_entered_tree.connect(func(c):
+				if c is Control:
+					c.size_flags_horizontal = Control.SIZE_EXPAND_FILL)
+		return _grid
 	var row := Ui.hbox(body, 8)
 	row.child_entered_tree.connect(func(c):
 		if c is Control:
@@ -189,7 +240,7 @@ func _pair(body: VBoxContainer) -> HBoxContainer:
 func _item(parent: Node, text: String, on_press: Callable, variation: String, key: String, extra := "") -> Button:
 	var b := Ui.button(parent, text, on_press, variation)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size.y = 34 if main.compact else 40
+	b.custom_minimum_size.y = (34 if main.compact else 40) - (6 if _dense >= 2 else 0)
 	b.tooltip_text = key
 	if extra != "":
 		var l := Label.new()
@@ -205,6 +256,8 @@ func _item(parent: Node, text: String, on_press: Callable, variation: String, ke
 
 
 func _rule(parent: Node) -> void:
+	if _dense >= 1:
+		return
 	var sep := HSeparator.new()
 	sep.add_theme_constant_override("separation", 4 if main.compact else 8)
 	parent.add_child(sep)
@@ -222,12 +275,12 @@ func _daily(menu: Control) -> void:
 		var rank = main.daily.get("ranks", {}).get(date)
 		if rank is Dictionary and int(rank["rank"]) > 0:
 			line += " · #%d of %d" % [int(rank["rank"]), int(rank["players"])]
-		var b := _item(body, "Daily: done" if main.compact else "Daily: done today", func(): main.copy_daily(date) if rec.has("warriorId") else null, "", "",
+		var b := _item(body, "Daily: done" if _short() else "Daily: done today", func(): main.copy_daily(date) if rec.has("warriorId") else null, "", "",
 			line + ((" · " + tag) if tag != "" else ""))
 		b.tooltip_text = "Copy today's result" if rec.has("warriorId") else "A new challenge comes tomorrow"
 		b.disabled = not rec.has("warriorId")
 		return
-	var start := _item(body, ("Continue daily" if rec is Dictionary else "Daily challenge") if not main.compact else "Daily", main.request_daily, "", "D", tag)
+	var start := _item(body, ("Continue daily" if rec is Dictionary else "Daily challenge") if not _short() else "Daily", main.request_daily, "", "D", tag)
 	var mut = Run.daily_mutator(date)
 	if mut != null:
 		start.tooltip_text = "Today's twist, the same for everyone. %s (D)" % Main.mutator_line(mut)
