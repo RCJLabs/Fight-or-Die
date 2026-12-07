@@ -1458,3 +1458,55 @@ test('debate codes round-trip, and bad ones say why', () => {
   assert.match(decodeDebate('FOD-abc').error, /debate code/);
   assert.match(decodeDebate('DEBATE-!!').error, /damaged/);
 });
+
+test('undoBuy: takes purchases back for their full price, last first, until another action settles them', () => {
+  const run = Run.createRun('knight', 'undo:1');
+  run.log = [];
+  run.gold = 40;
+  const { log: _l, undo: _u, ...before } = structuredClone(run);
+  const buys = [];
+  for (let i = 0; i < run.shop.length && buys.length < 2; i++) {
+    if (run.shop[i] && Run.previewBuy(run, i).cost <= run.gold && Run.buy(run, i).ok) buys.push(i);
+  }
+  assert.equal(buys.length, 2);
+  assert.equal(Run.lastBuy(run).id, Run.previewItem(run, Run.lastBuy(run).id).item.id);
+  assert.equal(run.undo.length, 2);
+  // Tactics don't settle a purchase.
+  assert.ok(Run.setTactic(run, 'tempo', 'patient').ok);
+  assert.ok(Run.undoBuy(run).ok);
+  assert.ok(Run.undoBuy(run).ok);
+  const { log: _l3, undo: _u3, tactics: t3, ...after } = structuredClone(run);
+  const { tactics: t0, ...beforeNoTactics } = before;
+  assert.deepEqual(after, beforeNoTactics, 'two undos put the run back as it was');
+  assert.equal(Run.undoBuy(run).ok, false, 'nothing left to undo');
+  assert.equal(run.undo, undefined);
+  // Another action settles them.
+  assert.ok(Run.buy(run, buys[0]).ok);
+  assert.ok(Run.reroll(run).ok);
+  assert.equal(Run.undoBuy(run).ok, false, 'a reroll settles the purchase');
+  assert.ok(run.log.some((op) => op[0] === 'undoBuy'));
+  // A run without a log keeps no undo (bots).
+  const bot = Run.createRun('viking', 'undo:2');
+  bot.gold = 40;
+  const i = bot.shop.findIndex((id) => id && Run.previewBuy(bot, bot.shop.indexOf(id)).cost <= bot.gold);
+  assert.ok(Run.buy(bot, i).ok);
+  assert.equal(bot.undo, undefined);
+  assert.equal(Run.undoBuy(bot).ok, false);
+});
+
+test('verify: a logged run with undone purchases replays to the same run', () => {
+  const run = playRun('verify:undo', 'smart', null, {
+    log: true,
+    onShop: (r) => {
+      // Buy what's affordable, then take the last purchase back.
+      const i = r.shop.findIndex((id, k) => id && Run.previewBuy(r, k).cost <= r.gold && Run.previewBuy(r, k).action !== 'perks-full');
+      if (i >= 0 && Run.buy(r, i).ok) assert.ok(Run.undoBuy(r).ok);
+    },
+  });
+  assert.ok(run.log.some((op) => op[0] === 'undoBuy'));
+  const r = replayRun({ seed: run.seed, unlocked: null, warriorId: run.warriorId, log: run.log });
+  assert.ok(r.ok, r.error);
+  const { log: _, ...want } = run;
+  const { log: __, ...got } = r.run;
+  assert.deepEqual(got, want);
+});

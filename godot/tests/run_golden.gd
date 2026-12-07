@@ -801,6 +801,8 @@ func _replay_script(c: Dictionary) -> Dictionary:
 		match op[0]:
 			"buy":
 				result = Run.buy(run, int(op[1]))
+			"undoBuy":
+				result = Run.undo_buy(run)
 			"reroll":
 				result = Run.reroll(run)
 			"sellSlot":

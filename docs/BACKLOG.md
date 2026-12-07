@@ -639,12 +639,20 @@ In the order we'd take them.
   empty stamina bar (exhausted). Read from the events
   (godot/ui/fight_status.gd), drawn by godot/ui/widgets/status_icons.gd;
   hover for what each means. UI only.
-- [ ] **Undo a purchase** (S): a full refund for anything bought in this
-  shop visit, until you fight. A mis-tap costs gold on a phone. A logged
-  action (verify.js).
-- [ ] **Compare with what you have** (S): hold an offer to see it beside
-  the item it replaces, with the changes colored: damage, coverage,
-  weight, reach. "What it changes" gives a score; this shows why.
+- [x] **Undo a purchase** (S): done (7 December 2026). `Run.undoBuy`
+  (logged, in verify.js ACTIONS; the replay now keeps a log like the
+  client) takes the last purchase back for its full price: each buy keeps
+  a snapshot (gold, loadout, perks, relics, shop, discoveries) in
+  `run.undo`, and any action but another buy or a tactic settles them.
+  Logged runs only, so bots keep none. Undo button by Reroll (the phone's
+  market bar), key Z. RULES joined the rules stamp (now 1d3hl7j).
+- [x] **Compare with what you have** (S): done (7 December 2026). An
+  offer that replaces or upgrades something shows it stat by stat
+  (godot/ui/compare.gd): ranges, attacks, accuracy, speed, stamina,
+  shots, stopping power, coverage, block, weight, the better side green.
+  In the item card as a table, and in the offer's tooltip as lines.
+  Phones got tooltips at last: hold a finger on anything with one
+  (godot/ui/widgets/hold_tip.gd); the lift doesn't tap.
 - [ ] **Phone vibration** (S): a short buzz on big blows, knockdowns and
   the death, a longer one at the end. A setting turns it off.
 - [ ] **What would have won** (S–M): after a loss, rerun the fight a few

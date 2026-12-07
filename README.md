@@ -369,6 +369,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **Collection codex:** every item you fight with is marked in the Armory: ○ fought with, ✓ won with, ★ crowned with. The header shows how much of the warrior's armory you've won with; win with all of it and the warrior gets 5 mastery XP and a gold edge in the Armory. The codex syncs with your records.
 
+**Undo and compare:** Undo (or Z) takes the last purchase back for its full price until you do anything but buy or change tactics. An offer that would replace or upgrade something lists what changes, stat by stat, in its card and its tooltip. On a phone, hold a finger on anything for its tooltip.
+
 **Status icons:** beside each fighter's stance during a fight: bleeding (with the blood lost that tick), losing the next action, an arm or leg out of action, out of shots, exhausted. Hover one for what it does.
 
 **Fight timeline:** under the fight, a bar marks the big blows, knockdowns and the death, with a ★ where the winner took the lead for good. Click or drag it to jump there; after the fight it replays from that point. Watching a fight for the first time, it shows only what has happened so far.

@@ -167,6 +167,15 @@ static func bought(stats: Dictionary, item_id: String) -> void:
 	stats["items"][item_id] = int(stats["items"].get(item_id, 0)) + 1
 
 
+## A purchase taken back (Run.undo_buy).
+static func unbought(stats: Dictionary, item_id: String) -> void:
+	var n := int(stats["items"].get(item_id, 0)) - 1
+	if n > 0:
+		stats["items"][item_id] = n
+	else:
+		stats["items"].erase(item_id)
+
+
 ## A run just ended: its fights, and the run itself if it's among your best.
 ## date: "YYYY-MM-DD".
 static func record_run(stats: Dictionary, rec: Dictionary, r: Dictionary, date: String) -> void:

@@ -103,9 +103,26 @@ static func migrate(run: Dictionary) -> Dictionary:
 ## Price of the next market tier now, or null at the top.
 ## Records a successful player action in the run's log, if it keeps one
 ## (run.js note): what a server replays to check the run (verify.js).
+## Actions that leave a purchase undoable (undo_buy): more buys, and tactics.
+const KEEPS_UNDO := ["buy", "undoBuy", "setTactic", "setSwitch"]
+const UNDO_KEYS := ["gold", "loadout", "perks", "relics", "shop", "discovered", "discoveries"]
+
+
 static func _note(run: Dictionary, op: Array) -> void:
 	if run.get("log") is Array:
 		run["log"].append(op)
+	# Anything else settles the purchases made so far.
+	if not KEEPS_UNDO.has(op[0]):
+		run.erase("undo")
+
+
+## What a purchase can change, to put back on undo_buy.
+static func _buy_snapshot(run: Dictionary) -> Dictionary:
+	var s := {}
+	for k in UNDO_KEYS:
+		if run.has(k):
+			s[k] = run[k].duplicate(true) if (run[k] is Dictionary or run[k] is Array) else run[k]
+	return s
 
 
 static func market_price(run: Dictionary) -> Variant:
@@ -404,11 +421,40 @@ static func buy(run: Dictionary, i: int) -> Dictionary:
 	var refusal = _refuse(p)
 	if refusal != null:
 		return refusal
+	# A logged run (the player's) can take the purchase back: undo_buy.
+	var snap = _buy_snapshot(run) if run.get("log") is Array else null
 	_acquire(run, p)
 	run["gold"] -= int(p["cost"])
 	run["shop"][i] = null
 	_note(run, ["buy", i])
+	if snap != null:
+		snap["id"] = p["item"]["id"]
+		if not run.has("undo"):
+			run["undo"] = []
+		run["undo"].append(snap)
 	return _ok()
+
+
+## The purchase undo_buy would take back, {id, gold, ...}, or null.
+static func last_buy(run: Dictionary) -> Variant:
+	var u = run.get("undo")
+	return u[u.size() - 1] if u is Array and not u.is_empty() else null
+
+
+## Takes the last purchase back, for its full price: the run as it was
+## before it. Only purchases since the last other action (bar tactics).
+static func undo_buy(run: Dictionary) -> Dictionary:
+	var u = last_buy(run)
+	if u == null:
+		return _err("Nothing to undo.")
+	run["undo"].pop_back()
+	if run["undo"].is_empty():
+		run.erase("undo")
+	for k in UNDO_KEYS:
+		if u.has(k):
+			run[k] = u[k].duplicate(true) if (u[k] is Dictionary or u[k] is Array) else u[k]
+	_note(run, ["undoBuy"])
+	return {"ok": true, "id": u["id"]}
 
 
 ## Why a previewed item can't be had, or null.

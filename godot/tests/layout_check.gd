@@ -33,6 +33,8 @@ static func run(tree: SceneTree, summary: Array) -> String:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	summary.append("%d screens at %d sizes" % [shots / SIZES.size(), SIZES.size()])
+	if shots < 10 * SIZES.size():
+		return "only %d screens laid out: the game didn't build" % shots
 	if problems.is_empty():
 		return ""
 	return "%d layout problem(s): %s" % [problems.size(), "; ".join(PackedStringArray(problems.slice(0, 6)))]
@@ -81,7 +83,15 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	main.refresh()
 	await look.call("draft done")
 	main.start_drafted_run()
+	# A purchase, so the shop shows its Undo too.
+	for i in main.run["shop"].size():
+		var p = Run.preview_buy(main.run, i)
+		if p != null and p["cost"] <= main.run["gold"]:
+			main.buy(i)
+			break
 	await look.call("shop")
+	if px != Vector2i.ZERO:
+		problems.append_array(await _check_hold(tree, main, size_name))
 	if main.compact:
 		for pane in ["loadout", "tactics", "scout"]:
 			main.shop_pane = pane
@@ -109,6 +119,59 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	main.get_parent().remove_child(main)
 	main.free()
 	return [n[0], problems]
+
+
+## A finger held on a market offer shows its tooltip (HoldTip), inside the
+## window, and lifting it doesn't buy the offer.
+static func _check_hold(tree: SceneTree, main: Main, size_name: String) -> Array:
+	var tiles: Array = []
+	_find_tips(main.screen, tiles)
+	if tiles.is_empty():
+		return ["%s: hold: no market offer with a tooltip" % size_name]
+	var tile: Control = tiles[0]
+	var gold := int(main.run["gold"])
+	var shop: Array = main.run["shop"].duplicate()
+	var at := tile.get_global_rect().get_center()
+	# Event positions are window pixels; the layout is scaled.
+	var px_at: Vector2 = main.get_viewport().get_canvas_transform() * at
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.pressed = true
+	down.position = px_at
+	main.hold_tip.feed(down)
+	await tree.create_timer(HoldTip.HOLD_SEC + 0.15).timeout
+	await tree.process_frame
+	var out: Array = []
+	if not main.hold_tip.is_showing():
+		out.append("%s: hold: holding an offer showed no tooltip" % size_name)
+	else:
+		out.append_array(_check(main, size_name + ", hold tip", false).filter(func(x): return false))
+		var r: Rect2 = main.hold_tip.get_child(0).get_global_rect()
+		if not main.get_viewport().get_visible_rect().grow(1.5).encloses(r):
+			out.append("%s: hold: the tooltip runs off the window (%s)" % [size_name, _rect(r)])
+	var up := InputEventScreenTouch.new()
+	up.index = 0
+	up.pressed = false
+	up.position = px_at
+	if not main.hold_tip.feed(up):
+		out.append("%s: hold: lifting the finger wasn't swallowed" % size_name)
+	var mup := InputEventMouseButton.new()
+	mup.button_index = MOUSE_BUTTON_LEFT
+	mup.pressed = false
+	mup.position = px_at
+	if not main.hold_tip.feed(mup):
+		out.append("%s: hold: the emulated mouse lift wasn't swallowed" % size_name)
+	if int(main.run["gold"]) != gold or main.run["shop"] != shop:
+		out.append("%s: hold: holding an offer bought it" % size_name)
+	return out
+
+
+## Market offer cards (ClickCards with a tooltip) under n.
+static func _find_tips(n: Node, out: Array) -> void:
+	for c in n.get_children():
+		if c is ClickCard and c.is_visible_in_tree() and c.tooltip_text.length() > 20:
+			out.append(c)
+		_find_tips(c, out)
 
 
 ## What's cut off on the screen as laid out now.

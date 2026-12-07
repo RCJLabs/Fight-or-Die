@@ -45,6 +45,7 @@ import * as Run from './run.js';
 /** Log actions the replay may apply, with how many arguments each takes. */
 const ACTIONS = {
   buy: [Run.buy, 1],
+  undoBuy: [Run.undoBuy, 0],
   sellSlot: [Run.sellSlot, 1],
   sellPerk: [Run.sellPerk, 1],
   sellRelic: [Run.sellRelic, 1],
@@ -99,6 +100,8 @@ export function replayRun(claim) {
     if (typeof claim.ghosts !== 'object' || Array.isArray(claim.ghosts)) return fail('Bad ghosts.');
     run.ghosts = structuredClone(claim.ghosts);
   }
+  // Logged as the client's run is: a logged run keeps undoable purchases (Run.undoBuy).
+  run.log = [];
   const fights = [];
   for (let i = 0; i < log.length; i++) {
     const op = log[i];

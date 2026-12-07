@@ -113,6 +113,8 @@ var _host: Control
 var _safe: MarginContainer
 var _scaling := false
 var _toast: PanelContainer
+## Tooltips by holding a finger on things (phones).
+var hold_tip: HoldTip
 var _toast_label: Label
 var _toast_tween: Tween
 var _clock_acc := 0.0
@@ -155,6 +157,8 @@ func _ready() -> void:
 	_host.clip_contents = true
 	root.add_child(_host)
 	_build_toast()
+	hold_tip = HoldTip.new()
+	add_child(hold_tip)
 	_apply_safe_area()
 	add_child(Sfx.new())
 	pad_input = Pad.new(self)
@@ -788,6 +792,9 @@ func save_tips() -> void:
 # ── Input ───────────────────────────────────────────────────────────────────
 
 func _input(event: InputEvent) -> void:
+	if hold_tip != null and hold_tip.feed(event):
+		get_viewport().set_input_as_handled()
+		return
 	Ui.track_pointer(event)
 
 
@@ -1235,6 +1242,21 @@ func buy(i: int) -> void:
 	_after(res, text)
 	if res["ok"] and from.size.x > 0.0:
 		_fly(it, int(p.get("toQ", 1)) if p["action"] == "upgrade" else 1, from, key)
+
+
+## Takes the last purchase back (Run.undo_buy): its gold back in full, the
+## run as it was before it.
+func undo_buy() -> void:
+	var u = Run.last_buy(run)
+	if u == null:
+		return
+	var back := int(u["gold"]) - int(run["gold"])
+	var res := Run.undo_buy(run)
+	if res["ok"]:
+		PlayerStats.unbought(stats, res["id"])
+		_write_records()
+		shop_sel = null
+	_after(res, "Took back the %s: +%dg." % [GameData.item(res.get("id", u["id"]))["name"], back])
 
 
 ## Where a shop picture is on screen ("shop:2"), or an empty rect.

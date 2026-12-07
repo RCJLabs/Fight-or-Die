@@ -115,6 +115,37 @@ static func _check_status() -> String:
 	return ""
 
 
+## Undo (Run.undo_buy through Main): a purchase taken back puts the gold,
+## the shop and the stats' count back; a reroll settles the next one.
+static func _check_undo(main: Main) -> String:
+	var r: Dictionary = main.run
+	r["gold"] = int(r["gold"]) + 20
+	var gold := int(r["gold"])
+	var shop: Array = r["shop"].duplicate()
+	var i := -1
+	for k in shop.size():
+		var p = Run.preview_buy(r, k)
+		if p != null and p["cost"] <= gold and p["action"] != "perks-full":
+			i = k
+			break
+	if i < 0:
+		return "undo: nothing to buy"
+	var id: String = shop[i]
+	var count := int(main.stats["items"].get(id, 0))
+	main.buy(i)
+	if Run.last_buy(main.run) == null:
+		return "undo: a purchase left nothing to undo"
+	main.undo_buy()
+	r = main.run
+	if int(r["gold"]) != gold or r["shop"] != shop or int(main.stats["items"].get(id, 0)) != count:
+		return "undo: the gold, the shop or the stats didn't come back"
+	main.buy(i)
+	main.reroll()
+	if Run.last_buy(main.run) != null:
+		return "undo: a reroll didn't settle the purchase"
+	return ""
+
+
 static func _check_codex() -> String:
 	var stats := PlayerStats.empty()
 	var run := Run.create_run("viking", "ui-smoke:codex")
@@ -618,6 +649,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_tips(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_undo(main)
 	if err != "":
 		return _done(main, err)
 	main.home()

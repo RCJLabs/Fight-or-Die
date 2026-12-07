@@ -5,7 +5,7 @@ extends Screen
 ##   Inspector: the selected item's details and actions, the tactics, or the
 ##   scout (who you fight next, and their build).
 ##   A ★★★ masterwork's discovery takes the market's place until it's chosen.
-## Keys: 1-6 buy (1-3 choose a discovery), R reroll, L freeze, U market tier,
+## Keys: 1-6 buy (1-3 choose a discovery), Z undo a purchase, R reroll, L freeze, U market tier,
 ## E event, T tactics/item, S scout, F fight.
 
 var _r: Dictionary
@@ -41,6 +41,7 @@ func _market(col: VBoxContainer) -> void:
 	Ui.label(head, "Market", "H2", false)
 	_tier_chip(head)
 	Ui.spacer(head)
+	_undo_button(head, false)
 	var reroll := Ui.button(head, "Reroll  " + _reroll_price(), main.reroll, "SmallButton")
 	reroll.disabled = _r["gold"] < Run.reroll_cost(_r)
 	reroll.tooltip_text = "New market items (R)"
@@ -93,6 +94,22 @@ func _market_bar(parent: Control) -> void:
 	else:
 		Ui.label(row, "Top market tier", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_drill_button(row)
+	if main.compact:
+		_undo_button(row, true)
+
+
+## The last purchase, taken back for its full price until you do anything
+## else but buy or change tactics (Run.undo_buy). short: just "Undo".
+func _undo_button(parent: Control, short: bool) -> void:
+	var u = Run.last_buy(_r)
+	if u == null:
+		return
+	var back := int(u["gold"]) - int(_r["gold"])
+	var name: String = GameData.item(u["id"])["name"]
+	# A long name would crowd the header: then just "Undo" (the tooltip names it).
+	var ub := Ui.button(parent, "Undo" if short or name.length() > 14 else "Undo %s" % name, main.undo_buy, "SmallButton")
+	ub.tooltip_text = "Take back the %s: +%dg, and the shop as it was. Until you reroll, sell, fight or do anything else but buy (Z)" % [name, back]
+	ub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 ## A phone narrow enough (under 1000 layout units wide) that the shop's two
@@ -218,6 +235,12 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	if it["kind"] == "relic":
 		tile.accent = Ui.c("gold")
 	tile.tooltip_text = Ui.item_tooltip(it)
+	# Against what it would replace or upgrade (Compare): hover, or hold on a phone.
+	var held = _r["loadout"].get(it["slot"]) if it["slot"] not in ["perk", "relic"] else null
+	if held != null and p["action"] in ["replace", "upgrade"]:
+		var vs := Compare.text(GameData.item(held["id"]), int(held["q"]), it, int(p.get("toQ", 1)) if p["action"] == "upgrade" else 1)
+		if vs != "":
+			tile.tooltip_text = vs + "\n\n" + tile.tooltip_text
 	tile.pressed.connect(func(): main.select_in_shop({"kind": "shop", "i": i}))
 	# Snug, so three rows of offers fit a 720-pixel window.
 	tile.set_padding(12, 6)
@@ -1176,7 +1199,12 @@ func _item_details(box: VBoxContainer) -> void:
 			_council_offer(box, s["i"], p)
 			if it["kind"] != "relic":
 				_plan_button(box, it["id"])
-			_item_body(box, it, q)
+			# Replacing or upgrading: stat by stat against what you hold.
+			var held = _r["loadout"].get(it["slot"]) if it["slot"] not in ["perk", "relic"] else null
+			if held != null and p["action"] in ["replace", "upgrade"]:
+				_item_body_vs(box, it, q, GameData.item(held["id"]), int(held["q"]))
+			else:
+				_item_body(box, it, q)
 			if _r["gold"] < p["cost"]:
 				Ui.label(act, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
 			var b := Ui.button(act, _action_text(p) + "  (%dg)" % int(p["cost"]), func(): main.buy(s["i"]), "PrimaryButton")
@@ -1221,7 +1249,11 @@ func _item_details(box: VBoxContainer) -> void:
 				_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
 			elif p["action"] == "replace":
 				_note(box, "Replaces your %s, which sells back for %dg." % [GameData.item(p["replaces"]["id"])["name"], p["refund"]], "draw")
-			_item_body(box, p["item"], 1)
+			if p["action"] in ["replace", "upgrade"] and p["item"]["slot"] not in ["perk", "relic"]:
+				var held: Dictionary = _r["loadout"][p["item"]["slot"]]
+				_item_body_vs(box, p["item"], int(p.get("toQ", 1)) if p["action"] == "upgrade" else 1, GameData.item(held["id"]), int(held["q"]))
+			else:
+				_item_body(box, p["item"], 1)
 			var b := Ui.button(act, "Take it" + ("  (%dg)" % cost if cost > 0 else ""), func(): main.pick_discovery(s["i"]), "PrimaryButton")
 			b.disabled = _full(p) or int(_r["gold"]) < cost
 		"foe":
@@ -1275,7 +1307,7 @@ func _next_opponent(box: VBoxContainer) -> void:
 	var hint := Ui.label(box, "Click any item, theirs too, to see everything about it. Hover for a quick look.", "SmallMuted")
 	hint.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	hint.tooltip_text = "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · F fight · Esc back here"
+	hint.tooltip_text = "Keys: 1–6 buy · Z undo · R reroll · L freeze · U market tier · D drill · E event · F fight · Esc back here"
 	hint.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
@@ -1402,6 +1434,28 @@ func _item_body(box: VBoxContainer, it: Dictionary, q: int) -> void:
 		stats.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("bg"), Ui.c("line"), 8, 1, 8, 5))
 	var v := Ui.vbox(stats, 1 if main.compact else 3)
 	Ui.stat_labels(v, it, q)
+	var note := Ui.label(box, it.get("note", ""), "Note")
+	if main.compact:
+		note.add_theme_font_size_override("font_size", 12)
+
+
+## The item card's stats as a comparison with what it replaces (Compare):
+## yours, this, and green or red where this is better or worse. The
+## signature effect and the note follow as usual.
+func _item_body_vs(box: VBoxContainer, it: Dictionary, q: int, old: Dictionary, old_q: int) -> void:
+	var stats := Ui.panel()
+	stats.theme_type_variation = "Inset"
+	box.add_child(stats)
+	if main.compact:
+		stats.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("bg"), Ui.c("line"), 8, 1, 8, 5))
+	var v := Ui.vbox(stats, 2)
+	if Compare.table(v, old, old_q, it, q, 12 if main.compact else 13) == null:
+		v.get_parent().queue_free()
+		_item_body(box, it, q)
+		return
+	var sig = Describe.signature_of(it)
+	if sig != null:
+		Ui.rich(box, "[color=%s][b]%s[/b][/color]  %s" % [Ui.hex("gold"), Ui.esc(sig["name"]), Ui.esc(sig["text"])], 13)
 	var note := Ui.label(box, it.get("note", ""), "Note")
 	if main.compact:
 		note.add_theme_font_size_override("font_size", 12)
@@ -1626,6 +1680,10 @@ func on_key(k: Key) -> bool:
 	match k:
 		KEY_R:
 			main.reroll()
+		KEY_Z:
+			if Run.last_buy(_r) == null:
+				return false
+			main.undo_buy()
 		KEY_L:
 			main.toggle_freeze()
 		KEY_U:

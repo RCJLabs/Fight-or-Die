@@ -896,6 +896,38 @@ function perkHunterScript() {
 }
 
 /**
+ * Undoing purchases (a logged run): two buys, a tactic, two undos, one too
+ * many; buys that replace and upgrade, undone; then a reroll settles a buy.
+ */
+function undoScript() {
+  const warriorId = 'knight';
+  const seed = 'golden:run:undo';
+  const run = Run.createRun(warriorId, seed);
+  run.log = [];
+  const initial = structuredClone(run);
+  const steps = [];
+  const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+  const affordable = () => run.shop.findIndex((id, k) => id && Run.previewBuy(run, k).cost <= run.gold);
+  for (let round = 0; round < 4 && run.status === 'shopping'; round++) {
+    for (let n = 0; n < 2; n++) {
+      const i = affordable();
+      if (i >= 0) step(['buy', i], Run.buy(run, i));
+    }
+    step(['setTactic', 'tempo', 'patient'], Run.setTactic(run, 'tempo', 'patient'));
+    step(['undoBuy'], Run.undoBuy(run));
+    if (round % 2 === 0) step(['undoBuy'], Run.undoBuy(run));
+    step(['undoBuy'], Run.undoBuy(run));
+    const i = affordable();
+    if (i >= 0) step(['buy', i], Run.buy(run, i));
+    if (run.gold >= Run.rerollCost(run)) step(['reroll'], Run.reroll(run));
+    step(['undoBuy'], Run.undoBuy(run));
+    Run.recordResult(run, 'win');
+    step(['recordResult', 'win'], null);
+  }
+  return { warriorId, seed, initial, steps };
+}
+
+/**
  * Battle supplies: pack one, the same again, one needing a ranged weapon
  * without one, past the most, unpack one, an unknown one, one you can't
  * afford, then the fight spends them.
@@ -1126,7 +1158,7 @@ function runCases() {
     lobbies: lobbyCases(),
     unlocks: unlockCases(),
     achievements: achievementCases(),
-    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), ...relicScripts(), ...championScripts()]),
+    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), undoScript(), ...relicScripts(), ...championScripts()]),
   };
 }
 

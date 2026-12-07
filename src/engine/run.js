@@ -105,9 +105,27 @@ export function migrate(run) {
   return run;
 }
 
+/** Actions that leave a purchase undoable (undoBuy): more buys, and tactics. */
+const KEEPS_UNDO = new Set(['buy', 'undoBuy', 'setTactic', 'setSwitch']);
+
 /** Records a successful player action in the run's log, if it keeps one. */
 function note(run, ...op) {
   if (Array.isArray(run.log)) run.log.push(op);
+  // Anything else settles the purchases made so far.
+  if (!KEEPS_UNDO.has(op[0])) delete run.undo;
+}
+
+/** What a purchase can change, to put back on undoBuy. */
+function buySnapshot(run) {
+  return structuredClone({
+    gold: run.gold,
+    loadout: run.loadout,
+    perks: run.perks,
+    relics: run.relics,
+    shop: run.shop,
+    discovered: run.discovered,
+    discoveries: run.discoveries,
+  });
 }
 
 /** Price of the next market tier now, or null at the top. */
@@ -358,11 +376,42 @@ export function buy(run, i) {
   if (run.gold < p.cost) return { ok: false, error: 'Not enough gold.' };
   const refusal = refuse(p);
   if (refusal) return refusal;
+  // A logged run (the player's) can take the purchase back: undoBuy.
+  const snap = Array.isArray(run.log) ? buySnapshot(run) : null;
   acquire(run, p);
   run.gold -= p.cost;
   run.shop[i] = null;
   note(run, 'buy', i);
+  if (snap) (run.undo ??= []).push({ id: p.item.id, ...snap });
   return { ok: true };
+}
+
+/** The purchase undoBuy would take back, {id, gold, ...}, or null. */
+export function lastBuy(run) {
+  return run.undo?.length ? run.undo[run.undo.length - 1] : null;
+}
+
+/**
+ * Takes the last purchase back, for its full price: the run as it was
+ * before it (what it replaced, its offer in the shop, a masterwork's
+ * discovery undone). Only purchases since the last other action (bar
+ * tactics): a reroll, a sale, a fight and so on settle them.
+ */
+export function undoBuy(run) {
+  const u = run.undo?.pop();
+  if (!u) return { ok: false, error: 'Nothing to undo.' };
+  if (!run.undo.length) delete run.undo;
+  Object.assign(run, structuredClone({
+    gold: u.gold,
+    loadout: u.loadout,
+    perks: u.perks,
+    relics: u.relics,
+    shop: u.shop,
+    discovered: u.discovered,
+    discoveries: u.discoveries,
+  }));
+  note(run, 'undoBuy');
+  return { ok: true, id: u.id };
 }
 
 /** Why a previewed item can't be had, or null. */

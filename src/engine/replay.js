@@ -61,6 +61,7 @@ import { WARRIORS } from '../data/warriors.js';
 import { AI_TUNING } from './ai.js';
 import { arenaFor } from './arena.js';
 import { hashSeed } from './rng.js';
+import { RULES } from './run.js';
 
 export const CODE_PREFIX = 'FOD-';
 export const CODE_VERSION = 1;
@@ -95,6 +96,7 @@ export function rulesStamp() {
       HEROIC_LEVELS,
       CHAMPION_RULES,
       ALT_KITS,
+      RULES,
     ]),
   ).toString(36);
   return stamp;
