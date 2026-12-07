@@ -54,6 +54,14 @@ func build() -> void:
 	if news.get("seed") == Rng.seed_string(r["seed"]) and int(news["runs"]) > 0 and int(r["wins"]) > int(news["prevBest"]):
 		var best := Ui.label(text, "New best: %d wins (was %d)." % [int(r["wins"]), int(news["prevBest"])], "Small")
 		best.add_theme_color_override("font_color", Ui.c("gold"))
+	# The run's contract (Contracts): met and paid, or missed.
+	if news.get("seed") == Rng.seed_string(r["seed"]) and news.get("contract") is Dictionary:
+		var c := Contracts.for_run(r)
+		if not c.is_empty():
+			var met: bool = news["contract"]["met"]
+			var cl := Ui.label(text, ("Contract met: %s, +%d mastery XP." if met else "Contract missed: %s.") % ([c["name"], int(c["xp"])] if met else [c["name"]]), "Small")
+			cl.add_theme_color_override("font_color", Ui.c("gold") if met else Ui.c("muted"))
+			cl.tooltip_text = c["text"]
 	# A mastery level the run reached (Mastery), and what it unlocks.
 	if news.get("seed") == Rng.seed_string(r["seed"]) and news.has("mastery"):
 		var now := Mastery.level(main.records, r["warriorId"])

@@ -586,8 +586,13 @@ Kept for later; not planned any time soon (December 2026).
   packed only for a fight on that battlefield and working only there:
   each about +2 win-rate points in its weather (3,000 paired fights). The
   battlefield line names the gear for it.
-- [ ] **Run contracts** (S–M): an optional goal per run ("crown in the
-  historical kit"), checked at the end, paid in mastery or a trim.
+- [x] **Run contracts** (S–M): done (7 December 2026). Each run draws
+  one of six goals from its seed (src/data/contracts.js): Cold steel,
+  Plain soldiering, Iron will, On a roll, Take what comes, Period piece.
+  The shop shows it and how it stands; the run's end pays 3–5 mastery XP
+  into the warrior's record (contractXp), which syncs like the rest. A
+  goal that forbids something counts until the wins are reached. UI
+  layer only: no rules, not in the stamp, no server change.
 - [ ] **Collection codex** (S): the Armory marks items you've fought, won
   and been crowned with; per-culture completion and a small reward.
 - [x] **Build planner** (S): done (7 December 2026). In the Armory, Add

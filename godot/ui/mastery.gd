@@ -1,8 +1,8 @@
 class_name Mastery
 extends RefCounted
 ## Warrior mastery (src/data/kits.js MASTERY): XP from playing a warrior,
-## read from its record (Main.records): one for each fight won and
-## crownXp for each crown. So runs from before mastery count, and devices
+## read from its record (Main.records): one for each fight won, crownXp
+## for each crown, and what run contracts paid (contractXp, Contracts). So runs from before mastery count, and devices
 ## that share records (SaveSync) share mastery.
 ##
 ## Level 3 unlocks the warrior's alternate starting kit (GameData.alt_kits,
@@ -17,7 +17,7 @@ const GOLD := Color("#e0b34a")
 
 static func xp(records: Dictionary, warrior_id: String) -> int:
 	var r := PlayerStats.record(records.get(warrior_id))
-	return int(r["won"]) + int(GameData.mastery()["crownXp"]) * int(r["crowns"])
+	return int(r["won"]) + int(GameData.mastery()["crownXp"]) * int(r["crowns"]) + int(r["contractXp"])
 
 
 ## The level XP reaches: 0–5.

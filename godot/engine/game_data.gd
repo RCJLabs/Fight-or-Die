@@ -38,6 +38,7 @@ static var _champion_ids: Array[String] = []
 static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
 static var _supplies: Dictionary = {}
+static var _contracts: Array = []
 static var _supply_rules: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
@@ -139,6 +140,9 @@ static func ensure_loaded() -> void:
 		for o in od["orders"]:
 			_orders[o["id"]] = o
 			_order_ids.append(o["id"])
+
+	var cd = load_json("contracts.json")
+	_contracts = cd["contracts"] if cd is Dictionary else []
 
 	var supd = load_json("supplies.json")
 	_supplies = {}
@@ -402,6 +406,12 @@ static func scenarios() -> Array:
 
 
 ## MASTERY (src/data/kits.js): {crownXp, levels: [{level, xp, unlock}], kitLevel}.
+## Run contracts (src/data/contracts.js), in order.
+static func contracts() -> Array:
+	ensure_loaded()
+	return _contracts
+
+
 static func mastery() -> Dictionary:
 	ensure_loaded()
 	return _mastery

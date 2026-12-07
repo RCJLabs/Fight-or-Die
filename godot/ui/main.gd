@@ -746,6 +746,13 @@ func _record_run(r: Dictionary) -> void:
 	rec["best"] = maxi(int(rec["best"]), int(r["wins"]))
 	if r.get("crowned", false):
 		rec["crowns"] = int(rec["crowns"]) + 1
+	# The run's contract (Contracts), paid in mastery XP if it was met.
+	var c := Contracts.for_run(r)
+	if not c.is_empty():
+		var met: bool = Contracts.status(c, r)["done"]
+		record_news["contract"] = {"id": c["id"], "met": met}
+		if met:
+			rec["contractXp"] = int(rec["contractXp"]) + int(c["xp"])
 	PlayerStats.record_run(stats, rec, r, Time.get_date_string_from_system())
 	records[id] = rec
 	save_records()

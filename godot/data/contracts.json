@@ -1,0 +1,53 @@
+{
+ "contracts": [
+  {
+   "id": "cold-steel",
+   "name": "Cold steel",
+   "check": "melee",
+   "wins": 5,
+   "xp": 3,
+   "text": "Win 5 fights without fighting with a missile weapon."
+  },
+  {
+   "id": "plain-soldiering",
+   "name": "Plain soldiering",
+   "check": "plain",
+   "wins": 5,
+   "xp": 3,
+   "text": "Win 5 fights with no battle orders or supplies."
+  },
+  {
+   "id": "iron-will",
+   "name": "Iron will",
+   "check": "losses",
+   "maxLosses": 1,
+   "wins": 5,
+   "xp": 4,
+   "text": "Win 5 fights, losing at most one life on the way."
+  },
+  {
+   "id": "on-a-roll",
+   "name": "On a roll",
+   "check": "streak",
+   "streak": 4,
+   "xp": 3,
+   "text": "Win 4 fights in a row."
+  },
+  {
+   "id": "take-what-comes",
+   "name": "Take what comes",
+   "check": "noReroll",
+   "wins": 5,
+   "xp": 3,
+   "text": "Win 5 fights without rerolling the market."
+  },
+  {
+   "id": "period-piece",
+   "name": "Period piece",
+   "check": "iconic",
+   "wins": 4,
+   "xp": 5,
+   "text": "End a run of 4 or more wins holding every piece of your historical kit."
+  }
+ ]
+}

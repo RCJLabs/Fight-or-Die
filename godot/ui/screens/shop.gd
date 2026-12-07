@@ -48,6 +48,7 @@ func _market(col: VBoxContainer) -> void:
 	Ui.rich(col, _income_text(), 13)
 	_arena_line(col)
 	_plan_progress(col, 13)
+	_contract_line(col, 13)
 	_champion_card(col)
 	_event_card(col)
 
@@ -293,6 +294,25 @@ func _plan_progress(parent: Control, size: int) -> void:
 			Ui.muted("still to buy: ") + Ui.esc(", ".join(PackedStringArray(names))) + Ui.muted(" · %dg" % int(p["gold"])) ]
 	var l := Ui.rich(parent, text, size)
 	l.tooltip_text = "Your plan for the %s, from the Armory. Prices are for ★ items; a later tier needs a better market first." % GameData.warrior(_r["warriorId"])["name"]
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## The run's contract (Contracts): its goal, its pay, and how it stands.
+func _contract_line(parent: Control, size: int) -> void:
+	var c := Contracts.for_run(_r)
+	if c.is_empty():
+		return
+	var st := Contracts.status(c, _r)
+	var state := ""
+	if st["done"]:
+		state = "[color=%s][b]✓ met[/b][/color]" % Ui.hex("win") + Ui.muted(", paid when the run ends")
+	elif st["broken"]:
+		state = "[color=%s]✗ %s[/color]" % [Ui.hex("muted"), Ui.esc(st["progress"])]
+	else:
+		state = Ui.muted(Ui.esc(st["progress"]))
+	var l := Ui.rich(parent, "[color=%s][b]Contract: %s.[/b][/color] %s %s  %s" % [Ui.hex("gold"), Ui.esc(c["name"]),
+		Ui.esc(c["text"]), Ui.muted("+%d mastery XP ·" % int(c["xp"])), state], size)
+	l.tooltip_text = "%s\nOptional: a goal for this run, paid in %s mastery XP when the run ends. Missing it costs nothing." % [c["text"], GameData.warrior(_r["warriorId"])["name"]]
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
@@ -960,6 +980,7 @@ func _build_compact() -> void:
 			if Run.streak_bonus(int(_r["streak"])) > 0:
 				Ui.rich(body, _income_text(), 12)
 			_plan_progress(body, 12)
+			_contract_line(body, 12)
 			_champion_card(body)
 			_event_card(body)
 			if _r["discoveries"].is_empty():

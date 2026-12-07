@@ -28,7 +28,7 @@ const SETTLED := 10
 ## fought and won, and the rounds reached added up (for the average) over
 ## the runs `tracked` (records from before these stats have runs but no
 ## fights).
-const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "tracked"]
+const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "tracked", "contractXp"]
 
 
 static func empty() -> Dictionary:

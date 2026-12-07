@@ -81,6 +81,50 @@ static func _check_coach() -> String:
 	return ""
 
 
+## Run contracts (Contracts): each check met, broken, and a goal that
+## forbids something counted only until the wins.
+static func _check_contracts() -> String:
+	var by := {}
+	for c in GameData.contracts():
+		by[c["check"]] = c
+	var run := Run.create_run("viking", "ui-smoke:contract")
+	var w := func(o, extra := {}):
+		var h := {"outcome": o, "style": "melee"}
+		h.merge(extra, true)
+		return h
+	run["history"] = [w.call("win"), w.call("win"), w.call("loss"), w.call("win"), w.call("win"), w.call("win"), w.call("win", {"style": "ranged"})]
+	run["wins"] = 6
+	if not Contracts.status(by["melee"], run)["done"]:
+		return "cold steel: a ranged fight after the 5th win undid it"
+	run["history"][1]["style"] = "ranged"
+	if not Contracts.status(by["melee"], run)["broken"]:
+		return "cold steel: a ranged win before the 5th didn't break it"
+	if not Contracts.status(by["losses"], run)["done"]:
+		return "iron will: one life lost broke it"
+	if not Contracts.status(by["streak"], run)["done"]:
+		return "on a roll: 4 in a row didn't meet it"
+	var keep: Dictionary = run["history"][4]
+	run["history"][4] = w.call("loss")
+	if Contracts.status(by["streak"], run)["done"]:
+		return "on a roll: 2 in a row met a 4-win streak"
+	run["history"][4] = keep
+	run["history"][0]["order"] = "scouts"
+	if not Contracts.status(by["plain"], run)["broken"]:
+		return "plain soldiering: an order didn't break it"
+	run["log"] = [["fight", "win"], ["reroll"], ["fight", "win"]]
+	if not Contracts.status(by["noReroll"], run)["broken"]:
+		return "take what comes: a reroll didn't break it"
+	run["status"] = "lost"
+	var kit: Dictionary = GameData.warrior("viking")["iconicKit"]
+	for slot in kit:
+		run["loadout"][slot] = {"id": kit[slot], "q": 1}
+	if not Contracts.status(by["iconic"], run)["done"]:
+		return "period piece: the whole kit at the end didn't meet it"
+	if Contracts.for_run(run).is_empty():
+		return "a run drew no contract"
+	return ""
+
+
 ## Build plans (BuildPlan): one item a gear slot, the trainings capped,
 ## progress against a run, and the plan saved and read back.
 static func _check_plan(main: Main) -> String:
@@ -704,6 +748,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_plan(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_contracts()
 	if err != "":
 		return _done(main, err)
 	err = _check_nemesis(main)
