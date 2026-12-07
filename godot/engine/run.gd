@@ -703,6 +703,58 @@ static func set_order(run: Dictionary, id) -> Dictionary:
 	return _ok()
 
 
+## JS supplyFits: whether the run carries what a supply needs (`needs`).
+static func supply_fits(run: Dictionary, supply: Dictionary) -> bool:
+	match supply.get("needs"):
+		"ranged":
+			return run["loadout"].get("ranged") != null
+		"shield":
+			return run["loadout"].get("shield") != null
+		"armor":
+			for slot in GameData.const_value("GEAR_SLOTS"):
+				var e = run["loadout"].get(slot)
+				if e != null and GameData.item(e["id"])["kind"] == "armor":
+					return true
+			return false
+	return true
+
+
+## JS buySupply: packs a battle supply (GameData.supplies()) for the next fight.
+static func buy_supply(run: Dictionary, id: String) -> Dictionary:
+	if run["status"] != "shopping":
+		return _err("The run is over.")
+	var s = GameData.supply(id)
+	if s == null:
+		return _err("Unknown supply.")
+	var held: Array = run.get("supplies", [])
+	if held.has(id):
+		return _err("Already packed.")
+	var most := int(GameData.supply_rules()["max"])
+	if held.size() >= most:
+		return _err("You can carry %d supplies into a fight." % most)
+	if not supply_fits(run, s):
+		return _err({"ranged": "It needs a ranged weapon.", "shield": "It needs a shield.", "armor": "It needs armor."}[s["needs"]])
+	if int(run["gold"]) < int(s["cost"]):
+		return _err("Not enough gold.")
+	run["gold"] = int(run["gold"]) - int(s["cost"])
+	run["supplies"] = held + [id]
+	_note(run, ["buySupply", id])
+	return _ok()
+
+
+## JS dropSupply: unpacks a supply before the fight, for its full price back.
+static func drop_supply(run: Dictionary, id: String) -> Dictionary:
+	var held: Array = run.get("supplies", [])
+	if not held.has(id):
+		return _err("Not packed.")
+	run["gold"] = int(run["gold"]) + int(GameData.supply(id)["cost"])
+	run["supplies"] = held.filter(func(x): return x != id)
+	if (run["supplies"] as Array).is_empty():
+		run.erase("supplies")
+	_note(run, ["dropSupply", id])
+	return _ok()
+
+
 static func to_build(run: Dictionary) -> Dictionary:
 	var build := {
 		"warriorId": run["warriorId"],
@@ -713,6 +765,8 @@ static func to_build(run: Dictionary) -> Dictionary:
 	}
 	if run.get("order") != null:
 		build["order"] = run["order"]
+	if run.get("supplies", []).size() > 0:
+		build["supplies"] = run["supplies"].duplicate()
 	if int(run.get("drill", 0)) > 0:
 		build["drill"] = int(run["drill"])
 	var loc = carried_wound(run)
@@ -851,6 +905,7 @@ static func next_round(run: Dictionary, plunder := 0) -> void:
 	run["gold"] += base + interest + streak + plunder
 	run["rerolls"] = 0
 	run["order"] = null
+	run.erase("supplies")
 	var keep: Array = _frozen_offers(run) if run.get("frozen", false) else []
 	run["frozen"] = false
 	roll_shop(run, keep)
@@ -871,10 +926,13 @@ static func record_result(run: Dictionary, outcome: String, summary := {}, beate
 		entry["champion"] = champ["id"]
 	if run.get("order") != null:
 		entry["order"] = run["order"]
+	if run.get("supplies", []).size() > 0:
+		entry["supplies"] = run["supplies"].duplicate()
 	entry.merge(summary, true)
 	run["history"].append(entry)
-	# The fight spent the battle order.
+	# The fight spent the battle order and the supplies.
 	run["order"] = null
+	run.erase("supplies")
 	if champ != null and champ["kind"] == "final":
 		# The run is complete either way; the final decides the crown.
 		run["crowned"] = outcome == "win"

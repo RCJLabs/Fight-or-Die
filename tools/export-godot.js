@@ -30,6 +30,7 @@ import * as CONSTANTS from '../src/data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../src/data/items/index.js';
 import { MATERIALS } from '../src/data/materials.js';
 import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
+import { SUPPLIES, SUPPLY_IDS, SUPPLY_RULES } from '../src/data/supplies.js';
 import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/synergies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
@@ -94,6 +95,7 @@ function exportData() {
     'godot/data/events.json': dataFile({ rules: EVENT_RULES, events: EVENT_IDS.map((id) => EVENTS[id]) }),
     'godot/data/champions.json': dataFile({ rules: CHAMPION_RULES, champions: CHAMPION_IDS.map((id) => CHAMPIONS[id]) }),
     'godot/data/orders.json': dataFile({ orders: ORDER_IDS.map((id) => ORDERS[id]) }),
+    'godot/data/supplies.json': dataFile({ rules: SUPPLY_RULES, supplies: SUPPLY_IDS.map((id) => SUPPLIES[id]) }),
     'godot/data/bots.json': dataFile({ rules: BOT_RULES, styles: RIVAL_STYLE_IDS.map((id) => RIVAL_STYLES[id]), names: RIVAL_NAMES, nemesis: NEMESIS_RULES }),
     'godot/data/gear-values.json': dataFile(gearTables()),
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
@@ -507,6 +509,14 @@ function fightCases(pool) {
     cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:order:${id}`, { arena }));
   });
   cases.push(tracedFight({ ...orng.pick(pool), order: 'ambush' }, { ...orng.pick(pool), order: 'ambush' }, 'golden:order:both', {}));
+  // Every battle supply (Run.supplyFits ignored: the fight applies what it
+  // carries), on alternate sides, and two on each side at once.
+  SUPPLY_IDS.forEach((id, j) => {
+    const A = { ...orng.pick(pool), supplies: [id] };
+    const B = orng.pick(pool);
+    cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:supply:${id}`, {}));
+  });
+  cases.push(tracedFight({ ...orng.pick(pool), supplies: ['whetstone', 'hot-meal'] }, { ...orng.pick(pool), supplies: ['armor-laces', 'rawhide-rim'] }, 'golden:supply:both', {}));
   // Drilled builds (DRILL): late drafts of thin pools, which have spare
   // gold, against a pool build or each other (their own rng).
   const drng = createRng('golden:drill');
@@ -880,6 +890,38 @@ function perkHunterScript() {
 }
 
 /**
+ * Battle supplies: pack one, the same again, one needing a ranged weapon
+ * without one, past the most, unpack one, an unknown one, one you can't
+ * afford, then the fight spends them.
+ */
+function supplyScript() {
+  const warriorId = 'viking';
+  const seed = 'golden:run:supplies';
+  const run = Run.createRun(warriorId, seed);
+  const initial = structuredClone(run);
+  const steps = [];
+  const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+  step(['buySupply', 'whetstone'], Run.buySupply(run, 'whetstone'));
+  step(['buySupply', 'whetstone'], Run.buySupply(run, 'whetstone'));
+  if (run.loadout.ranged) step(['sellSlot', 'ranged'], Run.sellSlot(run, 'ranged'));
+  step(['buySupply', 'spare-quiver'], Run.buySupply(run, 'spare-quiver'));
+  step(['buySupply', 'hot-meal'], Run.buySupply(run, 'hot-meal'));
+  step(['buySupply', 'armor-laces'], Run.buySupply(run, 'armor-laces'));
+  step(['dropSupply', 'whetstone'], Run.dropSupply(run, 'whetstone'));
+  step(['dropSupply', 'whetstone'], Run.dropSupply(run, 'whetstone'));
+  step(['buySupply', 'bogus'], Run.buySupply(run, 'bogus'));
+  step(['buySupply', 'rawhide-rim'], Run.buySupply(run, 'rawhide-rim'));
+  step(['dropSupply', 'hot-meal'], Run.dropSupply(run, 'hot-meal'));
+  for (let i = 0; i < 40 && run.gold > 0; i++) step(['reroll'], Run.reroll(run));
+  step(['buySupply', 'whetstone'], Run.buySupply(run, 'whetstone'));
+  Run.recordResult(run, 'win');
+  step(['recordResult', 'win'], null);
+  step(['buySupply', 'whetstone'], Run.buySupply(run, 'whetstone'));
+  step(['dropSupply', 'whetstone'], Run.dropSupply(run, 'whetstone'));
+  return { warriorId, seed, initial, steps };
+}
+
+/**
  * Battle orders: issue one, change it, withdraw it, an unknown one, stakes
  * without a ranged weapon, an order you can't afford, then one spent in a
  * fight.
@@ -1077,7 +1119,7 @@ function runCases() {
     lobbies: lobbyCases(),
     unlocks: unlockCases(),
     achievements: achievementCases(),
-    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), ...relicScripts(), ...championScripts()]),
+    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), ...relicScripts(), ...championScripts()]),
   };
 }
 
@@ -1384,6 +1426,9 @@ function replayCases(fights) {
   // A code from other rules still plays.
   const [, , ...rest] = new TextDecoder().decode(Buffer.from(out[2].code.slice(CODE_PREFIX.length), 'base64url')).split('|');
   out.push({ code: CODE_PREFIX + Buffer.from(['1', 'zzz', ...rest].join('|')).toString('base64url'), fight: out[2].fight, sameRules: false });
+  // A fight with battle supplies: the build's ninth field.
+  const supplied = fights.find((c) => c.builds.a.supplies);
+  out.push({ code: encodeFight({ a: supplied.builds.a, b: supplied.builds.b, seed: supplied.seed, arena: null, names: null, round: 4 }), fight: { a: supplied.builds.a, b: supplied.builds.b, seed: supplied.seed, arena: null, names: null, round: 4 }, sameRules: true });
   for (const c of out) {
     const d = decodeFight(c.code);
     if (c.fight ? !d.ok || d.sameRules !== c.sameRules : d.ok) throw new Error(`replay case ${c.code}`);
@@ -1419,6 +1464,11 @@ function buildCodeCases(fights) {
       const entry = { build: c.builds[i % 2 ? 'b' : 'a'], name: names[i % names.length], round: i % 4 === 0 ? null : 1 + (i % 15) };
       return { kind: 'build', code: encodeBuild(entry), entry, sameRules: true };
     });
+  const supplied = fights.find((c) => c.builds.a.supplies);
+  if (supplied) {
+    const entry = { build: supplied.builds.a, name: 'Packed', round: 5 };
+    builds.push({ kind: 'build', code: encodeBuild(entry), entry, sameRules: true });
+  }
   const out = [...builds];
   for (const code of ['', 'DUEL-', 'DUEL-!!', `${BUILD_PREFIX}${Buffer.from('1|x|3|n|zorro;,,,,,,,,;;-;//;;;').toString('base64url')}`, builds[0].code.slice(0, 30)])
     out.push({ kind: 'build', code, entry: null, error: decodeBuild(code).error });

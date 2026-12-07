@@ -761,6 +761,9 @@ func _scout_text(build: Dictionary) -> String:
 	if build.get("order") != null:
 		var o: Dictionary = GameData.order(build["order"])
 		lines.append(Ui.muted("Battle order:") + " " + Ui.esc("%s: %s" % [o["name"], o["effect"]]))
+	if build.get("supplies", []).size() > 0:
+		var names: Array = build["supplies"].map(func(id): return GameData.supply(id)["name"])
+		lines.append(Ui.muted("Supplies:") + " " + Ui.esc(", ".join(PackedStringArray(names))))
 	return "\n".join(lines)
 
 
@@ -899,15 +902,20 @@ func _build_compact() -> void:
 			_scout_head(body)
 			_scout_gear(body, 4 if avail * 1.7 / 2.7 >= 600 else 3)
 		_:
-			_tactics_compact(body)
+			_tactics_compact(body, false, false)
 
 	var right := Ui.expand(Ui.vbox(cols, 8), 1.0)
 	var card := Ui.card(right, "Card", 6)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var details := Ui.scroll(card, 5)
 	if main.shop_pane == "tactics":
-		# Item details don't matter while you set tactics: Plan B goes here.
+		# Item details don't matter while you set tactics: Plan B and the
+		# supplies go here.
 		_plan_b(details)
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 6
+		details.add_child(gap)
+		_supplies_row(details, false)
 	elif main.shop_pane == "scout" and not (main.shop_sel is Dictionary and main.shop_sel["kind"] == "foe"):
 		_scout_profile(details)
 		Ui.rich(details, _scout_text(main.scout()["build"]), 12)
@@ -1312,7 +1320,7 @@ func _note(box: VBoxContainer, text: String, color: String) -> void:
 
 ## Phone: each choice on one line with its label, so the four fit without
 ## scrolling. Plan B is in the right-hand card (_build_compact).
-func _tactics_compact(box: VBoxContainer, dense := false) -> void:
+func _tactics_compact(box: VBoxContainer, dense := false, supplies := true) -> void:
 	var options := GameData.tactic_options()
 	for key in options:
 		var block := Ui.vbox(box, 2)
@@ -1346,9 +1354,68 @@ func _tactics_compact(box: VBoxContainer, dense := false) -> void:
 	if dense and held == null:
 		l.tooltip_text = "A battle order for the next fight only. Paid now; changing it refunds the old one."
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		return
-	Ui.label(block, GameData.order(held)["effect"] if held != null else "A battle order for the next fight only. Paid now; changing it refunds the old one.",
-		"Small" if held != null else "SmallMuted")
+	else:
+		Ui.label(block, GameData.order(held)["effect"] if held != null else "A battle order for the next fight only. Paid now; changing it refunds the old one.",
+			"Small" if held != null else "SmallMuted")
+	if supplies:
+		_supplies_row(box, dense)
+
+
+const SUPPLY_HINT := "Battle supplies: small things for the next fight only, %d at most. Unpack one before the fight for your gold back."
+
+
+## Battle supplies (GameData.supplies()): the ones packed, each a button
+## that unpacks it for a refund, and a dropdown to pack another.
+func _supplies_row(box: VBoxContainer, dense: bool) -> void:
+	var most := int(GameData.supply_rules()["max"])
+	var hint := SUPPLY_HINT % most
+	var block := Ui.vbox(box, 2)
+	var row := Ui.hbox(block, 6)
+	var l := Ui.label(row, "Supplies", "H3", false)
+	l.custom_minimum_size.x = 64
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.tooltip_text = hint
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var held: Array = _r.get("supplies", [])
+	for id in held:
+		var s: Dictionary = GameData.supply(id)
+		var b := Ui.button(row, "%s  ✕" % s["name"], func(): main.drop_supply(id), "SmallButton")
+		b.tooltip_text = "%s\nUnpack it: +%dg back." % [s["effect"], int(s["cost"])]
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if dense:
+			b.add_theme_font_size_override("font_size", 12)
+	if held.size() < most:
+		var items: Array = [["Pack a supply…" if held.is_empty() else "Pack another…", null]]
+		var why: Array = [""]
+		for id in GameData.supplies():
+			if held.has(id):
+				continue
+			var s: Dictionary = GameData.supply(id)
+			var reason := ""
+			if not Run.supply_fits(_r, s):
+				reason = {"ranged": "needs a ranged weapon", "shield": "needs a shield", "armor": "needs armor"}[s["needs"]]
+			elif int(s["cost"]) > int(_r["gold"]):
+				reason = "not enough gold"
+			items.append(["%s · %dg%s" % [s["name"], int(s["cost"]), " (%s)" % reason if reason != "" else ""], id])
+			why.append(reason)
+		var opt := Ui.option(row, items, null, func(v):
+			if v != null:
+				main.buy_supply(v))
+		for i in items.size():
+			if why[i] != "":
+				opt.set_item_disabled(i, true)
+			if items[i][1] != null:
+				var s: Dictionary = GameData.supply(items[i][1])
+				opt.set_item_tooltip(i, "%s\n\n%s" % [s["effect"], s["note"]])
+		opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if dense:
+			opt.custom_minimum_size.y = 30
+			opt.add_theme_font_size_override("font_size", 13)
+	else:
+		Ui.spacer(row)
+	if not dense:
+		var words: Array = held.map(func(id): return GameData.supply(id)["effect"])
+		Ui.label(block, "\n".join(PackedStringArray(words)) if not held.is_empty() else hint, "Small" if not held.is_empty() else "SmallMuted")
 
 
 ## The battle order dropdown; returns the order held (or null).

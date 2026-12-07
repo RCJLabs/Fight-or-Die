@@ -1357,6 +1357,16 @@ func set_switch(key: String, value) -> void:
 	_after(Run.set_switch(run, key, value), "", "")
 
 
+## Packs a battle supply for the next fight (Run.buy_supply).
+func buy_supply(id: String) -> void:
+	_after(Run.buy_supply(run, id), "Packed: %s." % GameData.supply(id)["name"], "coin")
+
+
+## Unpacks a supply, for its gold back (Run.drop_supply).
+func drop_supply(id: String) -> void:
+	_after(Run.drop_supply(run, id), "Unpacked %s: +%dg." % [GameData.supply(id)["name"], int(GameData.supply(id)["cost"])], "click")
+
+
 ## Issues a battle order for the next fight (null withdraws it).
 func set_order(id) -> void:
 	var was = run.get("order")

@@ -816,6 +816,10 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.drill(run)
 			"council":
 				result = Run.council(run)
+			"buySupply":
+				result = Run.buy_supply(run, op[1])
+			"dropSupply":
+				result = Run.drop_supply(run, op[1])
 			"recordResult":
 				Run.record_result(run, op[1], {}, op[2] if op.size() > 2 else null)
 			_:

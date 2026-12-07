@@ -16,6 +16,7 @@ import { DRILL, GEAR_SLOTS, MAX_QUALITY } from '../data/constants.js';
 import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
 import { ORDERS } from '../data/orders.js';
+import { SUPPLIES, SUPPLY_RULES } from '../data/supplies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
@@ -621,6 +622,41 @@ export function setOrder(run, id) {
   return { ok: true };
 }
 
+/** Whether the run carries what a supply needs (SUPPLIES `needs`). */
+export function supplyFits(run, supply) {
+  if (supply.needs === 'ranged') return !!run.loadout.ranged;
+  if (supply.needs === 'shield') return !!run.loadout.shield;
+  if (supply.needs === 'armor') return GEAR_SLOTS.some((slot) => run.loadout[slot] && ITEMS[run.loadout[slot].id].kind === 'armor');
+  return true;
+}
+
+/** Packs a battle supply (data/supplies.js) for the next fight. */
+export function buySupply(run, id) {
+  if (run.status !== 'shopping') return { ok: false, error: 'The run is over.' };
+  const s = SUPPLIES[id];
+  if (!s) return { ok: false, error: 'Unknown supply.' };
+  const held = run.supplies ?? [];
+  if (held.includes(id)) return { ok: false, error: 'Already packed.' };
+  if (held.length >= SUPPLY_RULES.max) return { ok: false, error: `You can carry ${SUPPLY_RULES.max} supplies into a fight.` };
+  if (!supplyFits(run, s)) return { ok: false, error: { ranged: 'It needs a ranged weapon.', shield: 'It needs a shield.', armor: 'It needs armor.' }[s.needs] };
+  if (run.gold < s.cost) return { ok: false, error: 'Not enough gold.' };
+  run.gold -= s.cost;
+  run.supplies = [...held, id];
+  note(run, 'buySupply', id);
+  return { ok: true };
+}
+
+/** Unpacks a supply before the fight, for its full price back. */
+export function dropSupply(run, id) {
+  const held = run.supplies ?? [];
+  if (!held.includes(id)) return { ok: false, error: 'Not packed.' };
+  run.gold += SUPPLIES[id].cost;
+  run.supplies = held.filter((x) => x !== id);
+  if (!run.supplies.length) delete run.supplies;
+  note(run, 'dropSupply', id);
+  return { ok: true };
+}
+
 export function toBuild(run) {
   const build = {
     warriorId: run.warriorId,
@@ -630,6 +666,7 @@ export function toBuild(run) {
     tactics: structuredClone(run.tactics),
   };
   if (run.order) build.order = run.order;
+  if (run.supplies?.length) build.supplies = [...run.supplies];
   if (run.drill) build.drill = run.drill;
   const loc = carriedWound(run);
   if (loc) build.wounds = { [loc]: EVENTS.wound.level };
@@ -757,6 +794,7 @@ export function nextRound(run, plunder = 0) {
   run.gold += base + interest + streak + plunder;
   run.rerolls = 0;
   run.order = null;
+  delete run.supplies;
   const keep = run.frozen ? frozenOffers(run) : [];
   run.frozen = false;
   rollShop(run, keep);
@@ -778,10 +816,12 @@ export function recordResult(run, outcome, summary = {}, beaten = null) {
     style: run.loadout.ranged ? 'ranged' : 'melee',
     ...(champ ? { champion: champ.id } : {}),
     ...(run.order ? { order: run.order } : {}),
+    ...(run.supplies?.length ? { supplies: [...run.supplies] } : {}),
     ...summary,
   });
-  // The fight spent the battle order.
+  // The fight spent the battle order and the supplies.
   run.order = null;
+  delete run.supplies;
   if (champ?.kind === 'final') {
     // The run is complete either way; the final decides the crown.
     run.crowned = outcome === 'win';

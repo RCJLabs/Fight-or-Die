@@ -1088,6 +1088,29 @@ ${codeA.slice(15)}`);
   assert.equal(decodeBuild('DUEL-' + codeA.slice(5, 20)).ok, false);
 });
 
+test('run: battle supplies last one fight, ride in the build and its codes, and are logged', () => {
+  const run = Run.createRun('viking', 'supplies');
+  run.log = [];
+  const gold = run.gold;
+  assert.ok(Run.buySupply(run, 'whetstone').ok);
+  assert.equal(Run.buySupply(run, 'whetstone').ok, false, 'one of each');
+  assert.ok(Run.buySupply(run, 'hot-meal').ok);
+  assert.equal(Run.buySupply(run, 'armor-laces').ok, false, 'two at most');
+  assert.equal(run.gold, gold - 2);
+  const build = Run.toBuild(run);
+  assert.deepEqual(build.supplies, ['whetstone', 'hot-meal']);
+  const fight = { a: build, b: Run.toBuild(Run.createRun('aztec', 'x')), seed: 's', arena: null, names: null, round: 1 };
+  assert.deepEqual(decodeFight(encodeFight(fight)).fight.a.supplies, ['whetstone', 'hot-meal']);
+  assert.equal(decodeFight(encodeFight(fight)).fight.b.supplies, undefined, 'no ninth field without supplies');
+  assert.notDeepEqual(simulateFight(build, fight.b, 's'), simulateFight({ ...build, supplies: [] }, fight.b, 's'));
+  assert.ok(Run.dropSupply(run, 'whetstone').ok);
+  assert.equal(run.gold, gold - 1, 'unpacked for a full refund');
+  Run.recordResult(run, 'win');
+  assert.equal(run.supplies, undefined, 'the fight spends them');
+  assert.deepEqual(run.history.at(-1).supplies, ['hot-meal']);
+  assert.deepEqual(run.log.filter((op) => op[0] !== 'fight'), [['buySupply', 'whetstone'], ['buySupply', 'hot-meal'], ['dropSupply', 'whetstone']]);
+});
+
 test('run: a war council costs councilCost once a round, and is logged', () => {
   const run = Run.createRun('roman', 'council');
   run.log = [];

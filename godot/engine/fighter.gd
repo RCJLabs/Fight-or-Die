@@ -150,6 +150,11 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 			push_error("Unknown order: %s" % order_id)
 			return null
 		_add_mods(f.mods, GameData.order(order_id).get("mods"))
+	for sid in build.get("supplies", []):
+		if GameData.supply(sid) == null:
+			push_error("Unknown supply: %s" % sid)
+			return null
+		_add_mods(f.mods, GameData.supply(sid).get("mods"))
 	var arena = null
 	if arena_id != null:
 		if not GameData.arenas().has(arena_id):

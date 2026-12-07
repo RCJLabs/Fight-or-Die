@@ -563,8 +563,12 @@ Kept for later; not planned any time soon (December 2026).
   Half price, not free: draft bots never fight, so free spoils would be a
   player-only boost. Smart bots taking only affordable gains: crowned 5.1%
   vs 5.5% without, final 13.7% vs 12.9%, 2,000 runs each (noise).
-- [ ] **Battle supplies** (M): one-fight consumables (whetstone, spare
-  quiver, dressings, a feast): counterplay after scouting, a gold sink.
+- [x] **Battle supplies** (M): done (7 December 2026). Five 1g supplies
+  (src/data/supplies.js), two at most, for the next fight only, unpacked
+  for a full refund; some need a ranged weapon, shield or armor. Each is
+  worth about +1 to +2 win-rate points (3,000 paired fights). Bots don't
+  pack them yet: a small player-only boost. Packing changes your build, so
+  the war council can be asked again for free.
 - [ ] **Alternate grips** (M): half-swording, a spear held short, an axe
   hooking a shield: long weapons get a second profile up close.
 - [ ] **Weather forecast and gear** (S–M): next round's battlefield shown a

@@ -37,6 +37,8 @@ static var _champions: Dictionary = {}
 static var _champion_ids: Array[String] = []
 static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
+static var _supplies: Dictionary = {}
+static var _supply_rules: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
 static var _rival_styles: Dictionary = {}
@@ -137,6 +139,13 @@ static func ensure_loaded() -> void:
 		for o in od["orders"]:
 			_orders[o["id"]] = o
 			_order_ids.append(o["id"])
+
+	var supd = load_json("supplies.json")
+	_supplies = {}
+	if supd is Dictionary:
+		_supply_rules = supd["rules"]
+		for s in supd["supplies"]:
+			_supplies[s["id"]] = s
 
 	var bd = load_json("bots.json")
 	_bot_rules = bd["rules"] if bd is Dictionary else {}
@@ -295,6 +304,24 @@ static func orders() -> Dictionary:
 static func order_ids() -> Array[String]:
 	ensure_loaded()
 	return _order_ids
+
+
+## Battle supplies (src/data/supplies.js), id -> supply, in supplies.json order.
+static func supplies() -> Dictionary:
+	ensure_loaded()
+	return _supplies
+
+
+## The supply, or null for an unknown id.
+static func supply(id: String) -> Variant:
+	ensure_loaded()
+	return _supplies.get(id)
+
+
+## SUPPLY_RULES: {max}.
+static func supply_rules() -> Dictionary:
+	ensure_loaded()
+	return _supply_rules
 
 
 ## The order, or null for an unknown id.

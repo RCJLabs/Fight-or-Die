@@ -12,7 +12,7 @@
  *
  * Free text (seed, names) escapes "%" and "|" as %25 and %7C. A build is
  *
- *   warrior;loadout;perks;relics;tactics;order;drill;wounds
+ *   warrior;loadout;perks;relics;tactics;order;drill;wounds[;supplies]
  *
  *   loadout  GEAR_SLOTS in order, "," between: "" empty, "id", or "id*q"
  *   perks    ids, "," between
@@ -22,6 +22,8 @@
  *   order    battle order id, or ""
  *   drill    a number, or ""
  *   wounds   loc:level, "," between, or ""
+ *   supplies battle supply ids, "," between: only when the build carries
+ *            some, so builds without write what they always did
  *
  * stamp is rulesStamp(): a hash of the data and AI tuning, and of the rules
  * a run is replayed by (how bots and rivals shop, twists, Heroic levels), so
@@ -52,6 +54,7 @@ import * as CONSTANTS from '../data/constants.js';
 import { ALL_ITEMS, ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
 import { ORDERS } from '../data/orders.js';
+import { SUPPLIES } from '../data/supplies.js';
 import { SYNERGIES } from '../data/synergies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
@@ -78,6 +81,7 @@ export function rulesStamp() {
       SYNERGIES,
       ARENAS,
       ORDERS,
+      SUPPLIES,
       CHAMPIONS,
       TACTIC_OPTIONS,
       TACTIC_SWITCHES,
@@ -130,6 +134,7 @@ function buildText(b) {
     b.order ?? '',
     b.drill != null ? String(b.drill) : '',
     wounds,
+    ...(b.supplies?.length ? [b.supplies.join(',')] : []),
   ].join(';');
 }
 
@@ -137,8 +142,8 @@ const list = (s) => (s === '' ? [] : s.split(','));
 
 function buildFrom(s) {
   const p = s.split(';');
-  if (p.length !== 8) throw new Error('build');
-  const [warriorId, loadoutText, perks, relics, tactics, order, drill, wounds] = p;
+  if (p.length !== 8 && p.length !== 9) throw new Error('build');
+  const [warriorId, loadoutText, perks, relics, tactics, order, drill, wounds, supplies] = p;
   if (!WARRIORS[warriorId]) throw new Error(`warrior ${warriorId}`);
   const parts = loadoutText.split(',');
   if (parts.length !== GEAR_SLOTS.length) throw new Error('loadout');
@@ -165,6 +170,10 @@ function buildFrom(s) {
         return [loc, Number(lvl)];
       }),
     );
+  if (supplies !== undefined) {
+    build.supplies = list(supplies);
+    for (const id of build.supplies) if (!SUPPLIES[id]) throw new Error(`supply ${id}`);
+  }
   return build;
 }
 

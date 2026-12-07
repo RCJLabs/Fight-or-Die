@@ -3,6 +3,7 @@ import { ARENAS } from '../data/arenas.js';
 import { ITEMS } from '../data/items/index.js';
 import { MATERIALS } from '../data/materials.js';
 import { ORDERS } from '../data/orders.js';
+import { SUPPLIES } from '../data/supplies.js';
 import { synergyStatus } from '../data/synergies.js';
 import { DEFAULT_TACTICS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
@@ -79,6 +80,10 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
   for (const s of synergies) addMods(mods, s.mods);
   if (build.order && !ORDERS[build.order]) throw new Error(`Unknown order: ${build.order}`);
   if (build.order) addMods(mods, ORDERS[build.order].mods);
+  for (const id of build.supplies ?? []) {
+    if (!SUPPLIES[id]) throw new Error(`Unknown supply: ${id}`);
+    addMods(mods, SUPPLIES[id].mods);
+  }
   const arena = arenaId ? ARENAS[arenaId] : null;
   if (arenaId && !arena) throw new Error(`Unknown arena: ${arenaId}`);
   if (arena) addMods(mods, arena.mods);
