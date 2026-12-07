@@ -458,12 +458,15 @@ come from bots, which is the biggest known gap).
   Matchup lab (README: Settle the debate). Sides from kits, round 3/6/9
   drafts or build codes, any battlefield, a verdict with its margin, damage
   by weapon, time at range, comebacks, three fights to watch and a
-  `DEBATE-` code. Not done: a share card for the result (see Share cards).
+  `DEBATE-` code, and a share card (see Share cards).
   The Matchup lab already ran the fights in slices; this added the rest.
-- [ ] **Share cards** (S): a PNG for the daily, a crowned run, a debate
-  result or a scenario's stars: both fighters drawn by the fight stage, the
-  record, the seed or code. Saved to the device or shared from the phone's
-  share sheet.
+- [x] **Share cards** (S): done (6 December 2026) for a debate's verdict
+  and a run's end (daily, crowned or not): a 1200 x 630 PNG with the
+  fighters drawn by the fight stage, the record or split, a square per
+  round, and the code, which is copied with it (`ShareCard`). Saved to
+  Pictures/Fight or Die (downloaded on the web).
+  - [ ] Follow-up: the phone's share sheet (needs an Android plugin), and
+    a card for a scenario's stars.
 - [ ] **Balance from real players** (M): the server already replays every
   online run, so it can count win rates by warrior, round, item and
   synergy. A small `/v1/stats` endpoint and a `sim` command that sets them
@@ -534,3 +537,15 @@ Kept for later; not planned any time soon (December 2026).
   - [ ] Follow-up: host it somewhere (itch.io, GitHub Pages) when there's a place for it.
 - [ ] **Store readiness** (M): release-signed Android build, icons, Play
   Store listing; a Windows installer.
+
+## Streamlining (6 December 2026)
+
+- [x] Notices under the top bar, never over the run's status; gold
+  changes close together float as one figure; a slimmer phone bar (the
+  game's name goes home).
+- [x] Sold offers leave the market grid for one line; the desktop synergy
+  list shows those on and one piece away.
+- [x] Armory on one page: warriors as a token grid, items as a slot by
+  tier table.
+- [x] Coaching after a loss: FightInsight findings say what would help,
+  and the shop marks offers that answer it ("★ Answers last fight").

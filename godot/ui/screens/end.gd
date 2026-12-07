@@ -161,8 +161,38 @@ func build() -> void:
 	if r.get("daily") != null:
 		Ui.button(actions, "Copy result", func(): main.copy_daily(r["daily"]), "GhostButton").tooltip_text = "To share: one square per round"
 	Ui.button(actions, "Copy build code", main.copy_build_code, "GhostButton").tooltip_text = "Your final build, for a duel with a friend"
+	Ui.button(actions, "Share card", share_card, "GhostButton").tooltip_text = "A picture of the run, with your build code on it (the code is copied too)"
 	Ui.button(actions, "Home", main.clear_run, "GhostButton")
-	Ui.button(actions, "Settle the debate", main.open_lab, "GhostButton")
+	if not compact:
+		Ui.button(actions, "Settle the debate", main.open_lab, "GhostButton")
+
+
+## The run as a picture (ShareCard): your warrior in their final kit, the
+## record, a square per round, and the build code.
+func share_card() -> void:
+	var r: Dictionary = main.run
+	var w := GameData.warrior(r["warriorId"])
+	var won: bool = r["status"] == "won"
+	var losses := 0
+	for h in r["history"]:
+		if h["outcome"] == "loss":
+			losses += 1
+	var bits: Array = []
+	if r.get("daily") != null:
+		bits.append("Daily %s" % r["daily"])
+	if int(r.get("heroic", 0)) > 0:
+		bits.append("Heroic %d" % int(r["heroic"]))
+	if Run.mutator_id(r.get("mutator")) != null:
+		bits.append(GameData.mutators()[r["mutator"]]["name"])
+	bits.append("%d rounds" % r["history"].size())
+	ShareCard.share(main, {
+		"tag": " · ".join(bits),
+		"headline": "Crowned Champion" if r.get("crowned", false) else ("Run complete" if won else "Run over"),
+		"head_color": Ui.c("win") if won else Ui.c("loss"),
+		"lines": ["%s · %d wins, %d losses" % [w["name"], int(r["wins"]), losses]],
+		"squares": r["history"].map(func(h): return h["outcome"]),
+		"builds": [Run.to_build(r)],
+		"code": main.build_code(), "code_hint": "Duel a friend → paste:", "file": "run"})
 
 
 func on_key(k: Key) -> bool:

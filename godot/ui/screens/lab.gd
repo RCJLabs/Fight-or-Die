@@ -549,9 +549,11 @@ func _results(box: VBoxContainer, R: Dictionary) -> void:
 	if ex["close"] != null and ex["close"] != ex["a"] and ex["close"] != ex["b"]:
 		var c := Ui.button(watch, "The closest", _watch.bind(R, int(ex["close"])), "SmallButton")
 		c.tooltip_text = "The win its winner came out of with the least blood (fight %d)" % (int(ex["close"]) + 1)
-	var share := Ui.button(box, "Copy debate code", func(): copy_code(R), "SmallButton")
-	share.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var shares := Ui.hbox(box, 8)
+	var share := Ui.button(shares, "Copy debate code", func(): copy_code(R), "SmallButton")
 	share.tooltip_text = "Anyone who opens it gets the same %s fights" % Ui.thousands(n)
+	var card := Ui.button(shares, "Save a share card", func(): share_card(R), "SmallButton")
+	card.tooltip_text = "A picture of the verdict, with the debate code on it (the code is copied too)"
 
 
 ## Plays fight i of a result on the fight screen (Main.watch_code); Back
@@ -568,6 +570,30 @@ static func fight_code(R: Dictionary, i: int) -> String:
 	var drafted: bool = spec["a"]["from"] == "drafts" or spec["b"]["from"] == "drafts"
 	return Replay.encode_fight({"a": builds[0], "b": builds[1], "seed": "%s:%d" % [job.seed_s, i], "arena": spec["arena"],
 		"names": side_names(spec), "round": int(spec["round"]) if drafted else null})
+
+
+## The verdict as a picture (ShareCard): both fighters, the split, the code.
+func share_card(R: Dictionary) -> void:
+	var spec: Dictionary = R["spec"]
+	var names := side_names(spec)
+	var n: int = R["n"]
+	var v := Matchup.verdict(R)
+	var pa := Ui.pct(R["wins"]["a"], n)
+	var pb := Ui.pct(R["wins"]["b"], n)
+	var headline := "Too close to call"
+	var col := Ui.c("fg")
+	if v["leader"] != null:
+		headline = "%s wins the debate" % names[v["leader"]]
+		col = Ui.c("side_" + v["leader"])
+	var builds := Matchup.debate_job(spec).builds_at(0)
+	ShareCard.share(main, {
+		"tag": "Settle the debate · %s fights · %s" % [Ui.thousands(n), "open field" if spec["arena"] == null else GameData.arenas()[spec["arena"]]["name"].to_lower()],
+		"headline": headline, "head_color": col,
+		"lines": ["%s %d%%  ·  %s %d%%" % [names["a"], pa, names["b"], pb],
+			"±%s points, 95%% sure" % Ui.to_fixed(v["margin"], 1)],
+		"builds": [builds[0], builds[1]],
+		"scene": "noon" if spec["arena"] == null else FightStage.home_scene(builds[0]["warriorId"]),
+		"code": Replay.encode_debate(spec), "code_hint": "Settle the debate → paste:", "file": "debate"})
 
 
 func copy_code(R: Dictionary) -> void:
