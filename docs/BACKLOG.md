@@ -577,5 +577,8 @@ Kept for later; not planned any time soon (December 2026).
   flags offers on the plan and the gold still needed.
 - [ ] **Fight replay timeline** (S–M): a scrub bar with markers for big
   blows, the swing and comebacks; jump to where it turned.
-- [ ] **Colorblind-safe results** (S): shapes beside win/loss colors (pips,
-  round tiles, share-card squares) and a blue/orange palette option.
+- [x] **Colorblind-safe results** (S): done (7 December 2026). The
+  blue/orange palette was already in Settings (Colorblind-safe). Added:
+  lives drawn as hearts (the phone's bar has no labels), ✓ ✗ – in the
+  share card's squares, and 🟦🟧 in a copied daily result with that
+  palette. Every other result already had words or ✓.

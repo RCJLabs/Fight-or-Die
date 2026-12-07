@@ -53,7 +53,6 @@ static func _layout(root: Control, spec: Dictionary) -> void:
 	var field := FightStage.new()
 	root.add_child(field)
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
-	field.size = Vector2(SIZE)
 	field.show_backdrop(builds[0], spec.get("scene", FightStage.home_scene(builds[0]["warriorId"])))
 	# The fighters on the right, facing each other; one alone stands centered there.
 	var spots: Array = [[0.47, 0.71, false], [0.70, 0.94, true]] if builds.size() > 1 else [[0.55, 0.85, false]]
@@ -108,17 +107,26 @@ static func _layout(root: Control, spec: Dictionary) -> void:
 		row.add_child(c)
 
 
-## A run's rounds as squares: won, lost, drawn.
+## A run's rounds as squares, each marked as well as colored: ✓ won,
+## ✗ lost, – drawn.
 static func _squares(history: Array) -> Control:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 5)
 	flow.add_theme_constant_override("v_separation", 5)
 	for o in history:
 		var sq := Panel.new()
-		sq.custom_minimum_size = Vector2(24, 24)
+		sq.custom_minimum_size = Vector2(26, 26)
 		var col: Color = {"win": Ui.c("win"), "loss": Ui.c("loss")}.get(o, Ui.c("muted"))
 		sq.add_theme_stylebox_override("panel", UiTheme.box(col, Color.TRANSPARENT, 5, 0, 0, 0))
 		flow.add_child(sq)
+		var mark := Label.new()
+		mark.text = {"win": "✓", "loss": "✗"}.get(o, "–")
+		mark.add_theme_color_override("font_color", Color.WHITE)
+		mark.add_theme_font_size_override("font_size", 15)
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sq.add_child(mark)
 	return flow
 
 

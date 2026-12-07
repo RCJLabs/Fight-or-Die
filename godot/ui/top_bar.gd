@@ -217,7 +217,9 @@ func _pips(holder: HBoxContainer, label: String, n: int, total: int, color: Colo
 		holder.remove_child(ch)
 		ch.queue_free()
 	Ui.label(holder, label, "SmallMuted", false).visible = not main.compact
-	holder.add_child(Pips.new(n, total, color, d))
+	var pips := Pips.new(n, total, color, d)
+	pips.heart = label == "Lives"
+	holder.add_child(pips)
 	holder.tooltip_text = "%s: %d of %d" % [label, n, total]
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 

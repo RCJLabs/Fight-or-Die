@@ -14,6 +14,9 @@ const MONTHS := ["January", "February", "March", "April", "May", "June", "July",
 	"October", "November", "December"]
 const DAYS := ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 const SQUARES := {"win": "🟩", "loss": "🟥", "draw": "⬜"}
+## With the colorblind-safe palette (Settings.colors): blue and orange,
+## told apart without red-green, as the game shows them.
+const SAFE_SQUARES := {"win": "🟦", "loss": "🟧", "draw": "⬜"}
 
 
 static func today() -> String:
@@ -74,7 +77,8 @@ static func record_of(run: Dictionary) -> Dictionary:
 ## Text to paste anywhere: the date, the warrior, the record, one square
 ## per round.
 static func share_text(date: String, rec: Dictionary) -> String:
-	var squares: Array = rec.get("history", []).map(func(o): return SQUARES.get(o, "⬜"))
+	var set: Dictionary = SAFE_SQUARES if Settings.colors == "safe" else SQUARES
+	var squares: Array = rec.get("history", []).map(func(o): return set.get(o, "⬜"))
 	var head := "Fight or Die · Daily %s" % date
 	var w: String = GameData.warrior(rec["warriorId"])["name"] if GameData.warriors().has(rec.get("warriorId", "")) else "?"
 	var result := "%s · %d wins, %d losses%s%s" % [w, int(rec.get("wins", 0)), int(rec.get("losses", 0)),
