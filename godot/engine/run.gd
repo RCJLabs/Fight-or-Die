@@ -12,6 +12,8 @@ extends RefCounted
 ## string or an index goes through int().
 
 const RULES := {
+	## A battle cry's tick (battle_cry): 1 to this (the fight's tick limit).
+	"maxCryTick": 60,
 	"startGold": 10,
 	"goldPerRound": 8,
 	"rerollCost": 1,
@@ -727,6 +729,23 @@ static func _change_switch(run: Dictionary, key: String, value) -> Dictionary:
 	return _ok()
 
 
+## JS battleCry: a battle cry (GameData.battle_cries()) in the next fight,
+## called on its tick t. The fight screen calls it during playback and
+## plays the fight on with it; the fight spends it. Once a fight.
+static func battle_cry(run: Dictionary, t: int, kind: String) -> Dictionary:
+	if run["status"] != "shopping":
+		return _err("The run is over.")
+	if not GameData.battle_cries().has(kind):
+		return _err("Unknown battle cry.")
+	if t < 1 or t > int(RULES["maxCryTick"]):
+		return _err("Not a tick of the fight.")
+	if run.get("cry") is Dictionary:
+		return _err("One battle cry a fight.")
+	run["cry"] = {"t": t, "kind": kind}
+	_note(run, ["battleCry", t, kind])
+	return _ok()
+
+
 ## JS setOrder: issues a battle order for the next fight (null withdraws
 ## it). It's paid now; changing or withdrawing it refunds the old one, as it
 ## isn't spent until the fight.
@@ -817,6 +836,8 @@ static func to_build(run: Dictionary) -> Dictionary:
 		build["supplies"] = run["supplies"].duplicate()
 	if int(run.get("drill", 0)) > 0:
 		build["drill"] = int(run["drill"])
+	if run.get("cry") is Dictionary:
+		build["cry"] = run["cry"].duplicate()
 	var loc = carried_wound(run)
 	if loc != null:
 		build["wounds"] = {loc: int(GameData.events()["wound"]["level"])}
@@ -978,9 +999,10 @@ static func record_result(run: Dictionary, outcome: String, summary := {}, beate
 		entry["supplies"] = run["supplies"].duplicate()
 	entry.merge(summary, true)
 	run["history"].append(entry)
-	# The fight spent the battle order and the supplies.
+	# The fight spent the battle order, the supplies and the battle cry.
 	run["order"] = null
 	run.erase("supplies")
+	run.erase("cry")
 	if champ != null and champ["kind"] == "final":
 		# The run is complete either way; the final decides the crown.
 		run["crowned"] = outcome == "win"

@@ -34,6 +34,37 @@ export const TACTIC_OPTIONS = {
 export const DEFAULT_TACTICS = { range: 'balanced', target: 'any', tempo: 'balanced' };
 
 /**
+ * Battle cries: once a fight the player may call one, during the fight
+ * itself (the fight screen). The tick it's called on is one of the fight's
+ * inputs (build.cry = { t, kind }), so (buildA, buildB, seed) still decides
+ * the fight, and everything before that tick plays as it did without it.
+ * From that tick, for `ticks` ticks: these tactics, the accuracy and
+ * defense bonuses; and `stamina` back at once.
+ */
+export const BATTLE_CRIES = {
+  press: {
+    name: 'Press!',
+    desc: 'Close in and keep swinging: +20 stamina, and 10% more accuracy for 2 ticks.',
+    log: 'shouts “Press!” and goes in hard',
+    ticks: 2,
+    stamina: 20,
+    accuracy: 0.1,
+    defense: 0,
+    tactics: { range: 'press', tempo: 'relentless' },
+  },
+  fallback: {
+    name: 'Fall back!',
+    desc: 'Give ground and guard: +25 stamina, and 10% harder to hit for 2 ticks.',
+    log: 'shouts “Fall back!” and gives ground',
+    ticks: 2,
+    stamina: 25,
+    accuracy: 0,
+    defense: 0.1,
+    tactics: { range: 'hold', tempo: 'patient' },
+  },
+};
+
+/**
  * A tactics switch, "plan B": build.tactics.switch = { when, then }, where
  * `then` holds the tactics to change ({ range?, target?, tempo? }). At the
  * start of each tick, the first time its condition holds, those tactics

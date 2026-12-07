@@ -17,7 +17,7 @@ import { EVENTS, EVENT_IDS, EVENT_RULES } from '../data/events.js';
 import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
 import { ORDERS } from '../data/orders.js';
 import { SUPPLIES, SUPPLY_RULES } from '../data/supplies.js';
-import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
+import { BATTLE_CRIES, DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
 import { arenaForRun } from './arena.js';
@@ -28,6 +28,8 @@ import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js'
 import { ALT_KITS } from '../data/kits.js';
 
 export const RULES = {
+  /** A battle cry's tick (battleCry): 1 to this (the fight's tick limit). */
+  maxCryTick: 60,
   startGold: 10,
   goldPerRound: 8,
   rerollCost: 1,
@@ -709,6 +711,21 @@ export function dropSupply(run, id) {
   return { ok: true };
 }
 
+/**
+ * A battle cry (BATTLE_CRIES) in the next fight, called on its tick t. The
+ * fight screen calls it during playback and plays the fight on with it;
+ * the fight spends it. Once a fight.
+ */
+export function battleCry(run, t, kind) {
+  if (run.status !== 'shopping') return { ok: false, error: 'The run is over.' };
+  if (!Object.hasOwn(BATTLE_CRIES, kind)) return { ok: false, error: 'Unknown battle cry.' };
+  if (!Number.isInteger(t) || t < 1 || t > RULES.maxCryTick) return { ok: false, error: 'Not a tick of the fight.' };
+  if (run.cry) return { ok: false, error: 'One battle cry a fight.' };
+  run.cry = { t, kind };
+  note(run, 'battleCry', t, kind);
+  return { ok: true };
+}
+
 export function toBuild(run) {
   const build = {
     warriorId: run.warriorId,
@@ -720,6 +737,7 @@ export function toBuild(run) {
   if (run.order) build.order = run.order;
   if (run.supplies?.length) build.supplies = [...run.supplies];
   if (run.drill) build.drill = run.drill;
+  if (run.cry) build.cry = { ...run.cry };
   const loc = carriedWound(run);
   if (loc) build.wounds = { [loc]: EVENTS.wound.level };
   return build;
@@ -871,9 +889,10 @@ export function recordResult(run, outcome, summary = {}, beaten = null) {
     ...(run.supplies?.length ? { supplies: [...run.supplies] } : {}),
     ...summary,
   });
-  // The fight spent the battle order and the supplies.
+  // The fight spent the battle order, the supplies and the battle cry.
   run.order = null;
   delete run.supplies;
+  delete run.cry;
   if (champ?.kind === 'final') {
     // The run is complete either way; the final decides the crown.
     run.crowned = outcome === 'win';

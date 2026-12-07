@@ -65,6 +65,7 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	var max_ticks = opts.get("maxTicks")
 	fight.max_ticks = DEFAULT_MAX_TICKS if max_ticks == null else int(max_ticks)
 	fight.builds = {"a": build_a, "b": build_b}
+	fight.cries = {"a": _cry_of(build_a), "b": _cry_of(build_b)}
 	var names = opts.get("names")
 	fight.names = _default_names(fa, fb) if names == null else names
 	fight.a = Combatant.create(fa, "a")
@@ -114,7 +115,51 @@ static func _try_switch(me: Combatant, opp: Combatant, t: int, events: Array) ->
 	for k in ["range", "target", "tempo"]:
 		if then.has(k):
 			me.tactics[k] = then[k]
+	# During a battle cry the cry's tactics hold; the switch's come after.
+	if me.cry != null:
+		for k in ["range", "tempo"]:
+			if then.has(k):
+				me.cry["before"][k] = then[k]
+		var ct: Dictionary = GameData.battle_cries()[me.cry["kind"]]["tactics"]
+		for k in ct:
+			me.tactics[k] = ct[k]
 	events.append({"t": t, "type": "switch", "who": me.side, "when": sw["when"], "tactics": me.tactics.duplicate()})
+
+
+## JS cryOf: a build's battle cry ({t, kind}), if it's a real one.
+static func _cry_of(build: Dictionary) -> Variant:
+	var c = build.get("cry")
+	if not (c is Dictionary) or not GameData.battle_cries().has(c.get("kind")):
+		return null
+	var t = c.get("t")
+	if not ((t is int) or (t is float and t == floorf(t))) or int(t) < 1:
+		return null
+	return {"t": int(t), "kind": c["kind"]}
+
+
+## JS startCry: a battle cry called on this tick: its tactics, and stamina back.
+static func _start_cry(fight: Fight, c: Combatant, t: int, events: Array) -> void:
+	var cry = fight.cries[c.side]
+	if cry == null or int(cry["t"]) != t or c.dead:
+		return
+	var k: Dictionary = GameData.battle_cries()[cry["kind"]]
+	c.cry = {"kind": cry["kind"], "left": int(k["ticks"]), "before": {"range": c.tactics["range"], "tempo": c.tactics["tempo"]}}
+	for key in k["tactics"]:
+		c.tactics[key] = k["tactics"][key]
+	c.stamina = minf(c.f.stamina_max, c.stamina + float(k["stamina"]))
+	events.append({"t": t, "type": "cry", "who": c.side, "kind": cry["kind"]})
+
+
+## JS endCry: a tick of the cry gone; at its end, the tactics from before it.
+static func _end_cry(c: Combatant) -> void:
+	if c.cry == null:
+		return
+	c.cry["left"] = int(c.cry["left"]) - 1
+	if int(c.cry["left"]) > 0:
+		return
+	for key in c.cry["before"]:
+		c.tactics[key] = c.cry["before"][key]
+	c.cry = null
 
 
 ## JS carryWounds: wounds a build carries into the fight (a lingering wound
@@ -140,6 +185,7 @@ static func clone_fight(fight: Fight, seed_value) -> Fight:
 	copy.rng = Rng.new(seed_value)
 	copy.max_ticks = fight.max_ticks
 	copy.builds = fight.builds
+	copy.cries = {"a": null, "b": null}
 	copy.names = fight.names
 	copy.arena = fight.arena
 	copy.a = fight.a.clone()
@@ -164,7 +210,9 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	fight.t += 1
 	var t := fight.t
 
-	# 0. Tactics switches whose condition has come about.
+	# 0. A battle cry called on this tick; tactics switches whose condition has come about.
+	_start_cry(fight, a, t, events)
+	_start_cry(fight, b, t, events)
 	_try_switch(a, b, t, events)
 	_try_switch(b, a, t, events)
 
@@ -246,6 +294,8 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	# 4. Bleeding, regen.
 	_end_of_tick(a, t, events)
 	_end_of_tick(b, t, events)
+	_end_cry(a)
+	_end_cry(b)
 	events.append(_snapshot_tick(t, fight.band, a, b))
 	a.prev_action = a.action["type"]
 	b.prev_action = b.action["type"]
@@ -383,8 +433,8 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 
 	var loc: String = rng.weighted(Formulas.location_entries(att.tactics["target"]))
 	ev["loc"] = loc
-	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0)
-	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band)
+	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0) 		+ (float(GameData.battle_cries()[att.cry["kind"]]["accuracy"]) if att.cry != null else 0.0)
+	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band) 		+ (float(GameData.battle_cries()[def_c.cry["kind"]]["defense"]) if def_c.cry != null else 0.0)
 	var p_hit := Formulas.clamp_js(acc - defense, 0.05, 0.95)
 
 	if not rng.chance(p_hit):

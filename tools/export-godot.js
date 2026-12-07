@@ -32,7 +32,7 @@ import { MATERIALS } from '../src/data/materials.js';
 import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
 import { SUPPLIES, SUPPLY_IDS, SUPPLY_RULES } from '../src/data/supplies.js';
 import { SKIRMISHER_MAX_WEIGHT, SYNERGIES, synergiesFor } from '../src/data/synergies.js';
-import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/tactics.js';
+import { BATTLE_CRIES, DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
@@ -108,7 +108,7 @@ function exportData() {
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
     'godot/data/materials.json': dataFile(MATERIALS),
-    'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS, switches: TACTIC_SWITCHES }),
+    'godot/data/tactics.json': dataFile({ options: TACTIC_OPTIONS, defaults: DEFAULT_TACTICS, switches: TACTIC_SWITCHES, cries: BATTLE_CRIES }),
     'godot/data/constants.json': dataFile({ ...CONSTANTS }),
     // Fight codes (replay.js) carry this; the port can't hash the JS data itself.
     'godot/data/replay.json': dataFile({ stamp: rulesStamp(), version: CODE_VERSION, prefix: CODE_PREFIX, buildPrefix: BUILD_PREFIX }),
@@ -429,6 +429,7 @@ function featuresOf(fx) {
     else if (e.type === 'death') out.add(`death:${e.cause}`);
     else if (e.type === 'switch') out.add(`switch:${e.when}`);
     else if (e.type === 'order') out.add(`order:${e.order}`);
+    else if (e.type === 'cry') out.add(`cry:${e.kind}`);
     else if (e.type !== 'tick' && e.type !== 'end') out.add(e.type);
   }
   for (const s of fx.trace) for (const side of ['a', 'b']) out.add(`act:${s[side].act}`);
@@ -444,6 +445,7 @@ const REQUIRED_FEATURES = [
   'reload:done', 'reload:partial', 'stagger', 'exhausted', 'grip',
   ...TACTIC_SWITCHES.map((c) => `switch:${c.id}`),
   ...ORDER_IDS.map((id) => `order:${id}`),
+  ...Object.keys(BATTLE_CRIES).map((id) => `cry:${id}`),
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
 ];
 
@@ -523,6 +525,26 @@ function fightCases(pool) {
   });
   cases.push(tracedFight({ ...orng.pick(ranged), supplies: ['oilcloth', 'hobnails'] }, orng.pick(pool), 'golden:supply:offfield', { arena: 'mud' }));
   cases.push(tracedFight({ ...orng.pick(pool), supplies: ['whetstone', 'hot-meal'] }, { ...orng.pick(pool), supplies: ['armor-laces', 'rawhide-rim'] }, 'golden:supply:both', {}));
+  // Battle cries (their own rng): each kind on either side, on the first
+  // tick, mid-fight, both at once on one tick, one during a tactics switch,
+  // and one called after the fight would have ended (it never comes).
+  const crng = createRng('golden:cries');
+  const kinds = Object.keys(BATTLE_CRIES);
+  const cryCases = [
+    [{ t: 1, kind: kinds[0] }, null],
+    [null, { t: 4, kind: kinds[1] }],
+    [{ t: 6, kind: kinds[1] }, null],
+    [null, { t: 3, kind: kinds[0] }],
+    [{ t: 5, kind: kinds[0] }, { t: 5, kind: kinds[1] }],
+    [{ t: 2, kind: kinds[1] }, null, 'switch'],
+    [{ t: 59, kind: kinds[0] }, null],
+  ];
+  cryCases.forEach(([ca, cb, sw], j) => {
+    const A0 = crng.pick(pool);
+    const B0 = crng.pick(pool);
+    const A = sw ? withSwitch(A0, 0) : A0;
+    cases.push(tracedFight(ca ? { ...A, cry: ca } : A, cb ? { ...B0, cry: cb } : B0, `golden:cry:${j}`, {}));
+  });
   // Drilled builds (DRILL): late drafts of thin pools, which have spare
   // gold, against a pool build or each other (their own rng).
   const drng = createRng('golden:drill');
@@ -899,6 +921,36 @@ function perkHunterScript() {
  * Undoing purchases (a logged run): two buys, a tactic, two undos, one too
  * many; buys that replace and upgrade, undone; then a reroll settles a buy.
  */
+/**
+ * Battle cries: one called, a second refused, an unknown one, ticks out of
+ * range, spent by the fight, called again the next round; and none once
+ * the run is over.
+ */
+function cryScript() {
+  const warriorId = 'viking';
+  const seed = 'golden:run:cry';
+  const run = Run.createRun(warriorId, seed);
+  run.log = [];
+  const initial = structuredClone(run);
+  const steps = [];
+  const step = (op, result) => steps.push({ op, result, run: structuredClone(run) });
+  const cry = (t, kind) => step(['battleCry', t, kind], Run.battleCry(run, t, kind));
+  cry(0, 'press');
+  cry(Run.RULES.maxCryTick + 1, 'press');
+  cry(3, 'charge');
+  cry(5, 'press');
+  cry(6, 'fallback');
+  Run.recordResult(run, 'loss');
+  step(['recordResult', 'loss'], null);
+  cry(Run.RULES.maxCryTick, 'fallback');
+  for (let i = 0; i < 12 && run.status === 'shopping'; i++) {
+    Run.recordResult(run, 'loss');
+    step(['recordResult', 'loss'], null);
+  }
+  cry(2, 'press');
+  return { warriorId, seed, initial, steps };
+}
+
 function undoScript() {
   const warriorId = 'knight';
   const seed = 'golden:run:undo';
@@ -1158,7 +1210,7 @@ function runCases() {
     lobbies: lobbyCases(),
     unlocks: unlockCases(),
     achievements: achievementCases(),
-    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), undoScript(), ...relicScripts(), ...championScripts()]),
+    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), undoScript(), cryScript(), ...relicScripts(), ...championScripts()]),
   };
 }
 
@@ -1468,6 +1520,11 @@ function replayCases(fights) {
   // A fight with battle supplies: the build's ninth field.
   const supplied = fights.find((c) => c.builds.a.supplies);
   out.push({ code: encodeFight({ a: supplied.builds.a, b: supplied.builds.b, seed: supplied.seed, arena: null, names: null, round: 4 }), fight: { a: supplied.builds.a, b: supplied.builds.b, seed: supplied.seed, arena: null, names: null, round: 4 }, sameRules: true });
+  // Fights with battle cries: a tenth field, one side's or both sides'.
+  for (const cried of [fights.find((c) => c.builds.a.cry && !c.builds.b.cry), fights.find((c) => c.builds.a.cry && c.builds.b.cry)]) {
+    const fight = { a: cried.builds.a, b: cried.builds.b, seed: cried.seed, arena: null, names: null, round: 5 };
+    out.push({ code: encodeFight(fight), fight, sameRules: true });
+  }
   for (const c of out) {
     const d = decodeFight(c.code);
     if (c.fight ? !d.ok || d.sameRules !== c.sameRules : d.ok) throw new Error(`replay case ${c.code}`);

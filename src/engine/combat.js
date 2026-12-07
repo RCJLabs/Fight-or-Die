@@ -11,7 +11,7 @@
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
 import { ORDERS } from '../data/orders.js';
-import { TACTIC_SWITCHES } from '../data/tactics.js';
+import { BATTLE_CRIES, TACTIC_SWITCHES } from '../data/tactics.js';
 import { decide } from './ai.js';
 import { deriveFighter } from './fighter.js';
 import * as F from './formulas.js';
@@ -31,6 +31,8 @@ export function createCombatant(fighter, side) {
     /** The tactics in force: the build's, until its switch (if any) fires. */
     tactics: { range: fighter.tactics.range, target: fighter.tactics.target, tempo: fighter.tactics.tempo },
     switched: false,
+    /** A battle cry in force (BATTLE_CRIES): { kind, left, before }, or null. */
+    cry: null,
     wounds: { head: 0, torso: 0, arms: 0, legs: 0 }, // level 0–3, derived from `hurt`
     hurt: { head: 0, torso: 0, arms: 0, legs: 0 }, // cumulative damage per location
     ammo: Object.fromEntries(ranged.map((w) => [w.id, w.ammo ?? 0])),
@@ -85,7 +87,36 @@ function trySwitch(me, opp, t, events) {
   if (!cond || !switchHolds(cond, me, opp)) return;
   me.switched = true;
   me.tactics = { ...me.tactics, ...sw.then };
+  // During a battle cry the cry's tactics hold; the switch's come after.
+  if (me.cry) {
+    for (const k of ['range', 'tempo']) if (sw.then[k]) me.cry.before[k] = sw.then[k];
+    me.tactics = { ...me.tactics, ...BATTLE_CRIES[me.cry.kind].tactics };
+  }
   events.push({ t, type: 'switch', who: me.side, when: sw.when, tactics: { ...me.tactics } });
+}
+
+/** A build's battle cry ({ t, kind }), if it's a real one. */
+function cryOf(build) {
+  const c = build?.cry;
+  return c && Number.isInteger(c.t) && c.t >= 1 && Object.hasOwn(BATTLE_CRIES, c.kind) ? { t: c.t, kind: c.kind } : null;
+}
+
+/** A battle cry called on this tick: its tactics, and stamina back. */
+function startCry(fight, c, t, events) {
+  const cry = fight.cries[c.side];
+  if (!cry || cry.t !== t || c.dead) return;
+  const k = BATTLE_CRIES[cry.kind];
+  c.cry = { kind: cry.kind, left: k.ticks, before: { range: c.tactics.range, tempo: c.tactics.tempo } };
+  c.tactics = { ...c.tactics, ...k.tactics };
+  c.stamina = Math.min(c.f.staminaMax, c.stamina + k.stamina);
+  events.push({ t, type: 'cry', who: c.side, kind: cry.kind });
+}
+
+/** A tick of the cry gone; at its end, the tactics from before it. */
+function endCry(c) {
+  if (!c.cry || --c.cry.left > 0) return;
+  c.tactics = { ...c.tactics, ...c.cry.before };
+  c.cry = null;
 }
 
 /**
@@ -154,6 +185,9 @@ export function createFight(buildA, buildB, seed, opts = {}) {
     rng: createRng(seed),
     maxTicks: opts.maxTicks ?? DEFAULT_MAX_TICKS,
     builds: { a: buildA, b: buildB },
+    // Battle cries to come. A clone (the AI looking ahead) knows none of
+    // them, so nothing before a cry plays differently for it.
+    cries: { a: cryOf(buildA), b: cryOf(buildB) },
     names: opts.names ?? defaultNames(fa, fb),
     a,
     b,
@@ -180,7 +214,7 @@ export function cloneFight(fight, seed) {
     decide: policy,
     tuning,
   });
-  return { ...fight, rng: createRng(seed), a: copy(fight.a), b: copy(fight.b), ticksAt: [...fight.ticksAt], events: [] };
+  return { ...fight, rng: createRng(seed), a: copy(fight.a), b: copy(fight.b), ticksAt: [...fight.ticksAt], events: [], cries: { a: null, b: null } };
 }
 
 /**
@@ -192,7 +226,8 @@ export function stepFight(fight, force = {}) {
   const { rng, a, b, events } = fight;
   const t = ++fight.t;
 
-  // 0. Tactics switches whose condition has come about.
+  // 0. A battle cry called on this tick; tactics switches whose condition has come about.
+  for (const c of [a, b]) startCry(fight, c, t, events);
   for (const [me, opp] of [
     [a, b],
     [b, a],
@@ -260,6 +295,8 @@ export function stepFight(fight, force = {}) {
   // 4. Bleeding, regen.
   endOfTick(a, t, events);
   endOfTick(b, t, events);
+  endCry(a);
+  endCry(b);
   events.push(snapshotTick(t, fight.band, a, b));
   a.prevAction = a.action.type;
   b.prevAction = b.action.type;
@@ -378,8 +415,9 @@ function resolveAttack(att, def, w, band, rng, t, events) {
 
   const loc = rng.weighted(F.locationEntries(att.tactics.target));
   ev.loc = loc;
-  const acc = F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0) + (riposte ? F.RIPOSTE.accuracy : 0);
-  const defense = F.passiveDefense(def) + F.actionDefense(def, w, band);
+  const acc =
+    F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0) + (riposte ? F.RIPOSTE.accuracy : 0) + (att.cry ? BATTLE_CRIES[att.cry.kind].accuracy : 0);
+  const defense = F.passiveDefense(def) + F.actionDefense(def, w, band) + (def.cry ? BATTLE_CRIES[def.cry.kind].defense : 0);
   const pHit = F.clamp(acc - defense, 0.05, 0.95);
 
   if (!rng.chance(pHit)) {

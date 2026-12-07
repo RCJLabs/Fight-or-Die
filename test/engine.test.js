@@ -1510,3 +1510,77 @@ test('verify: a logged run with undone purchases replays to the same run', () =>
   const { log: __, ...got } = r.run;
   assert.deepEqual(got, want);
 });
+
+test('battle cry: the fight before the cry plays as it did; after it, the cry’s tactics, stamina and bonus', () => {
+  const a = iconicBuild('viking');
+  const b = iconicBuild('knight');
+  const seed = 'cry:test';
+  const plain = simulateFight(a, b, seed);
+  for (const kind of ['press', 'fallback']) {
+    for (const t of [1, 3, Math.max(1, plain.ticks - 1)]) {
+      const r = simulateFight({ ...a, cry: { t, kind } }, b, seed);
+      const before = (res) => JSON.stringify(res.events.filter((e) => e.t < t));
+      assert.equal(before(r), before(plain), `${kind} at ${t} changed the fight before it`);
+      assert.ok(r.events.some((e) => e.type === 'cry' && e.t === t && e.who === 'a' && e.kind === kind));
+      // Stamina back at once (the tick's own costs come after).
+      const at = (res) => res.events.find((e) => e.type === 'tick' && e.t === t);
+      if (at(r) && at(plain)) assert.ok(at(r).a.stamina >= at(plain).a.stamina || r.events.some((e) => e.t === t && e.who === 'a' && e.type === 'attack'));
+    }
+  }
+  // Deterministic: the same cry, the same fight; a cry past the end changes nothing.
+  assert.deepEqual(simulateFight({ ...a, cry: { t: 2, kind: 'press' } }, b, seed), simulateFight({ ...a, cry: { t: 2, kind: 'press' } }, b, seed));
+  const late = simulateFight({ ...a, cry: { t: plain.ticks + 5, kind: 'press' } }, b, seed);
+  assert.deepEqual(late.events, plain.events);
+  // A made-up cry is ignored.
+  assert.deepEqual(simulateFight({ ...a, cry: { t: 2, kind: 'charge' } }, b, seed).events, plain.events);
+  // Its tactics hold for its ticks, then the build's come back.
+  const fight = createFight({ ...a, cry: { t: 1, kind: 'press' } }, b, seed);
+  stepFight(fight);
+  assert.deepEqual([fight.a.tactics.range, fight.a.tactics.tempo, fight.a.cry?.left], ['press', 'relentless', 1]);
+  stepFight(fight);
+  assert.equal(fight.a.cry, null);
+  assert.deepEqual([fight.a.tactics.range, fight.a.tactics.tempo], [a.tactics.range, a.tactics.tempo]);
+  // The AI's look-ahead never sees a cry to come.
+  assert.deepEqual(cloneFight(createFight({ ...a, cry: { t: 9, kind: 'press' } }, b, seed), 'x').cries, { a: null, b: null });
+});
+
+test('battle cry: once a fight, logged, spent by the fight, in fight codes, replayed by verify, never in a live lobby', () => {
+  const run = Run.createRun('viking', 'cry:run');
+  run.log = [];
+  assert.equal(Run.battleCry(run, 0, 'press').ok, false);
+  assert.equal(Run.battleCry(run, Run.RULES.maxCryTick + 1, 'press').ok, false);
+  assert.equal(Run.battleCry(run, 3, 'charge').ok, false);
+  assert.ok(Run.battleCry(run, 3, 'press').ok);
+  assert.equal(Run.battleCry(run, 4, 'fallback').error, 'One battle cry a fight.');
+  assert.deepEqual(Run.toBuild(run).cry, { t: 3, kind: 'press' });
+  // Build codes (ghosts) leave it out; fight codes keep it.
+  assert.equal(decodeBuild(encodeBuild({ build: Run.toBuild(run) })).entry.build.cry, undefined);
+  const fc = { a: Run.toBuild(run), b: iconicBuild('knight'), seed: 's', arena: null, names: null, round: 1 };
+  const back = decodeFight(encodeFight(fc));
+  assert.ok(back.ok);
+  assert.deepEqual(back.fight.a.cry, { t: 3, kind: 'press' });
+  assert.equal(back.fight.b.cry, undefined);
+  assert.equal(decodeFight(encodeFight({ ...fc, a: iconicBuild('viking') })).fight.a.cry, undefined);
+  Run.recordResult(run, 'win');
+  assert.equal(run.cry, undefined);
+  assert.equal(Run.toBuild(run).cry, undefined);
+
+  // A run that cries in some fights replays to the same run.
+  let n = 0;
+  const played = playRun('verify:cry', 'smart', null, {
+    log: true,
+    onShop: (r) => {
+      n++;
+      if (n % 2) assert.ok(Run.battleCry(r, 2 + (n % 5), n % 4 === 1 ? 'press' : 'fallback').ok);
+    },
+  });
+  assert.ok(played.log.some((op) => op[0] === 'battleCry'));
+  const r = replayRun({ seed: played.seed, unlocked: null, warriorId: played.warriorId, log: played.log });
+  assert.ok(r.ok, r.error);
+  const { log: _, ...want } = played;
+  const { log: __, ...got } = r.run;
+  assert.deepEqual(got, want);
+  // A live lobby's claim with a cry fails.
+  const live = replayRun({ seed: 's', warriorId: 'viking', lobby: { rivals: [] }, log: [['battleCry', 2, 'press']] });
+  assert.equal(live.error, 'No battle cries in a live lobby.');
+});

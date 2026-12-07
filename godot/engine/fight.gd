@@ -7,6 +7,9 @@ var seed: String
 var rng: Rng
 var max_ticks: int
 var builds: Dictionary ## {a, b}: the Build Dictionaries, shared
+## Battle cries to come, {a, b}: {t, kind} or null. A clone (the AI looking
+## ahead) knows none (JS cries).
+var cries := {"a": null, "b": null}
 var names: Dictionary ## {a, b}
 var arena = null ## the battlefield id, or null
 var a: Combatant

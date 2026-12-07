@@ -688,7 +688,19 @@ In the order we'd take them.
 - [ ] **Friend challenges** (M): send a build code as a challenge; the
   friend fights it with their own build and the result shows in your
   title news. Uses the server and build codes, no live lobby.
-- [ ] **Battle cry** (M–L): once a fight, one button: "Press!" (stamina
-  and accuracy for 2 ticks) or "Fall back!". The tick goes into the
-  fight's inputs, so fights stay deterministic and replays work. A rules
-  change: JS first, fixtures, port, server deploy.
+- [x] **Battle cry** (M–L): done (7 December 2026). BATTLE_CRIES
+  (src/data/tactics.js): "Press!" (press in, relentless, +20 stamina,
+  +10% accuracy) and "Fall back!" (hold distance, patient, +25 stamina,
+  10% harder to hit), for 2 ticks. build.cry = {t, kind} is a fight
+  input: the fight up to tick t is the fight without it (a clone for the
+  AI's look-ahead knows no cry to come). Run.battleCry is a logged action
+  (verify ACTIONS; refused in a live lobby's claim), spent by the fight;
+  fight codes carry it in a tenth field, build codes (ghosts) never.
+  Fights are now recorded when they're over on screen (Main.settle_fight)
+  and the run is marked fighting meanwhile, recorded as it stands when
+  left or on the next start. The cry shows only at the furthest tick
+  seen, so the timeline can't be used to look ahead. Over 300 drafted
+  fights a cry moves the result a few points either way by its timing
+  (pressing early loses, falling back early and pressing late win); a
+  modified client could try every tick, which nothing on the server can
+  tell from a well-timed cry.

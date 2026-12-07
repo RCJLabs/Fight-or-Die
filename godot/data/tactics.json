@@ -94,5 +94,33 @@
    "desc": "Your stamina runs out.",
    "log": "is exhausted"
   }
- ]
+ ],
+ "cries": {
+  "press": {
+   "name": "Press!",
+   "desc": "Close in and keep swinging: +20 stamina, and 10% more accuracy for 2 ticks.",
+   "log": "shouts “Press!” and goes in hard",
+   "ticks": 2,
+   "stamina": 20,
+   "accuracy": 0.1,
+   "defense": 0,
+   "tactics": {
+    "range": "press",
+    "tempo": "relentless"
+   }
+  },
+  "fallback": {
+   "name": "Fall back!",
+   "desc": "Give ground and guard: +25 stamina, and 10% harder to hit for 2 ticks.",
+   "log": "shouts “Fall back!” and gives ground",
+   "ticks": 2,
+   "stamina": 25,
+   "accuracy": 0,
+   "defense": 0.1,
+   "tactics": {
+    "range": "hold",
+    "tempo": "patient"
+   }
+  }
+ }
 }

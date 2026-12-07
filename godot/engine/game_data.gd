@@ -452,6 +452,12 @@ static func tactic_options() -> Dictionary:
 	return _tactics["options"]
 
 
+## BATTLE_CRIES: id -> {name, desc, ticks, stamina, accuracy, defense, tactics}.
+static func battle_cries() -> Dictionary:
+	ensure_loaded()
+	return _tactics.get("cries", {})
+
+
 ## TACTIC_SWITCHES: the conditions a tactics switch can wait for, in order.
 static func tactic_switches() -> Array:
 	ensure_loaded()

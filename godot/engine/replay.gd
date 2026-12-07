@@ -153,7 +153,7 @@ static func _build_from(s: String) -> Variant:
 
 static func encode_fight(fight: Dictionary) -> String:
 	var names = fight.get("names")
-	var text := "|".join([
+	var parts: Array = [
 		str(int(info()["version"])),
 		rules_stamp(),
 		_num(fight["round"]) if fight.get("round") != null else "",
@@ -163,7 +163,15 @@ static func encode_fight(fight: Dictionary) -> String:
 		_esc(str(names["b"])) if names is Dictionary else "",
 		_build_text(fight["a"]),
 		_build_text(fight["b"]),
-	])
+	]
+	# Battle cries, only when there was one: "a:12:press".
+	var cries: Array = []
+	for side in ["a", "b"]:
+		if fight[side].get("cry") is Dictionary:
+			cries.append("%s:%d:%s" % [side, int(fight[side]["cry"]["t"]), fight[side]["cry"]["kind"]])
+	if not cries.is_empty():
+		parts.append(",".join(cries))
+	var text := "|".join(parts)
 	return prefix() + to_base64_url(text.to_utf8_buffer())
 
 
@@ -188,7 +196,7 @@ static func decode_fight(code) -> Dictionary:
 	var p := text.split("|")
 	if p[0] != str(int(info()["version"])):
 		return {"ok": false, "error": "That fight code is from another version of the game."}
-	if p.size() != 9:
+	if p.size() != 9 and p.size() != 10:
 		return damaged
 	var unknown := {"ok": false, "error": "That fight code uses gear or warriors this version of the game doesn’t have."}
 	if p[4] != "" and not GameData.arenas().has(p[4]):
@@ -205,6 +213,11 @@ static func decode_fight(code) -> Dictionary:
 		"names": null if p[5] == "" and p[6] == "" else {"a": _unesc(p[5]), "b": _unesc(p[6])},
 		"round": null if p[2] == "" else int(p[2]),
 	}
+	for c in _list(p[9] if p.size() > 9 else ""):
+		var q: PackedStringArray = c.split(":")
+		if q.size() != 3 or not (q[0] in ["a", "b"]) or not GameData.battle_cries().has(q[2]):
+			return unknown
+		fight[q[0]]["cry"] = {"t": int(q[1]), "kind": q[2]}
 	return {"ok": true, "fight": fight, "sameRules": p[1] == rules_stamp()}
 
 

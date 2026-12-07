@@ -56,7 +56,7 @@ import { MATERIALS } from '../data/materials.js';
 import { ORDERS } from '../data/orders.js';
 import { SUPPLIES } from '../data/supplies.js';
 import { SYNERGIES } from '../data/synergies.js';
-import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
+import { BATTLE_CRIES, DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { AI_TUNING } from './ai.js';
 import { arenaFor } from './arena.js';
@@ -87,6 +87,7 @@ export function rulesStamp() {
       TACTIC_OPTIONS,
       TACTIC_SWITCHES,
       DEFAULT_TACTICS,
+      BATTLE_CRIES,
       AI_TUNING,
       BOT_RULES,
       RIVAL_STYLES,
@@ -142,6 +143,14 @@ function buildText(b) {
 
 const list = (s) => (s === '' ? [] : s.split(','));
 
+/** The fight's battle cries as a code's field: "a:12:press,b:20:fallback". */
+function cryText(fight) {
+  return ['a', 'b']
+    .filter((side) => fight[side].cry)
+    .map((side) => `${side}:${fight[side].cry.t}:${fight[side].cry.kind}`)
+    .join(',');
+}
+
 function buildFrom(s) {
   const p = s.split(';');
   if (p.length !== 8 && p.length !== 9) throw new Error('build');
@@ -194,6 +203,9 @@ export function encodeFight(fight) {
     esc(fight.names?.b ?? ''),
     buildText(fight.a),
     buildText(fight.b),
+    // Battle cries, only when there was one: "a:12:press" (codes from before
+    // cries have none).
+    ...(fight.a.cry || fight.b.cry ? [cryText(fight)] : []),
   ].join('|');
   return CODE_PREFIX + toBase64Url(new TextEncoder().encode(text));
 }
@@ -210,8 +222,8 @@ export function decodeFight(code) {
   }
   const p = text.split('|');
   if (p[0] !== String(CODE_VERSION)) return { ok: false, error: 'That fight code is from another version of the game.' };
-  if (p.length !== 9) return { ok: false, error: 'That fight code is damaged. Copy the whole code and try again.' };
-  const [, codeStamp, round, seed, arena, nameA, nameB, a, b] = p;
+  if (p.length !== 9 && p.length !== 10) return { ok: false, error: 'That fight code is damaged. Copy the whole code and try again.' };
+  const [, codeStamp, round, seed, arena, nameA, nameB, a, b, cries] = p;
   try {
     if (arena !== '' && !ARENAS[arena]) throw new Error(`arena ${arena}`);
     const fight = {
@@ -222,6 +234,11 @@ export function decodeFight(code) {
       names: nameA === '' && nameB === '' ? null : { a: unesc(nameA), b: unesc(nameB) },
       round: round === '' ? null : Number(round),
     };
+    for (const c of list(cries ?? '')) {
+      const [side, t, kind] = c.split(':');
+      if ((side !== 'a' && side !== 'b') || !Object.hasOwn(BATTLE_CRIES, kind)) throw new Error(`cry ${c}`);
+      fight[side].cry = { t: Number(t), kind };
+    }
     return { ok: true, fight, sameRules: codeStamp === rulesStamp() };
   } catch {
     return { ok: false, error: 'That fight code uses gear or warriors this version of the game doesn’t have.' };

@@ -51,6 +51,8 @@ static func format_event(e: Dictionary, names: Dictionary) -> Variant:
 				if c["id"] == e["when"]:
 					how = c["log"]
 			return "%s %s and switches tactics: %s." % [A, how, tactics_words(e["tactics"])]
+		"cry":
+			return "%s %s." % [A, GameData.battle_cries()[e["kind"]]["log"]]
 		"death":
 			return ("%s bleeds out." if e["cause"] == "bled out" else "%s falls.") % A
 		"end":

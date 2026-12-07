@@ -592,6 +592,11 @@ func play_tick(snap: Dictionary, events: Array) -> void:
 				delay += 0.2
 			"stagger":
 				_say(_bodies[e["who"]], "Staggered", Color("#f2d16b"), 13)
+			"cry":
+				# A battle cry: shouted big, in gold, and felt.
+				_say(_bodies[e["who"]], String(GameData.battle_cries()[e["kind"]]["name"]), GOLD, 20, 64.0)
+				_shake = maxf(_shake, 3.0)
+				_buzz(40)
 			"exhausted":
 				_say(_bodies[e["who"]], "Exhausted", Color("#9fc6e8"), 13)
 			"reload":

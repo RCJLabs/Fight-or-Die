@@ -67,6 +67,8 @@ var _hud_row: Control = null
 var _status := {}
 ## Copies the fight's code; shows once the fight is over.
 var _code_btn: Button = null
+## The battle cry buttons (Main.battle_cry), while one can be called.
+var _cry_box: Control = null
 
 
 func build() -> void:
@@ -141,6 +143,19 @@ func build() -> void:
 		_speed_btn.tooltip_text = "Speed: 1×, 2×, 4×"
 	else:
 		Ui.segmented(_controls, [["1×", 1, "Normal speed (1)"], ["2×", 2, "Double speed (2)"], ["4×", 4, "Fast (4)"]], main.fight_speed, _set_speed)
+	_cry_box = null
+	if not _replay and main.can_cry():
+		_cry_box = Ui.hbox(_controls, 6)
+		var keys := {"press": "P", "fallback": "F"}
+		var cries := GameData.battle_cries()
+		for kind in cries:
+			var c: Dictionary = cries[kind]
+			var cb := Ui.button(_cry_box, c["name"], func(): _cry(kind), "SmallButton")
+			cb.tooltip_text = "Battle cry, once a fight: %s (%s)" % [c["desc"], keys.get(kind, "")]
+			cb.add_theme_color_override("font_color", Ui.c("gold"))
+			if compact:
+				cb.custom_minimum_size = Vector2(0, 46)
+		pulse_targets["tip:cry"] = _cry_box
 	var skip := Ui.button(_controls, "Skip  →|", finish, "SmallButton")
 	skip.tooltip_text = "Enter"
 	if compact:
@@ -215,9 +230,12 @@ func build() -> void:
 	if compact:
 		_summary_col = Ui.expand(Ui.vbox(cols, 0))
 		_summary_col.visible = false
-		_build_summary(_summary_col, f)
-	else:
-		_build_after(_side_done, f)
+	# A fight still to be recorded gets its result card when it's over (_finish).
+	if not f.get("pending", false):
+		if compact:
+			_build_summary(_summary_col, f)
+		else:
+			_build_after(_side_done, f)
 
 	_apply_tick({"band": 0, "a": {"blood": 100, "stamina": _result["staminaMax"]["a"]},
 		"b": {"blood": 100, "stamina": _result["staminaMax"]["b"]}}, false)
@@ -248,11 +266,17 @@ func _seek(k: int) -> void:
 
 ## Plays on from tick index k: the stage, bars and log as they stood then.
 func _start_from(k: int) -> void:
+	# (Called deferred: the screen may be gone by then.)
+	if not is_inside_tree() or not is_instance_valid(main):
+		return
 	k = clampi(k, 0, _ticks.size())
 	if k >= _ticks.size():
 		finish()
 		return
 	_k = k
+	# A seek ahead shows what's there: no cry before it after all.
+	if not _replay:
+		main.fight["seen"] = maxi(int(main.fight.get("seen", 0)), k)
 	if k > 0:
 		var tick: Dictionary = _ticks[k - 1]
 		_reveal_lines(int(tick["t"]))
@@ -262,6 +286,7 @@ func _start_from(k: int) -> void:
 	_update_tick_label()
 	_timeline.cur = k
 	_timeline.queue_redraw()
+	_update_cry()
 	_timer.start()
 
 
@@ -563,9 +588,34 @@ func _on_tick() -> void:
 	_stage_view.play_tick(tick, _events_at.get(tick["t"], []))
 	_raise_music(tick)
 	_k += 1
+	main.fight["seen"] = maxi(int(main.fight.get("seen", 0)), _k)
 	_update_tick_label()
 	_timeline.cur = _k
 	_timeline.queue_redraw()
+	_update_cry()
+
+
+## The battle cry buttons show only at the furthest tick seen: no looking
+## ahead on the timeline, then going back to call one.
+func _update_cry() -> void:
+	if _cry_box != null:
+		_cry_box.visible = not _done and _k < _ticks.size() and _k >= int(main.fight.get("seen", 0)) and main.can_cry()
+
+
+## Calls a battle cry for the next tick, and plays the fight on with it.
+func _cry(kind: String) -> void:
+	if _done or _k >= _ticks.size() or _k < int(main.fight.get("seen", 0)):
+		return
+	var at := _k
+	if _vs != null:
+		_vs.queue_free()
+		_vs = null
+	if not main.battle_cry(int(_ticks[at]["t"]), kind):
+		return
+	Sfx.play("click", -2.0, 0.0)
+	main.fight["start_at"] = at
+	main.fight["seen"] = at
+	main.show_screen("fight")
 
 
 ## The music rises with the fight and never falls back: calm at long range,
@@ -675,6 +725,13 @@ func _finish(snap: bool) -> void:
 	if _vs != null:
 		_vs.queue_free()
 		_vs = null
+	# The fight is over on screen: record it, and fill in the result.
+	if main.fight.get("pending", false):
+		main.settle_fight()
+		if main.compact:
+			_build_summary(_summary_col, main.fight)
+		else:
+			_build_after(_side_done, main.fight)
 	if not main.fight["revealed"]:
 		Sfx.play({"win": "victory", "loss": "defeat"}.get(main.fight["outcome"], "draw"), -4.0, 0.0)
 		Haptics.verdict(self, main.fight["outcome"])
@@ -1126,6 +1183,12 @@ func on_key(k: Key) -> bool:
 		KEY_4:
 			_set_speed(4)
 			rebuild_controls()
+		KEY_P:
+			if _cry_box != null and _cry_box.visible:
+				_cry("press")
+		KEY_F:
+			if _cry_box != null and _cry_box.visible:
+				_cry("fallback")
 		KEY_ENTER, KEY_KP_ENTER:
 			if _done:
 				main.after_fight()

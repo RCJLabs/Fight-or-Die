@@ -221,6 +221,60 @@ static func _check_self_ghost(main: Main) -> String:
 	return err
 
 
+## The battle cry, and fights recorded when they're over on screen: a cry
+## mid-fight plays the fight on from there (the same before it), is logged,
+## and is spent; one a fight; the round is recorded at the end; a fight left
+## by quitting is recorded as it stood on the next start.
+static func _check_cry(main: Main) -> String:
+	var fs = main.screen
+	if fs._ticks.size() < 5:
+		return "cry: the test fight is too short (%d ticks)" % fs._ticks.size()
+	fs._end_vs()
+	for i in 3:
+		fs._on_tick()
+	var before: Dictionary = main.fight["result"]
+	if not main.can_cry() or fs._cry_box == null or not fs._cry_box.visible:
+		return "cry: no battle cry to call mid-fight"
+	# Looking ahead on the timeline, then back: no cry.
+	var ahead := mini(5, fs._ticks.size() - 1)
+	if ahead > 3:
+		fs._start_from(ahead)
+		fs._k = 3
+		fs._update_cry()
+		if fs._cry_box.visible:
+			return "cry: a cry after looking ahead"
+	main.fight["seen"] = 3
+	fs._update_cry()
+	fs._cry("press")
+	var after: Dictionary = main.fight["result"]
+	var pre := func(r: Dictionary) -> String: return JSON.stringify(r["events"].filter(func(e): return int(e["t"]) < 4))
+	var logged: Array = main.run.get("log", [["battleCry"]])
+	if not (main.run.get("cry") is Dictionary) or int(main.run["cry"]["t"]) != 4 or logged[-1][0] != "battleCry":
+		return "cry: not set and logged for tick 4: %s" % [main.run.get("cry")]
+	if pre.call(after) != pre.call(before) or not after["events"].any(func(e): return e["type"] == "cry" and int(e["t"]) == 4):
+		return "cry: the fight changed before the cry, or has none"
+	if main.can_cry() or main.battle_cry(6, "fallback"):
+		return "cry: a second cry in one fight"
+	if main.screen_name != "fight" or int(main.run["round"]) != 1:
+		return "cry: the fight didn't play on unrecorded"
+	main.screen.finish()
+	var last: Dictionary = main.run["history"][-1]
+	var code := Replay.decode_fight(last["code"])
+	if int(main.run["round"]) != 2 or main.run.has("fighting") or main.run.has("cry") or not code["ok"] or not (code["fight"]["a"].get("cry") is Dictionary):
+		return "cry: the fight wasn't recorded with its cry at the end"
+	if main.fight.get("recruit") == null or main.fight.get("earned") == null:
+		return "cry: the result card's news missing after the fight"
+	main.after_fight()
+	# Quit mid-fight: recorded as it stood on the next start.
+	main.start_fight()
+	main.fight = null
+	main._settle_left_fight()
+	if int(main.run["round"]) != 3 or main.run.has("fighting"):
+		return "cry: a fight left by quitting wasn't recorded"
+	main.show_screen("shop")
+	return ""
+
+
 static func _check_codex() -> String:
 	var stats := PlayerStats.empty()
 	var run := Run.create_run("viking", "ui-smoke:codex")
@@ -984,8 +1038,11 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	main.new_run("viking", "ui-smoke:3")
 	main.run["deadline"] = RunClock.deadline_in(-1)
 	main.tick_clock()
-	err = _expect(main.screen_name == "fight" and int(main.run["round"]) == 2 and RunClock.left(main.run) > 60,
+	err = _expect(main.screen_name == "fight" and main.run.get("fighting", false) and int(main.run["round"]) == 1 and RunClock.left(main.run) > 60,
 		"the shop's time running out did not start the fight")
+	if err != "":
+		return _done(main, err)
+	err = _check_cry(main)
 	if err != "":
 		return _done(main, err)
 	main.clear_run()

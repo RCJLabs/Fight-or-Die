@@ -369,6 +369,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **Collection codex:** every item you fight with is marked in the Armory: ○ fought with, ✓ won with, ★ crowned with. The header shows how much of the warrior's armory you've won with; win with all of it and the warrior gets 5 mastery XP and a gold edge in the Armory. The codex syncs with your records.
 
+**Battle cry:** once a fight, while it plays: **Press!** (close in and keep swinging, stamina back and 10% more accuracy for 2 ticks) or **Fall back!** (give ground and guard, more stamina back and 10% harder to hit). Keys P and F. Timing is everything: pressing too early tends to backfire. The fight up to the cry is the same; it's recorded in the run and replays (fight codes) and checked by the server. Not in live lobbies.
+
 **Your best run, back:** in an online run, now and then (rounds 4 to 9, about one run in three) the ghost you meet is your own best crowned run, as it was in that round: "Your Knight of 12 March". Beat your own best.
 
 **Tactics presets:** three saved tactics setups per warrior, range, target, tempo and Plan B, at the top of the shop's tactics. Tap an empty one to save what you have, a full one to switch to it; Save… replaces one.

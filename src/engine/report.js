@@ -6,7 +6,7 @@
 import { BAND_LABELS, BANDS } from '../data/constants.js';
 import { ITEMS } from '../data/items/index.js';
 import { ORDERS } from '../data/orders.js';
-import { TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
+import { BATTLE_CRIES, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 
 const SEV_WORDS = ['a glancing blow', 'a wound', 'a serious wound', 'a grievous wound'];
 const other = (side) => (side === 'a' ? 'b' : 'a');
@@ -30,6 +30,8 @@ export function formatEvent(e, names) {
       return `${A} ${ORDERS[e.order].log}.`;
     case 'switch':
       return `${A} ${TACTIC_SWITCHES.find((c) => c.id === e.when)?.log ?? 'changes plan'} and switches tactics: ${tacticsWords(e.tactics)}.`;
+    case 'cry':
+      return `${A} ${BATTLE_CRIES[e.kind].log}.`;
     case 'death':
       return e.cause === 'bled out' ? `${A} bleeds out.` : `${A} falls.`;
     case 'end':

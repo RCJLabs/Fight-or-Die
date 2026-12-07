@@ -189,6 +189,8 @@ func _ready() -> void:
 	if draft != null and draft.get("deadline") == null:
 		_set_draft_deadline()
 		save_draft()
+	# A fight left by quitting the game is recorded as it stood.
+	_settle_left_fight()
 	# The run went on without you: play what you missed, then go straight
 	# back to it.
 	var away := catch_up()
@@ -344,6 +346,9 @@ func pad() -> int:
 
 
 func show_screen(name: String) -> void:
+	# Leaving a fight before it's over records it as it stands.
+	if name != "fight":
+		settle_fight()
 	if name == "title":
 		fetch_ghost_news()
 	if _tip != null:
@@ -866,6 +871,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	# Closing the game mid-fight: record it now (the next start would too).
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if fight is Dictionary and fight.get("pending", false):
+			settle_fight()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _tip != null:
 			close_tip()
@@ -1575,9 +1584,11 @@ func scout() -> Dictionary:
 	return _scout
 
 
-## Plays this round's fight. The result is recorded before playback, so
-## quitting mid-fight can't undo a loss; the top bar keeps the pre-fight
-## numbers until the result is revealed.
+## Plays this round's fight. It's simulated now and recorded when it's over
+## on screen (settle_fight), since a battle cry (battle_cry) can change it
+## on the way. The run is marked as fighting meanwhile: leave the screen,
+## or the game, and the fight is recorded as it stands, so quitting can't
+## undo a loss.
 func start_fight() -> void:
 	if not ghost_ready():
 		if not _fight_when_ready:
@@ -1585,18 +1596,78 @@ func start_fight() -> void:
 		_fight_when_ready = true
 		return
 	_fight_when_ready = false
-	fight = _resolve_round()
+	fight = _prepare_round()
+	fight["pending"] = true
+	run["fighting"] = true
 	# If nobody watches the fight, the next shop opens a fight's length later.
-	if run["status"] == "shopping":
-		run["deadline"] = RunClock.deadline_in(RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"])))
-		save_run()
+	run["deadline"] = RunClock.deadline_in(RunClock.AWAY_FIGHT_SEC + RunClock.shop_sec(int(run["round"])))
+	save_run()
 	shop_sel = null
 	show_screen("fight")
 
 
-## Fights this round and records the result (and the daily's). Returns
-## what the fight screen shows.
+## Records the fight on screen, once: when it's over on screen, or when it's
+## left early. Fills in what the result card shows.
+func settle_fight() -> void:
+	if not (fight is Dictionary) or not fight.get("pending", false):
+		return
+	fight.erase("pending")
+	# The run was dropped meanwhile (abandoned): nothing to record.
+	if run == null:
+		return
+	run.erase("fighting")
+	fight.merge(_record_round(fight), true)
+
+
+## Whether a battle cry can be called in the fight on screen: a run's fight
+## still playing, none called yet, not in a live lobby (where both players
+## must see one fight).
+func can_cry() -> bool:
+	return fight is Dictionary and fight.get("pending", false) and run != null and not run.get("cry") is Dictionary and not run.has("live")
+
+
+## A battle cry (GameData.battle_cries()) on tick t of the fight on screen:
+## logged in the run (Run.battle_cry), the fight simulated again with it
+## (the same up to tick t), and played on from there.
+func battle_cry(t: int, kind: String) -> bool:
+	if not can_cry():
+		return false
+	var res := Run.battle_cry(run, t, kind)
+	if not res["ok"]:
+		toast(res["error"], "error")
+		return false
+	var keep: Dictionary = fight
+	fight = _prepare_round()
+	fight["pending"] = true
+	fight["cried"] = {"t": t, "kind": kind}
+	fight["revealed"] = keep["revealed"]
+	save_run()
+	return true
+
+
+## A fight left mid-way by quitting the game: recorded as it stands, on the
+## next start.
+func _settle_left_fight() -> void:
+	if run == null or not run.get("fighting", false):
+		return
+	fight = _prepare_round()
+	fight["pending"] = true
+	settle_fight()
+	toast("Your last fight was decided while you were away: %s." % {"win": "a win", "loss": "a loss"}.get(fight["outcome"], "a draw"))
+	fight = null
+
+
+## Fights this round and records the result (and the daily's), as when the
+## run goes on without you. Returns what the fight screen shows.
 func _resolve_round() -> Dictionary:
+	var f := _prepare_round()
+	f.merge(_record_round(f), true)
+	return f
+
+
+## The round's fight, simulated, with what the fight screen plays: the
+## run isn't touched (_record_round does that).
+func _prepare_round() -> Dictionary:
 	var r: Dictionary = run
 	var opponent := scout()
 	var you: String = GameData.warrior(r["warriorId"])["name"]
@@ -1621,6 +1692,19 @@ func _resolve_round() -> Dictionary:
 	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
+	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
+		"code": code, "whatif": what_if, "summary": summary}
+
+
+## Records the prepared fight (_prepare_round) in the run, the records and
+## the rest. Returns what it adds to the fight: {recruit, earned, codex}.
+func _record_round(f: Dictionary) -> Dictionary:
+	var r: Dictionary = run
+	var outcome: String = f["outcome"]
+	var opponent: Dictionary = f["opponent"]
+	var result: Dictionary = f["result"]
+	var round := int(f["round"])
+	var summary: Dictionary = f["summary"]
 	# The collection codex (Codex): the items you fought with, as you fought.
 	var codex_new := Codex.mark_fight(stats, r, outcome).size()
 	Run.record_result(r, outcome, summary, opponent["build"])
@@ -1666,8 +1750,7 @@ func _resolve_round() -> Dictionary:
 		recruit = {"id": them_id, "recruited": got != null, "wins": prog["wins"], "need": prog["need"]}
 	# What the fight earned, the run's end and a recruit included.
 	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]})
-	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
-		"recruit": recruit, "earned": earned, "code": code, "codex": codex_done, "whatif": what_if}
+	return {"recruit": recruit, "earned": earned, "codex": codex_done}
 
 
 ## Where a replay goes back to when it's done.
@@ -1766,6 +1849,7 @@ func achievements_text(ids: Array) -> String:
 
 
 func after_fight() -> void:
+	settle_fight()
 	if fight is Dictionary and fight.get("scenario", false):
 		scenario_open = true
 		show_screen("scenarios")
@@ -1853,12 +1937,16 @@ func clear_run() -> void:
 	if is_live_run():
 		live_leave()
 	_drop_daily()
+	# A fight still playing goes with the run.
+	if fight is Dictionary and fight.get("pending", false):
+		fight = null
 	run = null
 	save_run()
 	show_screen("title")
 
 
 func home() -> void:
+	settle_fight()
 	if _end_unseen and run != null and run["status"] != "shopping":
 		show_screen("end")
 		return

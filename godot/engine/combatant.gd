@@ -18,6 +18,8 @@ var stamina: float
 ## The tactics in force: the build's, until its switch (if any) fires.
 var tactics := {}
 var switched := false
+## A battle cry in force (GameData.battle_cries()): {kind, left, before}, or null.
+var cry = null
 var wounds := {"head": 0, "torso": 0, "arms": 0, "legs": 0} ## level 0-3, derived from `hurt`
 var hurt := {"head": 0, "torso": 0, "arms": 0, "legs": 0} ## cumulative damage per location
 var ammo := {} ## ranged weapon id -> rounds left
@@ -97,6 +99,7 @@ func clone() -> Combatant:
 	c.stamina = stamina
 	c.tactics = tactics.duplicate()
 	c.switched = switched
+	c.cry = cry.duplicate(true) if cry != null else null
 	c.wounds = wounds.duplicate(true)
 	c.hurt = hurt.duplicate(true)
 	c.ammo = ammo.duplicate(true)

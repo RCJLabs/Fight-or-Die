@@ -46,6 +46,7 @@ import * as Run from './run.js';
 const ACTIONS = {
   buy: [Run.buy, 1],
   undoBuy: [Run.undoBuy, 0],
+  battleCry: [Run.battleCry, 2],
   sellSlot: [Run.sellSlot, 1],
   sellPerk: [Run.sellPerk, 1],
   sellRelic: [Run.sellRelic, 1],
@@ -116,6 +117,8 @@ export function replayRun(claim) {
       fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis });
       continue;
     }
+    // Both players in a live lobby must see one fight: no cries there.
+    if (op[0] === 'battleCry' && claim.lobby != null) return fail('No battle cries in a live lobby.', i);
     const action = ACTIONS[op[0]];
     if (!action || op.length !== action[1] + 1) return fail(`Unknown action ${op[0]}.`, i);
     const res = action[0](run, ...op.slice(1));
