@@ -71,6 +71,10 @@ func build() -> void:
 			var unlock: String = GameData.mastery()["levels"][now - 1]["unlock"]
 			if now == int(GameData.mastery()["kitLevel"]) and GameData.alt_kits().has(r["warriorId"]):
 				unlock = "the %s kit. Choose it in the draft" % GameData.alt_kits()[r["warriorId"]]["name"]
+			# A chronicle chapter it opens (Chronicle).
+			var ch := Chronicle.chapter_at(now)
+			if not ch.is_empty():
+				unlock = unlock.trim_suffix(".") + ", and the chronicle's next chapter, %s" % str(ch["title"]).to_lower()
 			var ml := Ui.label(text, "%s mastery %d: %s." % [GameData.warrior(r["warriorId"])["name"], now, unlock.trim_suffix(".")], "Small")
 			ml.add_theme_color_override("font_color", Ui.c("gold"))
 			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

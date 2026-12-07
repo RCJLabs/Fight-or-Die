@@ -709,3 +709,78 @@ In the order we'd take them.
   (pressing early loses, falling back early and pressing late win); a
   modified client could try every tick, which nothing on the server can
   tell from a well-timed cry.
+
+## Sixth brainstorm (7 December 2026)
+
+History first, then playing with others, then new ways to play. In the
+order we'd take them.
+
+- [x] **Warrior chronicles** (M, mostly writing): done (7 December 2026).
+  src/data/chronicles.js: for each of the 34 warriors who they were, how
+  they fought, a myth set against the history, where the game takes
+  liberties, and three facts (about 7,000 words, outside the rules stamp,
+  exported to godot/data/chronicles.json). Chapters (CHRONICLE_RULES):
+  Who they were open to all, How they fought at mastery 1, Their champion
+  (the champion's note) at 2, Myth and history at 3; the end screen says
+  when a level opens one. godot/ui/chronicle.gd shows it in a dialog from
+  the Warriors screen (button, key C). The VS card gives one of the
+  opponent's facts, picked by the fight's seed, and stays on a little
+  longer for it; the fact also heads the fight log. Checked by
+  test/chronicles.test.js and the UI smoke test. Worth a second look by
+  someone with sources to hand, being the least certain: Moro armor of
+  carabao horn; a Comanche shield turning a musket ball; Joseph Brant
+  meeting George III in 1776; Nawi dying in 1979; some 5,000 soldiers
+  after Geronimo's band; the mehter as the oldest military band. Claims
+  resting on tradition already say so ("is said to", "tradition says").
+- [ ] **Real rivalries** (S–M): when two warriors who really met fight,
+  the VS card says so ("They met: Ain Jalut, 1260") with two lines of
+  history: Spartan and Persian (Thermopylae), Mongol and Mamluk (Ain
+  Jalut), Mongol and Samurai (1274, 1281), Samurai against Joseon and
+  Ming (the Imjin War), Conquistador and Inca (Cajamarca), Legionary and
+  Celt (Alesia), Hussite and Knight. Achievements: "History repeats" (win
+  as the side that won) and "Rewrite history" (win as the side that
+  lost).
+- [ ] **Duel customs** (M–L): real dueling traditions as fight rules,
+  each with a history card: holmgang (three shields each, used up in
+  turn; no giving ground), the munus (a crowd won by bold, bloody
+  fighting; lose with it behind you and missio spares the life), trial by
+  combat (the badly hurt yield instead of dying), first blood (the first
+  serious wound ends it). Twists, in the daily and in challenges. Rules
+  changes: JS first, fixtures, port, deploy.
+- [ ] **Era drafts** (S–M): drafts from one age or region, with that age's
+  gear only (no plate in the Bronze Age): Bronze and Iron (Egyptian,
+  Spartan, Persian, Celt, Legionary, Gladiator), the Americas, the
+  Gunpowder Age, the Pacific. A weekly rotation; shows at a glance who
+  could really have met.
+- [ ] **Teams of two** (L): live lobbies of 12, six teams of two drafting
+  in snake order. Each round two duels side by side: 2–0 wins, 1–1 goes
+  to the team with more blood left. A shared purse (gold or an item to
+  your partner, logged actions), team synergies across both builds (one
+  ranged and one shield; historical allies such as Ming and Joseon), and
+  quick pings ("going heavy"). A solo version with an AI partner plays
+  offline. Later, a relay: the winner stays in with their wounds (the
+  engine piece Last stand needs too).
+- [ ] **Pick the winner** (S–M): a daily mini-game: two real builds from
+  the ghost pool, call the winner and how (kill, bleed-out, on points),
+  then watch. Streaks and a predictors' board. In live lobbies, players
+  who are out or waiting call the other fights.
+- [ ] **Heraldry** (M): your own shield device and banner from each
+  culture's tradition (coats of arms, mon, painted Viking shields, legion
+  emblems), shown on your fighter, your ghosts, in lobbies and on
+  challenges. Cosmetic; pieces earned by mastery and achievements.
+- [ ] **Horses** (L): a mount slot for those who fought mounted (Mongol,
+  Comanche, Mamluk, Knight, Samurai, Conquistador): faster closing and
+  opening of range, shooting from the saddle, a lance charge on the first
+  close. The horse has its own blood; wound it badly and the rider is
+  thrown. Spears and pikes get their historical edge. The biggest rules
+  change here: sim it before shipping.
+- [ ] **Last stand** (M): hold the pass on one life against foe after foe,
+  no market: wounds carry over (a little heals between), and after each
+  win you may take one item from the fallen. How far you get is the
+  score, on a daily board with the same foes for everyone. Needs fights
+  that start with wounds, as a relay of Teams of two would.
+- [ ] **Your run as a chronicle** (S–M): at a run's end, a short account of
+  it in the style of the warrior's culture (a Norse saga, Roman annals, a
+  Japanese war tale), from the run's real moments (first blood, the
+  nemesis, a comeback, the crown) by templates, no AI. Shareable as text
+  or an image card.

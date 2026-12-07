@@ -39,6 +39,8 @@ static var _champion_rules: Dictionary = {}
 static var _orders: Dictionary = {}
 static var _supplies: Dictionary = {}
 static var _contracts: Array = []
+static var _chronicles: Dictionary = {}
+static var _chronicle_rules: Dictionary = {}
 static var _supply_rules: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
@@ -143,6 +145,10 @@ static func ensure_loaded() -> void:
 
 	var cd = load_json("contracts.json")
 	_contracts = cd["contracts"] if cd is Dictionary else []
+
+	var chd = load_json("chronicles.json")
+	_chronicles = chd["chronicles"] if chd is Dictionary else {}
+	_chronicle_rules = chd["rules"] if chd is Dictionary else {"chapters": [], "factMax": 140}
 
 	var supd = load_json("supplies.json")
 	_supplies = {}
@@ -410,6 +416,19 @@ static func scenarios() -> Array:
 static func contracts() -> Array:
 	ensure_loaded()
 	return _contracts
+
+
+## A warrior's chronicle (src/data/chronicles.js): {who, fought, myth, game,
+## facts}, or {} for one without.
+static func chronicle(warrior_id: String) -> Dictionary:
+	ensure_loaded()
+	return _chronicles.get(warrior_id, {})
+
+
+## CHRONICLE_RULES: {chapters: [{id, title, level}], factMax}.
+static func chronicle_rules() -> Dictionary:
+	ensure_loaded()
+	return _chronicle_rules
 
 
 static func mastery() -> Dictionary:

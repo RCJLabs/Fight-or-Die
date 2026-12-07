@@ -2,7 +2,8 @@ extends Screen
 ## Warriors: your roster and the ones still to recruit. The selected warrior
 ## stands large on their home ground (the banner) with who they are; the
 ## roster below. Draft from here with them picked. Arrow keys browse, Enter
-## drafts. The main menu (title.gd) leads here.
+## drafts, C opens the chronicle (Chronicle). The main menu (title.gd) leads
+## here.
 
 var _ids: Array[String] = []
 
@@ -117,7 +118,14 @@ func _build_compact() -> void:
 		Vector2(110, 170) if main.size.x >= 900 else Vector2(76, 120), true, Ui.record_text(main.records, id))
 	if Unlocks.is_unlocked(main.profile, id):
 		_mastery(sum, id)
-	var start := Ui.button(right, _draft_label(), main.request_draft, "PrimaryButton")
+	# The chronicle beside Start, where it's always in view.
+	var bar := Ui.hbox(right, 8)
+	var chron := Ui.button(bar, Chronicle.button_text(main.records, id, true), func(): Chronicle.show(main, id), "")
+	chron.custom_minimum_size.y = 48
+	chron.tooltip_text = "Who they were and how they fought: chapters open with mastery (C)"
+	pulse_targets["chronicle"] = chron
+	var start := Ui.button(bar, _draft_label(), main.request_draft, "PrimaryButton")
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start.custom_minimum_size.y = 48
 	pulse_targets["tip:start"] = start
 
@@ -197,6 +205,10 @@ func _banner(parent: Node, id: String) -> void:
 	var foot := Ui.hbox(info, 12)
 	Ui.label(foot, "← → to browse · Enter to draft", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.spacer(foot)
+	var chron := Ui.button(foot, Chronicle.button_text(main.records, id), func(): Chronicle.show(main, id), "")
+	chron.custom_minimum_size.y = 46
+	chron.tooltip_text = "Who they were and how they fought: chapters open with mastery (C)"
+	pulse_targets["chronicle"] = chron
 	var start := Ui.button(foot, _draft_label(), main.request_draft, "PrimaryButton")
 	start.custom_minimum_size = Vector2(240, 46)
 	pulse_targets["tip:start"] = start
@@ -213,7 +225,7 @@ func _mastery(parent: Node, id: String) -> void:
 	var p := Ui.label(row, Mastery.progress_text(main.records, id).get_slice(" · ", 1) if l > 0 else Mastery.progress_text(main.records, id), "SmallMuted")
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.tooltip_text = "Mastery comes from playing a warrior: 1 XP for each fight won, %d for each crown.
+	row.tooltip_text = "Mastery comes from playing a warrior: 1 XP for each fight won, %d for each crown. The chronicle's chapters open at mastery 1, 2 and 3.
 %s" % [
 		int(GameData.mastery()["crownXp"]), "
 ".join(GameData.mastery()["levels"].map(func(x): return "%d. %s (%d XP)" % [int(x["level"]), x["unlock"], int(x["xp"])]))]
@@ -284,6 +296,8 @@ func on_key(k: Key) -> bool:
 			_pick(_ids[(i + 1) % _ids.size()])
 		KEY_ENTER, KEY_KP_ENTER:
 			main.request_draft()
+		KEY_C:
+			Chronicle.show(main, main.title_pick)
 		_:
 			return false
 	return true

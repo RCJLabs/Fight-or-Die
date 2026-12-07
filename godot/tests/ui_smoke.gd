@@ -275,6 +275,70 @@ static func _check_cry(main: Main) -> String:
 	return ""
 
 
+## The versus card gives a fact about the opponent (Chronicle.fact), and
+## so does the top of the log.
+static func _check_vs_fact(main: Main) -> String:
+	var fs = main.screen
+	if fs._vs == null:
+		return "chronicle: no versus card at the fight's start"
+	var want: String = fs._fact()
+	var opp: String = fs._result["builds"]["b"]["warriorId"]
+	if want == "" or not GameData.chronicle(opp)["facts"].has(want) or want != Chronicle.fact(opp, str(fs._result["seed"])):
+		return "chronicle: no fact about the %s for the versus card" % opp
+	var shown := [false]
+	var look := func(n: Node, rec: Callable) -> void:
+		if n is RichTextLabel and n.text.contains("DID YOU KNOW?") and n.text.contains(Ui.esc(want)):
+			shown[0] = true
+		for c in n.get_children():
+			rec.call(c, rec)
+	look.call(fs._vs, look)
+	if not shown[0] or not fs._log.get_parsed_text().contains(want):
+		return "chronicle: the fact isn't on the versus card and the log"
+	return ""
+
+
+## The chronicle: the first chapter open to all, the rest by mastery; the
+## dialog shows the open ones and names the others; a mastery level that
+## opens one says so.
+static func _check_chronicle(main: Main) -> String:
+	var id := "mamluk"
+	var keep = main.records.get(id)
+	main.records.erase(id)
+	if Chronicle.open_count(main.records, id) != 1 or Chronicle.chapters().size() != 4:
+		return "chronicle: %d chapters open at mastery 0" % Chronicle.open_count(main.records, id)
+	var locked_of := func(d: AcceptDialog) -> int:
+		var n := [0]
+		var walk := func(x: Node, rec: Callable) -> void:
+			if x is Label and x.text.begins_with("Opens at mastery"):
+				n[0] += 1
+			for c in x.get_children():
+				rec.call(c, rec)
+		walk.call(d, walk)
+		return n[0]
+	var d := Chronicle.show(main, id)
+	var locked: int = locked_of.call(d)
+	d.free()
+	if locked != 3:
+		return "chronicle: %d chapters locked at mastery 0, not 3" % locked
+	# Mastery 3: 30 XP, from fights won.
+	main.records[id] = {"runs": 3, "best": 10, "crowns": 0, "fights": 40, "won": 30, "rounds": 30, "tracked": 1}
+	if Chronicle.open_count(main.records, id) != 4:
+		return "chronicle: %d chapters open at mastery 3" % Chronicle.open_count(main.records, id)
+	d = Chronicle.show(main, id)
+	locked = locked_of.call(d)
+	d.free()
+	if locked != 0:
+		return "chronicle: %d chapters still locked at mastery 3" % locked
+	if Chronicle.chapter_at(1).get("id") != "fought" or not Chronicle.chapter_at(0).is_empty():
+		return "chronicle: mastery 1 doesn't open How they fought"
+	if Chronicle.champion_of(id).get("name") != "Baybars":
+		return "chronicle: the Mamluk's champion isn't Baybars"
+	main.records.erase(id)
+	if keep != null:
+		main.records[id] = keep
+	return ""
+
+
 ## Challenge codes are found in what a friend pastes (the server's part
 ## is in online_e2e.gd).
 static func _check_challenge_codes(main: Main) -> String:
@@ -1053,9 +1117,13 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		"the shop's time running out did not start the fight")
 	if err != "":
 		return _done(main, err)
-	err = _check_cry(main)
+	err = _check_vs_fact(main)
+	if err == "":
+		err = _check_cry(main)
 	if err == "":
 		err = _check_challenge_codes(main)
+	if err == "":
+		err = _check_chronicle(main)
 	if err != "":
 		return _done(main, err)
 	main.clear_run()

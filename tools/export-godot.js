@@ -46,6 +46,7 @@ import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
 import { CONTRACTS } from '../src/data/contracts.js';
+import { CHRONICLE_RULES, CHRONICLES } from '../src/data/chronicles.js';
 import { SCENARIOS } from '../src/data/scenarios.js';
 import * as Scenario from '../src/engine/scenario.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
@@ -102,6 +103,7 @@ function exportData() {
     'godot/data/unlocks.json': dataFile({ rules: UNLOCK_RULES, heroic: { max: MAX_HEROIC, levels: HEROIC_LEVELS } }),
     'godot/data/kits.json': dataFile({ kits: ALT_KITS, mastery: MASTERY }),
     'godot/data/contracts.json': dataFile({ contracts: CONTRACTS }),
+    'godot/data/chronicles.json': dataFile({ rules: CHRONICLE_RULES, chronicles: CHRONICLES }),
     'godot/data/scenarios.json': dataFile({ scenarios: SCENARIOS }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),

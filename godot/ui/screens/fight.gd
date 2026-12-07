@@ -213,6 +213,10 @@ func build() -> void:
 	if compact:
 		# Three lines: most exchanges fit; longer ones drop the moves first.
 		_log.custom_minimum_size.y = 3 * (_log.get_theme_font("normal_font").get_height(14) + 3)
+	# A fact about the opponent (Chronicle), as on the versus card: on top of
+	# the log, or in the phone's box until the first exchange takes its place.
+	if _fact() != "":
+		_log.append_text("[i][color=%s]Did you know? %s[/color][/i]\n" % [Ui.hex("muted"), Ui.esc(_fact())])
 
 	var side := Ui.expand(Ui.vbox(cols, 0), 2.0)
 	_side = side
@@ -307,8 +311,11 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	Ui.fill(dim)
 	var pad := Ui.margin(_vs, 10 if compact else 14)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var row := Ui.hbox(pad, 8)
+	var stack := Ui.vbox(pad, 4)
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := Ui.hbox(stack, 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := _vs_side(row, "a")
 	var mid := Ui.vbox(row, 2)
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -338,10 +345,24 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	var right := _vs_side(row, "b")
+	# One fact about the opponent (Chronicle); the card stays a little
+	# longer to read it.
+	var fact := _fact()
+	if fact != "":
+		var fl := RichTextLabel.new()
+		fl.bbcode_enabled = true
+		fl.fit_content = true
+		fl.scroll_active = false
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fl.add_theme_font_size_override("normal_font_size", 13 if compact else 15)
+		fl.add_theme_font_size_override("bold_font_size", 13 if compact else 15)
+		fl.text = "[center][b][color=#%s]DID YOU KNOW?[/color][/b]  [color=#ffffffd0]%s[/color][/center]" % [
+			ItemIcon.TIER_COLORS[2].lightened(0.2).to_html(false), Ui.esc(fact)]
+		stack.add_child(fl)
 	_vs.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not Ui.was_drag():
 			_end_vs())
-	_vs_left = 2.4 / sqrt(float(main.fight_speed))
+	_vs_left = (2.4 + (1.2 if fact != "" else 0.0)) / sqrt(float(main.fight_speed))
 	# In turn: you, the rival, then the VS with a clash.
 	_vs.modulate.a = 0.0
 	left.modulate.a = 0.0
@@ -357,6 +378,13 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 		Sfx.play("clash", -8.0))
 	tw.tween_property(vs, "modulate:a", 1.0, 0.08)
 	tw.parallel().tween_property(vs, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A fact about the opponent's warrior (Chronicle.fact), the same for the
+## same fight, or "".
+func _fact() -> String:
+	var b: Dictionary = _result["builds"]["b"]
+	return Chronicle.fact(str(b.get("warriorId", "")), str(_result.get("seed", "")))
 
 
 ## One side of the versus card: the figure in the build that fights, their
