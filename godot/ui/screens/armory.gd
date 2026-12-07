@@ -45,7 +45,9 @@ func build() -> void:
 		for id in ids:
 			var tile := ClickCard.new()
 			tile.selected = id == A["culture"]
-			tile.tooltip_text = GameData.warrior(id)["name"]
+			tile.tooltip_text = "%s\n%s" % [GameData.warrior(id)["name"], Codex.summary(main.stats, id)]
+			if Codex.complete(main.stats, id):
+				tile.accent = Ui.c("gold")
 			tile.set_padding(4, 4)
 			tokens.add_child(tile)
 			var c := CenterContainer.new()
@@ -66,7 +68,16 @@ func build() -> void:
 	else:
 		Ui.label(head, w["name"], "H2", false)
 	Ui.spacer(head)
-	Ui.label(head, "%d items" % _items.size(), "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var p := Codex.progress(main.stats, w["id"])
+	var done := Codex.complete(main.stats, w["id"])
+	var cx := Ui.label(head, ("Codex complete  ✓ %d/%d" if done else "Codex  ✓ %d/%d") % [p["won"], p["total"]]
+		+ ("  ★ %d" % p["crowned"] if p["crowned"] > 0 else ""), "SmallMuted", false)
+	cx.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cx.mouse_filter = Control.MOUSE_FILTER_STOP
+	if done:
+		cx.add_theme_color_override("font_color", Ui.c("gold"))
+	cx.tooltip_text = "%s.\nWin a fight with every %s item to complete it: +%d mastery XP for the %s." % [
+		Codex.summary(main.stats, w["id"]), w["name"], Codex.XP, w["name"]]
 	var body := Ui.scroll(mid, 6)
 	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tiles = {}
@@ -110,7 +121,7 @@ func _table(body: Control, w: Dictionary) -> void:
 			for it in _items:
 				if it["slot"] == slot and int(it["tier"]) == t + 1:
 					cell.add_child(_tile(it, w))
-	var key := Ui.label(body, "● in the starting kit  ·  ◆ on your plan", "SmallMuted", false)
+	var key := Ui.label(body, "● in the starting kit  ·  ◆ on your plan  ·  codex: ○ fought with, ✓ won with, ★ crowned with", "SmallMuted", false)
 	key.visible = not main.compact
 	key.tooltip_text = "Gold price in each cell's corner; hover an item for its stats."
 
@@ -128,6 +139,11 @@ func _tile(it: Dictionary, w: Dictionary) -> ClickCard:
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
 	name.custom_minimum_size.x = 24
+	var cl := Codex.level(main.stats, it["id"])
+	if cl > 0:
+		var mark := Ui.label(top, ["", "○", "✓", "★"][cl], "Small", false)
+		mark.add_theme_font_size_override("font_size", 12)
+		mark.add_theme_color_override("font_color", Ui.c(["", "muted", "win", "gold"][cl]))
 	var g := Ui.label(top, "%dg" % int(it["cost"]), "Gold", false)
 	g.add_theme_font_size_override("font_size", 12)
 	tile.pressed.connect(func(): _pick_item(it["id"]))
@@ -214,6 +230,10 @@ func _show_item() -> void:
 		kits.append("historical kit")
 	if not kits.is_empty():
 		Ui.label(head, "In the %s's %s." % [w["name"], " and ".join(kits)], "SmallMuted")
+	var cl := Codex.level(main.stats, it["id"])
+	var cline := Ui.label(head, ("Codex: %s %s." % [["", "○", "✓", "★"][cl], Codex.NAMES[cl]]) if cl > 0 else "Codex: not fought with yet.", "SmallMuted")
+	if cl > 0:
+		cline.add_theme_color_override("font_color", Ui.c(["", "muted", "win", "gold"][cl]))
 	var planned: bool = main.plan_for(w["id"]).has(it["id"])
 	var pb := Ui.button(head, "◆ On your plan  ✕" if planned else "◆ Add to plan", func(): _toggle_plan(it["id"]), "SmallButton")
 	pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

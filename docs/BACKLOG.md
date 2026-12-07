@@ -593,8 +593,13 @@ Kept for later; not planned any time soon (December 2026).
   into the warrior's record (contractXp), which syncs like the rest. A
   goal that forbids something counts until the wins are reached. UI
   layer only: no rules, not in the stamp, no server change.
-- [ ] **Collection codex** (S): the Armory marks items you've fought, won
-  and been crowned with; per-culture completion and a small reward.
+- [x] **Collection codex** (S): done (7 December 2026). Every item you
+  fight with is marked ○ fought with, ✓ won with or ★ crowned with
+  (godot/ui/codex.gd, stats.codex, merged by the higher level). The
+  Armory shows the marks on its tiles, the culture's progress in its
+  header and a gold edge on complete cultures. Win with every item of a
+  culture: +5 mastery XP for that warrior (record codexXp, paid once by
+  Codex.settle, also after a merge). UI only, not in the stamp.
 - [x] **Build planner** (S): done (7 December 2026). In the Armory, Add
   to plan (one item a gear slot, trainings up to the run's limit); also
   from a selected offer or equipped item. Planned items get a blue ◆ edge;

@@ -83,6 +83,36 @@ static func _check_coach() -> String:
 
 ## Run contracts (Contracts): each check met, broken, and a goal that
 ## forbids something counted only until the wins.
+static func _check_codex() -> String:
+	var stats := PlayerStats.empty()
+	var run := Run.create_run("viking", "ui-smoke:codex")
+	var items := Codex.run_items(run)
+	if items.is_empty():
+		return "codex: a starting kit had no items"
+	if Codex.mark_fight(stats, run, "loss").size() != items.size():
+		return "codex: a loss didn't mark the kit fought with"
+	Codex.mark_fight(stats, run, "win")
+	if Codex.level(stats, items[0]) != Codex.WON:
+		return "codex: a win didn't mark won with"
+	if not Codex.mark_fight(stats, run, "loss").is_empty():
+		return "codex: a loss after a win took an item back down"
+	var other := PlayerStats.empty()
+	other["codex"] = {items[0]: Codex.CROWNED, "no-such-item": 3}
+	var m := PlayerStats.merge(stats, other)
+	if Codex.level(m, items[0]) != Codex.CROWNED or m["codex"].has("no-such-item") or Codex.level(m, items[1]) != Codex.WON:
+		return "codex: merge didn't keep the higher level of each, known items only"
+	var records := {}
+	if not Codex.settle(records, m).is_empty():
+		return "codex: an incomplete codex paid"
+	for it in GameData.items_for_culture("viking"):
+		m["codex"][it["id"]] = Codex.WON
+	if Codex.settle(records, m) != ["viking"] or not Codex.settle(records, m).is_empty():
+		return "codex: a complete codex didn't pay once"
+	if Mastery.xp(records, "viking") != Codex.XP:
+		return "codex: mastery didn't count the codex XP"
+	return ""
+
+
 static func _check_contracts() -> String:
 	var by := {}
 	for c in GameData.contracts():
@@ -751,6 +781,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_contracts()
+	if err != "":
+		return _done(main, err)
+	err = _check_codex()
 	if err != "":
 		return _done(main, err)
 	err = _check_nemesis(main)

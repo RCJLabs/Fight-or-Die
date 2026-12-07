@@ -12,7 +12,8 @@ extends RefCounted
 ##    top: [{seed, warriorId, wins, losses, round, crowned, heroic, date}],
 ##    nemesis: {name, style, warriorId, beats, since},  # or absent
 ##    settled: [{name, warriorId, since, date}],        # nemeses you beat, latest first
-##    kits: {warriorId: "alt"}}                         # alternate kits chosen (Mastery)
+##    kits: {warriorId: "alt"},                         # alternate kits chosen (Mastery)
+##    codex: {itemId: 1|2|3}}                           # fought, won, crowned with (Codex)
 ##
 ## Your nemesis is the last rival bot who beat you NEMESIS_RULES.beats
 ## times in one run (src/data/rivals.js). They take a seat in your next
@@ -28,11 +29,11 @@ const SETTLED := 10
 ## fought and won, and the rounds reached added up (for the average) over
 ## the runs `tracked` (records from before these stats have runs but no
 ## fights).
-const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "tracked", "contractXp"]
+const RECORD_KEYS := ["runs", "best", "crowns", "fights", "won", "rounds", "tracked", "contractXp", "codexXp"]
 
 
 static func empty() -> Dictionary:
-	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": [], "kits": {}, "scenarios": {}}
+	return {"items": {}, "foes": {}, "champions": {}, "top": [], "settled": [], "kits": {}, "scenarios": {}, "codex": {}}
 
 
 ## A stats dictionary read back from a file or a save code, cleaned up.
@@ -70,6 +71,11 @@ static func from(d) -> Dictionary:
 			if s is Dictionary and Scenario.by_id(str(id)) != null:
 				out["scenarios"][id] = {"done": s.get("done", false) == true, "flawless": s.get("flawless", false) == true,
 					"goal": s.get("goal", false) == true}
+	if d.get("codex") is Dictionary:
+		for id in d["codex"]:
+			var l = d["codex"][id]
+			if GameData.items().has(id) and (l is float or l is int):
+				out["codex"][id] = clampi(int(l), 0, Codex.CROWNED)
 	var n = _nemesis(d.get("nemesis"))
 	if n != null:
 		out["nemesis"] = n
@@ -220,6 +226,8 @@ static func merge(mine: Dictionary, theirs) -> Dictionary:
 			var m: Dictionary = out[k].get(id, {"won": 0, "lost": 0})
 			out[k][id] = {"won": maxi(m["won"], t[k][id]["won"]), "lost": maxi(m["lost"], t[k][id]["lost"])}
 	out["top"] = _best(out["top"] + t["top"])
+	for id in t["codex"]:
+		out["codex"][id] = maxi(int(out["codex"].get(id, 0)), int(t["codex"][id]))
 	# Battles' stars: each star either device earned.
 	for id in t["scenarios"]:
 		var m: Dictionary = out["scenarios"].get(id, {})

@@ -367,6 +367,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 - a **debate code** (`DEBATE-…`, `replay.js` `encodeDebate`): the sides, round, battlefield, number of fights and seed. Anyone who opens it (the Lab's "Open a debate code", or Watch a fight on the main menu) gets the same fights and the same answer. `npm run sim -- debate --code DEBATE-…` prints it from the command line.
 - a **share card**: a 1200 x 630 picture of the verdict with both fighters and the debate code (`godot/ui/widgets/share_card.gd`), saved to Pictures/Fight or Die (downloaded on the web), with the code copied too. A run's end screen has one as well: the record, a square per round and the build code.
 
+**Collection codex:** every item you fight with is marked in the Armory: ○ fought with, ✓ won with, ★ crowned with. The header shows how much of the warrior's armory you've won with; win with all of it and the warrior gets 5 mastery XP and a gold edge in the Armory. The codex syncs with your records.
+
 **Fight timeline:** under the fight, a bar marks the big blows, knockdowns and the death, with a ★ where the winner took the lead for good. Click or drag it to jump there; after the fight it replays from that point. Watching a fight for the first time, it shows only what has happened so far.
 
 **Run contracts:** each run draws an optional goal from its seed (`src/data/contracts.js`, checked by `godot/ui/contracts.gd`): win 5 without a missile weapon, without orders or supplies, losing at most one life, or without rerolling; 4 wins in a row; or end a run of 4+ wins in the full historical kit. Met, it pays 3–5 mastery XP to that warrior when the run ends. It changes no rules.

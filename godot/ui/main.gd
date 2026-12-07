@@ -671,6 +671,7 @@ func _load_records() -> void:
 		if GameData.warriors().has(id) and r is Dictionary:
 			records[id] = PlayerStats.record(r)
 	stats = PlayerStats.from(d.get("stats"))
+	Codex.settle(records, stats)
 
 
 ## The warrior's build plan (BuildPlan), [] if none.
@@ -1532,7 +1533,14 @@ func _resolve_round() -> Dictionary:
 	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
+	# The collection codex (Codex): the items you fought with, as you fought.
+	var codex_new := Codex.mark_fight(stats, r, outcome).size()
 	Run.record_result(r, outcome, summary, opponent["build"])
+	if r.get("crowned", false):
+		codex_new += Codex.mark(stats, r, Codex.CROWNED).size()
+	var codex_done := Codex.settle(records, stats)
+	if codex_new > 0:
+		_write_records()
 	# What beat you, for the shop to mark offers that answer it.
 	coach = {}
 	if outcome != "win":
@@ -1571,7 +1579,7 @@ func _resolve_round() -> Dictionary:
 	# What the fight earned, the run's end and a recruit included.
 	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]})
 	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
-		"recruit": recruit, "earned": earned, "code": code}
+		"recruit": recruit, "earned": earned, "code": code, "codex": codex_done}
 
 
 ## Where a replay goes back to when it's done.
@@ -2340,6 +2348,8 @@ func _merge_save(d: Dictionary) -> String:
 	var added := SaveSync.news(profile, p, daily["days"], days)
 	var recs := SaveSync.merge_records(records, d["records"])
 	var st := PlayerStats.merge(stats, d.get("stats"))
+	# A codex the merge completed pays its XP.
+	Codex.settle(recs, st)
 	var changed := JSON.stringify(p) != JSON.stringify(profile) or JSON.stringify(recs) != JSON.stringify(records) 			or JSON.stringify(days) != JSON.stringify(daily["days"]) or JSON.stringify(st) != JSON.stringify(stats)
 	if changed:
 		profile = p

@@ -682,6 +682,8 @@ func _finish(snap: bool) -> void:
 		var news: Array = []
 		if f.get("recruit", {}).get("recruited", false):
 			news.append("Recruited: the %s joins your roster." % GameData.warrior(f["recruit"]["id"])["name"])
+		for wid in f.get("codex", []):
+			news.append("Codex complete: the %s, +%d mastery XP." % [GameData.warrior(wid)["name"], Codex.XP])
 		var earned: Array = f.get("earned", [])
 		if not earned.is_empty():
 			news.append(main.achievements_text(earned))
