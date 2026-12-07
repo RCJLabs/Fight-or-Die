@@ -675,9 +675,16 @@ In the order we'd take them.
   setTactic/setSwitch actions, only what differs; a tap on an empty one
   saves the current tactics there; Save… replaces any. The one in use
   is lit. No new action, so no server change.
-- [ ] **Your best run as a champion** (S–M): your best crowned build
-  comes back now and then as a champion: "Your Knight of 12 March".
-  Reuses champions and the stats' best runs.
+- [x] **Your best run as a champion** (S–M): done (7 December 2026), as a
+  ghost rather than a champion: champions are rules the server replays,
+  ghosts are what it serves. In an online run, rounds 4–9 but a
+  champion's, an 8% chance a round, once a run (server selfGhost), the
+  ghost is your own best crowned run's build from that round, any rules
+  version's that still decodes, none with a mutator: "Your Knight of 12
+  March" (the day that run began). The shop and scout say it's your best
+  run, the Fight button "Fight your Knight of 12 March", the result "You
+  beat your best run." No ghost news to yourself. Offline runs have no
+  ghosts, so not there.
 - [ ] **Friend challenges** (M): send a build code as a challenge; the
   friend fights it with their own build and the result shows in your
   title news. Uses the server and build codes, no live lobby.

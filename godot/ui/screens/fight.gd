@@ -808,6 +808,8 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	if f["opponent"].get("champion") is Dictionary and not _replay:
 		var note := Ui.label(rb, Ui.champion_outcome(f["opponent"]["champion"], outcome), "H3")
 		note.add_theme_color_override("font_color", Ui.c("gold"))
+	if _self_line(f) != "":
+		Ui.label(rb, _self_line(f), "H3").add_theme_color_override("font_color", Ui.c("gold"))
 	var rec: Dictionary = f.get("recruit", {})
 	if not rec.is_empty():
 		var who: String = GameData.warrior(rec["id"])["name"]
@@ -892,6 +894,8 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 	var news: Array[String] = []
 	if f["opponent"].get("champion") is Dictionary and not _replay:
 		news.append(Ui.esc(Ui.champion_outcome(f["opponent"]["champion"], outcome)))
+	if _self_line(f) != "":
+		news.append(Ui.esc(_self_line(f)))
 	var rec: Dictionary = f.get("recruit", {})
 	if not rec.is_empty():
 		var who: String = GameData.warrior(rec["id"])["name"]
@@ -911,6 +915,13 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
+
+
+## Against your own best crowned run, come back as a ghost: how it went.
+func _self_line(f: Dictionary) -> String:
+	if _replay or not f["opponent"].get("ghost", {}).get("self", false):
+		return ""
+	return {"win": "You beat your best run.", "loss": "Your best run still has the edge."}.get(f["outcome"], "Even with your best run.")
 
 
 ## After a loss or a draw in a run: "What would have won?" (WhatIf). A

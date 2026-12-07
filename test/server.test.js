@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test';
 import { playRun } from '../src/engine/bot.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { decodeBuild, decodeFight, rulesStamp } from '../src/engine/replay.js';
+import { WARRIORS } from '../src/data/warriors.js';
 import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
 
@@ -238,5 +239,59 @@ test('server: a run with a mutator is checked under it and meets only ghosts fro
   for (const round of [1, 2, 3]) {
     const g = (await call('POST', `/v1/runs/${rn.id}/ghost`, { round, wins: 0 }, b)).ghost;
     assert.ok(!g || decodeBuild(g.code).entry.name !== 'Hilda');
+  }
+});
+
+test('server: now and then, your own best crowned run comes back as your ghost, as it was that round', async () => {
+  // A server of its own, whose dice always roll low: the chance always hits.
+  const store = openStore(':memory:');
+  const app = createServer(createApp(store, { now: () => clock, random: () => 0 }));
+  await new Promise((ok) => app.listen(0, '127.0.0.1', ok));
+  const at = `http://127.0.0.1:${app.address().port}`;
+  const send = async (method, path, body, token) => {
+    const res = await fetch(at + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
+    return { ...(await res.json()), http: res.status };
+  };
+  try {
+    const me = (await (await fetch(at + '/v1/players', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Edda' }) })).json()).token;
+    // Edda's first run, checked, then (as if) crowned.
+    const first = await send('POST', '/v1/runs', { stamp: rulesStamp() }, me);
+    const played = botRun(first.seed);
+    assert.equal((await send('POST', `/v1/runs/${first.id}/check`, { warriorId: played.warriorId, log: played.log }, me)).http, 200);
+    const old = store.run(first.id);
+    store.updateRun(first.id, { updated: clock, warriorId: old.warrior_id, fights: old.fights, wins: old.wins, losses: old.losses, status: 'won', crowned: true });
+    assert.ok(store.snapshot(`${first.id}:5`), 'the crowned run never reached round 5');
+
+    const next = await send('POST', '/v1/runs', { stamp: rulesStamp() }, me);
+    // Not before round 4, nor in a champion's round (4); then once, named for the warrior and the day.
+    assert.equal((await send('POST', `/v1/runs/${next.id}/ghost`, { round: 3, wins: 1 }, me)).ghost, null);
+    assert.equal((await send('POST', `/v1/runs/${next.id}/ghost`, { round: 4, wins: 1 }, me)).ghost, null);
+    const { ghost } = await send('POST', `/v1/runs/${next.id}/ghost`, { round: 5, wins: 1 }, me);
+    assert.ok(ghost?.self, 'no ghost of your own');
+    assert.equal(ghost.name, `Your ${WARRIORS[old.warrior_id].name} of 5 December`);
+    assert.equal(ghost.code, store.snapshot(`${first.id}:5`).code);
+    assert.deepEqual((await send('POST', `/v1/runs/${next.id}/ghost`, { round: 5, wins: 0 }, me)).ghost, ghost);
+    assert.equal((await send('POST', `/v1/runs/${next.id}/ghost`, { round: 6, wins: 1 }, me)).ghost, null);
+    // Not with a mutator.
+    const mut = await send('POST', '/v1/runs', { stamp: rulesStamp() }, me);
+    assert.equal((await send('POST', `/v1/runs/${mut.id}/ghost`, { round: 5, wins: 1, mutator: 'blood-moon' }, me)).ghost?.self, undefined);
+
+    // Fought, the claim checks, and you hear no news from yourself.
+    const { createDraft, pick, pickable, startRun } = await import('../src/engine/lobby.js');
+    const { playRound } = await import('../src/engine/bot.js');
+    const draft = createDraft(next.seed, null);
+    pick(draft, pickable(draft)[0]);
+    const run = startRun(draft);
+    run.log = [];
+    run.ghosts = { 5: ghost };
+    let met = null;
+    for (let i = 0; i < 5 && run.status === 'shopping'; i++) met = playRound(run);
+    assert.equal(run.history.length, 5);
+    assert.equal(met.opponent.personality, 'ghost');
+    const res = await send('POST', `/v1/runs/${next.id}/check`, { warriorId: run.warriorId, log: run.log, ghosts: run.ghosts }, me);
+    assert.equal(res.http, 200, res.error);
+    assert.equal((await send('GET', '/v1/players/me/ghosts', undefined, me)).fights.length, 0);
+  } finally {
+    app.close();
   }
 });

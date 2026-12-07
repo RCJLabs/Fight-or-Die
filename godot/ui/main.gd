@@ -1564,6 +1564,9 @@ func scout() -> Dictionary:
 	if key != _scout_key:
 		_scout = Bot.opponent_for_run(run)
 		_scout_key = key
+		# Your own best run as this round's ghost: named as it is.
+		if _scout.get("ghost") is Dictionary and run.get("ghosts", {}).get(str(int(run["round"])), {}).get("self", false):
+			_scout["ghost"]["self"] = true
 		# A lobby rival bot: their name, style and whether they're your nemesis.
 		if _scout.has("seat") and not _scout.has("ghost") and run.get("lobby") is Dictionary:
 			var rival: Dictionary = Lobby.rival_for(run["lobby"], int(run["round"]))
@@ -2205,6 +2208,9 @@ func _ask_ghost() -> void:
 		var g = r["data"].get("ghost")
 		if g is Dictionary:
 			run["ghosts"][str(round)] = {"id": g["id"], "name": g["name"], "code": g["code"]}
+			# Your own best crowned run, come back (the server's selfGhost).
+			if g.get("self", false) == true:
+				run["ghosts"][str(round)]["self"] = true
 		run["online"]["asked"][str(round)] = "ghost" if g is Dictionary else "none"
 	else:
 		_ghost_fails += 1
@@ -2538,6 +2544,8 @@ static func opponent_name(opp: Dictionary) -> String:
 	var w: String = GameData.warrior(opp["warriorId"])["name"]
 	if opp.has("champion"):
 		return opp["champion"]["name"]
+	if opp.get("ghost") is Dictionary and opp["ghost"].get("self", false) and opp["ghost"].get("name") != null:
+		return opp["ghost"]["name"]
 	if opp.get("ghost") is Dictionary and opp["ghost"].get("name") != null:
 		return "%s’s %s" % [opp["ghost"]["name"], w]
 	if opp.get("rival") is Dictionary:

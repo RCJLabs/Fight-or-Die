@@ -32,6 +32,13 @@ into the same round, battle order and wounds included, exactly as they
 fought with it. Champion rounds stay champions. With no ghost to give, the
 rival bot fights as offline.
 
+Now and then the ghost is **your own best crowned run** instead (server
+`selfGhost`): rounds 4 to 9 but a champion's, an 8% chance a round, once a
+run, no mutators. It's that run's build from the same round, from any rules
+version whose code still decodes, named "Your Knight of 12 March" (the day
+that run began) and served with `self: true`. It checks like any ghost and
+sends you no ghost news.
+
 - **Action log.** A drafted run keeps `run.log`: every action that succeeded
   (`['buy', 2]`, `['setTactic', 'tempo', 'aggressive']`, …) and each round's
   fight (`['fight', 'win']`), written by `run.js` (`note`) and its port

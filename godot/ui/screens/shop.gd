@@ -792,7 +792,10 @@ func _scout_head(box: Control) -> void:
 		var seat := str(opp.get("seat", ""))
 		if opp.has("ghost"):
 			Ui.label(v, Main.opponent_name(opp), "H3")
-			Ui.label(v, "A ghost: another player's build from round %d, as they fought with it" % int(_r["round"]), "SmallMuted")
+			if opp["ghost"].get("self", false):
+				Ui.label(v, "Your best crowned run, back as it was in round %d. Beat your own best" % int(_r["round"]), "SmallMuted").add_theme_color_override("font_color", Ui.c("gold"))
+			else:
+				Ui.label(v, "A ghost: another player's build from round %d, as they fought with it" % int(_r["round"]), "SmallMuted")
 		elif opp.get("rival") is Dictionary:
 			# A rival bot: their name and style, and whether they're your nemesis.
 			var rv: Dictionary = opp["rival"]
@@ -1081,6 +1084,8 @@ func _fight_label() -> String:
 	if not _r.has("lobby"):
 		return "Fight round %d  →" % int(_r["round"])
 	var opp: Dictionary = main.scout()
+	if opp.get("ghost", {}).get("self", false):
+		return "Fight your %s  →" % Main.opponent_name(opp).trim_prefix("Your ")
 	if opp.has("ghost"):
 		return "Fight %s  →" % Main.opponent_name(opp)
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))
@@ -1105,6 +1110,8 @@ func _fight_tip() -> String:
 	if not _r.has("lobby"):
 		return "Round %d%s" % [int(_r["round"]), where]
 	var opp: Dictionary = main.scout()
+	if opp.get("ghost", {}).get("self", false):
+		return "Round %d: %s, your best crowned run, back as it was in this round. Beat your own best%s" % [int(_r["round"]), Main.opponent_name(opp), where]
 	if opp.has("ghost"):
 		return "Round %d: %s, a ghost: another player's build from this round, as they fought with it%s" % [int(_r["round"]), Main.opponent_name(opp), where]
 	var rival: Dictionary = Lobby.rival_for(_r["lobby"], int(_r["round"]))

@@ -193,6 +193,34 @@ static func _check_presets(main: Main) -> String:
 	return ""
 
 
+## Your best run come back as a ghost (the server's selfGhost): named as
+## the server names it, said so in the shop, and the result says how it went.
+static func _check_self_ghost(main: Main) -> String:
+	var keep: Dictionary = main.run.duplicate(true)
+	var r: Dictionary = main.run
+	var code := Replay.encode_build({"build": FightStage.iconic_build("knight"), "name": "Me", "round": int(r["round"])})
+	if not r.has("ghosts"):
+		r["ghosts"] = {}
+	r["ghosts"][str(int(r["round"]))] = {"id": "x:1", "name": "Your Knight of 5 December", "code": code, "self": true}
+	main.refresh()
+	var err := ""
+	if Main.opponent_name(main.scout()) != "Your Knight of 5 December":
+		err = "self ghost: named %s" % Main.opponent_name(main.scout())
+	elif not main.screen._fight_tip().contains("your best crowned run") or main.screen._fight_label() != "Fight your Knight of 5 December  →":
+		err = "self ghost: the shop doesn't say it's your best run: %s / %s" % [main.screen._fight_tip(), main.screen._fight_label()]
+	else:
+		main.start_fight()
+		main.screen.finish()
+		var line: String = main.screen._self_line(main.fight)
+		if line == "" or not main.fight["opponent"]["ghost"].get("self", false):
+			err = "self ghost: the result doesn't say how it went against your best run"
+		main.after_fight()
+	main.run = keep
+	main.save_run()
+	main.show_screen("shop")
+	return err
+
+
 static func _check_codex() -> String:
 	var stats := PlayerStats.empty()
 	var run := Run.create_run("viking", "ui-smoke:codex")
@@ -712,6 +740,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_presets(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_self_ghost(main)
 	if err != "":
 		return _done(main, err)
 	main.home()

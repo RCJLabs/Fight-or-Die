@@ -35,7 +35,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { WARRIORS } from '../src/data/warriors.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
-import { dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
+import { CHAMPION_RULES } from '../src/data/champions.js';
+import { RULES, dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
 import { SEATS, createLobbies, lobbyFor } from './lobbies.js';
 
@@ -78,6 +79,10 @@ function cleanName(name) {
 
 /** A date string's day number, UTC. */
 const dayOf = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+
+/** Your best crowned run as a ghost (selfGhost): a chance a round, in rounds from..to. */
+const SELF_GHOST = { from: 4, to: 9, chance: 0.08 };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**
  * @param {ReturnType<import('./store.js').openStore>} store
@@ -210,11 +215,16 @@ export function createApp(store, opts = {}) {
     const run = ownRun(player, id);
     const round = Number(body.round);
     if (!Number.isInteger(round) || round < 1 || round > LIMITS.maxRound) throw new HttpError(400, 'Bad round.');
-    const asText = (s) => ({ id: s.id, name: s.name, code: s.code });
+    const asText = (s) => (s.player_id === player.id ? { id: s.id, name: selfName(s), code: s.code, self: true } : { id: s.id, name: s.name, code: s.code });
     const had = store.served(run.id, round);
     if (had) return { ghost: asText(store.snapshot(had.snapshot_id)) };
     if (inLiveLobby(run)) throw new HttpError(400, 'This run’s opponents come from its lobby.');
     if (round <= run.fights) throw new HttpError(400, 'That round has been fought.');
+    const own = selfGhost(player, run, round, body);
+    if (own) {
+      store.serve(run.id, round, own.id, typeof body.seat === 'string' ? body.seat.slice(0, 8) : null);
+      return { ghost: asText(own) };
+    }
     const wins = Math.max(0, Number(body.wins) || 0);
     const key = poolKey(body.mutator);
     let pool = store.pool(key, round, player.id, wins - 1, wins + 1);
@@ -230,6 +240,32 @@ export function createApp(store, opts = {}) {
     const pick = top[Math.floor(random() * top.length)];
     store.serve(run.id, round, pick.id, typeof body.seat === 'string' ? body.seat.slice(0, 8) : null);
     return { ghost: asText(pick) };
+  }
+
+  /**
+   * Your best run, back: now and then (SELF_GHOST.chance a round, rounds
+   * from..to but a champion's, once a run) the ghost is your own best crowned run as it was
+   * in this round, "Your Knight of 12 March". Any rules version's, as long
+   * as its build still decodes; none with a mutator, either side.
+   */
+  function selfGhost(player, run, round, body) {
+    if (round < SELF_GHOST.from || round > SELF_GHOST.to || mutatorId(body.mutator ?? null)) return null;
+    // Not in a champion's round, where it would never be met.
+    if (CHAMPION_RULES.lootRounds.includes(round) || Number(body.wins) >= RULES.winsToFinish) return null;
+    if (store.servedFor(run.id).some((s) => s.player_id === player.id)) return null;
+    if (random() >= SELF_GHOST.chance) return null;
+    for (const best of store.bestCrowned(player.id)) {
+      if (best.id === run.id) continue;
+      const s = store.snapshot(`${best.id}:${round}`);
+      if (s && !s.stamp.includes(':') && decodeBuild(s.code).ok) return s;
+    }
+    return null;
+  }
+
+  /** "Your Knight of 12 March": the warrior, and the day their run began. */
+  function selfName(s) {
+    const d = new Date(store.run(s.run_id)?.created ?? s.created);
+    return `Your ${WARRIORS[s.warrior_id]?.name ?? 'warrior'} of ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
   }
 
   /**
@@ -300,6 +336,8 @@ export function createApp(store, opts = {}) {
     for (const f of r.fights) {
       if (!f.ghost || served.find((x) => x.round === f.round)?.side) continue;
       const snap = store.snapshot(f.ghost);
+      // Your own best run come back: no news to yourself.
+      if (snap?.player_id === player.id) continue;
       const theirs = snap && decodeBuild(snap.code);
       if (!theirs?.ok) continue;
       const seed = `${run.seed}:fight:${f.round}`;

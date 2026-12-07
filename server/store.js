@@ -132,7 +132,9 @@ export function openStore(path = ':memory:') {
       WHERE s.stamp = ? AND s.round = ? AND s.player_id != ? AND r.good = 1 AND s.wins BETWEEN ? AND ?
       ORDER BY s.created DESC LIMIT 200`),
     served: q('SELECT * FROM served WHERE run_id = ? AND round = ?'),
-    servedFor: q('SELECT sv.round, sv.seat, sv.side, s.id, s.code, s.name, s.run_id FROM served sv JOIN snapshots s ON s.id = sv.snapshot_id WHERE sv.run_id = ?'),
+    servedFor: q('SELECT sv.round, sv.seat, sv.side, s.id, s.code, s.name, s.run_id, s.player_id FROM served sv JOIN snapshots s ON s.id = sv.snapshot_id WHERE sv.run_id = ?'),
+    bestCrowned: q(`SELECT * FROM runs WHERE player_id = ? AND crowned = 1 AND good = 1 AND live IS NULL
+      ORDER BY wins DESC, losses ASC, updated DESC LIMIT 10`),
     serve: q('INSERT OR IGNORE INTO served (run_id, round, snapshot_id, seat, side) VALUES (?, ?, ?, ?, ?)'),
     save: q('SELECT data, updated FROM saves WHERE player_id = ?'),
     putSave: q('INSERT INTO saves (player_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, updated = excluded.updated'),
@@ -167,6 +169,8 @@ export function openStore(path = ':memory:') {
     pool: (stamp, round, playerId, minWins, maxWins) => st.pool.all(stamp, round, playerId, minWins, maxWins).map(plain),
     served: (runId, round) => plain(st.served.get(runId, round)),
     servedFor: (runId) => st.servedFor.all(runId).map(plain),
+    /** A player's crowned runs, best first (most wins, fewest losses). */
+    bestCrowned: (playerId) => st.bestCrowned.all(playerId).map(plain),
     serve: (runId, round, snapshotId, seat, side) => st.serve.run(runId, round, snapshotId, seat ?? null, side ?? null),
     save: (playerId) => plain(st.save.get(playerId)),
     putSave: (playerId, data, now) => st.putSave.run(playerId, data, now),
