@@ -801,6 +801,7 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	Ui.label(rb, b["headline"], "H3")
 	if b["decisive"] != null:
 		Ui.label(rb, "Decisive blow: %s" % b["decisive"], "Small")
+	_what_if(rb, f, 14)
 	var why := _insight_line(14)
 	if why != null:
 		rb.add_child(why)
@@ -880,6 +881,7 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.rich(rb, "[b]Decisive blow:[/b] %s" % Ui.esc(b["decisive"]), 14)
 	else:
 		Ui.rich(rb, "[b]%s[/b]" % Ui.esc(b["headline"]), 14)
+	_what_if(rb, f, 13)
 	var why := _insight_line(13)
 	if why != null:
 		rb.add_child(why)
@@ -909,6 +911,78 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
+
+
+## After a loss or a draw in a run: "What would have won?" (WhatIf). A
+## button, as it takes a few seconds; then its answer, kept in the fight so
+## it stays when the screen is rebuilt.
+func _what_if(parent: VBoxContainer, f: Dictionary, font_size: int) -> void:
+	if _replay or f.get("outcome") == "win" or not (f.get("whatif") is Dictionary):
+		return
+	var sec := Ui.vbox(parent, 2)
+	sec.set_meta("font", font_size)
+	_what_if_secs.append(sec)
+	_fill_what_if(sec, f, font_size)
+
+
+## Every place the answer shows (the result card, the phone's details).
+var _what_if_secs: Array = []
+
+
+func _fill_what_if(sec: VBoxContainer, f: Dictionary, font_size: int) -> void:
+	for c in sec.get_children():
+		c.queue_free()
+	if f.has("whatif_result"):
+		for line in WhatIf.lines(f["whatif_result"]):
+			Ui.rich(sec, line, font_size)
+		return
+	if f.get("whatif_busy", false):
+		Ui.label(sec, "Rematching…", "SmallMuted").set_meta("progress", true)
+		return
+	var row := Ui.hbox(sec, 8)
+	var btn := Ui.button(row, "What would have won?", func(): _run_what_if(sec, f, font_size))
+	btn.tooltip_text = "Plays this fight %d more times as you fought it, then with one change at a time: each other tactic, and the gear your market offers that suits you best. Shows the changes that win clearly more often." % WhatIf.FIGHTS
+	pulse_targets["tip:whatif"] = btn
+
+
+func _run_what_if(sec: VBoxContainer, f: Dictionary, font_size: int) -> void:
+	f["whatif_busy"] = true
+	# Asking stops the countdown to the shop: you're reading.
+	_auto_at = 0.0
+	for b in _conts:
+		if is_instance_valid(b):
+			b.text = b.get_meta("text")
+	for s in _what_if_secs:
+		if is_instance_valid(s):
+			_fill_what_if(s, f, int(s.get_meta("font")))
+	var w: Dictionary = f["whatif"]
+	var show := func(done: int, total: int):
+		for s in _what_if_secs:
+			if is_instance_valid(s):
+				for c in s.get_children():
+					if c.has_meta("progress"):
+						c.text = "Rematch %d of %d" % [done, total]
+	var r: Dictionary = await WhatIf.play(main, w["build"], f["opponent"], w["arena"], w["seed"],
+		{"market": w["market"], "mutator": w["mutator"]}, show)
+	f["whatif_result"] = r
+	f.erase("whatif_busy")
+	for s in _what_if_secs:
+		if is_instance_valid(s):
+			_fill_what_if(s, f, int(s.get_meta("font")))
+			_reveal(s)
+
+
+## Scrolls whatever holds c to show it, once its new lines are laid out.
+func _reveal(c: Control) -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if not is_instance_valid(c):
+		return
+	var sc: Node = c.get_parent()
+	while sc != null and not (sc is ScrollContainer):
+		sc = sc.get_parent()
+	if sc != null:
+		sc.ensure_control_visible(c)
 
 
 ## What decided the fight (FightInsight), as a rich line, or null.

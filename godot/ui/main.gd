@@ -1559,6 +1559,8 @@ func _resolve_round() -> Dictionary:
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
+	# For "What would have won" (WhatIf): the fight as it was set up.
+	var what_if := {"build": mine, "arena": arena, "seed": seed, "market": int(r.get("market", 1)), "mutator": r.get("mutator")}
 	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
@@ -1608,7 +1610,7 @@ func _resolve_round() -> Dictionary:
 	# What the fight earned, the run's end and a recruit included.
 	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]})
 	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
-		"recruit": recruit, "earned": earned, "code": code, "codex": codex_done}
+		"recruit": recruit, "earned": earned, "code": code, "codex": codex_done, "whatif": what_if}
 
 
 ## Where a replay goes back to when it's done.

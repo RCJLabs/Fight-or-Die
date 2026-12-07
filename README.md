@@ -369,6 +369,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **Collection codex:** every item you fight with is marked in the Armory: ○ fought with, ✓ won with, ★ crowned with. The header shows how much of the warrior's armory you've won with; win with all of it and the warrior gets 5 mastery XP and a gold edge in the Armory. The codex syncs with your records.
 
+**What would have won:** after a loss, ask, and the fight is replayed 32 times as you fought it and 32 times with each single change (another tactic, or one of the best gear swaps your market offers); the changes that win clearly more often are listed, like "Buy Kabuto (3g): 41% (was 16%)".
+
 **Vibration:** on phones (and phone browsers), heavy blows, knockdowns and deaths buzz, and the end of a fight says how it went: two taps for a win, a long buzz for a loss. Settings turns it off; it no longer depends on the sound.
 
 **Undo and compare:** Undo (or Z) takes the last purchase back for its full price until you do anything but buy or change tactics. An offer that would replace or upgrade something lists what changes, stat by stat, in its card and its tooltip. On a phone, hold a finger on anything for its tooltip.

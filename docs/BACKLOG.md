@@ -659,10 +659,15 @@ In the order we'd take them.
   (Settings.vibration, in the Settings dialog on touch devices), phone
   browsers too (navigator.vibrate), at 4x only the big ones, and the
   verdict: two taps for a win, a long buzz for a loss.
-- [ ] **What would have won** (S–M): after a loss, rerun the fight a few
-  hundred times with your build plus one change (vambraces, another
-  target) and say "with Vambraces you win 61% instead of 34%".
-  Deterministic fights make it cheap; UI only.
+- [x] **What would have won** (S–M): done (7 December 2026). After a
+  loss or a draw in a run, a button on the result card
+  (godot/ui/what_if.gd): the fight's opponent and battlefield, 32
+  rematches as you fought it, then 32 each with one change: every other
+  tactic choice and the four gear swaps from your market that GearValue
+  rates best (about 13 versions, 400 fights, a few seconds). Every
+  version plays the same seeds; the ones that win at least 4 more of
+  the 32 are shown, best three, "Buy Kabuto: 41% (was 16%)". Asking
+  stops the countdown to the shop. UI only.
 - [ ] **Tactics presets** (S): up to three saved tactics setups a warrior
   (range, target, tempo, plan B), one tap to switch in the shop.
 - [ ] **Your best run as a champion** (S–M): your best crowned build

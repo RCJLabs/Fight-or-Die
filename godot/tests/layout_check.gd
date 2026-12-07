@@ -108,17 +108,64 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	await look.call("fight over")
 	# On to the run's end: buy nothing, fight until it's over.
 	var guard := 0
+	var asked := false
 	while main.run["status"] == "shopping" and guard < 40:
 		main.start_fight()
 		main.screen.finish()
+		# The first loss: What would have won, answered and laid out.
+		if not asked and main.fight["outcome"] != "win":
+			asked = true
+			problems.append_array(await _check_what_if(tree, main, size_name))
+			await look.call("fight over, what if")
 		main.after_fight()
 		guard += 1
+	if not asked:
+		problems.append("%s: what if: the run had no loss to ask about" % size_name)
 	if main.screen_name == "fight":
 		main.after_fight()
 	await look.call("end")
 	main.get_parent().remove_child(main)
 	main.free()
 	return [n[0], problems]
+
+
+## "What would have won?" after a loss: the button, the rematches, and an
+## answer that keeps to its own rules and plays the same way twice.
+static func _check_what_if(tree: SceneTree, main: Main, size_name: String) -> Array:
+	var btn = main.screen.pulse_targets.get("tip:whatif")
+	if not (btn is Button) or not btn.is_visible_in_tree():
+		return ["%s: what if: no button after a loss" % size_name]
+	var f: Dictionary = main.fight
+	btn.pressed.emit()
+	var frames := 0
+	while not f.has("whatif_result") and frames < 5000:
+		await tree.process_frame
+		frames += 1
+	if not f.has("whatif_result"):
+		return ["%s: what if: no answer after %d frames" % [size_name, frames]]
+	var r: Dictionary = f["whatif_result"]
+	var out: Array = []
+	if int(r["base"]["n"]) != WhatIf.FIGHTS or int(r["tried"]) < 8:
+		out.append("%s: what if: %d rematches of %d versions" % [size_name, int(r["base"]["n"]), int(r["tried"])])
+	for b in r["better"]:
+		if int(b["wins"]) - int(r["base"]["wins"]) < WhatIf.MIN_GAIN:
+			out.append("%s: what if: %s isn't clearly better" % [size_name, b["label"]])
+	var said := [false]
+	var walk := func(n: Node, self_ref: Callable) -> void:
+		if n is RichTextLabel and "rematches" in n.get_parsed_text():
+			said[0] = true
+		for c in n.get_children():
+			self_ref.call(c, self_ref)
+	walk.call(main.screen, walk)
+	if not said[0]:
+		out.append("%s: what if: the answer isn't on the screen" % size_name)
+	if size_name == SIZES.keys()[0]:
+		var w: Dictionary = f["whatif"]
+		var again: Dictionary = await WhatIf.play(main, w["build"], f["opponent"], w["arena"], w["seed"],
+			{"market": w["market"], "mutator": w["mutator"]}, Callable())
+		if JSON.stringify(again) != JSON.stringify(r):
+			out.append("what if: asked twice, two answers")
+	return out
 
 
 ## A finger held on a market offer shows its tooltip (HoldTip), inside the
