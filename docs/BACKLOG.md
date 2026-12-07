@@ -668,8 +668,13 @@ In the order we'd take them.
   version plays the same seeds; the ones that win at least 4 more of
   the 32 are shown, best three, "Buy Kabuto: 41% (was 16%)". Asking
   stops the countdown to the shop. UI only.
-- [ ] **Tactics presets** (S): up to three saved tactics setups a warrior
-  (range, target, tempo, plan B), one tap to switch in the shop.
+- [x] **Tactics presets** (S): done (7 December 2026). Three slots a
+  warrior (godot/ui/tactic_presets.gd), kept on the device with the
+  build plans (plans.json "presets"). Atop the shop's tactics: a tap on
+  a full slot sets range, target, tempo and Plan B by the logged
+  setTactic/setSwitch actions, only what differs; a tap on an empty one
+  saves the current tactics there; Save… replaces any. The one in use
+  is lit. No new action, so no server change.
 - [ ] **Your best run as a champion** (S–M): your best crowned build
   comes back now and then as a champion: "Your Knight of 12 March".
   Reuses champions and the stats' best runs.

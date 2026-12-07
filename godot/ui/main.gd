@@ -80,6 +80,9 @@ var records_path := "user://records.json"
 ## Loaded when first asked for.
 var plans_path := "user://plans.json"
 var _plans = null
+## Tactics presets (TacticPresets), in the same file: warrior id -> SLOTS
+## presets or nulls.
+var _presets := {}
 var record_news := {}
 ## The Heroic level a crown just unlocked: {seed, level}, for the end screen.
 var heroic_news := {}
@@ -687,22 +690,73 @@ func _load_records() -> void:
 
 ## The warrior's build plan (BuildPlan), [] if none.
 func plan_for(warrior_id: String) -> Array:
-	if _plans == null:
-		_plans = {}
-		if FileAccess.file_exists(plans_path):
-			var d = JSON.parse_string(FileAccess.get_file_as_string(plans_path))
-			if d is Dictionary and d.get("plans") is Dictionary:
-				for wid in d["plans"]:
-					var ids = d["plans"][wid]
-					if GameData.warriors().has(wid) and ids is Array:
-						_plans[wid] = ids.filter(func(x): return x is String and GameData.items().has(x))
+	_load_plans()
 	return _plans.get(warrior_id, [])
+
+
+func _load_plans() -> void:
+	if _plans != null:
+		return
+	_plans = {}
+	_presets = {}
+	if not FileAccess.file_exists(plans_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(plans_path))
+	if not (d is Dictionary):
+		return
+	if d.get("plans") is Dictionary:
+		for wid in d["plans"]:
+			var ids = d["plans"][wid]
+			if GameData.warriors().has(wid) and ids is Array:
+				_plans[wid] = ids.filter(func(x): return x is String and GameData.items().has(x))
+	if d.get("presets") is Dictionary:
+		for wid in d["presets"]:
+			var list = d["presets"][wid]
+			if GameData.warriors().has(wid) and list is Array:
+				var slots: Array = []
+				for i in TacticPresets.SLOTS:
+					slots.append(TacticPresets.clean(list[i]) if i < list.size() else null)
+				_presets[wid] = slots
+
+
+## The warrior's tactics presets: SLOTS entries, each a preset or null.
+func presets_for(warrior_id: String) -> Array:
+	_load_plans()
+	if not _presets.has(warrior_id):
+		var empty: Array = []
+		empty.resize(TacticPresets.SLOTS)
+		return empty
+	return _presets[warrior_id]
+
+
+## Saves the run's tactics as the warrior's preset `slot`.
+func save_preset(slot: int) -> void:
+	if run == null or slot < 0 or slot >= TacticPresets.SLOTS:
+		return
+	var wid: String = run["warriorId"]
+	var list := presets_for(wid).duplicate()
+	list[slot] = TacticPresets.of(run)
+	_presets[wid] = list
+	_save_plans()
+	Sfx.play("click", -6.0, 0.0)
+	toast("Saved as preset %d: %s." % [slot + 1, TacticPresets.words(list[slot])])
+	refresh()
+
+
+## Sets the run's tactics to the warrior's preset `slot`.
+func apply_preset(slot: int) -> void:
+	if run == null:
+		return
+	var p = presets_for(run["warriorId"])[slot] if slot >= 0 and slot < TacticPresets.SLOTS else null
+	if not (p is Dictionary):
+		return
+	_after(TacticPresets.apply(run, p), "Preset %d: %s." % [slot + 1, TacticPresets.words(p)], "click")
 
 
 func _save_plans() -> void:
 	var f := FileAccess.open(plans_path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"version": 1, "plans": _plans}))
+		f.store_string(JSON.stringify({"version": 1, "plans": _plans, "presets": _presets}))
 
 
 ## Puts the item on the warrior's plan, or takes it off. redraw false:

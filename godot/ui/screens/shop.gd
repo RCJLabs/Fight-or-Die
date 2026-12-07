@@ -1470,6 +1470,7 @@ func _note(box: VBoxContainer, text: String, color: String) -> void:
 ## scrolling. Plan B is in the right-hand card (_build_compact).
 func _tactics_compact(box: VBoxContainer, dense := false, supplies := true) -> void:
 	var options := GameData.tactic_options()
+	_presets_row(box, dense)
 	for key in options:
 		var block := Ui.vbox(box, 2)
 		var row := Ui.hbox(block, 8)
@@ -1507,6 +1508,65 @@ func _tactics_compact(box: VBoxContainer, dense := false, supplies := true) -> v
 			"Small" if held != null else "SmallMuted")
 	if supplies:
 		_supplies_row(box, dense)
+
+
+## Tactics presets (TacticPresets): a tap sets the tactics to a saved
+## setup, or saves the current one into an empty slot; Save puts the
+## current tactics in any slot, replacing what's there.
+func _presets_row(box: VBoxContainer, dense: bool) -> void:
+	var list: Array = main.presets_for(_r["warriorId"])
+	var now := TacticPresets.of(_r)
+	var row := Ui.hbox(box, 6)
+	# On a phone the three need the whole line: no label (the toast and the
+	# tooltips say what they are).
+	if dense:
+		var l := Ui.label(row, "Presets", "H3", false)
+		l.custom_minimum_size.x = 64
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		l.tooltip_text = "Saved tactics for this warrior: range, target, tempo and Plan B. Tap one to use it."
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var items: Array = []
+	var on := -1
+	for i in list.size():
+		var p = list[i]
+		if p is Dictionary:
+			items.append(["%d %s" % [i + 1, TacticPresets.label(p)], i, "Preset %d:\n%s" % [i + 1, TacticPresets.describe(p)]])
+			if on < 0 and TacticPresets.same(p, now):
+				on = i
+		else:
+			items.append(["%d + Save" % (i + 1) if dense else "+ Preset %d" % (i + 1), i, "Empty: save your current tactics here as a preset, for one tap later."])
+	var seg := Ui.segmented(row, items, on, func(i):
+		if list[i] is Dictionary:
+			main.apply_preset(i)
+		else:
+			main.save_preset(i), true)
+	seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b in seg.get_children():
+		b.add_theme_font_size_override("font_size", 12)
+		if dense:
+			b.custom_minimum_size.y = 30
+		else:
+			# Narrower padding, so the three fit across a phone.
+			for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+				var s2: StyleBox = b.get_theme_stylebox(st).duplicate()
+				s2.content_margin_left = 8
+				s2.content_margin_right = 8
+				b.add_theme_stylebox_override(st, s2)
+	pulse_targets["tip:presets"] = seg
+	# Saving over a preset: only once there's one to save over.
+	if list.any(func(p): return p is Dictionary):
+		var save := MenuButton.new()
+		save.text = "Save" if dense else "Save…"
+		save.flat = false
+		save.theme_type_variation = "SmallButton"
+		save.tooltip_text = "Save your current tactics as a preset, replacing it."
+		save.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		save.add_theme_font_size_override("font_size", 12)
+		row.add_child(save)
+		var pop := save.get_popup()
+		for i in list.size():
+			pop.add_item("Save as preset %d%s" % [i + 1, ("  (replaces %s)" % TacticPresets.label(list[i])) if list[i] is Dictionary else ""], i)
+		pop.id_pressed.connect(func(i): main.save_preset(i))
 
 
 const SUPPLY_HINT := "Battle supplies: small things for the next fight only, %d at most. Unpack one before the fight for your gold back."

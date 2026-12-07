@@ -146,6 +146,53 @@ static func _check_undo(main: Main) -> String:
 	return ""
 
 
+## Tactics presets: an empty slot saves, a full one applies by the logged
+## actions (only what differs), Plan B included, and they read back.
+static func _check_presets(main: Main) -> String:
+	var r: Dictionary = main.run
+	var wid: String = r["warriorId"]
+	if main.presets_for(wid).any(func(p): return p != null):
+		return "presets: a new warrior already has presets"
+	if main.compact:
+		main.set_shop_pane("tactics")
+	else:
+		main.refresh()
+	if not (main.screen.pulse_targets.get("tip:presets") is Container):
+		return "presets: no presets row in the shop's tactics"
+	main.save_preset(0)
+	var first := TacticPresets.of(main.run)
+	main.set_tactic("range", "press")
+	main.set_tactic("target", "legs")
+	main.set_switch("when", "hurt")
+	main.set_switch("tempo", "patient")
+	main.save_preset(2)
+	var third := TacticPresets.of(main.run)
+	if TacticPresets.same(first, third):
+		return "presets: the two setups came out the same"
+	var logged: int = main.run["log"].size()
+	main.apply_preset(0)
+	if not TacticPresets.same(TacticPresets.of(main.run), first):
+		return "presets: applying preset 1 didn't set its tactics: %s" % TacticPresets.of(main.run)
+	# range, target, and Plan B off: three logged actions, nothing else.
+	var ops: Array = main.run["log"].slice(logged).map(func(o): return o[0])
+	if ops != ["setTactic", "setTactic", "setSwitch"]:
+		return "presets: applying logged %s" % [ops]
+	main.apply_preset(2)
+	if not TacticPresets.same(TacticPresets.of(main.run), third):
+		return "presets: applying preset 3 didn't bring Plan B back"
+	main._plans = null
+	var back := main.presets_for(wid)
+	if not TacticPresets.same(back[0], first) or back[1] != null or not TacticPresets.same(back[2], third):
+		return "presets: didn't read back as saved: %s" % [back]
+	main.apply_preset(1)
+	if not TacticPresets.same(TacticPresets.of(main.run), third):
+		return "presets: an empty slot changed the tactics"
+	main.apply_preset(0)
+	if main.compact:
+		main.set_shop_pane("market")
+	return ""
+
+
 static func _check_codex() -> String:
 	var stats := PlayerStats.empty()
 	var run := Run.create_run("viking", "ui-smoke:codex")
@@ -662,6 +709,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_undo(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_presets(main)
 	if err != "":
 		return _done(main, err)
 	main.home()
