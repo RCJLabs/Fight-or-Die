@@ -136,28 +136,6 @@ func _count(from: int, to: int) -> void:
 		clampf(absi(to - from) * 0.04, 0.15, 0.45))
 
 
-## Where a toast goes over the bar (Main.toast), as [from x, to x]: on
-## desktop over the run's status, between the game's name and the clock (or
-## the gold, or the navigation); on a phone over sound and navigation.
-func toast_room() -> Vector2:
-	if main.compact:
-		return Vector2(nav_left(), size.x - 6)
-	var x0 := _home.get_global_rect().end.x + 12
-	var x1 := size.x - 6
-	for c in [_clock, _gold, _seps[-1]]:
-		if c.is_visible_in_tree():
-			x1 = c.global_position.x - 12
-			break
-	return Vector2(x0, x1)
-
-
-## Where the sound and navigation buttons start, from the window's left (a
-## phone's toasts sit over them).
-func nav_left() -> float:
-	var sound: Control = _nav["title"].get_parent().get_child(_nav["title"].get_index() - 1)
-	return sound.global_position.x
-
-
 ## A control a tutorial tip can point at (Tips), by name.
 func anchor(name: String) -> Control:
 	return {"gold": _gold, "clock": _clock, "wins": _wins_holder, "lives": _lives_holder}.get(name)
@@ -188,7 +166,7 @@ func _sound_text(b: Button) -> void:
 ## Tightens the bar for the compact layout: no warrior name, no pip labels.
 func relayout() -> void:
 	var c := main.compact
-	custom_minimum_size.y = 44 if c else 52
+	custom_minimum_size.y = 38 if c else 52
 	_home.add_theme_font_size_override("font_size", 16 if c else 18)
 	_fit()
 
@@ -205,8 +183,10 @@ func _fit() -> void:
 	_home.visible = true
 	for sep in _seps:
 		sep.visible = true
+	# On a phone the game's name is the way home (as Esc is), and the menu
+	# leads to the Armory and the debate: the bar keeps the run's status.
 	for key in _nav:
-		_nav[key].visible = true
+		_nav[key].visible = not c
 	_row.add_theme_constant_override("separation", 18)
 	_run_box.add_theme_constant_override("separation", 10 if c else 16)
 	var steps := [
@@ -214,7 +194,8 @@ func _fit() -> void:
 		func():
 			_row.add_theme_constant_override("separation", 10)
 			_run_box.add_theme_constant_override("separation", 8),
-		func(): _home.visible = false,
+		# On a phone it is the way home: it stays.
+		func(): _home.visible = c,
 		func():
 			for sep in _seps:
 				sep.visible = false,
@@ -241,21 +222,37 @@ func _pips(holder: HBoxContainer, label: String, n: int, total: int, color: Colo
 	holder.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
+## Gold coming or going, floating off the counter. Changes close together
+## (buying several things) add up in one figure instead of stacking.
+var _float_label: Label = null
+var _float_sum := 0
+var _float_tw: Tween = null
+
+
 func _float_delta(delta: int) -> void:
-	var l := Label.new()
-	l.text = ("+%dg" if delta > 0 else "−%dg") % absi(delta)
-	l.add_theme_color_override("font_color", Ui.c("win") if delta > 0 else Ui.c("loss"))
-	l.add_theme_font_size_override("font_size", 16)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# A child of the counter, so it hides with it when leaving the run's screens.
-	# Below any still floating, so two at once don't print over each other.
-	var y := 18.0 + 18.0 * mini(_gold.get_child_count(), 2)
-	_gold.add_child(l)
-	l.position = Vector2(-6, y)
-	var tw := l.create_tween()
-	tw.tween_property(l, "position:y", y + 26.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
-	tw.tween_callback(l.queue_free)
+	if _float_label != null and is_instance_valid(_float_label) and _float_tw != null and _float_tw.is_valid() 			and _float_label.modulate.a > 0.6:
+		_float_sum += delta
+		_float_tw.kill()
+	else:
+		_float_sum = delta
+		_float_label = Label.new()
+		_float_label.add_theme_font_size_override("font_size", 16)
+		_float_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# A child of the counter, so it hides with it when leaving the run's screens.
+		_gold.add_child(_float_label)
+	var l := _float_label
+	if _float_sum == 0:
+		l.queue_free()
+		_float_label = null
+		return
+	l.text = ("+%dg" if _float_sum > 0 else "−%dg") % absi(_float_sum)
+	l.add_theme_color_override("font_color", Ui.c("win") if _float_sum > 0 else Ui.c("loss"))
+	l.position = Vector2(-6, 18.0)
+	l.modulate.a = 1.0
+	_float_tw = l.create_tween()
+	_float_tw.tween_property(l, "position:y", 44.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_float_tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.5)
+	_float_tw.tween_callback(l.queue_free)
 	Ui.pulse(_gold)
 
 

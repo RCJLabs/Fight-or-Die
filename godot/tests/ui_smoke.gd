@@ -60,6 +60,26 @@ static func _expect(cond: bool, what: String) -> String:
 
 ## A twist chosen in the draft: the run starts under it, the shop and top
 ## bar build with it, and an offline run leaves the twist as it was found.
+## What a lost fight's finding wants, matched against shop items
+## (FightInsight.answers).
+static func _check_coach() -> String:
+	var build := {"warriorId": "roman", "loadout": {"main": {"id": "gladius", "q": 1}}, "perks": []}
+	var greaves: Dictionary = GameData.items_for_culture("roman").filter(func(i): return i["slot"] == "legs")[0]
+	if not FightInsight.answers({"type": "slot", "slot": "legs", "kind": "armor"}, greaves, build):
+		return "leg armor doesn't answer bare legs"
+	if FightInsight.answers({"type": "slot", "slot": "head", "kind": "armor"}, greaves, build):
+		return "leg armor answers a bare head"
+	if not FightInsight.answers({"type": "band", "band": 1, "min": 0.8}, GameData.item("hasta"), build):
+		return "the hasta doesn't answer a fight lost at polearm range"
+	if FightInsight.answers({"type": "band", "band": 1, "min": 0.8}, GameData.item("pugio"), build):
+		return "a dagger answers a fight lost at polearm range"
+	if FightInsight.answers({"type": "beats", "material": "mail"}, GameData.item("gladius"), build):
+		return "the weapon you carry answers its own failure against mail"
+	if FightInsight.answers({}, greaves, build):
+		return "an empty want matched"
+	return ""
+
+
 static func _check_twist(main: Main) -> String:
 	var keep = main.run
 	main.run = null
@@ -648,6 +668,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_twist(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_coach()
 	if err != "":
 		return _done(main, err)
 	err = _check_nemesis(main)

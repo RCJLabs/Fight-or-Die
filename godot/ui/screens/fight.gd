@@ -817,7 +817,11 @@ func _insight_line(font_size: int) -> RichTextLabel:
 	if ins.is_empty():
 		return null
 	var col := Ui.hex("win" if _result["winner"] == "a" else "loss")
-	var r := Ui.rich(self, "[color=%s][b]%s[/b][/color] %s" % [col, ins["label"], Ui.esc(ins["text"])], font_size)
+	var text: String = Ui.esc(ins["text"])
+	# After a loss in a run: the shop marks offers that would have helped.
+	if not _replay and not main.coach.is_empty() and main.run != null and main.run["status"] == "shopping" 			and main.coach.get("seed") == main.run["seed"]:
+		text += " " + Ui.muted("The market marks offers that help with ★.")
+	var r := Ui.rich(self, "[color=%s][b]%s[/b][/color] %s" % [col, ins["label"], text], font_size)
 	remove_child(r)
 	return r
 

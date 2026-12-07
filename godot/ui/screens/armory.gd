@@ -1,8 +1,10 @@
 extends Screen
 ## Armory: every item in the game, by culture, with its stats, its
 ## historical note and the warrior wearing it.
-##   Left: the cultures. Middle: their items, by slot. Right: the selected
-##   item, drawn on its warrior (starting kit plus this item).
+##   Left: the cultures, a grid of tokens. Middle: their items in a table,
+##   a row per slot and a column per tier. Right: the selected item, drawn
+##   on its warrior (starting kit plus this item). Nothing scrolls unless
+##   the window is very short.
 ## Keys: ← → culture, ↑ ↓ item.
 
 const SLOT_ORDER := ["ranged", "long", "main", "dagger", "shield", "head", "torso", "arms", "legs", "perk"]
@@ -32,19 +34,23 @@ func build() -> void:
 		Ui.label(left, "Armory", "H1")
 	var list := Ui.scroll(left, 4)
 	list.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var listed: Array = []
+	var tokens := GridContainer.new()
+	tokens.columns = 5
+	tokens.add_theme_constant_override("h_separation", 4)
+	tokens.add_theme_constant_override("v_separation", 4)
+	list.add_child(tokens)
 	if not compact:
-		listed = ids
-	for id in listed:
-		var tile := ClickCard.new()
-		tile.selected = id == A["culture"]
-		tile.tooltip_text = GameData.warrior(id)["name"]
-		list.add_child(tile)
-		var row := Ui.hbox(tile, 8)
-		row.add_child(Ui.token(id, 28 if compact else 30))
-		if not compact:
-			Ui.label(row, GameData.warrior(id)["name"], "Small", false)
-		tile.pressed.connect(func(): _pick_culture(id))
+		for id in ids:
+			var tile := ClickCard.new()
+			tile.selected = id == A["culture"]
+			tile.tooltip_text = GameData.warrior(id)["name"]
+			tile.set_padding(4, 4)
+			tokens.add_child(tile)
+			var c := CenterContainer.new()
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(c)
+			c.add_child(Ui.token(id, 28))
+			tile.pressed.connect(func(): _pick_culture(id))
 
 	# Items, by slot.
 	var mid := Ui.expand(Ui.vbox(cols, 6), 1.0 if compact else 1.25)
@@ -62,18 +68,7 @@ func build() -> void:
 	var body := Ui.scroll(mid, 6)
 	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tiles = {}
-	var last_slot := ""
-	var grid: GridContainer = null
-	for it in _items:
-		if it["slot"] != last_slot:
-			last_slot = it["slot"]
-			Ui.label(body, Ui.slot_label(last_slot).to_upper(), "Tag")
-			grid = GridContainer.new()
-			grid.columns = 3 if compact else 2
-			grid.add_theme_constant_override("h_separation", 6)
-			grid.add_theme_constant_override("v_separation", 6)
-			body.add_child(grid)
-		grid.add_child(_tile(it, w))
+	_table(body, w)
 
 	# The selected item.
 	var right := Ui.expand(Ui.vbox(cols, 8), 1.0)
@@ -82,21 +77,54 @@ func build() -> void:
 	_show_item()
 
 
+## The items as a table: a row per slot, a column per tier, each cell the
+## items of that slot and tier (one, now and then two or three).
+func _table(body: Control, w: Dictionary) -> void:
+	var tiers := 1
+	var slots: Array = []
+	for it in _items:
+		tiers = maxi(tiers, int(it["tier"]))
+		if not slots.has(it["slot"]):
+			slots.append(it["slot"])
+	var grid := GridContainer.new()
+	grid.columns = tiers + 1
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 3 if main.compact else 6)
+	body.add_child(grid)
+	grid.add_child(Control.new())
+	for t in tiers:
+		var h := Ui.label(grid, "TIER %d" % (t + 1), "Tag", false)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for slot in slots:
+		var name := Ui.label(grid, Ui.slot_label(slot), "SmallMuted", false)
+		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for t in tiers:
+			var cell := Ui.vbox(grid, 4)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.custom_minimum_size.x = 0
+			for it in _items:
+				if it["slot"] == slot and int(it["tier"]) == t + 1:
+					cell.add_child(_tile(it, w))
+	var key := Ui.label(body, "● in the starting kit", "SmallMuted", false)
+	key.visible = not main.compact
+	key.tooltip_text = "Gold price in each cell's corner; hover an item for its stats."
+
+
 func _tile(it: Dictionary, w: Dictionary) -> ClickCard:
 	var tile := ClickCard.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.selected = it["id"] == main.armory["item"]
 	tile.tooltip_text = Ui.item_tooltip(it)
-	var v := Ui.vbox(tile, 2)
-	var top := Ui.hbox(v, 6)
-	Ui.label(top, "TIER %d" % int(it["tier"]), "Tag", false)
-	if w["startingKit"].values().has(it["id"]):
-		Ui.label(top, "· START", "Tag", false)
-	Ui.spacer(top)
-	Ui.label(top, "%dg" % int(it["cost"]), "Gold", false)
-	var name := Ui.label(v, it["name"], "H3", false)
+	tile.set_padding(8, 2 if main.compact else 5)
+	var top := Ui.hbox(tile, 4)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name := Ui.label(top, ("● " if w["startingKit"].values().has(it["id"]) else "") + it["name"], "Small", false)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
+	name.custom_minimum_size.x = 24
+	var g := Ui.label(top, "%dg" % int(it["cost"]), "Gold", false)
+	g.add_theme_font_size_override("font_size", 12)
 	tile.pressed.connect(func(): _pick_item(it["id"]))
 	_tiles[it["id"]] = tile
 	return tile

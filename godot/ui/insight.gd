@@ -23,7 +23,40 @@ static func for_player(result: Dictionary) -> Dictionary:
 		return {}
 	var f: Dictionary = list[0]
 	return {"label": "What won it:" if won else ("What beat you:" if result["winner"] == "b" else "What held you back:"),
-		"text": f["fact"] if won or f["tip"] == "" else "%s %s" % [f["fact"], f["tip"]]}
+		"text": f["fact"] if won or f["tip"] == "" else "%s %s" % [f["fact"], f["tip"]],
+		"wants": {} if won else f.get("wants", {})}
+
+
+## Whether a shop item answers what a finding wants (its "wants"), for a
+## build as it is now: {"type": "slot", "slot", "kind"?}, {"type":
+## "two_handed"}, {"type": "band", "band", "min"} or {"type": "beats",
+## "material"} (a weapon that gets through it better than any you carry).
+static func answers(wants: Dictionary, it: Dictionary, build: Dictionary) -> bool:
+	match wants.get("type", ""):
+		"slot":
+			return it["slot"] == wants["slot"] and (not wants.has("kind") or it["kind"] == wants["kind"])
+		"two_handed":
+			return it["kind"] == "weapon" and it["slot"] == "main" and int(it.get("hands", 1)) == 2
+		"band":
+			return it["kind"] == "weapon" and Formulas.weapon_eff(it, int(wants["band"])) >= float(wants["min"])
+		"beats":
+			if it["kind"] != "weapon":
+				return false
+			var m: Dictionary = GameData.materials()[wants["material"]]
+			var best := 0.0
+			for w in Fighter.derive(build).weapons:
+				best = maxf(best, _through(w, m))
+			return _through(it, m) >= best * 1.15 + 1.0
+	return false
+
+
+## A weapon's hardest blow after a material takes its share.
+static func _through(w: Dictionary, m: Dictionary) -> float:
+	var out := 0.0
+	for a in w.get("attacks", []):
+		var red := float(m[a["type"]]) * (1.0 - float(w.get("penetration", 0.0)))
+		out = maxf(out, float(a["power"]) * (1.0 - red))
+	return out
 
 
 ## Every finding against `side`, strongest first: [{"weight", "fact", "tip"}]:
@@ -103,7 +136,13 @@ static func findings(result: Dictionary, side: String) -> Array:
 	if best_armor != "" and lost_by_armor[best_armor] >= MIN_ARMOR and lost_hits[best_armor] >= 2:
 		var it := GameData.item(best_armor)
 		var m: Dictionary = GameData.materials()[it["material"]]
-		out.append({"weight": lost_by_armor[best_armor], "tip": "",
+		var softest := "cut"
+		for t in ["thrust", "blunt"]:
+			if float(m[t]) < float(m[softest]):
+				softest = t
+		out.append({"weight": lost_by_armor[best_armor],
+			"tip": "A weapon that %s gets through it best." % {"thrust": "thrusts", "cut": "cuts", "blunt": "crushes"}[softest],
+			"wants": {"type": "beats", "material": it["material"]},
 			"fact": "%s %s stopped about %d damage of %s blows. %s stops %d%% of a cut, %d%% of a thrust, %d%% of a blunt blow." % [
 				W["Their"], _name(it), roundi(lost_by_armor[best_armor]), W["your"],
 				m["name"], roundi(m["cut"] * 100), roundi(m["thrust"] * 100), roundi(m["blunt"] * 100)]})
@@ -114,6 +153,7 @@ static func findings(result: Dictionary, side: String) -> Array:
 		var shots := blocked_ranged * 2 > blocked
 		out.append({"weight": blocked * avg_hit,
 			"fact": "%s %s blocked %d of %s %d %s." % [W["Their"], _name(sh), blocked, W["your"], attacks, "shots" if shots else "blows"],
+			"wants": {} if shots else {"type": "two_handed"},
 			"tip": "Shields are at their best against missiles." if shots
 				else "Against a two-handed weapon only %d%% of a shield's block counts, and in the clinch none of it." % roundi(Formulas.SHIELD["vsTwoHanded"] * 100)})
 
@@ -126,6 +166,7 @@ static func findings(result: Dictionary, side: String) -> Array:
 		out.append({"weight": float(missiles[best_missile]),
 			"fact": "%s %s hit %s for %d of %s %d damage." % [
 				W["Their"], _name(GameData.item(best_missile)), W["you"], missiles[best_missile], W["their"], took],
+			"wants": {"type": "slot", "slot": "shield"} if mine.shield == null and _sells(result, side, "shield") else {},
 			"tip": ("A shield blocks missiles, and pressing in leaves fewer shots." if _sells(result, side, "shield")
 				else "Pressing in leaves fewer shots.")})
 
@@ -137,7 +178,7 @@ static func findings(result: Dictionary, side: String) -> Array:
 				bare = loc
 	if bare != "":
 		var sold: Array = _pool(result, side).filter(func(i): return i["slot"] == bare and i["kind"] == "armor")
-		out.append({"weight": took_at[bare] * 0.6,
+		out.append({"weight": took_at[bare] * 0.6, "wants": {"type": "slot", "slot": bare, "kind": "armor"},
 			"fact": "%d of %s %d damage landed on %s %s, which had no armor." % [took_at[bare], W["their"], took,
 				W["your"], {"head": "head", "torso": "body", "arms": "arms", "legs": "legs"}[bare]],
 			"tip": ("The market sells %s." % " and ".join(sold.map(func(i): return _name(i)))) if not sold.is_empty() and sold.size() <= 2
@@ -158,7 +199,7 @@ static func findings(result: Dictionary, side: String) -> Array:
 			var at := ("in " if label.begins_with("the ") else "at ") + label
 			var line := "%s spent %d of %d ticks %s, where %s %s" % [W["You"], int(ticks_at[top]), total_ticks, at, W["your"],
 				("best weapon works at %d%%" % roundi(m_best[1] * 100)) if m_best[0] != null else "weapons don't reach"]
-			out.append({"weight": took_by_band.get(top, 0) * 0.8,
+			out.append({"weight": took_by_band.get(top, 0) * 0.8, "wants": {"type": "band", "band": top, "min": 0.8},
 				"fact": "%s and %s %s at %d%%." % [line, W["their"], _name(t_best[0]), roundi(t_best[1] * 100)],
 				"tip": "A weapon that works there, or a different Range in tactics, would change that."})
 

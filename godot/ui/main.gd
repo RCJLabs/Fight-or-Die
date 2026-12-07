@@ -389,11 +389,10 @@ func _build_toast() -> void:
 	_toast.add_child(_toast_label)
 
 
-## A short message over the top bar. kind: "info", "error" or "achievement"
-## (gold, and it stays a little longer). It covers the bar's least needed
-## part for a moment (TopBar.toast_room): on desktop the run's status, on a
-## phone sound and navigation; never the page, the clock or the gold. Too
-## long for that, it wraps.
+## A short message just under the top bar, centered over the page, so it
+## never hides the run's status, the clock or the gold. kind: "info",
+## "error" or "achievement" (gold, and it stays a little longer). Too long
+## for the window, it wraps.
 func toast(text: String, kind := "info") -> void:
 	_toast_label.text = text
 	var sb: StyleBoxFlat = _toast.get_theme_stylebox("panel").duplicate()
@@ -422,12 +421,13 @@ func _place_toast(serial: int) -> void:
 	await get_tree().process_frame
 	if serial != _toast_serial:
 		return
-	var room: Vector2 = _bar.toast_room()
+	var view := get_viewport_rect().size
+	var room := Vector2(12.0, view.x - 12.0)
 	var sb: StyleBoxFlat = _toast.get_theme_stylebox("panel")
 	var pad: float = sb.content_margin_left + sb.content_margin_right
 	var font := _toast_label.get_theme_font("font")
 	var w: float = font.get_string_size(_toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast_label.get_theme_font_size("font_size")).x + pad
-	var width := room.y - room.x
+	var width := minf(room.y - room.x, 640.0)
 	if w > width:
 		_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_toast_label.custom_minimum_size.x = width - pad
@@ -441,8 +441,7 @@ func _place_toast(serial: int) -> void:
 	if serial != _toast_serial:
 		return
 	_toast.reset_size()
-	var x := room.y - _toast.size.x if compact else room.x + (width - _toast.size.x) / 2.0
-	_toast.position = Vector2(maxf(4.0, x), maxf(2.0, (_bar.size.y - _toast.size.y) / 2.0))
+	_toast.position = Vector2(maxf(4.0, (view.x - _toast.size.x) / 2.0), _bar.size.y + 6.0)
 
 
 # ── The clock ───────────────────────────────────────────────────────────────
@@ -1457,6 +1456,12 @@ func _resolve_round() -> Dictionary:
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
 	Run.record_result(r, outcome, summary)
+	# What beat you, for the shop to mark offers that answer it.
+	coach = {}
+	if outcome != "win":
+		var ins := FightInsight.for_player(result)
+		if not ins.is_empty() and not ins["wants"].is_empty():
+			coach = {"seed": r["seed"], "round": round, "wants": ins["wants"], "text": ins["text"]}
 	save_run()
 	_check_run()
 	# A rival who beats you twice becomes your nemesis; beating one settles it.
@@ -1601,6 +1606,12 @@ func after_fight() -> void:
 		run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(int(run["round"])))
 		save_run()
 	show_screen("shop" if run["status"] == "shopping" else "end")
+
+
+## After a lost fight: what would have helped (FightInsight "wants"), for
+## the shop to mark offers that answer it. {seed, round, wants, text}, or
+## {} (it's for the run with that seed, until the next fight).
+var coach := {}
 
 
 ## What the last fight changed about your nemesis (PlayerStats.rival_fight),

@@ -153,8 +153,26 @@ func _market_grid(col: Control, columns: int) -> void:
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(grid)
 	pulse_targets["tip:market"] = grid
+	# Sold offers take one thin line under the rest, so what's left has the
+	# room (a 5-slot market is mostly sold by the end of a round).
+	var sold: Array = []
 	for i in _r["shop"].size():
-		_market_tile(grid, i)
+		if _r["shop"][i] == null:
+			sold.append(i + 1)
+		else:
+			_market_tile(grid, i)
+	# A full market's rows share the column; fewer offers keep their size.
+	var full: bool = _r["shop"].count(null) == 0
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL if full else Control.SIZE_FILL
+	for t in grid.get_children():
+		if not full:
+			t.size_flags_vertical = Control.SIZE_FILL
+	if sold.size() == _r["shop"].size():
+		var l := Ui.label(grid, "Sold out. Reroll for new offers, or fight.", "Muted")
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not sold.is_empty():
+		var line := Ui.label(col, "Sold: " + ", ".join(sold.map(func(n): return str(n))), "SmallMuted", false)
+		line.tooltip_text = "Offers bought this round. Reroll to fill the market again."
 
 
 func _market_tile(grid: GridContainer, i: int) -> void:
@@ -195,15 +213,20 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	name.clip_text = true
 	_tier_line(nv, it)
 	var d := _synergy_delta(i)
+	var answers := _answers(it)
 	var line := _summary(it)
 	var info := Ui.label(v, line, "SmallMuted")
-	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not d["gear"] and not main.compact else 1
+	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not d["gear"] and not answers and not main.compact else 1
 	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if d["gear"] or not d["on"].is_empty() or not d["off"].is_empty():
+	if d["gear"] or not d["on"].is_empty() or not d["off"].is_empty() or answers:
 		var pills := HFlowContainer.new()
 		pills.add_theme_constant_override("h_separation", 4)
 		pills.add_theme_constant_override("v_separation", 4)
 		v.add_child(pills)
+		if answers:
+			var c := Ui.chip(pills, "★ Answers last fight", Ui.c("gold"))
+			c.tooltip_text = main.coach["text"]
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
 		_stat_chips(pills, d)
 		for s in d["on"]:
 			Ui.chip(pills, "+ " + s, Ui.c("win"))
@@ -215,6 +238,14 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	var b := Ui.button(v, _action_text(p), func(): main.buy(i), "SmallButton")
 	b.disabled = _r["gold"] < p["cost"] or _full(p)
 	b.tooltip_text = "Key %d" % (i + 1)
+
+
+## Whether an offer answers what beat you last fight (Main.coach).
+func _answers(it: Dictionary) -> bool:
+	var c: Dictionary = main.coach
+	if c.is_empty() or c.get("seed") != _r["seed"] or int(c["round"]) != int(_r["round"]) - 1:
+		return false
+	return FightInsight.answers(c["wants"], it, Run.to_build(_r))
 
 
 ## Training or relic slots full: the item can't be had until one is sold.
@@ -479,7 +510,13 @@ func _loadout_body(col: Control) -> void:
 	Ui.label(col, "Synergies", "H3")
 	# On desktop the panel doesn't scroll, so a long list scrolls on its own.
 	var list := Ui.scroll(col, 6)
+	# What counts now: those on, and those one more piece would turn on. The
+	# rest go in one line, named in its tooltip.
+	var rest: Array = []
 	for s in Fighter.build_synergies(build):
+		if not s["active"] and int(s["need"]) - int(s["have"]) > 1:
+			rest.append(s)
+			continue
 		var row := Ui.hbox(list, 8)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		var gives: String = s["effect"]
@@ -493,6 +530,11 @@ func _loadout_body(col: Control) -> void:
 		row.add_child(Pips.new(mini(s["have"], s["need"]), s["need"], Ui.c("win"), 9))
 		var eff := Ui.label(list, s["effect"], "SmallMuted")
 		eff.visible = s["active"]
+	if not rest.is_empty():
+		var more := Ui.label(list, "%d more further off" % rest.size(), "SmallMuted", false)
+		more.mouse_filter = Control.MOUSE_FILTER_PASS
+		more.tooltip_text = "
+".join(rest.map(func(x): return "%s (%d/%d): %s" % [x["name"], int(x["have"]), int(x["need"]), x["req"]]))
 
 
 ## Phone: the synergies as small chips (name and progress); tapping one
