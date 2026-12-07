@@ -38,12 +38,23 @@ function describeStats(item, q) {
       if (item.foulsShield) extra.push('fouls shields');
       if (item.hooksShield) extra.push(`hooks round shields ${pct(item.hooksShield)}`);
       if (item.entangles) extra.push(`entangles ${pct(item.entangles)}`);
-      return [
+      const lines = [
         bands,
         atk,
         `acc ${pct(item.accuracy + QUALITY_BONUS.accuracy * k)} · speed ${item.speed} · stamina ${item.stamina}`,
         `${item.weight} kg · ${item.hands === 2 ? 'two-handed' : 'one-handed'}${extra.length ? ' · ' + extra.join(' · ') : ''}`,
-      ].join(' | ');
+      ];
+      // An alternate grip (fighter.js gripWeapon), on a line of its own.
+      const g = item.grip;
+      if (g) {
+        const gb = Object.entries(g.bands)
+          .filter(([, v]) => v > 0)
+          .map(([b, v]) => `${b} ${pct(v)}`)
+          .join(' · ');
+        const ga = g.attacks.map((a) => `${a.type} ${Math.round(a.power * (1 + QUALITY_BONUS.power * k))}`).join(' / ');
+        lines.push(`Up close, ${g.name}: ${gb} · ${ga}${g.gapFinding ? ` · gap +${pct(g.gapFinding)}` : ''}`);
+      }
+      return lines.join(' | ');
     }
     case 'armor': {
       const m = MATERIALS[item.material];

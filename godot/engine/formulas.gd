@@ -269,7 +269,8 @@ static func best_attack(att: Combatant, def_c: Combatant, w: Dictionary, loc: St
 	if by_weapon == null:
 		by_weapon = {}
 		by_opp[opp_id] = by_weapon
-	var wid: String = w["id"] + ("#clinch" if band == GRAPPLE else "")
+	# A grip (Fighter.grip_weapon) shares its weapon's id: key it apart.
+	var wid: String = w["id"] + ("@" + str(w["gripOf"]) if w.has("gripOf") else "") + ("#clinch" if band == GRAPPLE else "")
 	var by_loc = by_weapon.get(wid)
 	if by_loc == null:
 		by_loc = {}
@@ -294,7 +295,7 @@ static func best_attack_exps(att: Combatant, def_c: Combatant, w: Dictionary, ba
 	if by_weapon == null:
 		by_weapon = {}
 		att.f.best_attack_exps_cache[opp_id] = by_weapon
-	var key: String = w["id"] + ("#clinch" if band == GRAPPLE else "")
+	var key: String = w["id"] + ("@" + str(w["gripOf"]) if w.has("gripOf") else "") + ("#clinch" if band == GRAPPLE else "")
 	var exps = by_weapon.get(key)
 	if exps == null:
 		exps = PackedFloat64Array()

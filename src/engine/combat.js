@@ -355,6 +355,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   att.ready = w;
 
   const ev = { t, type: 'attack', who: att.side, weapon: w.id, band };
+  if (w.gripOf) ev.grip = w.gripOf;
   events.push(ev);
 
   if (F.isRanged(w)) {

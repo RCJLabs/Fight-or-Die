@@ -569,8 +569,16 @@ Kept for later; not planned any time soon (December 2026).
   worth about +1 to +2 win-rate points (3,000 paired fights). Bots don't
   pack them yet: a small player-only boost. Packing changes your build, so
   the war council can be asked again for free.
-- [ ] **Alternate grips** (M): half-swording, a spear held short, an axe
-  hooking a shield: long weapons get a second profile up close.
+- [x] **Alternate grips** (M): done (7 December 2026), for two weapons.
+  An item's `grip` is a second profile the fighter carries (fighter.js
+  gripWeapon), picked when it's the better weapon at a range; the log
+  names it ("Longsword (half-sword)"). Longsword half-sword and poleaxe
+  shortened: used in 28% and 12% of their blows, +0.7 and +0.1 win-rate
+  points for builds holding them (4,000 paired fights). Tried and dropped:
+  estoc (−0.4 to −0.6: the AI takes it into the clinch, where a weapon at
+  its best at sword range does worse), zweihänder (never used, −0.7) and
+  the dory's sauroter (a sword beats it up close). Spears held short for
+  every spear would shift most cultures at once; not done.
 - [x] **Weather forecast and gear** (S–M): done (7 December 2026). The
   shop shows next round's battlefield (it's fixed by the seed, so this is
   UI only). Weather gear as battle supplies with an `arena`: Oilcloth and

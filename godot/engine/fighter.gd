@@ -61,6 +61,30 @@ static func _add_mods(target: Dictionary, add) -> void:
 
 
 ## JS scaleWeapon(item, q).
+## JS gripWeapon: an item's alternate grip (`grip`) as a second profile,
+## with its own bands and attacks; drops holdOff and firstBlow. gripOf names
+## it for the log.
+static func grip_weapon(w: Dictionary) -> Dictionary:
+	var g: Dictionary = w["grip"]
+	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
+	var k := int(w["q"]) - 1
+	var out := w.duplicate()
+	out.erase("grip")
+	out.erase("holdOff")
+	out.erase("firstBlow")
+	out["gripOf"] = g["name"]
+	out["bands"] = g["bands"]
+	var attacks: Array = []
+	for a in g["attacks"]:
+		var scaled: Dictionary = a.duplicate()
+		scaled["power"] = float(a["power"]) * (1 + float(qb["power"]) * k)
+		attacks.append(scaled)
+	out["attacks"] = attacks
+	out["accuracy"] = float(w["accuracy"]) + float(g.get("accuracy", 0.0))
+	out["gapFinding"] = float(w.get("gapFinding", 0.0)) + float(g.get("gapFinding", 0.0))
+	return out
+
+
 static func _scale_weapon(item: Dictionary, q: int) -> Dictionary:
 	var k := q - 1
 	var qb: Dictionary = GameData.const_value("QUALITY_BONUS")
@@ -202,6 +226,8 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 				if supply_misfire != 0.0 and w.get("misfire"):
 					w["misfire"] = maxf(0.0, float(w["misfire"]) + supply_misfire)
 				f.weapons.append(w)
+				if w.get("grip") != null:
+					f.weapons.append(grip_weapon(w))
 			"armor":
 				f.armor[item["slot"]] = {
 					"item": item,

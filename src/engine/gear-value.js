@@ -44,7 +44,7 @@ import { MATERIALS } from '../data/materials.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
 import { iconicBuild } from './builds.js';
 import { createCombatant } from './combat.js';
-import { deriveFighter, itemWeight, scaleWeapon, ZERO_MODS } from './fighter.js';
+import { deriveFighter, gripWeapon, itemWeight, scaleWeapon, ZERO_MODS } from './fighter.js';
 import * as F from './formulas.js';
 
 /** A fighter with no gear and no bonuses: the field's weapons are picked against it, and it carries the item being valued. */
@@ -103,6 +103,8 @@ function offenseOf(id, q) {
   const { refs } = getField();
   const att = blank();
   const w = scaleWeapon(ITEMS[id], q);
+  // An alternate grip counts where it beats the full weapon.
+  const g = w.grip ? gripWeapon(w) : null;
   let ammo = 1;
   if (F.isRanged(w)) {
     att.ammo[w.id] = w.ammo ?? 0;
@@ -111,7 +113,7 @@ function offenseOf(id, q) {
   v = new Float64Array(BANDS.length);
   for (let b = 0; b < BANDS.length; b++) {
     let s = 0;
-    for (const r of refs) s += F.expectedDamage(att, r.c, w, b);
+    for (const r of refs) s += g ? Math.max(F.expectedDamage(att, r.c, w, b), F.expectedDamage(att, r.c, g, b)) : F.expectedDamage(att, r.c, w, b);
     // expectedDamage spreads a shot over its reload; this counts it in full.
     v[b] = (s / refs.length) * ammo * (1 + (w.reload ?? 0));
     if (!F.isRanged(w)) v[b] *= 1 + BOT_RULES.valueSpeed * (w.speed - 8);

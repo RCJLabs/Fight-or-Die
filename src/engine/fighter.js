@@ -30,6 +30,27 @@ function addMods(target, mods = {}) {
   for (const [k, v] of Object.entries(mods)) target[k] = (target[k] ?? 0) + v;
 }
 
+/**
+ * An item's alternate grip (`grip` in the data: half-swording a longsword,
+ * a poleaxe gripped short): a second profile the fighter carries beside
+ * the first, with its own bands and attacks, its gapFinding and accuracy
+ * added to the weapon's. It drops `holdOff` and `firstBlow`, which belong
+ * to the full-length weapon. Combat picks whichever is better at a range.
+ * `gripOf` names it, for the log.
+ */
+export function gripWeapon(w) {
+  const { grip: g, holdOff, firstBlow, ...rest } = w;
+  const k = w.q - 1;
+  return {
+    ...rest,
+    gripOf: g.name,
+    bands: g.bands,
+    attacks: g.attacks.map((a) => ({ ...a, power: a.power * (1 + QUALITY_BONUS.power * k) })),
+    accuracy: w.accuracy + (g.accuracy ?? 0),
+    gapFinding: (w.gapFinding ?? 0) + (g.gapFinding ?? 0),
+  };
+}
+
 export function scaleWeapon(item, q) {
   const k = q - 1;
   return {
@@ -115,6 +136,7 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
       if (supplyMisfire && w.misfire) w.misfire = Math.max(0, w.misfire + supplyMisfire);
       if (arena?.slotAccuracy?.[w.slot]) w.accuracy += arena.slotAccuracy[w.slot];
       weapons.push(w);
+      if (w.grip) weapons.push(gripWeapon(w));
     } else if (item.kind === 'armor') {
       armor[item.slot] = {
         item,

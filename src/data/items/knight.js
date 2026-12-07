@@ -28,7 +28,8 @@ export const KNIGHT_ITEMS = [
     attacks: [{ type: 'blunt', power: 27 }, { type: 'cut', power: 24 }, { type: 'thrust', power: 21 }],
     accuracy: 0.68, speed: 6, stamina: 10, gapFinding: 0.1,
     sunder: 0.18,
-    note: 'The 15th-century knight’s favorite foot-combat weapon: hammer, axe and spike on a roughly 1.8 m shaft.',
+    grip: { name: 'shortened', bands: { close: 1, grapple: 0.8 }, attacks: [{ type: 'blunt', power: 25 }, { type: 'thrust', power: 21 }] },
+    note: 'The 15th-century knight’s favorite foot-combat weapon: hammer, axe and spike on a roughly 1.8 m shaft. Fight manuals show it gripped short to fight up close, with the butt spike as well as the head.',
   },
 
   // ── Main weapons ────────────────────────────────────────
@@ -51,6 +52,7 @@ export const KNIGHT_ITEMS = [
     attacks: [{ type: 'cut', power: 26 }, { type: 'thrust', power: 23 }], accuracy: 0.74, speed: 7, stamina: 8,
     gapFinding: 0.1,
     parry: 0.05,
+    grip: { name: 'half-sword', bands: { close: 0.8, grapple: 1 }, attacks: [{ type: 'thrust', power: 26 }], accuracy: 0.04, gapFinding: 0.35 },
     note: 'Two-handed sword. Against plate, fighters gripped the blade with one hand (“half-swording”) to steer the point.',
   },
   {

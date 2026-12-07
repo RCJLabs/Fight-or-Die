@@ -66,7 +66,7 @@ static func format_event(e: Dictionary, names: Dictionary) -> Variant:
 
 static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 	var item := GameData.item(e["weapon"])
-	var wn: String = item["name"]
+	var wn: String = item["name"] if e.get("grip") == null else "%s (%s)" % [item["name"], e["grip"]]
 	var ranged: bool = item["slot"] == "ranged"
 	var lead := ("%s shoots the %s" if ranged else "%s attacks with the %s") % [A, wn]
 	var ammo := " (last shot)" if e.get("lastShot", false) else ""

@@ -44,7 +44,7 @@ export function formatEvent(e, names) {
 
 function formatAttack(e, A, B) {
   const item = ITEMS[e.weapon];
-  const wn = item.name;
+  const wn = e.grip ? `${item.name} (${e.grip})` : item.name;
   const ranged = item.slot === 'ranged';
   const lead = ranged ? `${A} shoots the ${wn}` : `${A} attacks with the ${wn}`;
   const ammo = e.lastShot ? ' (last shot)' : '';

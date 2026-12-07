@@ -64,13 +64,26 @@ static func _describe_stats(item: Dictionary, q: int) -> String:
 				extra.append("hooks round shields %s" % pct(item["hooksShield"]))
 			if float(item.get("entangles", 0.0)) > 0.0:
 				extra.append("entangles %s" % pct(item["entangles"]))
-			return " | ".join([
+			var lines: Array = [
 				" · ".join(bands),
 				" / ".join(atk),
 				"acc %s · speed %s · stamina %s" % [pct(float(item["accuracy"]) + float(qb["accuracy"]) * k), n.call(item["speed"]), n.call(item["stamina"])],
 				"%s kg · %s%s" % [n.call(item["weight"]), "two-handed" if item.get("hands") == 2 else "one-handed",
 					(" · " + " · ".join(extra)) if not extra.is_empty() else ""],
-			])
+			]
+			# An alternate grip (Fighter.grip_weapon), on a line of its own.
+			var g = item.get("grip")
+			if g is Dictionary:
+				var gb: Array = []
+				for b in g["bands"]:
+					if float(g["bands"][b]) > 0:
+						gb.append("%s %s" % [b, pct(g["bands"][b])])
+				var ga: Array = []
+				for a in g["attacks"]:
+					ga.append("%s %d" % [a["type"], JsText.js_round(float(a["power"]) * (1 + float(qb["power"]) * k))])
+				lines.append("Up close, %s: %s · %s%s" % [g["name"], " · ".join(gb), " / ".join(ga),
+					(" · gap +%s" % pct(g["gapFinding"])) if float(g.get("gapFinding", 0.0)) > 0 else ""])
+			return " | ".join(lines)
 		"armor":
 			var m: Dictionary = GameData.materials()[item["material"]]
 			var cov := minf(0.98, float(item["coverage"]) + float(qb["coverage"]) * k)

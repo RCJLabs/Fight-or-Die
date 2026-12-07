@@ -420,6 +420,7 @@ function featuresOf(fx) {
   for (const e of fx.events) {
     if (e.type === 'attack') {
       out.add(`attack:${e.outcome}`);
+      if (e.grip) out.add('grip');
       for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp', 'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied']) if (e[k]) out.add(k);
     } else if (e.type === 'move') out.add(`move:${e.kind}${e.ok === false ? ':failed' : ''}`);
     else if (e.type === 'reload') out.add(`reload:${e.done ? 'done' : 'partial'}`);
@@ -438,7 +439,7 @@ const REQUIRED_FEATURES = [
   'fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot',
   'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied',
   'move:both-close', 'move:both-back', 'move:contest', 'move:advance', 'move:retreat', 'move:escape', 'move:escape:failed',
-  'reload:done', 'reload:partial', 'stagger', 'exhausted',
+  'reload:done', 'reload:partial', 'stagger', 'exhausted', 'grip',
   ...TACTIC_SWITCHES.map((c) => `switch:${c.id}`),
   ...ORDER_IDS.map((id) => `order:${id}`),
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',

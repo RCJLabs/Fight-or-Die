@@ -358,6 +358,8 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	att.ready = w
 
 	var ev := {"t": t, "type": "attack", "who": att.side, "weapon": wid, "band": band}
+	if w.get("gripOf") != null:
+		ev["grip"] = w["gripOf"]
 	events.append(ev)
 
 	if Formulas.is_ranged(w):
