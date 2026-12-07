@@ -511,11 +511,14 @@ function fightCases(pool) {
   cases.push(tracedFight({ ...orng.pick(pool), order: 'ambush' }, { ...orng.pick(pool), order: 'ambush' }, 'golden:order:both', {}));
   // Every battle supply (Run.supplyFits ignored: the fight applies what it
   // carries), on alternate sides, and two on each side at once.
+  // Weather gear on its battlefield, and (the last case) off it, where it
+  // does nothing.
   SUPPLY_IDS.forEach((id, j) => {
-    const A = { ...orng.pick(pool), supplies: [id] };
+    const A = { ...orng.pick(SUPPLIES[id].needs === 'ranged' ? ranged : pool), supplies: [id] };
     const B = orng.pick(pool);
-    cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:supply:${id}`, {}));
+    cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:supply:${id}`, SUPPLIES[id].arena ? { arena: SUPPLIES[id].arena } : {}));
   });
+  cases.push(tracedFight({ ...orng.pick(ranged), supplies: ['oilcloth', 'hobnails'] }, orng.pick(pool), 'golden:supply:offfield', { arena: 'mud' }));
   cases.push(tracedFight({ ...orng.pick(pool), supplies: ['whetstone', 'hot-meal'] }, { ...orng.pick(pool), supplies: ['armor-laces', 'rawhide-rim'] }, 'golden:supply:both', {}));
   // Drilled builds (DRILL): late drafts of thin pools, which have spare
   // gold, against a pool build or each other (their own rng).
@@ -910,6 +913,7 @@ function supplyScript() {
   step(['dropSupply', 'whetstone'], Run.dropSupply(run, 'whetstone'));
   step(['dropSupply', 'whetstone'], Run.dropSupply(run, 'whetstone'));
   step(['buySupply', 'bogus'], Run.buySupply(run, 'bogus'));
+  step(['buySupply', 'hobnails'], Run.buySupply(run, 'hobnails'));
   step(['buySupply', 'rawhide-rim'], Run.buySupply(run, 'rawhide-rim'));
   step(['dropSupply', 'hot-meal'], Run.dropSupply(run, 'hot-meal'));
   for (let i = 0; i < 40 && run.gold > 0; i++) step(['reroll'], Run.reroll(run));

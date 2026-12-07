@@ -20,6 +20,8 @@ import { SUPPLIES, SUPPLY_RULES } from '../data/supplies.js';
 import { DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { kitToLoadout } from './builds.js';
+import { arenaForRun } from './arena.js';
+import { ARENAS } from '../data/arenas.js';
 import { createRng } from './rng.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../data/heroic.js';
 import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js';
@@ -639,6 +641,7 @@ export function buySupply(run, id) {
   if (held.includes(id)) return { ok: false, error: 'Already packed.' };
   if (held.length >= SUPPLY_RULES.max) return { ok: false, error: `You can carry ${SUPPLY_RULES.max} supplies into a fight.` };
   if (!supplyFits(run, s)) return { ok: false, error: { ranged: 'It needs a ranged weapon.', shield: 'It needs a shield.', armor: 'It needs armor.' }[s.needs] };
+  if (s.arena && arenaForRun(run) !== s.arena) return { ok: false, error: `Only for a fight in ${ARENAS[s.arena].name.toLowerCase()}.` };
   if (run.gold < s.cost) return { ok: false, error: 'Not enough gold.' };
   run.gold -= s.cost;
   run.supplies = [...held, id];

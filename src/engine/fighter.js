@@ -80,9 +80,14 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
   for (const s of synergies) addMods(mods, s.mods);
   if (build.order && !ORDERS[build.order]) throw new Error(`Unknown order: ${build.order}`);
   if (build.order) addMods(mods, ORDERS[build.order].mods);
+  // Weather gear (a supply's `arena`) works only on its battlefield.
+  let supplyMisfire = 0;
   for (const id of build.supplies ?? []) {
-    if (!SUPPLIES[id]) throw new Error(`Unknown supply: ${id}`);
-    addMods(mods, SUPPLIES[id].mods);
+    const s = SUPPLIES[id];
+    if (!s) throw new Error(`Unknown supply: ${id}`);
+    if (s.arena && s.arena !== arenaId) continue;
+    addMods(mods, s.mods);
+    supplyMisfire += s.misfire ?? 0;
   }
   const arena = arenaId ? ARENAS[arenaId] : null;
   if (arenaId && !arena) throw new Error(`Unknown arena: ${arenaId}`);
@@ -107,6 +112,7 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
       const w = scaleWeapon(item, q);
       if (w.slot === 'ranged') w.ammo = (w.ammo ?? 0) + mods.ammo;
       if (arena?.misfire && w.misfire) w.misfire = Math.min(0.9, w.misfire + arena.misfire);
+      if (supplyMisfire && w.misfire) w.misfire = Math.max(0, w.misfire + supplyMisfire);
       if (arena?.slotAccuracy?.[w.slot]) w.accuracy += arena.slotAccuracy[w.slot];
       weapons.push(w);
     } else if (item.kind === 'armor') {

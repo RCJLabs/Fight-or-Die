@@ -571,8 +571,13 @@ Kept for later; not planned any time soon (December 2026).
   the war council can be asked again for free.
 - [ ] **Alternate grips** (M): half-swording, a spear held short, an axe
   hooking a shield: long weapons get a second profile up close.
-- [ ] **Weather forecast and gear** (S–M): next round's battlefield shown a
-  round ahead; waxed bowstring, hobnailed boots, a sun veil.
+- [x] **Weather forecast and gear** (S–M): done (7 December 2026). The
+  shop shows next round's battlefield (it's fixed by the seed, so this is
+  UI only). Weather gear as battle supplies with an `arena`: Oilcloth and
+  wax (rain), Hobnailed boots (mud), Full waterskins (desert heat), 1g,
+  packed only for a fight on that battlefield and working only there:
+  each about +2 win-rate points in its weather (3,000 paired fights). The
+  battlefield line names the gear for it.
 - [ ] **Run contracts** (S–M): an optional goal per run ("crown in the
   historical kit"), checked at the end, paid in mastery or a trim.
 - [ ] **Collection codex** (S): the Armory marks items you've fought, won

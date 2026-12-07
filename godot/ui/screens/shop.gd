@@ -140,10 +140,32 @@ func _arena_line(parent: Control) -> void:
 		Ui.rich(parent, "[color=%s][b]%s.[/b][/color] %s" % [Ui.hex("gold"), Ui.esc(m["name"]), Ui.muted(Ui.esc(m["desc"]))], 13)
 		if m["effect"].get("arena") != null:
 			return
-	if main.compact and id == "open-field":
-		return
 	var a: Dictionary = GameData.arenas()[id]
-	Ui.rich(parent, "[b]Battlefield: %s.[/b] %s" % [Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))], 13)
+	if not (main.compact and id == "open-field"):
+		var line := "[b]Battlefield: %s.[/b] %s" % [Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))]
+		var gear: Array = _weather_gear(id)
+		if not gear.is_empty():
+			line += Ui.muted(" Supplies for it: ") + Ui.esc(", ".join(PackedStringArray(gear.map(func(s): return s["name"])))) + Ui.muted(".")
+		Ui.rich(parent, line, 13)
+	_forecast(parent)
+
+
+## Next round's battlefield, a round ahead: it comes from the run's seed, so
+## it's already fixed. On a phone, only when it isn't open field.
+func _forecast(parent: Control) -> void:
+	var next: String = Arena.arena_for(_r["seed"], int(_r["round"]) + 1, _r.get("mutator"))
+	if main.compact and next == "open-field":
+		return
+	var a: Dictionary = GameData.arenas()[next]
+	var l := Ui.rich(parent, Ui.muted("Forecast, round %d: " % (int(_r["round"]) + 1)) + "[b]%s[/b]" % Ui.esc(a["name"])
+		+ Ui.muted(". " + a["desc"] if not main.compact else ""), 12 if main.compact else 13)
+	l.tooltip_text = "Next round's battlefield is already set: buy for it now, or bank for it."
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## Battle supplies made for a battlefield (weather gear).
+static func _weather_gear(arena_id: String) -> Array:
+	return GameData.supplies().values().filter(func(s): return s.get("arena") == arena_id)
 
 
 func _market_grid(col: Control, columns: int) -> void:
@@ -1445,6 +1467,8 @@ func _supplies_row(box: VBoxContainer, dense: bool) -> void:
 			var reason := ""
 			if not Run.supply_fits(_r, s):
 				reason = {"ranged": "needs a ranged weapon", "shield": "needs a shield", "armor": "needs armor"}[s["needs"]]
+			elif s.get("arena") != null and s["arena"] != Arena.arena_for_run(_r):
+				reason = "only in %s" % String(GameData.arenas()[s["arena"]]["name"]).to_lower()
 			elif int(s["cost"]) > int(_r["gold"]):
 				reason = "not enough gold"
 			items.append(["%s · %dg%s" % [s["name"], int(s["cost"]), " (%s)" % reason if reason != "" else ""], id])

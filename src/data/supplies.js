@@ -7,6 +7,9 @@
  *   mods   added to your fighter for that fight, like a relic's
  *   needs  'ranged' | 'shield' | 'armor': only bought with one (sold
  *          afterwards, the supply stays and does nothing)
+ *   arena  weather gear: only bought when the round is fought on that
+ *          battlefield (data/arenas.js), and it works only there
+ *   misfire  added to every firearm's misfire chance (never below 0)
  */
 
 export const SUPPLY_RULES = {
@@ -57,6 +60,35 @@ export const SUPPLIES = {
     mods: { accuracy: 0.02, staminaMax: 10 },
     effect: 'Fed and warm before the fight, with steadier hands: +2% accuracy, +10 max stamina.',
     note: 'Before the Trebia in December 218 BC Hannibal had his men eat and warm themselves by their fires, then drew the Romans across the icy river before they had eaten. Polybius puts the Roman defeat partly down to hunger and cold.',
+  },
+  'oilcloth': {
+    id: 'oilcloth',
+    name: 'Oilcloth and wax',
+    cost: 1,
+    needs: 'ranged',
+    arena: 'rain',
+    misfire: -0.15,
+    mods: { rangedAccuracy: 0.05 },
+    effect: 'In the rain only: bowstrings waxed, gunlocks wrapped: +5% ranged accuracy, firearms misfire 15% less often.',
+    note: 'Bowstrings were rubbed with beeswax against the wet, and matchlock men carried covers for their locks. Some accounts of Crécy (1346) say a shower before the battle slackened the Genoese crossbowmen’s strings while the English kept theirs dry; historians doubt how much it decided.',
+  },
+  hobnails: {
+    id: 'hobnails',
+    name: 'Hobnailed boots',
+    cost: 1,
+    arena: 'mud',
+    mods: { weightPenalty: -0.15, mobility: 0.03 },
+    effect: 'In the mud only: iron hobnails grip the ground: carried weight costs 15% less, +3% footwork.',
+    note: 'Roman soldiers’ caligae were studded with iron hobnails for grip. Josephus tells of the centurion Julianus, who in AD 70 slipped on the Temple’s stone pavement in his nailed boots and was killed where he fell.',
+  },
+  waterskins: {
+    id: 'waterskins',
+    name: 'Full waterskins',
+    cost: 1,
+    arena: 'heat',
+    mods: { staminaMax: 15, weightPenalty: -0.15 },
+    effect: 'In the desert heat only: water to spare: +15 max stamina, carried weight costs 15% less.',
+    note: 'At Hattin in July 1187 Saladin kept the crusader army from the water on a hot, dry march; thirsty and choked by the smoke of fires his men set, it was destroyed.',
   },
 };
 

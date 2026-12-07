@@ -734,6 +734,8 @@ static func buy_supply(run: Dictionary, id: String) -> Dictionary:
 		return _err("You can carry %d supplies into a fight." % most)
 	if not supply_fits(run, s):
 		return _err({"ranged": "It needs a ranged weapon.", "shield": "It needs a shield.", "armor": "It needs armor."}[s["needs"]])
+	if s.get("arena") != null and Arena.arena_for_run(run) != s["arena"]:
+		return _err("Only for a fight in %s." % String(GameData.arenas()[s["arena"]]["name"]).to_lower())
 	if int(run["gold"]) < int(s["cost"]):
 		return _err("Not enough gold.")
 	run["gold"] = int(run["gold"]) - int(s["cost"])

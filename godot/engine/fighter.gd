@@ -150,11 +150,17 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 			push_error("Unknown order: %s" % order_id)
 			return null
 		_add_mods(f.mods, GameData.order(order_id).get("mods"))
+	# Weather gear (a supply's `arena`) works only on its battlefield.
+	var supply_misfire := 0.0
 	for sid in build.get("supplies", []):
-		if GameData.supply(sid) == null:
+		var sup = GameData.supply(sid)
+		if sup == null:
 			push_error("Unknown supply: %s" % sid)
 			return null
-		_add_mods(f.mods, GameData.supply(sid).get("mods"))
+		if sup.get("arena") != null and sup["arena"] != arena_id:
+			continue
+		_add_mods(f.mods, sup.get("mods"))
+		supply_misfire += float(sup.get("misfire", 0.0))
 	var arena = null
 	if arena_id != null:
 		if not GameData.arenas().has(arena_id):
@@ -193,6 +199,8 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 					var slot_acc: Dictionary = arena.get("slotAccuracy", {})
 					if slot_acc.has(w["slot"]):
 						w["accuracy"] = float(w["accuracy"]) + float(slot_acc[w["slot"]])
+				if supply_misfire != 0.0 and w.get("misfire"):
+					w["misfire"] = maxf(0.0, float(w["misfire"]) + supply_misfire)
 				f.weapons.append(w)
 			"armor":
 				f.armor[item["slot"]] = {
