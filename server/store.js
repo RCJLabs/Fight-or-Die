@@ -9,6 +9,8 @@
  *   served     the ghost each run was given for each round
  *   daily      each player's checked result in each day's challenge
  *   ghost_fights  each checked fight against a ghost, for its owner's news
+ *   challenges    a build a player sent friends to beat, by a short id
+ *   challenge_answers  each friend's answer: one a friend, judged here
  *
  * A live lobby's run (server/lobbies.js) keeps its warrior and rivals in
  * runs.live, and the opponents it was served carry the side it fought as.
@@ -83,6 +85,29 @@ CREATE TABLE IF NOT EXISTS ghost_fights (
   UNIQUE (run_id, round)
 );
 CREATE INDEX IF NOT EXISTS ghost_fights_owner ON ghost_fights (owner_id, id);
+CREATE TABLE IF NOT EXISTS challenges (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  warrior_id TEXT NOT NULL,
+  round INTEGER,
+  code TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS challenges_owner ON challenges (owner_id, created);
+CREATE TABLE IF NOT EXISTS challenge_answers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  challenge_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  challenger_id TEXT NOT NULL,
+  challenger_name TEXT NOT NULL,
+  challenger_warrior TEXT NOT NULL,
+  -- From the challenge's side (its owner's): win, loss or draw.
+  outcome TEXT NOT NULL,
+  code TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  UNIQUE (challenge_id, challenger_id)
+);
+CREATE INDEX IF NOT EXISTS challenge_answers_owner ON challenge_answers (owner_id, id);
 CREATE TABLE IF NOT EXISTS daily (
   date TEXT NOT NULL,
   player_id TEXT NOT NULL,
@@ -141,6 +166,17 @@ export function openStore(path = ':memory:') {
     daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
     addDaily: q(`INSERT INTO daily (date, player_id, warrior_id, wins, losses, lives, crowned, rounds, created)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    addChallenge: q('INSERT INTO challenges (id, owner_id, warrior_id, round, code, created) VALUES (?, ?, ?, ?, ?, ?)'),
+    challenge: q('SELECT c.*, p.name AS owner_name FROM challenges c JOIN players p ON p.id = c.owner_id WHERE c.id = ?'),
+    challengesSince: q('SELECT COUNT(*) AS n FROM challenges WHERE owner_id = ? AND created > ?'),
+    challengesOf: q(`SELECT c.*, COUNT(a.id) AS answers, SUM(a.outcome = 'win') AS wins, SUM(a.outcome = 'loss') AS losses
+      FROM challenges c LEFT JOIN challenge_answers a ON a.challenge_id = c.id
+      WHERE c.owner_id = ? GROUP BY c.id ORDER BY c.created DESC LIMIT ?`),
+    addAnswer: q(`INSERT OR IGNORE INTO challenge_answers (challenge_id, owner_id, challenger_id, challenger_name, challenger_warrior,
+      outcome, code, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+    answer: q('SELECT * FROM challenge_answers WHERE challenge_id = ? AND challenger_id = ?'),
+    answerCount: q('SELECT COUNT(*) AS n FROM challenge_answers WHERE challenge_id = ?'),
+    answersFor: q('SELECT * FROM challenge_answers WHERE owner_id = ? ORDER BY id DESC LIMIT ?'),
     board: q(`SELECT d.*, p.name FROM daily d JOIN players p ON p.id = d.player_id WHERE d.date = ?
       ORDER BY d.crowned DESC, d.wins DESC, d.lives DESC, d.losses ASC, d.rounds ASC, d.created ASC`),
   };
@@ -177,6 +213,18 @@ export function openStore(path = ':memory:') {
     daily: (date, playerId) => plain(st.daily.get(date, playerId)),
     addDaily: (d) => st.addDaily.run(d.date, d.playerId, d.warriorId, d.wins, d.losses, d.lives, d.crowned ? 1 : 0, d.rounds, d.created),
     board: (date) => st.board.all(date).map(plain),
+    /** Throws on a taken id (the caller draws another). */
+    addChallenge: (c) => st.addChallenge.run(c.id, c.ownerId, c.warriorId, c.round ?? null, c.code, c.created),
+    challenge: (id) => plain(st.challenge.get(id)),
+    challengesSince: (ownerId, since) => st.challengesSince.get(ownerId, since).n,
+    /** A player's challenges, newest first, with their answers counted. */
+    challengesOf: (ownerId, limit) => st.challengesOf.all(ownerId, limit).map(plain),
+    /** False when this friend has answered it already. */
+    addAnswer: (a) =>
+      st.addAnswer.run(a.challengeId, a.ownerId, a.challengerId, a.challengerName, a.challengerWarrior, a.outcome, a.code, a.created).changes > 0,
+    answer: (challengeId, challengerId) => plain(st.answer.get(challengeId, challengerId)),
+    answerCount: (challengeId) => st.answerCount.get(challengeId).n,
+    answersFor: (ownerId, limit) => st.answersFor.all(ownerId, limit).map(plain),
     close: () => db.close(),
   };
 }

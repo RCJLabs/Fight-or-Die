@@ -155,7 +155,10 @@ func _menu(body: VBoxContainer) -> void:
 	_rule(body)
 	var who: String = str(main.online.get("name", "")) if main.is_registered() else ""
 	var online_tag: String = (who if main.plays_online() else "off") if who != "" else ""
-	var duel_in_footer := false
+	# Challenges: open to anyone, since a friend's challenge code may be how
+	# they come to play online.
+	var ch_news: int = main.challenge_news.size()
+	var ch_tip := "Send your build for friends to beat, or answer theirs (K)"
 	if main.is_registered():
 		var row := _pair(body)
 		_item(row, "Live lobby", live_dialog, "", "M", str(main.live_code)).tooltip_text = \
@@ -164,16 +167,16 @@ func _menu(body: VBoxContainer) -> void:
 		var rec: Dictionary = main.ghost_record
 		var fought := int(rec.get("wins", 0)) + int(rec.get("losses", 0)) + int(rec.get("draws", 0))
 		var tally := "%d–%d" % [int(rec.get("wins", 0)), int(rec.get("losses", 0))] if fought > 0 else ""
-		var g := _item(row, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
+		var g := _item(row, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", "" if _dense >= 3 else (("%d new" % news) if news > 0 else tally))
 		g.tooltip_text = "How your builds did as ghosts in other players' runs (G)"
 		var row2 := _pair(body)
-		_item(row2, "Online", online_dialog, "", "O", online_tag)
+		# Packed four to a row, the color alone says there's news.
+		_item(row2, "Challenges", challenges_dialog, "PrimaryButton" if ch_news > 0 else "", "K", ("%d new" % ch_news) if ch_news > 0 and _dense < 3 else "").tooltip_text = ch_tip
 		_item(row2, "Leaderboards", board_dialog, "", "B").tooltip_text = "Today's daily and the week's online runs (B)"
-		duel_in_footer = true
 	else:
 		var row := _pair(body)
-		_item(row, "Duel a friend", duel_dialog, "", "F").tooltip_text = "Fight a friend's build code (F)"
-		_item(row, "Online", online_dialog, "", "O").tooltip_text = "Play online: ghosts, live lobbies and leaderboards (O)"
+		_item(row, "Challenges", challenges_dialog, "", "K").tooltip_text = ch_tip
+		_item(row, "Online", online_dialog, "", "O").tooltip_text = "Play online: ghosts, live lobbies, challenges and leaderboards (O)"
 
 	# The collection.
 	_rule(body)
@@ -195,8 +198,9 @@ func _menu(body: VBoxContainer) -> void:
 	body.add_child(foot)
 	_foot(foot, "How to play" if not _short() else "Help", _how, "How a run works (H)")
 	_foot(foot, "Watch", watch_dialog, "Paste a fight or debate code (R)")
-	if duel_in_footer:
-		_foot(foot, "Duel", duel_dialog, "Fight a friend's build code (F)")
+	_foot(foot, "Duel", duel_dialog, "Fight a friend's build code here, offline (F)")
+	if main.is_registered():
+		_foot(foot, "Online" if online_tag == "" or _short() else "Online: %s" % online_tag, online_dialog, "Your name, the server, and your save on other devices (O)")
 	_foot(foot, "Settings", settings_dialog, "Colors, interface size, motion, vibration and controller (S)")
 	if OS.has_feature("pc") and not main.compact:
 		_foot(foot, "Quit", func(): get_tree().quit(), "")
@@ -641,6 +645,199 @@ func watch_dialog() -> void:
 
 ## Two build codes (Replay.duel_fight): yours, filled in from the run if
 ## there is one, and your friend's, from the clipboard if it holds one.
+## Friend challenges (Main.send_challenge, Main.answer_challenge): answer a
+## friend's by its code, send your run's build as one, and see how yours
+## went.
+func challenges_dialog() -> void:
+	var d := AcceptDialog.new()
+	d.title = "Challenges"
+	d.ok_button_text = "Close"
+	d.min_size = Vector2i(560 if not main.compact else 380, 0)
+	var v := Ui.dialog_body(d, 8)
+	var close := func():
+		if is_instance_valid(d):
+			d.queue_free()
+		main.refresh()
+	d.confirmed.connect(close)
+	d.canceled.connect(close)
+	# On Main, not this screen: a refresh rebuilds the screen.
+	main.add_child(d)
+	var wide := 300
+
+	# Answer one.
+	Ui.label(v, "Answer a friend's challenge", "H3", false)
+	var row := Ui.hbox(v, 6)
+	var code := LineEdit.new()
+	code.placeholder_text = Main.CHALLENGE_PREFIX + "…"
+	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code.custom_minimum_size.y = 40
+	row.add_child(code)
+	Ui.button(row, "Paste", func():
+		code.text = DisplayServer.clipboard_get().strip_edges()
+		code.text_changed.emit(code.text), "SmallButton")
+	var about := Label.new()
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = wide
+	about.add_theme_font_size_override("font_size", 13)
+	v.add_child(about)
+	var with_row := Ui.hbox(v, 6)
+	var yours := LineEdit.new()
+	yours.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	yours.custom_minimum_size.y = 40
+	yours.placeholder_text = "or paste a build code of yours (%s…)" % Replay.build_prefix() if main.run != null else "Paste a build code of yours (%s…)" % Replay.build_prefix()
+	var fight := Ui.button(with_row, "Fight", func(): pass, "PrimaryButton")
+	with_row.move_child(fight, 0)
+	with_row.add_child(yours)
+	var mine_text := ""
+	if main.run != null:
+		mine_text = "With your %s from your run (round %d)" % [GameData.warrior(main.run["warriorId"])["name"], int(main.run["round"])]
+	var err := Label.new()
+	err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	err.custom_minimum_size.x = wide
+	err.add_theme_color_override("font_color", Ui.c("loss"))
+	err.visible = false
+	v.add_child(err)
+	var shown := [""]
+	var show_about := func(t: String) -> void:
+		var id := Main.challenge_id(t)
+		err.visible = false
+		fight.disabled = id == ""
+		if id == "":
+			shown[0] = ""
+			about.text = "A friend sends you a code to beat their build. You fight it with yours: you see their warrior and gear, not their tactics, and only your first answer counts." + \
+				("" if mine_text == "" else " " + mine_text + ".")
+			return
+		if id == shown[0]:
+			return
+		shown[0] = id
+		about.text = "Looking up %s%s…" % [Main.CHALLENGE_PREFIX, id]
+		var c: Dictionary = await main.look_challenge(id)
+		if not is_instance_valid(d) or shown[0] != id:
+			return
+		if not c["ok"]:
+			about.text = c["error"]
+			fight.disabled = true
+			return
+		var gear: Array = []
+		for g in c.get("gear", []):
+			gear.append(GameData.item(g)["name"])
+		var round_s := " (round %d)" % int(c["round"]) if c.get("round") != null else ""
+		var line := "%s’s %s%s: %s." % [c["from"], GameData.warrior(c["warriorId"])["name"], round_s, ", ".join(gear)]
+		if c.get("yours", false):
+			line += " That's yours: send it to a friend."
+			fight.disabled = true
+		elif c.get("answered") is Dictionary:
+			line += " You've answered it: %s. Fight shows it again." % {"win": "you won", "loss": "you lost"}.get(c["answered"]["outcome"], "a draw")
+		elif mine_text != "":
+			line += " " + mine_text + "."
+		about.text = line
+	code.text_changed.connect(show_about)
+	var go := func(_t = ""):
+		var id := Main.challenge_id(code.text)
+		if id == "":
+			return
+		var build := yours.text.strip_edges()
+		if build == "":
+			build = main.build_code()
+		fight.disabled = true
+		var e: String = await main.answer_challenge(id, build)
+		if not is_instance_valid(d):
+			return
+		if e != "":
+			err.text = e
+			err.visible = true
+			fight.disabled = false
+		else:
+			d.queue_free()
+	fight.pressed.connect(go)
+	code.text_submitted.connect(go)
+	var clip := DisplayServer.clipboard_get()
+	if Main.challenge_id(clip) != "":
+		code.text = Main.challenge_id(clip)
+	show_about.call(code.text)
+
+	# Send yours.
+	v.add_child(HSeparator.new())
+	Ui.label(v, "Challenge your friends", "H3", false)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size.x = wide
+	status.add_theme_font_size_override("font_size", 13)
+	if not main.is_registered():
+		status.text = "Challenges go through the server: connect under Online (just a name) to send one or answer one."
+		v.add_child(status)
+		Ui.button(v, "Online…", func():
+			d.queue_free()
+			online_dialog(), "SmallButton").size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	elif main.run == null:
+		status.text = "Start a run: the build you have in it is what you send. Friends see your warrior and gear, never your tactics."
+		v.add_child(status)
+	else:
+		var send := Ui.button(v, "Send my %s as a challenge" % GameData.warrior(main.run["warriorId"])["name"], func(): pass, "SmallButton")
+		send.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		status.text = "Your build as it is now: friends see your warrior and gear, never your tactics. The code to send is copied for you."
+		v.add_child(status)
+		send.pressed.connect(func():
+			send.disabled = true
+			status.text = "Sending…"
+			var r: Dictionary = await main.send_challenge()
+			if not is_instance_valid(d):
+				return
+			send.disabled = false
+			if r["ok"]:
+				status.text = "Copied, ready to send: %s" % main.challenge_message(r["id"])
+			else:
+				status.text = r["error"])
+
+	# How yours went.
+	if not main.is_registered():
+		d.popup_centered()
+		return
+	v.add_child(HSeparator.new())
+	Ui.label(v, "Your challenges", "H3", false)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 4)
+	v.add_child(list)
+	Ui.label(list, "Loading…", "SmallMuted")
+	d.popup_centered()
+	await main.fetch_challenge_news()
+	if not is_instance_valid(d):
+		return
+	for c in list.get_children():
+		c.queue_free()
+	if main.challenges.is_empty():
+		Ui.label(list, "None sent yet.", "SmallMuted")
+		return
+	var fresh := {}
+	for a in main.challenge_news:
+		fresh[int(a["id"])] = true
+	for a in main.challenge_answers:
+		var r := Ui.hbox(list, 8)
+		r.add_child(Ui.token(a["opponentWarriorId"], 26))
+		var res := Ui.label(r, {"win": "WON", "loss": "LOST"}.get(a["outcome"], "DRAW"), "Tag", false)
+		res.add_theme_color_override("font_color", Ui.c({"win": "win", "loss": "loss"}.get(a["outcome"], "draw")))
+		res.custom_minimum_size.x = 44
+		var l := Ui.label(r, Main.challenge_line(a, main.challenges) + ("  · new" if fresh.has(int(a["id"])) else ""), "Small", true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var fc: String = a["code"]
+		Ui.button(r, "▶ Watch", func():
+			d.queue_free()
+			main.watch_code(fc), "SmallButton")
+	for c in main.challenges.slice(0, 6):
+		var r := Ui.hbox(list, 8)
+		var n := int(c["answers"])
+		var tally := "no answers yet" if n == 0 else "%d answer%s, you %d–%d" % [n, "" if n == 1 else "s", int(c["wins"]), int(c["losses"])]
+		var l := Ui.label(r, "%s%s · %s%s · %s" % [Main.CHALLENGE_PREFIX, c["id"], GameData.warrior(c["warriorId"])["name"],
+			" round %d" % int(c["round"]) if c.get("round") != null else "", tally if c.get("open", true) else tally + ", closed"], "SmallMuted", true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if c.get("open", true):
+			var id: String = c["id"]
+			Ui.button(r, "Copy", func():
+				DisplayServer.clipboard_set(Main.CHALLENGE_PREFIX + id)
+				main.toast("Challenge code copied."), "SmallButton")
+	main.mark_challenges_seen()
+
+
 func duel_dialog() -> void:
 	var d := ConfirmationDialog.new()
 	d.title = "Duel a friend"
@@ -741,6 +938,8 @@ func on_key(k: Key) -> bool:
 			if not main.is_registered():
 				return false
 			live_dialog()
+		KEY_K:
+			challenges_dialog()
 		KEY_B:
 			if not main.is_registered():
 				return false

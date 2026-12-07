@@ -34,6 +34,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { WARRIORS } from '../src/data/warriors.js';
 import { arenaFor } from '../src/engine/arena.js';
+import { simulateFight } from '../src/engine/combat.js';
 import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
 import { CHAMPION_RULES } from '../src/data/champions.js';
 import { RULES, dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
@@ -55,7 +56,19 @@ export const LIMITS = {
   ghostFights: 50,
   /** The latest round a ghost is asked for. */
   maxRound: 60,
+  /** Challenges a player may send per day. */
+  challengesPerDay: 30,
+  /** Days a challenge stays open. */
+  challengeDays: 30,
+  /** Friends who may answer one challenge. */
+  answersPerChallenge: 100,
+  /** Challenges, and answers, a report lists. */
+  challengeList: 50,
 };
+
+/** A challenge's id: six letters and digits, none mistaken for another. */
+const CHALLENGE_ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const CHALLENGE_ID = /^[2-9A-HJKMNP-Z]{6}$/;
 
 const NAME = /^[\p{L}\p{N} _'.-]{2,20}$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -155,6 +168,103 @@ export function createApp(store, opts = {}) {
     }));
     const rec = store.ghostRecord(player.id);
     return { fights, record: { wins: rec.win ?? 0, losses: rec.loss ?? 0, draws: rec.draw ?? 0 } };
+  }
+
+  // ── Friend challenges ──
+  // A player sends their build as a challenge, by a short id; a friend
+  // answers it with a build of their own, and the server plays the fight.
+  // The friend sees the challenge's warrior and gear, not its tactics or
+  // code, and only their first answer counts, so they can't try builds
+  // against it until one wins. The fight's code comes back to both.
+
+  function openChallenge(id) {
+    const c = CHALLENGE_ID.test(String(id)) ? store.challenge(String(id)) : null;
+    if (!c) throw new HttpError(404, 'No challenge has that code. Check it with your friend.');
+    if (c.created < now() - LIMITS.challengeDays * DAY_MS) throw new HttpError(410, 'That challenge has closed: they stay open for 30 days.');
+    return c;
+  }
+
+  /** A build code from this version of the game, decoded. */
+  function buildOf(code, mine) {
+    const d = decodeBuild(code);
+    if (!d.ok) throw new HttpError(400, d.error);
+    if (!d.sameRules) {
+      throw new HttpError(409, mine ? 'Your build code is from another version of the game. Update the game, or use a build from this version.'
+        : 'That challenge is from another version of the game: ask your friend for a new one.', { stamp });
+    }
+    return d.entry;
+  }
+
+  function newChallenge(req, body) {
+    const player = auth(req);
+    const entry = buildOf(body.build, true);
+    if (store.challengesSince(player.id, now() - DAY_MS) >= LIMITS.challengesPerDay) {
+      throw new HttpError(429, `That's ${LIMITS.challengesPerDay} challenges today. Send more tomorrow.`);
+    }
+    // The name the challenge goes by is the player's, whatever the code says.
+    const code = encodeBuild({ build: entry.build, name: `${player.name}’s ${WARRIORS[entry.build.warriorId].name}`, round: entry.round });
+    for (let tries = 0; ; tries++) {
+      const id = Array.from(randomBytes(6), (b) => CHALLENGE_ABC[b % CHALLENGE_ABC.length]).join('');
+      try {
+        store.addChallenge({ id, ownerId: player.id, warriorId: entry.build.warriorId, round: entry.round, code, created: now() });
+        return { id, warriorId: entry.build.warriorId, round: entry.round };
+      } catch (e) {
+        if (tries >= 5) throw e;
+      }
+    }
+  }
+
+  /** What a friend sees before answering: whose, the warrior and its gear. */
+  function challengeView(req, id) {
+    const c = openChallenge(id);
+    const d = decodeBuild(c.code);
+    let you = null;
+    if (req.headers.authorization) you = auth(req);
+    const answered = you ? store.answer(c.id, you.id) : null;
+    return {
+      id: c.id, from: c.owner_name, warriorId: c.warrior_id, round: c.round, created: c.created,
+      gear: d.ok ? Object.values(d.entry.build.loadout).filter(Boolean).map((it) => it.id) : [],
+      sameRules: d.ok && d.sameRules, yours: you?.id === c.owner_id,
+      answered: answered ? { outcome: { win: 'loss', loss: 'win' }[answered.outcome] ?? 'draw', code: answered.code } : null,
+    };
+  }
+
+  /** A friend's answer: the fight, played here, from the friend's side. */
+  function answerChallenge(req, id, body) {
+    const player = auth(req);
+    const c = openChallenge(id);
+    if (c.owner_id === player.id) throw new HttpError(400, 'That’s your own challenge: send it to a friend.');
+    const before = store.answer(c.id, player.id);
+    if (before) return { outcome: { win: 'loss', loss: 'win' }[before.outcome] ?? 'draw', code: before.code, counted: false };
+    if (store.answerCount(c.id) >= LIMITS.answersPerChallenge) throw new HttpError(429, 'That challenge has all the answers it can take.');
+    const theirs = buildOf(c.code, false);
+    const mine = buildOf(body.build, true);
+    // You're side a, as in a ghost fight; the seed is the challenge's and yours.
+    const seed = `challenge:${c.id}:${player.id}`;
+    const names = { a: `${player.name}’s ${WARRIORS[mine.build.warriorId].name}`, b: theirs.name ?? `${c.owner_name}’s ${WARRIORS[c.warrior_id].name}` };
+    const arena = arenaFor(seed, 2);
+    const result = simulateFight(mine.build, theirs.build, seed, { names, arena });
+    const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
+    const round = Math.max(mine.round ?? 0, theirs.round ?? 0) || null;
+    const code = encodeFight({ a: mine.build, b: theirs.build, seed, arena, names, round });
+    store.addAnswer({ challengeId: c.id, ownerId: c.owner_id, challengerId: player.id, challengerName: player.name,
+      challengerWarrior: mine.build.warriorId, outcome: { win: 'loss', loss: 'win' }[outcome] ?? 'draw', code, created: now() });
+    return { outcome, code, counted: true };
+  }
+
+  /** Your challenges, and the answers to them, newest first, for your news. */
+  function challengeNews(req) {
+    const player = auth(req);
+    const challenges = store.challengesOf(player.id, LIMITS.challengeList).map((c) => ({
+      id: c.id, warriorId: c.warrior_id, round: c.round, created: c.created,
+      open: c.created >= now() - LIMITS.challengeDays * DAY_MS,
+      answers: c.answers, wins: c.wins ?? 0, losses: c.losses ?? 0,
+    }));
+    const answers = store.answersFor(player.id, LIMITS.challengeList).map((a) => ({
+      id: a.id, challengeId: a.challenge_id, outcome: a.outcome, opponent: a.challenger_name,
+      opponentWarriorId: a.challenger_warrior, code: a.code, created: a.created,
+    }));
+    return { challenges, answers };
   }
 
   /** The week's best finished online runs: the crown, then wins, then fewer losses. */
@@ -540,6 +650,7 @@ export function createApp(store, opts = {}) {
       if (m === 'POST' && p.length === 2) return register(body);
       if (m === 'GET' && p[2] === 'me' && p.length === 3) return me(req);
       if (m === 'GET' && p[2] === 'me' && p[3] === 'ghosts' && p.length === 4) return ghostNews(req, url);
+      if (m === 'GET' && p[2] === 'me' && p[3] === 'challenges' && p.length === 4) return challengeNews(req);
       if (m === 'PATCH' && p[2] === 'me' && p.length === 3) return rename(req, body);
       if (p[2] === 'me' && p[3] === 'save' && p.length === 4) {
         if (m === 'GET') return getSave(req);
@@ -560,6 +671,11 @@ export function createApp(store, opts = {}) {
       }
       if (m === 'POST' && p.length === 4 && p[3] === 'join') return joinLobby(req, p[2], body);
       if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);
+    }
+    if (p[1] === 'challenges') {
+      if (m === 'POST' && p.length === 2) return newChallenge(req, body);
+      if (m === 'GET' && p.length === 3) return challengeView(req, p[2].toUpperCase());
+      if (m === 'POST' && p.length === 4 && p[3] === 'answer') return answerChallenge(req, p[2].toUpperCase(), body);
     }
     if (p[1] === 'daily' && p.length === 3) {
       if (m === 'POST') return dailyResult(req, p[2], body);

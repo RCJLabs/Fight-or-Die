@@ -275,6 +275,17 @@ static func _check_cry(main: Main) -> String:
 	return ""
 
 
+## Challenge codes are found in what a friend pastes (the server's part
+## is in online_e2e.gd).
+static func _check_challenge_codes(main: Main) -> String:
+	var cases := {"FOD-CH-K7QX2M": "K7QX2M", " k7qx2m ": "K7QX2M", main.challenge_message("K7QX2M"): "K7QX2M",
+		"K7QX2": "", "K7QX2MM": "", "FOD-CH-K7QX1M": "", "hello": "", "": ""}
+	for t in cases:
+		if Main.challenge_id(t) != cases[t]:
+			return "challenge code: %s read as %s, not %s" % [t, Main.challenge_id(t), cases[t]]
+	return ""
+
+
 static func _check_codex() -> String:
 	var stats := PlayerStats.empty()
 	var run := Run.create_run("viking", "ui-smoke:codex")
@@ -1043,6 +1054,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_cry(main)
+	if err == "":
+		err = _check_challenge_codes(main)
 	if err != "":
 		return _done(main, err)
 	main.clear_run()

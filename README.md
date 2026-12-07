@@ -371,6 +371,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **Battle cry:** once a fight, while it plays: **Press!** (close in and keep swinging, stamina back and 10% more accuracy for 2 ticks) or **Fall back!** (give ground and guard, more stamina back and 10% harder to hit). Keys P and F. Timing is everything: pressing too early tends to backfire. The fight up to the cry is the same; it's recorded in the run and replays (fight codes) and checked by the server. Not in live lobbies.
 
+**Friend challenges:** Challenges on the main menu (K). Send your run's build as a six-letter code (FOD-CH-…; the message to send is copied for you); a friend pastes it, sees your warrior and gear but not your tactics, and answers with their own build. The server plays the fight, and only their first answer counts. Answers come to you as news on the main menu, each with Watch. Needs Online (just a name).
+
 **Your best run, back:** in an online run, now and then (rounds 4 to 9, about one run in three) the ghost you meet is your own best crowned run, as it was in that round: "Your Knight of 12 March". Beat your own best.
 
 **Tactics presets:** three saved tactics setups per warrior, range, target, tempo and Plan B, at the top of the shop's tactics. Tap an empty one to save what you have, a full one to switch to it; Save… replaces one.

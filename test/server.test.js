@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { playRun } from '../src/engine/bot.js';
 import { simulateFight } from '../src/engine/combat.js';
-import { decodeBuild, decodeFight, rulesStamp } from '../src/engine/replay.js';
+import { decodeBuild, decodeFight, encodeBuild, rulesStamp } from '../src/engine/replay.js';
+import { toBuild } from '../src/engine/run.js';
 import { WARRIORS } from '../src/data/warriors.js';
 import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
@@ -294,4 +295,51 @@ test('server: now and then, your own best crowned run comes back as your ghost, 
   } finally {
     app.close();
   }
+});
+
+test('server: a friend challenge is answered once a friend, judged by the server, and in its sender’s news', async () => {
+  const a = await register('Leif');
+  const b = await register('Astrid');
+  const c = await register('Sigrid');
+  const runA = botRun('challenge:a');
+  const runB = botRun('challenge:b');
+  const buildCode = (r, name) => encodeBuild({ build: toBuild(r), name, round: r.round });
+  const mine = buildCode(runA, 'Anything');
+  // Sending one needs a player and a build from this version.
+  assert.equal((await call('POST', '/v1/challenges', { build: mine })).http, 401);
+  assert.equal((await call('POST', '/v1/challenges', { build: 'nope' }, a)).http, 400);
+  const sent = await call('POST', '/v1/challenges', { build: mine }, a);
+  assert.equal(sent.http, 200);
+  assert.match(sent.id, /^[2-9A-HJKMNP-Z]{6}$/);
+  // A friend sees whose it is, the warrior and the gear, not the code.
+  const seen = await call('GET', `/v1/challenges/${sent.id.toLowerCase()}`, undefined, b);
+  assert.equal(seen.from, 'Leif');
+  assert.equal(seen.warriorId, runA.warriorId);
+  assert.ok(seen.gear.length > 0 && !('code' in seen) && seen.answered === null && !seen.yours);
+  assert.equal((await call('GET', '/v1/challenges/ZZZZZZ')).http, 404);
+  // Not your own.
+  assert.equal((await call('POST', `/v1/challenges/${sent.id}/answer`, { build: mine }, a)).http, 400);
+  // The answer: the server's fight, from the friend's side, the same played here.
+  const ans = await call('POST', `/v1/challenges/${sent.id}/answer`, { build: buildCode(runB, null) }, b);
+  assert.equal(ans.http, 200);
+  assert.ok(ans.counted);
+  const fight = decodeFight(ans.code);
+  assert.ok(fight.ok && fight.sameRules);
+  assert.equal(fight.fight.names.a, `Astrid’s ${WARRIORS[runB.warriorId].name}`);
+  assert.equal(fight.fight.names.b, `Leif’s ${WARRIORS[runA.warriorId].name}`);
+  const played = simulateFight(fight.fight.a, fight.fight.b, fight.fight.seed, { arena: fight.fight.arena });
+  assert.equal(ans.outcome, played.winner === 'a' ? 'win' : played.winner === 'b' ? 'loss' : 'draw');
+  // Only the first answer counts.
+  const again = await call('POST', `/v1/challenges/${sent.id}/answer`, { build: buildCode(botRun('challenge:c'), null) }, b);
+  assert.equal(again.counted, false);
+  assert.equal(again.code, ans.code);
+  assert.equal((await call('GET', `/v1/challenges/${sent.id}`, undefined, b)).answered.code, ans.code);
+  await call('POST', `/v1/challenges/${sent.id}/answer`, { build: buildCode(botRun('challenge:c'), null) }, c);
+  // The sender's news: both answers, from the challenge's side.
+  const news = await call('GET', '/v1/players/me/challenges', undefined, a);
+  assert.equal(news.challenges.length, 1);
+  assert.equal(news.challenges[0].answers, 2);
+  assert.deepEqual(news.answers.map((x) => x.opponent), ['Sigrid', 'Astrid']);
+  assert.equal(news.answers[1].outcome, { win: 'loss', loss: 'win' }[ans.outcome] ?? 'draw');
+  assert.equal((await call('GET', '/v1/players/me/challenges', undefined, b)).challenges.length, 0);
 });

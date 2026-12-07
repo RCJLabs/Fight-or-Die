@@ -2472,8 +2472,131 @@ func fetch_ghost_news(force := false) -> void:
 		toast("Your ghosts fought %d time%s: %d win%s. See Your ghosts on the main menu." % [
 			fresh.size(), "" if fresh.size() == 1 else "s", w, "" if w == 1 else "s"])
 	ghost_news = fresh
+	await fetch_challenge_news()
 	if screen_name == "title":
 		refresh()
+
+
+# ── Friend challenges ──
+# Your build, sent as a challenge by a short code (server/app.js): a
+# friend answers it with a build of theirs, once, and the server plays
+# the fight. The answers come back as news, like your ghosts'.
+
+## Your challenges, newest first: [{id, warriorId, round, created, open,
+## answers, wins, losses}].
+var challenges: Array = []
+## The answers to them, newest first: [{id, challengeId, outcome (from
+## your side), opponent, opponentWarriorId, code, created}].
+var challenge_answers: Array = []
+## The answers since you last looked.
+var challenge_news: Array = []
+const CHALLENGE_PREFIX := "FOD-CH-"
+
+
+## Asks how your challenges did (with the ghost news, fetch_ghost_news).
+func fetch_challenge_news() -> void:
+	if not is_registered():
+		return
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/players/me/challenges")
+	if not r["ok"]:
+		return
+	challenges = r["data"].get("challenges", [])
+	challenge_answers = r["data"].get("answers", [])
+	var seen := int(online.get("challengeSeen", 0))
+	var fresh: Array = challenge_answers.filter(func(a): return int(a["id"]) > seen)
+	if fresh.size() > challenge_news.size():
+		var a: Dictionary = fresh[0]
+		if fresh.size() == 1:
+			toast("%s answered your challenge: %s. See Challenges on the main menu." % [a["opponent"],
+				{"win": "you won", "loss": "they won"}.get(a["outcome"], "a draw")])
+		else:
+			var w := fresh.filter(func(x): return x["outcome"] == "win").size()
+			toast("%d friends answered your challenges: you won %d. See Challenges on the main menu." % [fresh.size(), w])
+	challenge_news = fresh
+
+
+## You've looked at the answers.
+func mark_challenges_seen() -> void:
+	if challenge_answers.is_empty():
+		return
+	online["challengeSeen"] = maxi(int(online.get("challengeSeen", 0)), int(challenge_answers[0]["id"]))
+	save_online()
+	challenge_news = []
+
+
+## The challenge id in what was pasted ("FOD-CH-K7QX2M", the message it
+## came in, or the six letters alone), or "".
+static func challenge_id(text: String) -> String:
+	var up := text.strip_edges().to_upper()
+	var m := RegEx.create_from_string("FOD-CH-([2-9A-HJKMNP-Z]{6})").search(up)
+	if m != null:
+		return m.get_string(1)
+	m = RegEx.create_from_string("^[2-9A-HJKMNP-Z]{6}$").search(up)
+	return m.get_string(0) if m != null else ""
+
+
+## "Astrid's Zulu answered your Viking: you won."
+static func challenge_line(a: Dictionary, sent: Array) -> String:
+	var yours := "build"
+	for c in sent:
+		if c["id"] == a["challengeId"]:
+			yours = GameData.warrior(c["warriorId"])["name"]
+	return "%s’s %s answered your %s: %s" % [a["opponent"], GameData.warrior(a["opponentWarriorId"])["name"], yours,
+		{"win": "you won", "loss": "they won"}.get(a["outcome"], "a draw")]
+
+
+## What a friend sends: the code, and how to answer it.
+func challenge_message(id: String) -> String:
+	return "Beat my %s in Fight or Die: open Challenges on the main menu and paste %s%s" % [
+		GameData.warrior(run["warriorId"])["name"] if run != null else "build", CHALLENGE_PREFIX, id]
+
+
+## Sends your run's build as a challenge and copies the message to send.
+## Returns {ok, id} or {ok: false, error}. Awaitable.
+func send_challenge() -> Dictionary:
+	if not is_registered():
+		return {"ok": false, "error": "Connect under Online first: challenges go through the server."}
+	var code := build_code()
+	if code == "":
+		return {"ok": false, "error": "Start a run first: a challenge is your run's build."}
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/challenges", {"build": code})
+	if not r["ok"]:
+		return {"ok": false, "error": r["error"] if r["status"] != 0 else "Couldn't reach the server."}
+	var id: String = r["data"]["id"]
+	DisplayServer.clipboard_set(challenge_message(id))
+	challenges.push_front({"id": id, "warriorId": r["data"]["warriorId"], "round": r["data"].get("round"), "open": true,
+		"answers": 0, "wins": 0, "losses": 0})
+	return {"ok": true, "id": id}
+
+
+## A challenge as a friend sees it before answering (or an error).
+## Awaitable.
+func look_challenge(id: String) -> Dictionary:
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/challenges/%s" % id)
+	if not r["ok"]:
+		return {"ok": false, "error": r["error"] if r["status"] != 0 else "Couldn't reach the server."}
+	var d: Dictionary = r["data"]
+	d["ok"] = true
+	return d
+
+
+## Answers a friend's challenge with a build code of yours: the server
+## plays the fight (only your first answer counts), and it's shown.
+## Returns "" or what went wrong. Awaitable.
+func answer_challenge(id: String, build: String) -> String:
+	if not is_registered():
+		return "Connect under Online first (just a name): your friend sees who answered."
+	if build.strip_edges() == "":
+		return "Start a run first, or paste one of your build codes: you answer with a build."
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/challenges/%s/answer" % id, {"build": build.strip_edges()})
+	if not r["ok"]:
+		return r["error"] if r["status"] != 0 else "Couldn't reach the server."
+	var e := watch_code(r["data"]["code"])
+	if e != "":
+		return e
+	if not r["data"].get("counted", true):
+		toast("You'd answered this challenge already: that answer stands, and here it is again.")
+	return ""
 
 
 ## You've looked: the news is old now.

@@ -685,9 +685,14 @@ In the order we'd take them.
   run, the Fight button "Fight your Knight of 12 March", the result "You
   beat your best run." No ghost news to yourself. Offline runs have no
   ghosts, so not there.
-- [ ] **Friend challenges** (M): send a build code as a challenge; the
-  friend fights it with their own build and the result shows in your
-  title news. Uses the server and build codes, no live lobby.
+- [x] **Friend challenges** (M): done (7 December 2026). Challenges on
+  the main menu (K): send your run's build as a six-letter code
+  (FOD-CH-…), a friend answers it with theirs, and the server plays the
+  fight and keeps it (server/app.js, challenge_answers). The friend sees
+  the warrior and gear, not the tactics, and only their first answer
+  counts. Answers come back with the ghost news (toast, "1 new", Watch).
+  docs/MULTIPLAYER.md, Friend challenges; online_e2e.gd covers it end to
+  end.
 - [x] **Battle cry** (M–L): done (7 December 2026). BATTLE_CRIES
   (src/data/tactics.js): "Press!" (press in, relentless, +20 stamina,
   +10% accuracy) and "Fall back!" (hold distance, patient, +25 stamina,

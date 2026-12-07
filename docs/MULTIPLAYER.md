@@ -128,6 +128,32 @@ main menu at most once a minute; new fights get a toast and a "2 new"
 badge until you open the list. A fight is recorded once, however often the
 run that fought it is checked.
 
+## Friend challenges
+
+A duel (above) needs both build codes and shows the fight to whoever
+pastes them. A challenge goes through the server instead: you send your
+run's build (**Challenges** on the main menu, K, then Send), the server
+keeps it under a six-letter code (`FOD-CH-K7QX2M`; no 0, O, 1, I or L)
+and the game copies a message with it to send. A friend pastes it under
+Challenges, sees whose it is, the warrior and the gear (never the
+tactics or the build code), and answers with their own build: their
+run's, or a build code they paste. The server plays the fight (side a is
+the friend; the seed is the challenge's and the friend's), keeps it
+(`challenge_answers`) and returns its fight code, which the game plays.
+Only a friend's first answer counts: answering again shows that fight
+again, so nobody can try builds against it until one wins.
+
+The answers come back to you with your ghost news: a toast, a "1 new" on
+Challenges, and the list in the dialog with Watch, from your side. A
+challenge stays open 30 days; a player sends at most 30 a day, and one
+takes 100 answers. Both builds must be from the server's rules (a
+challenge sent before an update can't be answered after it: send a new
+one).
+
+A build code can be written by hand, so a challenge's build isn't proof
+of a run (unlike a ghost, which comes from a checked run). Challenges are
+between friends; nothing ranks them.
+
 ## Another device
 
 Online, **Copy a link code** gives `FODP-` and your secret token. On another
@@ -166,6 +192,10 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `GET /v1/players/me` | `{ id, name }` |
 | `PATCH /v1/players/me` | `{ name }` → `{ id, name }` |
 | `GET /v1/players/me/ghosts` | `?since=<id>` → `{ fights, record }` |
+| `GET /v1/players/me/challenges` | `{ challenges, answers }`: yours, newest first, with the answers from your side |
+| `POST /v1/challenges` | `{ build }` (a build code) → `{ id, warriorId, round }` |
+| `GET /v1/challenges/:id` | `{ id, from, warriorId, round, gear, yours, answered }`; no player needed |
+| `POST /v1/challenges/:id/answer` | `{ build }` → `{ outcome, code, counted }`: the fight from your side; `counted: false` when you'd answered before |
 | `GET /v1/players/me/save` | → `{ save, updated }`: your save code (`FODS1-…`), or `save: null` |
 | `POST /v1/players/me/save` | `{ save }` → `{ ok, updated }`: replaces it (64 KB at most). The game merges before it sends (`SaveSync`), so devices never lose each other's progress |
 | `GET /v1/runs/week` | `{ entries }` |

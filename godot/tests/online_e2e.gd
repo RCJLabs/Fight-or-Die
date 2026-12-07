@@ -52,6 +52,8 @@ func _main() -> void:
 				err = "seen ghost fights came back as news"
 			else:
 				print("PASS     %s's ghosts: %s; first: %s" % [runs[0]["name"], ada.ghost_record, Main.ghost_line(ada.ghost_fights[0])])
+		if err == "":
+			err = await _challenge(ada, runs[1]["main"])
 		ada.queue_free()
 	if err == "":
 		err = await _daily(server, "Cy%s" % tag)
@@ -144,6 +146,43 @@ func _play(server: String, who: String) -> Variant:
 		return "%s met a ghost in the nemesis's round" % who
 	var out := {"name": who, "checked": int(main.run["online"]["checked"]), "ghosts": main.run["ghosts"].size(), "main": main}
 	return out
+
+
+## The first player sends their build as a challenge; the second answers
+## it, sees the fight, can't answer twice, and the first hears of it.
+func _challenge(ada: Main, bo: Main) -> String:
+	var sent: Dictionary = await ada.send_challenge()
+	if not sent["ok"]:
+		return "sending a challenge failed: %s" % sent["error"]
+	var id: String = sent["id"]
+	if Main.challenge_id(DisplayServer.clipboard_get()) != id and DisplayServer.get_name() != "headless":
+		return "the challenge message copied doesn't carry its code"
+	if Main.challenge_id(ada.challenge_message(id)) != id or Main.challenge_id(id.to_lower()) != id:
+		return "a challenge code didn't parse back"
+	var look: Dictionary = await bo.look_challenge(id)
+	if not look["ok"] or look["from"] != ada.online["name"] or look["warriorId"] != ada.run["warriorId"] or look.has("code"):
+		return "the challenge looked wrong to a friend: %s" % look
+	if await ada.answer_challenge(id, ada.build_code()) == "":
+		return "answering your own challenge was allowed"
+	var e: String = await bo.answer_challenge(id, bo.build_code())
+	if e != "" or bo.screen_name != "fight" or not bo.fight.get("replay", false):
+		return "answering a challenge failed: %s" % e
+	var first: String = bo.fight["code"]
+	e = await bo.answer_challenge(id, bo.build_code())
+	if e != "" or bo.fight["code"] != first:
+		return "a second answer wasn't the first one again: %s" % e
+	await ada.fetch_challenge_news()
+	if ada.challenge_news.size() != 1 or ada.challenge_answers[0]["opponent"] != bo.online["name"] or int(ada.challenges[0]["answers"]) != 1:
+		return "the challenge's answer didn't reach its sender: %s" % [ada.challenge_answers]
+	var mine: String = {"win": "loss", "loss": "win"}.get(bo.fight["outcome"], "draw")
+	if ada.challenge_answers[0]["outcome"] != mine:
+		return "the sender heard %s, the friend saw %s" % [ada.challenge_answers[0]["outcome"], bo.fight["outcome"]]
+	ada.mark_challenges_seen()
+	await ada.fetch_challenge_news()
+	if not ada.challenge_news.is_empty():
+		return "seen answers came back as news"
+	print("PASS     challenge %s: %s" % [id, Main.challenge_line(ada.challenge_answers[0], ada.challenges)])
+	return ""
 
 
 ## A player plays today's daily to the end and finds themselves on the board.
