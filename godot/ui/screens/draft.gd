@@ -121,14 +121,17 @@ func build() -> void:
 
 	var body := Ui.hbox(page, 8 if compact else 12)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left := Ui.expand(Ui.vbox(body, 8), 1.2 if compact else 1.7)
+	# Always two rows, so it all fits with no scrolling: five to a row, or
+	# six when a nemesis brings an eleventh warrior (Lobby.createDraft), and
+	# the grid's side gets the room the sixth needs.
+	var cols := ceili(_ids.size() / 2.0)
+	var left := Ui.expand(Ui.vbox(body, 8), (1.2 if compact else 1.7) * pow(maxf(1.0, cols / 5.0), 2.0))
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = cols
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 6 if compact else 8)
 	grid.add_theme_constant_override("v_separation", 6 if compact else 8)
-	# All ten fit: two rows of five, no scrolling.
 	left.add_child(grid)
 	pulse_targets["tip:seats"] = seats
 	for id in _ids:

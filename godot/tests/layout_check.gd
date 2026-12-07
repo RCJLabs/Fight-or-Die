@@ -14,7 +14,7 @@ const SIZES := {
 	"desktop": Vector2i.ZERO,
 }
 ## Screens (and states) that should fit without scrolling.
-const NO_SCROLL := ["draft pick", "draft done"]
+const NO_SCROLL := ["draft pick", "draft done", "draft of eleven"]
 const P := "user://layout_check_"
 const PATHS := ["save_path", "draft_path", "profile_path", "tips_path", "records_path", "online_path", "settings_path", "scenario_path", "plans_path"]
 
@@ -74,6 +74,18 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	await look.call("battles")
 	main.open_lab()
 	await look.call("lab")
+	# A nemesis brings their warrior: eleven to draft (Lobby.create_draft).
+	var field: Array = Lobby.create_draft("layout:11")["offered"]
+	var extra: String = GameData.warrior_ids().filter(func(w): return not field.has(w))[0]
+	main.stats["nemesis"] = {"name": "Ulla", "style": "hoarder", "warriorId": extra, "beats": 2, "since": "layout"}
+	main.start_draft("layout:11")
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.draft_seen = int(main.draft["turn"])
+	main.refresh()
+	if main.draft["offered"].size() != 11:
+		problems.append("%s: the nemesis draft offers %d, not 11" % [size_name, main.draft["offered"].size()])
+	await look.call("draft of eleven")
+	main.stats.erase("nemesis")
 	main.start_draft("layout:1")
 	main.draft_seen = int(main.draft["turn"])
 	main.refresh()
