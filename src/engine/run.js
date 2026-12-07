@@ -28,6 +28,8 @@ export const RULES = {
   startGold: 10,
   goldPerRound: 8,
   rerollCost: 1,
+  /** War council: a quick run of fights against the scouted opponent (the client plays them), paid once a round. */
+  councilCost: 1,
   /** +1 gold per this much banked at the end of a round… */
   interestPer: 5,
   /** …up to this much. Creates a spend-now vs. save-for-later choice. */
@@ -504,6 +506,20 @@ export function reroll(run) {
   run.frozen = false;
   rollShop(run);
   note(run, 'reroll');
+  return { ok: true };
+}
+
+/**
+ * Holds a war council this round: pays councilCost once. The fights it
+ * shows are the client's (they change nothing), so only the gold is the
+ * run's; run.council keeps the round it was paid for.
+ */
+export function council(run) {
+  if (run.council === run.round) return { ok: false, error: 'Already held this round.' };
+  if (run.gold < RULES.councilCost) return { ok: false, error: 'Not enough gold.' };
+  run.gold -= RULES.councilCost;
+  run.council = run.round;
+  note(run, 'council');
   return { ok: true };
 }
 

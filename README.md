@@ -367,6 +367,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 - a **debate code** (`DEBATE-…`, `replay.js` `encodeDebate`): the sides, round, battlefield, number of fights and seed. Anyone who opens it (the Lab's "Open a debate code", or Watch a fight on the main menu) gets the same fights and the same answer. `npm run sim -- debate --code DEBATE-…` prints it from the command line.
 - a **share card**: a 1200 x 630 picture of the verdict with both fighters and the debate code (`godot/ui/widgets/share_card.gd`), saved to Pictures/Fight or Die (downloaded on the web), with the code copied too. A run's end screen has one as well: the record, a square per round and the build code.
 
+**War council** (shop, next to the scouted opponent): for 1g once a round (`Run.council`, logged for the server's check), the client plays 25 quick fights of your build against the scouted opponent on this round's battlefield and says how many you win, with its margin (about ±20 points: a hint, not a forecast). Once it sits, selecting an offer asks about it for free, on the same 25 seeds, so the two counts compare like with like. The round's real fight uses other seeds.
+
 After a lost round the fight result says what beat you and what would help (`godot/ui/insight.gd`), and the next shop marks offers that answer it: "★ Answers last fight" (armor for where you were hit unarmored, a weapon that works at the range you lost at, one that gets through their armor, a two-handed weapon against a shield, a shield against missiles).
 
 ## Balancing workflow

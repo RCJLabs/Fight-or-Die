@@ -814,6 +814,8 @@ func _replay_script(c: Dictionary) -> Dictionary:
 				result = Run.set_order(run, op[1])
 			"drill":
 				result = Run.drill(run)
+			"council":
+				result = Run.council(run)
 			"recordResult":
 				Run.record_result(run, op[1])
 			_:

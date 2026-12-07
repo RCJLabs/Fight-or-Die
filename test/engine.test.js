@@ -1088,6 +1088,21 @@ ${codeA.slice(15)}`);
   assert.equal(decodeBuild('DUEL-' + codeA.slice(5, 20)).ok, false);
 });
 
+test('run: a war council costs councilCost once a round, and is logged', () => {
+  const run = Run.createRun('roman', 'council');
+  run.log = [];
+  const gold = run.gold;
+  assert.ok(Run.council(run).ok);
+  assert.equal(run.gold, gold - Run.RULES.councilCost);
+  assert.equal(Run.council(run).ok, false, 'twice in a round');
+  Run.recordResult(run, 'win');
+  assert.ok(Run.council(run).ok, 'a new round, a new council');
+  run.gold = 0;
+  Run.recordResult(run, 'win');
+  if (run.gold < Run.RULES.councilCost) assert.equal(Run.council(run).ok, false);
+  assert.deepEqual(run.log.filter((op) => op[0] === 'council'), [['council'], ['council']]);
+});
+
 test('verify: a logged run replays from its seed to the same run, and a doctored log does not', () => {
   for (const seed of ['verify:1', 'verify:2', 'verify:3']) {
     const run = playRun(seed, 'smart', null, { log: true });

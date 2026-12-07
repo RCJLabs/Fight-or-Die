@@ -549,3 +549,29 @@ Kept for later; not planned any time soon (December 2026).
   tier table.
 - [x] Coaching after a loss: FightInsight findings say what would help,
   and the shop marks offers that answer it ("★ Answers last fight").
+
+## Fourth brainstorm (7 December 2026)
+
+- [x] **War council** (M): done (7 December 2026). 1g once a round
+  (`Run.council`, logged and verified) buys 25 quick fights of your build
+  against the scouted opponent on this battlefield ("you win 14 of 25, a
+  rough read, ±20"); then any offer can be asked about free, on the same
+  fights. The fights run in the client (`godot/ui/council.gd`).
+- [ ] **Spoils of war** (M): after some wins, take one item from the beaten
+  warrior's kit (one of two), any culture. Variety; looting is historical.
+- [ ] **Battle supplies** (M): one-fight consumables (whetstone, spare
+  quiver, dressings, a feast): counterplay after scouting, a gold sink.
+- [ ] **Alternate grips** (M): half-swording, a spear held short, an axe
+  hooking a shield: long weapons get a second profile up close.
+- [ ] **Weather forecast and gear** (S–M): next round's battlefield shown a
+  round ahead; waxed bowstring, hobnailed boots, a sun veil.
+- [ ] **Run contracts** (S–M): an optional goal per run ("crown in the
+  historical kit"), checked at the end, paid in mastery or a trim.
+- [ ] **Collection codex** (S): the Armory marks items you've fought, won
+  and been crowned with; per-culture completion and a small reward.
+- [ ] **Build planner** (S): mark a target build in the Armory; the shop
+  flags offers on the plan and the gold still needed.
+- [ ] **Fight replay timeline** (S–M): a scrub bar with markers for big
+  blows, the swing and comebacks; jump to where it turned.
+- [ ] **Colorblind-safe results** (S): shapes beside win/loss colors (pips,
+  round tiles, share-card squares) and a blue/orange palette option.

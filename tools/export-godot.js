@@ -837,6 +837,9 @@ function runScriptCases() {
       } else if (roll < 0.92) {
         op = ['drill'];
         result = Run.drill(run);
+      } else if (roll < 0.94) {
+        op = ['council'];
+        result = Run.council(run);
       } else {
         op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
         Run.recordResult(run, op[1]);

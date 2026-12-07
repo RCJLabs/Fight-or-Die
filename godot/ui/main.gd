@@ -1914,6 +1914,91 @@ func _online_run() -> bool:
 ## still waiting for the server's answer about its ghost (then it asks).
 ## The server keeps the ghost it gave for a round, and a run that fights
 ## that round without it fails its check, so the fight waits.
+## Whether this round's opponent is settled (ghost_ready, without asking
+## the server): the war council needs to know whom it plans for.
+func opponent_known() -> bool:
+	if run == null:
+		return false
+	var asked: bool = run.get("online") is Dictionary and run["online"].get("asked", {}).has(str(int(run["round"])))
+	if is_live_run():
+		return asked
+	if not _online_run() or Run.champion_round(run) != null or asked:
+		return true
+	return Lobby.rival_for(run["lobby"], int(run["round"])).get("nemesis", false)
+
+
+# ── War council ─────────────────────────────────────────────────────────────
+
+## This round's council results (Council), by build and opponent:
+## {round_key, results: {key: {wins, draws, n}}, busy: key or ""}.
+var council := {"round_key": "", "results": {}, "busy": ""}
+
+
+func _council_round_key() -> String:
+	return "%s:%d" % [Rng.seed_string(run["seed"]), int(run["round"])]
+
+
+func council_held() -> bool:
+	return run != null and run.get("council") != null and int(run["council"]) == int(run["round"])
+
+
+## The build a market offer would make (shop index i), or the build as it is (-1).
+func council_build(i := -1) -> Dictionary:
+	if i < 0:
+		return Run.to_build(run)
+	var trial: Dictionary = run.duplicate(true)
+	trial["gold"] = 1 << 40
+	trial.erase("log")
+	return Run.to_build(trial) if Run.buy(trial, i)["ok"] else {}
+
+
+func _council_key(build: Dictionary) -> String:
+	return JSON.stringify([build, scout()["build"], Arena.arena_for_run(run)])
+
+
+## A result for this build against this opponent, this round, or null.
+func council_result(build: Dictionary):
+	if council["round_key"] != _council_round_key():
+		return null
+	return council["results"].get(_council_key(build))
+
+
+func council_busy(build: Dictionary) -> bool:
+	return council["round_key"] == _council_round_key() and council["busy"] == _council_key(build)
+
+
+## Pays for the round's council if it isn't paid, then plays the fights for
+## the build (shop index i, or -1 for the build as it is) and, for an offer,
+## for the build as it is too.
+func ask_council(i := -1) -> void:
+	if run == null or not opponent_known():
+		return
+	if not council_held():
+		if not _after(Run.council(run), "The war council sits: %d fights against them." % Council.FIGHTS, "click"):
+			return
+	var rk := _council_round_key()
+	if council["round_key"] != rk:
+		council = {"round_key": rk, "results": {}, "busy": ""}
+	var builds: Array = [Run.to_build(run)]
+	if i >= 0:
+		var b := council_build(i)
+		if b.is_empty():
+			return
+		builds.append(b)
+	for b in builds:
+		var key := _council_key(b)
+		if council["results"].has(key) or council["busy"] != "":
+			continue
+		council["busy"] = key
+		refresh()
+		var r: Dictionary = await Council.play(self, b, scout(), Arena.arena_for_run(run), "council:" + rk)
+		if council["round_key"] != rk:
+			return
+		council["results"][key] = r
+		council["busy"] = ""
+	refresh()
+
+
 func ghost_ready() -> bool:
 	if is_live_run():
 		if run["online"]["asked"].has(str(int(run["round"]))):

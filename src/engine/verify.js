@@ -54,6 +54,7 @@ const ACTIONS = {
   pickDiscovery: [Run.pickDiscovery, 1],
   skipDiscovery: [Run.skipDiscovery, 0],
   drill: [Run.drill, 0],
+  council: [Run.council, 0],
   setTactic: [Run.setTactic, 2],
   setSwitch: [Run.setSwitch, 2],
   setOrder: [Run.setOrder, 1],

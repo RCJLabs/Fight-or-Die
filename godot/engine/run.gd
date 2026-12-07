@@ -15,6 +15,8 @@ const RULES := {
 	"startGold": 10,
 	"goldPerRound": 8,
 	"rerollCost": 1,
+	## War council: a quick run of fights against the scouted opponent (the client plays them), paid once a round.
+	"councilCost": 1,
 	## +1 gold per this much banked at the end of a round...
 	"interestPer": 5,
 	## ...up to this much. Creates a spend-now vs. save-for-later choice.
@@ -561,6 +563,20 @@ static func reroll(run: Dictionary) -> Dictionary:
 	run["frozen"] = false
 	roll_shop(run)
 	_note(run, ["reroll"])
+	return _ok()
+
+
+## Holds a war council this round: pays councilCost once. The fights it
+## shows are the client's (they change nothing), so only the gold is the
+## run's; run["council"] keeps the round it was paid for.
+static func council(run: Dictionary) -> Dictionary:
+	if run.get("council") != null and int(run["council"]) == int(run["round"]):
+		return _err("Already held this round.")
+	if run["gold"] < int(RULES["councilCost"]):
+		return _err("Not enough gold.")
+	run["gold"] -= int(RULES["councilCost"])
+	run["council"] = run["round"]
+	_note(run, ["council"])
 	return _ok()
 
 

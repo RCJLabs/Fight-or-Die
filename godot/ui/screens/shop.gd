@@ -1066,6 +1066,7 @@ func _item_details(box: VBoxContainer) -> void:
 				_note(box, "Completes %s." % syn, "win")
 			for syn in d["off"]:
 				_note(box, "Breaks %s." % syn, "loss")
+			_council_offer(box, s["i"], p)
 			_item_body(box, it, q)
 			if _r["gold"] < p["cost"]:
 				Ui.label(act, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
@@ -1151,6 +1152,7 @@ func _next_opponent(box: VBoxContainer) -> void:
 	# What matters for shopping first: their gear, synergies and tactics.
 	_gear_strip(box)
 	Ui.rich(box, _scout_text(main.scout()["build"]), 13)
+	_council_row(box)
 	_champion_note(box)
 	_scout_profile(box)
 	Ui.label(box, Ui.champions_ahead(_r), "SmallMuted")
@@ -1159,6 +1161,61 @@ func _next_opponent(box: VBoxContainer) -> void:
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	hint.tooltip_text = "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · F fight · Esc back here"
 	hint.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## The war council (Main.ask_council): a button until it sits this round,
+## then how your build does in its fights against them.
+func _council_row(box: Control) -> void:
+	if not main.opponent_known():
+		return
+	var row := Ui.hbox(box, 8)
+	var build := Run.to_build(_r)
+	var r = main.council_result(build)
+	if r != null:
+		var share := float(r["wins"]) / float(r["n"])
+		var col := Ui.hex("win" if share >= 0.55 else ("loss" if share <= 0.45 else "fg"))
+		var l := Ui.rich(row, "[b]War council:[/b] you win [color=%s][b]%s[/b][/color]" % [col, Council.words(r)]
+			+ Ui.muted("  · a rough read, ±%d" % Council.margin(r)), 13)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.tooltip_text = "%d quick fights against them on this battlefield. Few fights: a hint, not a forecast. Select an offer to ask about it." % int(r["n"])
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		return
+	if main.council_busy(build):
+		Ui.label(row, "The war council sits…", "SmallMuted", false)
+		return
+	var held := main.council_held()
+	var b := Ui.button(row, "Ask the council again" if held else "War council  ·  %dg" % int(Run.RULES["councilCost"]),
+		func(): main.ask_council(), "SmallButton")
+	b.disabled = not held and int(_r["gold"]) < int(Run.RULES["councilCost"])
+	b.tooltip_text = ("Your build changed: free again this round." if held
+		else "%d quick fights of your build against them, on this battlefield. Paid once a round; then ask about any offer for free." % Council.FIGHTS)
+	if not held and not main.compact:
+		Ui.label(row, "%d quick fights against them" % Council.FIGHTS, "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## A selected offer, once the council sits this round: how the build would do
+## with it, beside how it does now.
+func _council_offer(box: Control, i: int, p: Dictionary) -> void:
+	if not main.council_held() or not main.opponent_known() or _full(p):
+		return
+	var with := main.council_build(i)
+	if with.is_empty():
+		return
+	var r = main.council_result(with)
+	var now = main.council_result(Run.to_build(_r))
+	if r != null and now != null:
+		var d := int(r["wins"]) - int(now["wins"])
+		var col := Ui.hex("win" if d > 0 else ("loss" if d < 0 else "muted"))
+		var l := Ui.rich(box, "[b]War council:[/b] with it you win [color=%s][b]%s[/b][/color]%s" % [col, Council.words(r),
+			Ui.muted("  · now %d of %d" % [int(now["wins"]), int(now["n"])])], 13)
+		l.tooltip_text = "The same %d fights, with and without it. Within a few wins is noise." % int(r["n"])
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+	elif main.council_busy(with) or main.council_busy(Run.to_build(_r)):
+		Ui.label(box, "The war council sits…", "SmallMuted")
+	else:
+		var b := Ui.button(box, "Ask the war council about it", func(): main.ask_council(i), "SmallButton")
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.tooltip_text = "Free: the council already sits this round."
 
 
 ## Phone, nothing selected: the next opponent, shorter, in the details card.
@@ -1172,6 +1229,7 @@ func _next_opponent_compact(box: VBoxContainer) -> void:
 	_scout_head(box)
 	_gear_strip(box)
 	Ui.rich(box, _scout_text(main.scout()["build"]), 12)
+	_council_row(box)
 	Ui.label(box, "Tap an item in the market or your loadout to see everything about it.", "SmallMuted")
 
 
