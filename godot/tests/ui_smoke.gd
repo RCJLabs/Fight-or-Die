@@ -15,6 +15,7 @@ const TIPS := "user://ui_smoke_tips.json"
 const SETTINGS := "user://ui_smoke_settings.json"
 const SCENARIO := "user://ui_smoke_scenario.json"
 const RECORDS := "user://ui_smoke_records.json"
+const PLANS := "user://ui_smoke_plans.json"
 const ONLINE := "user://ui_smoke_online.json"
 const LOGGER_SOURCE := """extends Logger
 var errors: Array = []
@@ -36,7 +37,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO, PLANS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -77,6 +78,34 @@ static func _check_coach() -> String:
 		return "the weapon you carry answers its own failure against mail"
 	if FightInsight.answers({}, greaves, build):
 		return "an empty want matched"
+	return ""
+
+
+## Build plans (BuildPlan): one item a gear slot, the trainings capped,
+## progress against a run, and the plan saved and read back.
+static func _check_plan(main: Main) -> String:
+	var gear: Array = GameData.items_for_culture("roman").filter(func(i): return i["kind"] != "perk" and i["slot"] == "main")
+	var perks: Array = GameData.items().values().filter(func(i): return i["kind"] == "perk")
+	if gear.size() < 2 or perks.size() <= int(Run.RULES["maxPerks"]):
+		return "plan check: not enough items"
+	var plan: Array = BuildPlan.added([], gear[0]["id"])["plan"]
+	plan = BuildPlan.added(plan, gear[1]["id"])["plan"]
+	if plan != [gear[1]["id"]]:
+		return "a planned weapon didn't replace the plan's other one in its slot"
+	for k in int(Run.RULES["maxPerks"]):
+		plan = BuildPlan.added(plan, perks[k]["id"])["plan"]
+	if BuildPlan.added(plan, perks[int(Run.RULES["maxPerks"])]["id"])["error"] == "":
+		return "a plan took more trainings than a run can"
+	var run := Run.create_run("roman", "ui-smoke:plan")
+	var p := BuildPlan.progress(run, [run["loadout"]["main"]["id"], gear[1]["id"]] if run["loadout"]["main"]["id"] != gear[1]["id"] else [gear[1]["id"]])
+	if p["have"] != [run["loadout"]["main"]["id"]] and run["loadout"]["main"]["id"] != gear[1]["id"]:
+		return "plan progress didn't count the weapon held"
+	main.clear_plan("roman")
+	main.toggle_plan(gear[1]["id"], "roman", false)
+	main._plans = null
+	if main.plan_for("roman") != [gear[1]["id"]]:
+		return "a plan didn't survive saving"
+	main.clear_plan("roman")
 	return ""
 
 
@@ -420,7 +449,7 @@ static func _check_stats(main: Main) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO, PLANS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
@@ -430,6 +459,7 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	# The tips get their own check below; here they'd hold the clock.
 	main.tips_path = TIPS
 	main.records_path = RECORDS
+	main.plans_path = PLANS
 	# Offline: never the player's server or name.
 	main.online_path = ONLINE
 	# Never the player's own settings.
@@ -671,6 +701,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_coach()
+	if err != "":
+		return _done(main, err)
+	err = _check_plan(main)
 	if err != "":
 		return _done(main, err)
 	err = _check_nemesis(main)

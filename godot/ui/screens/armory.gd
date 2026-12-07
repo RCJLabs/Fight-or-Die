@@ -12,6 +12,8 @@ const SLOT_ORDER := ["ranged", "long", "main", "dagger", "shield", "head", "tors
 var _items: Array = []
 var _detail: VBoxContainer
 var _tiles := {}  ## item id -> ClickCard
+var _names := {}  ## item id -> its tile's name Label
+var _plan_box: VBoxContainer
 
 
 func build() -> void:
@@ -68,7 +70,10 @@ func build() -> void:
 	var body := Ui.scroll(mid, 6)
 	body.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tiles = {}
+	_names = {}
 	_table(body, w)
+	_plan_box = Ui.vbox(mid, 4)
+	_plan_line()
 
 	# The selected item.
 	var right := Ui.expand(Ui.vbox(cols, 8), 1.0)
@@ -105,7 +110,7 @@ func _table(body: Control, w: Dictionary) -> void:
 			for it in _items:
 				if it["slot"] == slot and int(it["tier"]) == t + 1:
 					cell.add_child(_tile(it, w))
-	var key := Ui.label(body, "● in the starting kit", "SmallMuted", false)
+	var key := Ui.label(body, "● in the starting kit  ·  ◆ on your plan", "SmallMuted", false)
 	key.visible = not main.compact
 	key.tooltip_text = "Gold price in each cell's corner; hover an item for its stats."
 
@@ -118,7 +123,7 @@ func _tile(it: Dictionary, w: Dictionary) -> ClickCard:
 	tile.set_padding(8, 2 if main.compact else 5)
 	var top := Ui.hbox(tile, 4)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name := Ui.label(top, ("● " if w["startingKit"].values().has(it["id"]) else "") + it["name"], "Small", false)
+	var name := Ui.label(top, "", "Small", false)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
@@ -127,7 +132,49 @@ func _tile(it: Dictionary, w: Dictionary) -> ClickCard:
 	g.add_theme_font_size_override("font_size", 12)
 	tile.pressed.connect(func(): _pick_item(it["id"]))
 	_tiles[it["id"]] = tile
+	_names[it["id"]] = name
+	_mark(it["id"])
 	return tile
+
+
+## A tile's marks: ● starting kit, ◆ (and a blue edge) on your plan.
+func _mark(id: String) -> void:
+	var w := GameData.warrior(main.armory["culture"])
+	var planned: bool = main.plan_for(w["id"]).has(id)
+	_names[id].text = ("◆ " if planned else "") + ("● " if w["startingKit"].values().has(id) else "") + GameData.item(id)["name"]
+	_tiles[id].accent = Ui.c("side_b") if planned else Color.TRANSPARENT
+
+
+## Under the table: the warrior's plan, its price, and a way to clear it.
+func _plan_line() -> void:
+	for c in _plan_box.get_children():
+		_plan_box.remove_child(c)
+		c.queue_free()
+	var wid: String = main.armory["culture"]
+	var plan := BuildPlan.sorted(main.plan_for(wid))
+	var row := Ui.hbox(_plan_box, 8)
+	if plan.is_empty():
+		var l := Ui.label(row, "◆ Plan a build: pick an item, then Add to plan. The market marks what's on it.", "SmallMuted")
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return
+	var gold := 0
+	for id in plan:
+		gold += int(GameData.item(id)["cost"])
+	var names: Array = plan.map(func(id): return GameData.item(id)["name"])
+	var l := Ui.rich(row, "[color=%s][b]◆ Your plan[/b][/color]  %s  %s" % [Ui.hex("side_b"), Ui.esc(", ".join(PackedStringArray(names))),
+		Ui.muted("· %dg" % gold)], 13)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var clear := Ui.button(row, "Clear", func():
+		main.clear_plan(wid), "SmallButton")
+	clear.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _toggle_plan(id: String) -> void:
+	main.toggle_plan(id, main.armory["culture"], false)
+	for x in _tiles:
+		_mark(x)
+	_plan_line()
+	_show_item()
 
 
 ## Fills the right column; picking an item redraws only this, so the item
@@ -167,6 +214,12 @@ func _show_item() -> void:
 		kits.append("historical kit")
 	if not kits.is_empty():
 		Ui.label(head, "In the %s's %s." % [w["name"], " and ".join(kits)], "SmallMuted")
+	var planned: bool = main.plan_for(w["id"]).has(it["id"])
+	var pb := Ui.button(head, "◆ On your plan  ✕" if planned else "◆ Add to plan", func(): _toggle_plan(it["id"]), "SmallButton")
+	pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pb.tooltip_text = ("Take it off the %s's plan." if planned else "Plan it for your %s runs: the market marks it, and says what's still missing.") % w["name"]
+	if planned:
+		pb.add_theme_color_override("font_color", Ui.c("side_b"))
 	var stats := Ui.panel()
 	stats.theme_type_variation = "Inset"
 	box.add_child(stats)

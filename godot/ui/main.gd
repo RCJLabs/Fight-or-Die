@@ -76,6 +76,10 @@ var records := {}
 ## Your stats across runs beside them (PlayerStats), saved in the same file.
 var stats := PlayerStats.empty()
 var records_path := "user://records.json"
+## Build plans (BuildPlan): warrior id -> item ids, saved at plans_path.
+## Loaded when first asked for.
+var plans_path := "user://plans.json"
+var _plans = null
 var record_news := {}
 ## The Heroic level a crown just unlocked: {seed, level}, for the end screen.
 var heroic_news := {}
@@ -667,6 +671,58 @@ func _load_records() -> void:
 		if GameData.warriors().has(id) and r is Dictionary:
 			records[id] = PlayerStats.record(r)
 	stats = PlayerStats.from(d.get("stats"))
+
+
+## The warrior's build plan (BuildPlan), [] if none.
+func plan_for(warrior_id: String) -> Array:
+	if _plans == null:
+		_plans = {}
+		if FileAccess.file_exists(plans_path):
+			var d = JSON.parse_string(FileAccess.get_file_as_string(plans_path))
+			if d is Dictionary and d.get("plans") is Dictionary:
+				for wid in d["plans"]:
+					var ids = d["plans"][wid]
+					if GameData.warriors().has(wid) and ids is Array:
+						_plans[wid] = ids.filter(func(x): return x is String and GameData.items().has(x))
+	return _plans.get(warrior_id, [])
+
+
+func _save_plans() -> void:
+	var f := FileAccess.open(plans_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"version": 1, "plans": _plans}))
+
+
+## Puts the item on the warrior's plan, or takes it off. redraw false:
+## the caller updates the screen itself (the Armory keeps its scroll).
+func toggle_plan(item_id: String, warrior_id: String, redraw := true) -> void:
+	var plan := plan_for(warrior_id)
+	var name: String = GameData.item(item_id)["name"]
+	if plan.has(item_id):
+		_plans[warrior_id] = plan.filter(func(x): return x != item_id)
+		toast("Took %s off your plan." % name)
+	else:
+		var r := BuildPlan.added(plan, item_id)
+		if r["error"] != "":
+			toast(r["error"], "error")
+			return
+		var swapped: Array = plan.filter(func(x): return not r["plan"].has(x))
+		_plans[warrior_id] = r["plan"]
+		toast("Planned: %s%s." % [name, " instead of %s" % GameData.item(swapped[0])["name"] if not swapped.is_empty() else ""])
+	if (_plans[warrior_id] as Array).is_empty():
+		_plans.erase(warrior_id)
+	_save_plans()
+	Sfx.play("click")
+	if redraw:
+		refresh()
+
+
+func clear_plan(warrior_id: String) -> void:
+	plan_for(warrior_id)
+	_plans.erase(warrior_id)
+	_save_plans()
+	toast("Plan cleared.")
+	refresh()
 
 
 func save_records() -> void:

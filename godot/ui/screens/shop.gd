@@ -47,6 +47,7 @@ func _market(col: VBoxContainer) -> void:
 	_market_bar(col)
 	Ui.rich(col, _income_text(), 13)
 	_arena_line(col)
+	_plan_progress(col, 13)
 	_champion_card(col)
 	_event_card(col)
 
@@ -214,15 +215,22 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	_tier_line(nv, it)
 	var d := _synergy_delta(i)
 	var answers := _answers(it)
+	var planned := _planned(it["id"])
+	if planned:
+		tile.accent = Ui.c("side_b")
 	var line := _summary(it)
 	var info := Ui.label(v, line, "SmallMuted")
-	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not d["gear"] and not answers and not main.compact else 1
+	info.max_lines_visible = 2 if d["on"].is_empty() and d["off"].is_empty() and not d["gear"] and not answers and not planned and not main.compact else 1
 	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if d["gear"] or not d["on"].is_empty() or not d["off"].is_empty() or answers:
+	if d["gear"] or not d["on"].is_empty() or not d["off"].is_empty() or answers or planned:
 		var pills := HFlowContainer.new()
 		pills.add_theme_constant_override("h_separation", 4)
 		pills.add_theme_constant_override("v_separation", 4)
 		v.add_child(pills)
+		if planned:
+			var pc := Ui.chip(pills, "◆ Planned", Ui.c("side_b"))
+			pc.tooltip_text = "On your plan for the %s (set in the Armory)." % GameData.warrior(_r["warriorId"])["name"]
+			pc.mouse_filter = Control.MOUSE_FILTER_PASS
 		if answers:
 			var c := Ui.chip(pills, "★ Answers last fight", Ui.c("gold"))
 			c.tooltip_text = main.coach["text"]
@@ -238,6 +246,42 @@ func _market_tile(grid: GridContainer, i: int) -> void:
 	var b := Ui.button(v, _action_text(p), func(): main.buy(i), "SmallButton")
 	b.disabled = _r["gold"] < p["cost"] or _full(p)
 	b.tooltip_text = "Key %d" % (i + 1)
+
+
+## Whether the item is on the run's warrior's plan (BuildPlan) and not yet held.
+func _planned(id: String) -> bool:
+	return main.plan_for(_r["warriorId"]).has(id) and not BuildPlan.holds(_r, id)
+
+
+## One line on the plan, if there is one: what's still missing and its
+## price, or that it's done.
+func _plan_progress(parent: Control, size: int) -> void:
+	var plan: Array = main.plan_for(_r["warriorId"])
+	if plan.is_empty():
+		return
+	var p := BuildPlan.progress(_r, plan)
+	var blue := Ui.hex("side_b")
+	var text := ""
+	if p["missing"].is_empty():
+		text = "[color=%s][b]◆ Plan complete.[/b][/color] %s" % [blue, Ui.muted("Everything on it is yours; upgrade it or plan further in the Armory.")]
+	else:
+		var names: Array = BuildPlan.sorted(p["missing"]).map(func(id):
+			return GameData.item(id)["name"] + (" (tier %d)" % int(GameData.item(id)["tier"]) if p["later"].has(id) else ""))
+		text = "[color=%s][b]◆ Plan %d/%d[/b][/color]  %s" % [blue, p["have"].size(), plan.size(),
+			Ui.muted("still to buy: ") + Ui.esc(", ".join(PackedStringArray(names))) + Ui.muted(" · %dg" % int(p["gold"])) ]
+	var l := Ui.rich(parent, text, size)
+	l.tooltip_text = "Your plan for the %s, from the Armory. Prices are for ★ items; a later tier needs a better market first." % GameData.warrior(_r["warriorId"])["name"]
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## A selected item's plan button: on the plan, or add it.
+func _plan_button(box: Control, id: String) -> void:
+	var on: bool = main.plan_for(_r["warriorId"]).has(id)
+	var b := Ui.button(box, "◆ On your plan  ✕" if on else "◆ Add to plan", func(): main.toggle_plan(id, _r["warriorId"]), "SmallButton")
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.tooltip_text = "Take it off your plan." if on else "Put it on your %s plan: the market marks it while you don't have it." % GameData.warrior(_r["warriorId"])["name"]
+	if on:
+		b.add_theme_color_override("font_color", Ui.c("side_b"))
 
 
 ## Whether an offer answers what beat you last fight (Main.coach).
@@ -299,8 +343,11 @@ func _discovery(col: Control, columns: int) -> void:
 		var icon := ItemIcon.new(it, 1, 40.0 if main.compact else 52.0)
 		pic.add_child(icon)
 		icons["discover:%d" % i] = icon
-		var name := Ui.label(pic, it["name"], "H3")
+		# Desktop's three narrow columns: the name under the icon, with the
+		# card's width, so it doesn't break mid-word beside it.
+		var name := Ui.label(v if columns >= 3 and not main.compact else pic, it["name"], "H3")
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		Ui.label(v, it["effect"] if it.has("effect") else _summary(it), "SmallMuted")
 		if p["action"] == "replace":
 			Ui.label(v, "Replaces your %s" % GameData.item(p["replaces"]["id"])["name"], "SmallMuted")
@@ -890,6 +937,7 @@ func _build_compact() -> void:
 			_market_bar(bar)
 			if Run.streak_bonus(int(_r["streak"])) > 0:
 				Ui.rich(body, _income_text(), 12)
+			_plan_progress(body, 12)
 			_champion_card(body)
 			_event_card(body)
 			if _r["discoveries"].is_empty():
@@ -1083,6 +1131,8 @@ func _item_details(box: VBoxContainer) -> void:
 			for syn in d["off"]:
 				_note(box, "Breaks %s." % syn, "loss")
 			_council_offer(box, s["i"], p)
+			if it["kind"] != "relic":
+				_plan_button(box, it["id"])
 			_item_body(box, it, q)
 			if _r["gold"] < p["cost"]:
 				Ui.label(act, "You need %dg more." % (int(p["cost"]) - int(_r["gold"])), "SmallMuted")
@@ -1096,6 +1146,7 @@ func _item_details(box: VBoxContainer) -> void:
 				return
 			var it := GameData.item(e["id"])
 			_item_head(box, it, int(e["q"]), "Equipped")
+			_plan_button(box, it["id"])
 			_item_body(box, it, int(e["q"]))
 			Ui.button(act, "Sell for %dg" % Run.refund_for(e), func(): main.sell_slot(s["slot"]), "GhostButton")
 		"perk":

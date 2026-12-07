@@ -577,8 +577,13 @@ Kept for later; not planned any time soon (December 2026).
   historical kit"), checked at the end, paid in mastery or a trim.
 - [ ] **Collection codex** (S): the Armory marks items you've fought, won
   and been crowned with; per-culture completion and a small reward.
-- [ ] **Build planner** (S): mark a target build in the Armory; the shop
-  flags offers on the plan and the gold still needed.
+- [x] **Build planner** (S): done (7 December 2026). In the Armory, Add
+  to plan (one item a gear slot, trainings up to the run's limit); also
+  from a selected offer or equipped item. Planned items get a blue ◆ edge;
+  offers are marked Planned, and the market says what's still to buy, its
+  price, and which items need a later tier. Saved in plans.json (UI only:
+  no rules, no server). Also fixed: three narrow discovery cards on a
+  wide window broke names mid-word; the name now goes under the icon.
 - [ ] **Fight replay timeline** (S–M): a scrub bar with markers for big
   blows, the swing and comebacks; jump to where it turned.
 - [x] **Colorblind-safe results** (S): done (7 December 2026). The
