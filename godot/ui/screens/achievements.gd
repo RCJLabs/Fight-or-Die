@@ -1,96 +1,103 @@
 extends Screen
-## Achievements (Achievements, achievements.json): every one, by group,
-## earned or not, with progress for the counted ones. Beside them, your
-## stats (PlayerStats): runs, fights won and rounds reached by warrior, the
-## foes and champions that beat you, the gear you buy most and your best
-## runs. Opened from the title screen; Esc goes back.
+## Stats & awards, on one page without tabs: the achievements
+## (Achievements, achievements.json) by group, earned or not, with progress
+## for the counted ones; beside them your stats (PlayerStats): the headline
+## numbers, your nemesis, best runs, foes, champions and the gear you buy
+## most. Each warrior's own record is on the Warriors screen. Opened from
+## the title screen; Esc goes back.
 
 
 func build() -> void:
 	var compact: bool = main.compact
-	var page := Ui.scroll_page(self, 10 if compact else 14)
+	var m := Ui.margin(self, main.pad())
+	var page := Ui.vbox(m, 8 if compact else 12)
 	var all: Array = GameData.achievements()
 	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
 	var head := Ui.hbox(page, 12)
-	Ui.segmented(head, [["Achievements  %d/%d" % [got, all.size()], "earned"], ["Your stats", "stats"]],
-		main.achievements_view, func(v):
-			main.achievements_view = v
-			rebuild())
+	Ui.label(head, "Stats & awards", "H1", false)
 	Ui.spacer(head)
 	Ui.button(head, "Back", main.home, "GhostButton").tooltip_text = "Esc"
-	if main.achievements_view == "stats":
-		_stats(page)
-		return
-	Ui.label(page, "Each is earned once, in any run, the daily challenge included.", "SmallMuted")
+	var cols := Ui.hbox(page, 12 if compact else 20)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# Each column scrolls only if the window is too short for it.
+	var left := Ui.scroll(Ui.expand(Ui.vbox(cols, 0), 2.2), 6 if compact else 8)
+	left.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.get_parent().get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var right := Ui.scroll(Ui.expand(Ui.vbox(cols, 0), 1.0), 6 if compact else 8)
+	right.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.get_parent().get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+	var ah := Ui.hbox(left, 8)
+	Ui.label(ah, "Achievements", "H2", false)
+	var count := Ui.label(ah, "%d of %d" % [got, all.size()], "SmallMuted", false)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count.tooltip_text = "Each is earned once, in any run, the daily challenge included."
+	count.mouse_filter = Control.MOUSE_FILTER_PASS
+	# One grid, in group order: fights, runs, builds, the roster.
+	var grid := GridContainer.new()
+	grid.columns = 3 if compact else 5
+	grid.add_theme_constant_override("h_separation", 6 if compact else 8)
+	grid.add_theme_constant_override("v_separation", 6 if compact else 8)
+	left.add_child(grid)
 	for g in GameData.achievement_groups():
-		Ui.label(page, g["name"], "H2")
-		var grid := GridContainer.new()
-		grid.columns = 3 if compact else 4
-		grid.add_theme_constant_override("h_separation", 8 if compact else 12)
-		grid.add_theme_constant_override("v_separation", 8 if compact else 12)
-		page.add_child(grid)
 		for a in all:
 			if a["group"] == g["id"]:
 				_card(grid, a)
+	_stats(right)
 
 
 func _card(grid: GridContainer, a: Dictionary) -> void:
 	var earned := Achievements.is_earned(main.profile, a["id"])
 	var panel := Ui.panel()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := UiTheme.box(Ui.c("card"), Ui.c("gold") if earned else Ui.c("line"), 10, 2 if earned else 1, 12, 10)
+	panel.size_flags_vertical = Control.SIZE_FILL
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("gold") if earned else Ui.c("line"), 8, 2 if earned else 1, 10, 6)
 	panel.add_theme_stylebox_override("panel", sb)
 	grid.add_child(panel)
-	var v := Ui.vbox(panel, 4)
+	var v := Ui.vbox(panel, 2)
 	var top := Ui.hbox(v, 6)
-	var name := Ui.label(top, a["name"], "H3", false)
+	var name := Ui.label(top, a["name"], "Small", false)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text = true
 	if earned:
-		Ui.chip(top, "✓", Ui.c("gold")).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	else:
-		name.add_theme_color_override("font_color", Ui.c("muted"))
-	Ui.label(v, a["desc"], "Small" if earned else "SmallMuted")
+		name.add_theme_color_override("font_color", Ui.c("gold"))
+		Ui.label(top, "✓", "Small", false).add_theme_color_override("font_color", Ui.c("gold"))
 	var p = Achievements.progress(main.profile, a["id"])
+	var desc: String = a["desc"]
 	if p != null and not earned:
-		Ui.label(v, "%d of %d" % [p["have"], p["need"]], "Tag", false).add_theme_color_override("font_color", Ui.c("gold"))
+		desc += " %d of %d." % [p["have"], p["need"]]
+	Ui.label(v, desc, "SmallMuted")
 
 
 # ── Your stats ──────────────────────────────────────────────────────────────
 
 func _stats(page: VBoxContainer) -> void:
-	var compact: bool = main.compact
 	var t := PlayerStats.totals(main.records)
 	var st: Dictionary = main.stats
+	Ui.label(page, "Your stats", "H2")
 	if t["runs"] == 0:
-		Ui.label(page, "Finish a run and your stats start here: how each warrior does for you, who beats you, what you buy and your best runs.", "Muted")
+		Ui.label(page, "Finish a run and your stats start here: who beats you, what you buy and your best runs. Each warrior's record is on the Warriors screen.", "Muted")
 		return
 	# The headline numbers.
 	var tiles := HFlowContainer.new()
-	tiles.add_theme_constant_override("h_separation", 8 if compact else 12)
-	tiles.add_theme_constant_override("v_separation", 8)
+	tiles.add_theme_constant_override("h_separation", 6)
+	tiles.add_theme_constant_override("v_separation", 6)
 	page.add_child(tiles)
 	_tile(tiles, str(t["runs"]), "runs" if t["runs"] != 1 else "run")
 	_tile(tiles, str(t["crowns"]), "crowns" if t["crowns"] != 1 else "crown", Ui.c("gold") if t["crowns"] > 0 else Color.TRANSPARENT)
 	if t["fights"] > 0:
 		_tile(tiles, "%d%%" % Ui.pct(t["won"], t["fights"]), "of %d fights won" % t["fights"])
-		_tile(tiles, Ui.to_fixed(float(t["rounds"]) / t["tracked"], 1), "rounds reached, on average")
-	_tile(tiles, str(t["best"]), "wins in your best run")
+		_tile(tiles, Ui.to_fixed(float(t["rounds"]) / t["tracked"], 1), "average round")
+	_tile(tiles, str(t["best"]), "wins, best run")
 	var h := Unlocks.heroic_of(main.profile)
 	if h > 0:
-		_tile(tiles, "H%d" % h, "highest Heroic level", Ui.c("gold"))
-
-	_warriors(page)
-	# Two columns side by side when there is room (most phones held sideways too).
-	var cols: BoxContainer = Ui.hbox(page, 12 if compact else 18) if main.size.x >= 900 else Ui.vbox(page, 10)
-	var left := Ui.expand(Ui.vbox(cols, 8))
-	var right := Ui.expand(Ui.vbox(cols, 8))
-	_nemesis(left, st)
-	_foes(left, st)
-	_champions(left, st)
-	_items(right, st)
-	_top(right, st)
+		_tile(tiles, "H%d" % h, "highest Heroic", Ui.c("gold"))
+	_nemesis(page, st)
+	_top(page, st)
+	_foes(page, st)
+	_champions(page, st)
+	_items(page, st)
 	if t["tracked"] < t["runs"]:
 		Ui.label(page, "Fights won, rounds and foes count from runs finished since December 2026.", "SmallMuted")
 
@@ -98,54 +105,13 @@ func _stats(page: VBoxContainer) -> void:
 ## A big number with what it counts.
 func _tile(parent: Node, value: String, what: String, accent := Color.TRANSPARENT) -> void:
 	var panel := Ui.panel()
-	panel.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), accent if accent.a > 0 else Ui.c("line"), 10, 2 if accent.a > 0 else 1, 14, 8))
+	panel.add_theme_stylebox_override("panel", UiTheme.box(Ui.c("card"), accent if accent.a > 0 else Ui.c("line"), 8, 2 if accent.a > 0 else 1, 10, 4))
 	parent.add_child(panel)
 	var v := Ui.vbox(panel, 0)
-	var n := Ui.label(v, value, "H1", false)
+	var n := Ui.label(v, value, "H2", false)
 	if accent.a > 0:
 		n.add_theme_color_override("font_color", accent)
 	Ui.label(v, what, "SmallMuted", false)
-
-
-## Each warrior you've run with: runs, fights won, rounds reached, best, crowns.
-func _warriors(page: VBoxContainer) -> void:
-	var compact: bool = main.compact
-	var ids: Array = main.records.keys().filter(func(id): return int(main.records[id].get("runs", 0)) > 0)
-	ids.sort_custom(func(a, b):
-		var ra := int(main.records[a]["runs"])
-		var rb := int(main.records[b]["runs"])
-		return ra > rb if ra != rb else a < b)
-	Ui.label(page, "Your warriors", "H2")
-	var card := Ui.card(page, "Card", 6)
-	var grid := GridContainer.new()
-	grid.columns = 7
-	grid.add_theme_constant_override("h_separation", 12 if compact else 24)
-	grid.add_theme_constant_override("v_separation", 6)
-	card.add_child(grid)
-	for h in ["", "Mastery", "Runs", "Fights won", "Avg round" if compact else "Average round", "Best", "Crowns"]:
-		var l := Ui.label(grid, h, "Tag", false)
-		if h == "":
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for id in ids:
-		var r := PlayerStats.record(main.records[id])
-		var who := Ui.hbox(grid, 8)
-		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		who.add_child(Ui.token(id, 24 if compact else 28))
-		Ui.label(who, GameData.warrior(id)["name"], "", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var ml := Mastery.level(main.records, id)
-		_cell(grid, "[color=%s]%d[/color]  %s" % [Mastery.badge_color(ml).to_html(false), ml, Ui.muted("%d XP" % Mastery.xp(main.records, id))] if ml > 0 else Ui.muted("%d XP" % Mastery.xp(main.records, id)))
-		_cell(grid, str(r["runs"]))
-		_cell(grid, "%d%%  %s" % [Ui.pct(r["won"], r["fights"]), Ui.muted("%d/%d" % [r["won"], r["fights"]])] if r["fights"] > 0 else Ui.muted("—"))
-		_cell(grid, Ui.to_fixed(float(r["rounds"]) / r["tracked"], 1) if r["tracked"] > 0 else Ui.muted("—"))
-		_cell(grid, "%d win%s" % [r["best"], "" if r["best"] == 1 else "s"])
-		_cell(grid, "[color=%s]%d[/color]" % [Ui.hex("gold"), r["crowns"]] if r["crowns"] > 0 else Ui.muted("0"))
-
-
-func _cell(grid: GridContainer, bbcode: String) -> void:
-	var l := Ui.rich(grid, bbcode, 14)
-	l.fit_content = true
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 ## The warriors that beat you most (and those you beat most), in ordinary rounds.
@@ -298,9 +264,5 @@ func _top(parent: Node, st: Dictionary) -> void:
 func on_key(k: Key) -> bool:
 	if k == KEY_ENTER or k == KEY_KP_ENTER:
 		main.home()
-		return true
-	if k == KEY_TAB or k == KEY_LEFT or k == KEY_RIGHT:
-		main.achievements_view = "stats" if main.achievements_view == "earned" else "earned"
-		rebuild()
 		return true
 	return false

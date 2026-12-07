@@ -625,7 +625,13 @@ static func record_text(records: Dictionary, id: String) -> String:
 	if not (r is Dictionary) or int(r["runs"]) == 0:
 		return ""
 	var runs := int(r["runs"])
-	var parts: Array = ["%d run%s" % [runs, "" if runs == 1 else "s"], "best %d win%s" % [int(r["best"]), "" if int(r["best"]) == 1 else "s"]]
+	var rec := PlayerStats.record(r)
+	var parts: Array = ["%d run%s" % [runs, "" if runs == 1 else "s"]]
+	if rec["fights"] > 0:
+		parts.append("%d%% of %d fights won" % [pct(rec["won"], rec["fights"]), rec["fights"]])
+	if rec["tracked"] > 0:
+		parts.append("round %s on average" % to_fixed(float(rec["rounds"]) / rec["tracked"], 1))
+	parts.append("best %d win%s" % [int(r["best"]), "" if int(r["best"]) == 1 else "s"])
 	var crowns := int(r["crowns"])
 	if crowns > 0:
 		parts.append("[color=%s]crowned %s[/color]" % [hex("gold"), "once" if crowns == 1 else "%d times" % crowns])

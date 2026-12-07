@@ -685,46 +685,6 @@ func _scout_gear(box: Control, columns: int) -> void:
 				{"kind": "foe", "key": key}, "foe:" + key)
 
 
-## Desktop: their gear as one row per slot, which reads better than tiles in
-## the narrow inspector. Click one for its details, below.
-func _scout_rows(box: Control) -> void:
-	var build: Dictionary = main.scout()["build"]
-	var list := Ui.vbox(box, 4)
-	var rows: Array = []
-	for slot in GameData.const_value("GEAR_SLOTS"):
-		var e = build["loadout"].get(slot)
-		rows.append([Ui.slot_label(slot), "slot:" + slot, null if e == null else GameData.item(e["id"]), 0 if e == null else int(e["q"])])
-	for kind in ["perks", "relics"]:
-		for id in build.get(kind, []):
-			rows.append(["Training" if kind == "perks" else "Relic", "%s:%s" % [kind, id], GameData.item(id), 1])
-	for r in rows:
-		var tile := ClickCard.new()
-		tile.set_padding(10, 5)
-		list.add_child(tile)
-		var row := Ui.hbox(tile, 8)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(ItemIcon.new(r[2], r[3], 26.0, _slot_of(r[1])))
-		var tag := Ui.label(row, str(r[0]).to_upper(), "Tag", false)
-		tag.custom_minimum_size.x = 84
-		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var it = r[2]
-		if it == null:
-			tile.dimmed = true
-			tile.mouse_default_cursor_shape = Control.CURSOR_ARROW
-			Ui.label(row, "none", "SmallMuted", false)
-			continue
-		var n := Ui.label(row, it["name"] + ((" " + Describe.stars(r[3])) if r[3] > 1 else ""), "Small", false)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		n.clip_text = true
-		tile.selected = _selected("foe", r[1])
-		if it["kind"] == "relic":
-			tile.accent = Ui.c("gold")
-		tile.tooltip_text = Ui.item_tooltip(it, r[3])
-		var sel := {"kind": "foe", "key": r[1]}
-		tile.pressed.connect(func(): main.select_in_shop(sel))
-
-
 ## The scouted item for a selection key ("slot:main", "perks:<id>"), as
 ## [item, stars], or null if they don't have it.
 func _foe_entry(key: String) -> Variant:
@@ -981,30 +941,31 @@ func _fight_tip() -> String:
 		GameData.warrior(rival["warriorId"])["name"], ", geared up since you last met" if met else "", where]
 
 
+## Desktop, without tabs: the selected item (or, with nothing selected, the
+## next opponent and their gear) in a card that scrolls only if it must;
+## your tactics, battle order and Plan B under it, always in view.
 func _inspector(col: VBoxContainer) -> void:
-	var tabs := Ui.segmented(col, [["Item", "item", "Details of what you selected (T)"], ["Tactics", "tactics", "How your warrior fights (T)"],
-		["Scout", "scout", "Who you fight next, and their build (S)"]], main.shop_tab, main.set_shop_tab)
-	for b in tabs.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pulse_targets["tip:tactics"] = tabs
-	pulse_targets["tip:scout"] = tabs.get_child(2)
 	var card := Ui.card(col, "Card", 8)
 	card.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if main.shop_sel is Dictionary:
+		var top := Ui.hbox(card, 8)
+		Ui.label(top, "THEIR GEAR" if main.shop_sel["kind"] == "foe" else "SELECTED", "Tag", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Ui.spacer(top)
+		var close := Ui.button(top, "Next opponent  ✕", func(): main.select_in_shop(null), "SmallButton")
+		close.custom_minimum_size.y = 26
+		close.add_theme_font_size_override("font_size", 12)
+		close.tooltip_text = "Back to your next opponent (S)"
 	var body := Ui.scroll(card, 8)
-	match main.shop_tab:
-		"tactics":
-			_tactics(body)
-		"scout":
-			_scout_head(body)
-			_scout_profile(body)
-			Ui.rich(body, _scout_text(main.scout()["build"]), 13)
-			_scout_rows(body)
-			if main.shop_sel is Dictionary and main.shop_sel["kind"] == "foe":
-				_item_details(body)
-			Ui.label(body, Ui.champions_ahead(_r), "SmallMuted")
-			_champion_note(body)
-		_:
-			_item_details(body)
+	# The buy or sell button stays in view under the details.
+	_actions = Ui.vbox(card, 4)
+	_item_details(body)
+	_actions.visible = _actions.get_child_count() > 0
+	_actions = null
+
+	var tac := Ui.card(col, "Card", 4)
+	pulse_targets["tip:tactics"] = tac
+	_tactics_compact(tac, true)
+	_plan_b_compact(tac)
 
 	_live_line(col)
 	var fight := Ui.button(col, _fight_label(), main.start_fight, "PrimaryButton")
@@ -1020,7 +981,7 @@ func _inspector(col: VBoxContainer) -> void:
 	Ui.button(foot, "Abandon run", main.request_abandon, "SmallButton")
 
 
-## Phone: where _item_details puts its buttons, under the scrolling part.
+## Where _item_details puts its buttons, under the scrolling part.
 var _actions: VBoxContainer = null
 
 
@@ -1143,17 +1104,19 @@ func _next_opponent(box: VBoxContainer) -> void:
 	var row := Ui.hbox(box, 8)
 	Ui.label(row, "NEXT OPPONENT", "Tag", false)
 	Ui.spacer(row)
-	var more := Ui.button(row, "Their gear  →", func(): main.set_shop_tab("scout"), "SmallButton")
-	more.tooltip_text = "The Scout tab: everything they bring (S)"
 	_scout_head(box)
-	_scout_profile(box)
+	pulse_targets["tip:scout"] = box
+	# What matters for shopping first: their gear, synergies and tactics.
 	_gear_strip(box)
 	Ui.rich(box, _scout_text(main.scout()["build"]), 13)
 	_champion_note(box)
-	var hint := Ui.label(box, "Click an item in the market or your loadout to see everything about it. Hover for a quick look.", "SmallMuted")
+	_scout_profile(box)
+	Ui.label(box, Ui.champions_ahead(_r), "SmallMuted")
+	var hint := Ui.label(box, "Click any item, theirs too, to see everything about it. Hover for a quick look.", "SmallMuted")
 	hint.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	Ui.label(box, "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · T tactics · S scout · F fight · Esc back here", "SmallMuted")
+	hint.tooltip_text = "Keys: 1–6 buy · R reroll · L freeze · U market tier · D drill · E event · F fight · Esc back here"
+	hint.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## Phone, nothing selected: the next opponent, shorter, in the details card.
@@ -1171,7 +1134,7 @@ func _next_opponent_compact(box: VBoxContainer) -> void:
 
 
 ## Their gear, training and relics as a row of small pictures; click one for
-## its details on the Scout tab.
+## its details.
 func _gear_strip(box: Control) -> void:
 	var build: Dictionary = main.scout()["build"]
 	var entries: Array = []
@@ -1233,22 +1196,9 @@ func _note(box: VBoxContainer, text: String, color: String) -> void:
 	l.add_theme_color_override("font_color", Ui.c(color))
 
 
-func _tactics(box: VBoxContainer) -> void:
-	_orders(box)
-	var options := GameData.tactic_options()
-	for key in options:
-		Ui.label(box, key.capitalize(), "H3")
-		var items: Array = options[key].map(func(o): return [o["name"], o["id"], o["desc"]])
-		Ui.segmented(box, items, _r["tactics"][key], func(v): main.set_tactic(key, v), true)
-		for o in options[key]:
-			if o["id"] == _r["tactics"][key]:
-				Ui.label(box, o["desc"], "SmallMuted")
-	_plan_b(box)
-
-
 ## Phone: each choice on one line with its label, so the four fit without
 ## scrolling. Plan B is in the right-hand card (_build_compact).
-func _tactics_compact(box: VBoxContainer) -> void:
+func _tactics_compact(box: VBoxContainer, dense := false) -> void:
 	var options := GameData.tactic_options()
 	for key in options:
 		var block := Ui.vbox(box, 2)
@@ -1259,6 +1209,17 @@ func _tactics_compact(box: VBoxContainer) -> void:
 		var items: Array = options[key].map(func(o): return [o["name"], o["id"], o["desc"]])
 		var seg := Ui.segmented(row, items, _r["tactics"][key], func(v): main.set_tactic(key, v), true)
 		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if dense:
+			# Desktop, under the item card: small buttons, the choice's
+			# description in its tooltip.
+			for b in seg.get_children():
+				b.add_theme_font_size_override("font_size", 13)
+				b.custom_minimum_size.y = 30
+			for o in options[key]:
+				if o["id"] == _r["tactics"][key]:
+					l.tooltip_text = o["desc"]
+					l.mouse_filter = Control.MOUSE_FILTER_PASS
+			continue
 		for o in options[key]:
 			if o["id"] == _r["tactics"][key]:
 				Ui.label(block, o["desc"], "SmallMuted")
@@ -1268,20 +1229,12 @@ func _tactics_compact(box: VBoxContainer) -> void:
 	l.custom_minimum_size.x = 64
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var held = _order_picker(row)
+	if dense and held == null:
+		l.tooltip_text = "A battle order for the next fight only. Paid now; changing it refunds the old one."
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		return
 	Ui.label(block, GameData.order(held)["effect"] if held != null else "A battle order for the next fight only. Paid now; changing it refunds the old one.",
 		"Small" if held != null else "SmallMuted")
-
-
-## Battle orders (Run.set_order): one fight only, paid now, and refunded if
-## you change your mind. Orders you can't issue show why.
-func _orders(box: VBoxContainer) -> void:
-	Ui.label(box, "Battle order", "H3")
-	Ui.label(box, "For the next fight only. Paid now; changing it refunds the old one.", "SmallMuted")
-	var held = _order_picker(box)
-	if held != null:
-		var o: Dictionary = GameData.order(held)
-		Ui.label(box, o["effect"], "Small")
-		Ui.label(box, o["note"], "Note")
 
 
 ## The battle order dropdown; returns the order held (or null).
@@ -1307,6 +1260,35 @@ func _order_picker(box: Control):
 			opt.set_item_tooltip(i, GameData.order(items[i][1])["effect"])
 	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return held
+
+
+## Desktop, under the tactics: Plan B on one line, and when it's set, one
+## more line of what it changes to.
+func _plan_b_compact(box: VBoxContainer) -> void:
+	var sw = _r["tactics"].get("switch")
+	var whens: Array = [["Never", null]]
+	for c in GameData.tactic_switches():
+		whens.append([c["name"], c["id"]])
+	var row := Ui.hbox(box, 8)
+	var l := Ui.label(row, "Plan B", "H3", false)
+	l.custom_minimum_size.x = 64
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.tooltip_text = "Change tactics once, mid-fight, when something happens."
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var when := Ui.option(row, whens, sw["when"] if sw is Dictionary else null, func(v): main.set_switch("when", v))
+	when.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	when.tooltip_text = "When to change tactics, once, mid-fight"
+	if not (sw is Dictionary):
+		return
+	var r := Ui.hbox(box, 6)
+	Ui.label(r, "then", "SmallMuted", false).custom_minimum_size.x = 64
+	for key in GameData.tactic_options():
+		var items: Array = [["%s: keep" % key.capitalize(), null]]
+		for o in GameData.tactic_options()[key]:
+			items.append([o["name"], o["id"]])
+		var opt := Ui.option(r, items, sw["then"].get(key), func(v): main.set_switch(key, v))
+		opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		opt.tooltip_text = "%s after the switch" % key.capitalize()
 
 
 ## The tactics switch (Run.set_switch): when it fires, and what it changes.
@@ -1344,12 +1326,10 @@ func on_pad(b: int) -> bool:
 			return on_key(KEY_L)
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			var step := -1 if b == JOY_BUTTON_LEFT_SHOULDER else 1
-			if main.compact:
-				var panes := ["market", "loadout", "tactics", "scout"]
-				main.set_shop_pane(panes[(panes.find(main.shop_pane) + step + panes.size()) % panes.size()])
-			else:
-				var tabs := ["item", "tactics", "scout"]
-				main.set_shop_tab(tabs[(tabs.find(main.shop_tab) + step + tabs.size()) % tabs.size()])
+			if not main.compact:
+				return false
+			var panes := ["market", "loadout", "tactics", "scout"]
+			main.set_shop_pane(panes[(panes.find(main.shop_pane) + step + panes.size()) % panes.size()])
 			return true
 	return false
 
@@ -1385,15 +1365,16 @@ func on_key(k: Key) -> bool:
 				return false
 			main.take_event()
 		KEY_T:
-			if main.compact:
-				main.set_shop_pane("market" if main.shop_pane == "tactics" else "tactics")
-			else:
-				main.set_shop_tab("item" if main.shop_tab == "tactics" else "tactics")
+			if not main.compact:
+				return false
+			main.set_shop_pane("market" if main.shop_pane == "tactics" else "tactics")
 		KEY_S:
 			if main.compact:
 				main.set_shop_pane("market" if main.shop_pane == "scout" else "scout")
+			elif main.shop_sel != null:
+				main.select_in_shop(null)
 			else:
-				main.set_shop_tab("item" if main.shop_tab == "scout" else "scout")
+				return false
 		_:
 			return false
 	return true

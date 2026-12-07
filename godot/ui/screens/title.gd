@@ -78,9 +78,10 @@ func _scene() -> void:
 		fig.start_idle()
 
 
-## The menu in three groups, two to a row so it fits a phone held sideways:
-## play (the run, the daily), with others (online), and the collection and
-## help.
+## The menu in three groups, two to a row so it fits a phone held sideways
+## and never scrolls: play (the run, the daily, the battles), with others
+## (online), the collection; then a footer of small buttons for help,
+## codes, settings and quitting.
 func _menu(body: VBoxContainer) -> void:
 	var r = main.run
 	var going: bool = r != null and r["status"] == "shopping"
@@ -107,54 +108,72 @@ func _menu(body: VBoxContainer) -> void:
 		pips.add_child(Pips.new(int(r["lives"]), int(Run.RULES["lives"]) + int(Run.heroic_rules(r)["lives"]), Ui.c("accent"), 9))
 	if not going:
 		pulse_targets["tip:start"] = _item(body, new_text, main.request_draft, "PrimaryButton", "N")
-	_daily(body)
+	var play := _pair(body)
+	_daily(play)
+	var stars := 0
+	for scn in GameData.scenarios():
+		for k in ["done", "flawless", "goal"]:
+			stars += int(main.scenario_stars(scn["id"]).get(k, false))
+	_item(play, "Battles", main.open_scenarios, "", "T", "%d/%d ★" % [stars, GameData.scenarios().size() * 3]).tooltip_text = \
+		"Thermopylae, Hastings and more: three fights each, with the gear that fought them (T)"
 
 	# With others.
 	_rule(body)
 	var who: String = str(main.online.get("name", "")) if main.is_registered() else ""
 	var online_tag: String = (who if main.plays_online() else "off") if who != "" else ""
+	var duel_in_footer := false
 	if main.is_registered():
-		var lv := _item(_pair(body), "Live lobby", live_dialog, "", "M", str(main.live_code))
-		lv.tooltip_text = "Play with up to five other people at once: one draft, one clock (M)"
-		var row: HBoxContainer = lv.get_parent()
-		_item(row, "Duel a friend", duel_dialog, "", "F").tooltip_text = "Fight a friend's build code (F)"
+		var row := _pair(body)
+		_item(row, "Live lobby", live_dialog, "", "M", str(main.live_code)).tooltip_text = \
+			"Play with up to five other people at once: one draft, one clock (M)"
 		var news: int = main.ghost_news.size()
 		var rec: Dictionary = main.ghost_record
 		var fought := int(rec.get("wins", 0)) + int(rec.get("losses", 0)) + int(rec.get("draws", 0))
 		var tally := "%d–%d" % [int(rec.get("wins", 0)), int(rec.get("losses", 0))] if fought > 0 else ""
+		var g := _item(row, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
+		g.tooltip_text = "How your builds did as ghosts in other players' runs (G)"
 		var row2 := _pair(body)
 		_item(row2, "Online", online_dialog, "", "O", online_tag)
-		var g := _item(row2, "Your ghosts", ghosts_dialog, "PrimaryButton" if news > 0 else "", "G", ("%d new" % news) if news > 0 else tally)
-		g.tooltip_text = "How your builds did as ghosts in other players' runs (G)"
+		_item(row2, "Leaderboards", board_dialog, "", "B").tooltip_text = "Today's daily and the week's online runs (B)"
+		duel_in_footer = true
 	else:
 		var row := _pair(body)
 		_item(row, "Duel a friend", duel_dialog, "", "F").tooltip_text = "Fight a friend's build code (F)"
 		_item(row, "Online", online_dialog, "", "O").tooltip_text = "Play online: ghosts, live lobbies and leaderboards (O)"
 
-	# The collection, and help.
+	# The collection.
 	_rule(body)
 	var n: int = main.profile["unlocked"].size()
 	var all: Array = GameData.achievements()
 	var got: int = all.filter(func(a): return Achievements.is_earned(main.profile, a["id"])).size()
 	var row3 := _pair(body)
 	_item(row3, "Warriors", main.open_warriors, "", "W", "%d/%d" % [n, GameData.warrior_ids().size()] if n < GameData.warrior_ids().size() else "")
-	pulse_targets["tip:achievements"] = _item(row3, "Stats & awards", main.open_achievements, "", "V", "" if main.compact else "%d/%d" % [got, all.size()])
-	var stars := 0
-	for scn in GameData.scenarios():
-		for k in ["done", "flawless", "goal"]:
-			stars += int(main.scenario_stars(scn["id"]).get(k, false))
-	_item(body, "Historical battles", main.open_scenarios, "", "T", "%d/%d ★" % [stars, GameData.scenarios().size() * 3]).tooltip_text = 		"Thermopylae, Hastings and more: three fights each, with the gear that fought them (T)"
+	_item(row3, "Armory", main.open_armory, "", "A")
 	var row4 := _pair(body)
-	_item(row4, "Armory", main.open_armory, "", "A")
-	_item(row4, "Settle the debate", main.open_lab, "", "L").tooltip_text = "Who would actually win? Any two warriors, a thousand fights (L)"
-	var row5 := _pair(body)
-	_item(row5, "How to play", _how, "", "H")
-	_item(row5, "Watch a fight", watch_dialog, "", "R").tooltip_text = "Paste a fight code to watch it (R)"
-	var row6 := _pair(body)
-	_item(row6, "Settings", settings_dialog, "", "S").tooltip_text = "Colors, interface size, motion and controller (S)"
+	_item(row4, "Settle the debate" if not main.compact else "Debate", main.open_lab, "", "L").tooltip_text = "Who would actually win? Any two warriors, a thousand fights (L)"
+	pulse_targets["tip:achievements"] = _item(row4, "Stats & awards", main.open_achievements, "", "V", "" if main.compact else "%d/%d" % [got, all.size()])
+
+	# Help, codes and settings: small, in one row.
+	_rule(body)
+	var foot := HFlowContainer.new()
+	foot.add_theme_constant_override("h_separation", 4)
+	foot.add_theme_constant_override("v_separation", 4)
+	body.add_child(foot)
+	_foot(foot, "How to play" if not main.compact else "Help", _how, "How a run works (H)")
+	_foot(foot, "Watch", watch_dialog, "Paste a fight or debate code (R)")
+	if duel_in_footer:
+		_foot(foot, "Duel", duel_dialog, "Fight a friend's build code (F)")
+	_foot(foot, "Settings", settings_dialog, "Colors, interface size, motion and controller (S)")
 	if OS.has_feature("pc") and not main.compact:
-		_rule(body)
-		_item(body, "Quit", func(): get_tree().quit(), "GhostButton", "")
+		_foot(foot, "Quit", func(): get_tree().quit(), "")
+
+
+## A footer button: small and plain.
+func _foot(parent: Node, text: String, on_press: Callable, tip: String) -> Button:
+	var b := Ui.button(parent, text, on_press, "GhostButton")
+	b.tooltip_text = tip
+	b.custom_minimum_size.y = 30 if main.compact else 34
+	return b
 
 
 ## A row for two menu buttons that share it evenly.
@@ -192,13 +211,9 @@ func _rule(parent: Node) -> void:
 
 
 ## Today's challenge: play or continue it, or once done its result to copy.
-func _daily(menu: VBoxContainer) -> void:
+func _daily(menu: Control) -> void:
 	var date := Daily.today()
-	# Online, the leaderboard sits beside the daily.
 	var body: Control = menu
-	if main.is_registered():
-		body = Ui.hbox(menu, 8)
-		_item(body, "Leaderboard", board_dialog, "", "B").tooltip_text = "Today's leaderboard (B)"
 	var rec = main.daily["days"].get(date)
 	var streak := Daily.streak(main.daily["days"], date)
 	var tag := ("streak %d" % streak) if streak > 0 else ""
@@ -207,25 +222,15 @@ func _daily(menu: VBoxContainer) -> void:
 		var rank = main.daily.get("ranks", {}).get(date)
 		if rank is Dictionary and int(rank["rank"]) > 0:
 			line += " · #%d of %d" % [int(rank["rank"]), int(rank["players"])]
-		var b := _item(body, "Daily: done today", func(): main.copy_daily(date) if rec.has("warriorId") else null, "", "",
+		var b := _item(body, "Daily: done" if main.compact else "Daily: done today", func(): main.copy_daily(date) if rec.has("warriorId") else null, "", "",
 			line + ((" · " + tag) if tag != "" else ""))
 		b.tooltip_text = "Copy today's result" if rec.has("warriorId") else "A new challenge comes tomorrow"
 		b.disabled = not rec.has("warriorId")
-		_daily_first(body, b)
 		return
-	var start := _item(body, "Continue today's challenge" if rec is Dictionary else "Daily challenge", main.request_daily, "", "D", tag)
+	var start := _item(body, ("Continue daily" if rec is Dictionary else "Daily challenge") if not main.compact else "Daily", main.request_daily, "", "D", tag)
 	var mut = Run.daily_mutator(date)
 	if mut != null:
 		start.tooltip_text = "Today's twist, the same for everyone. %s (D)" % Main.mutator_line(mut)
-	_daily_first(body, start)
-
-
-## The daily's button first and widest, the leaderboard after it.
-func _daily_first(body: Control, b: Button) -> void:
-	if body is HBoxContainer:
-		body.move_child(b, 0)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.size_flags_stretch_ratio = 2.0
 
 
 ## The leaderboards, when you're online: today's daily challenge

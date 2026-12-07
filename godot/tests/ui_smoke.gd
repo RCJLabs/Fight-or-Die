@@ -361,10 +361,8 @@ static func _check_nemesis(main: Main) -> String:
 		return "merging the stats from before brought the nemesis back"
 	if not PlayerStats.merge(PlayerStats.empty(), before).has("nemesis"):
 		return "a merge lost the nemesis"
-	main.achievements_view = "stats"
 	main.show_screen("achievements")
 	var built: bool = main.screen.get_child_count() > 0
-	main.achievements_view = "earned"
 	main.clear_run()
 	main.stats = keep_stats
 	main.run = keep
@@ -387,11 +385,9 @@ static func _check_stats(main: Main) -> String:
 		bought += int(main.stats["items"][id])
 	if bought == 0:
 		return "no buys were counted"
-	main.achievements_view = "stats"
 	main.screen.rebuild()
 	if main.screen.get_child_count() == 0:
 		return "the stats view didn't build"
-	main.achievements_view = "earned"
 	var before := JSON.stringify(main.stats)
 	var recs := JSON.stringify(main.records)
 	main._load_records()

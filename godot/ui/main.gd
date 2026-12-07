@@ -46,8 +46,6 @@ var screen: Screen
 
 # UI state that survives rebuilds.
 var title_pick := ""
-## Which view the achievements screen shows: "earned" or "stats".
-var achievements_view := "earned"
 ## Daily challenge records (Daily), saved at daily_path.
 var daily := {"days": {}}
 var daily_path := "user://daily.json"
@@ -1563,7 +1561,7 @@ func duel(mine: String, theirs: String) -> String:
 ## Copies the fight's code (Replay) to share.
 func copy_fight_code(code: String) -> void:
 	DisplayServer.clipboard_set(code)
-	toast("Fight code copied. Paste it in Watch a fight, on the main menu, to see it again.")
+	toast("Fight code copied. Paste it in Watch, on the main menu, to see it again.")
 
 
 ## Checks the run for achievements (Achievements.check) and saves any

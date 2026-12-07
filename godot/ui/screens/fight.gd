@@ -44,6 +44,8 @@ var _hud := {}
 var _auto_at := 0.0
 var _conts: Array[Button] = []
 var _cont_after: Button = null
+## Desktop: under the result's column, where its way on stays in view.
+var _side_foot: VBoxContainer = null
 ## Phone layout: the log's column, the summary that replaces it once the
 ## fight is over, and the full-screen log and breakdown (null until opened).
 var _log_col: Control
@@ -113,7 +115,7 @@ func build() -> void:
 	_code_btn = null
 	if f.get("code", "") != "":
 		_code_btn = Ui.button(head, "Copy code" if compact else "Copy fight code", func(): main.copy_fight_code(f["code"]), "SmallButton")
-		_code_btn.tooltip_text = "A code for this fight: paste it in Watch a fight to see it again, or send it to someone."
+		_code_btn.tooltip_text = "A code for this fight: paste it in Watch, on the main menu, to see it again, or send it to someone."
 		_code_btn.visible = false
 		if compact:
 			_code_btn.custom_minimum_size = Vector2(0, 46)
@@ -179,6 +181,8 @@ func build() -> void:
 	_rival_card(_side_live, f)
 	_side_done = Ui.scroll(side, 10)
 	_side_done.get_parent().visible = false
+	_side_foot = Ui.vbox(side, 0)
+	_side_foot.visible = false
 	_summary_col = null
 	if compact:
 		_summary_col = Ui.expand(Ui.vbox(cols, 0))
@@ -618,6 +622,7 @@ func _finish(snap: bool) -> void:
 		_side.visible = true
 		_side_live.get_parent().visible = false
 		_side_done.get_parent().visible = true
+		_side_foot.visible = _side_foot.get_child_count() > 0
 	var f: Dictionary = main.fight
 	var first_look: bool = not f["revealed"]
 	f["revealed"] = true
@@ -724,7 +729,7 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		var al := Ui.rich(rb, "[color=%s][b]Achievement: %s.[/b][/color] %s" % [Ui.hex("gold"), Ui.esc(a["name"]), Ui.muted(Ui.esc(a["desc"]))], 14)
 		pulse_targets["tip:achievement"] = al
 	if _replay:
-		var done := Ui.button(rb, "Done  →", main.after_fight, "PrimaryButton")
+		var done := Ui.button(_way_on(), "Done  →", main.after_fight, "PrimaryButton")
 		done.tooltip_text = "Enter"
 		_cont_after = done
 	else:
@@ -736,6 +741,15 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		_fighter_card(box, fi)
 
 
+## Where the result's button goes: pinned under its column (desktop).
+func _way_on() -> VBoxContainer:
+	if _side_foot.get_child_count() == 0:
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 10
+		_side_foot.add_child(gap)
+	return _side_foot
+
+
 ## The run's part of the result card: next round's income and the way on.
 func _after_run(rb: VBoxContainer) -> void:
 	var run: Dictionary = main.run
@@ -743,7 +757,7 @@ func _after_run(rb: VBoxContainer) -> void:
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
-	var cont := Ui.button(rb, "Back to the shop  →" if run["status"] == "shopping" else "See how the run ended  →", main.after_fight, "PrimaryButton")
+	var cont := Ui.button(_way_on(), "Back to the shop  →" if run["status"] == "shopping" else "See how the run ended  →", main.after_fight, "PrimaryButton")
 	cont.tooltip_text = "Enter"
 	_cont_after = cont
 
