@@ -249,7 +249,14 @@ func _apply_scale() -> void:
 		win.content_scale_factor = f
 
 
+## Tests (LayoutCheck) set this to lay the game out as on a phone of that
+## many pixels, like "--phone=WxH".
+var fake_phone := Vector2i.ZERO
+
+
 func _fake_phone_size() -> Vector2i:
+	if fake_phone != Vector2i.ZERO:
+		return fake_phone
 	for a in OS.get_cmdline_user_args():
 		if a == "--phone":
 			return Vector2i(1200, 540)

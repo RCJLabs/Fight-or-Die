@@ -93,6 +93,19 @@ func _initialize() -> void:
 			print("FAIL     ui smoke: " + ui_err)
 			failed += 1
 
+	if only.is_empty() or only.has("layout"):
+		await process_frame
+		var t1 := Time.get_ticks_usec()
+		var lnotes: Array = []
+		var lay_err: String = await LayoutCheck.run(self, lnotes)
+		var lms := (Time.get_ticks_usec() - t1) / 1000.0
+		if lay_err == "":
+			print("PASS     layout: %s in %.0f ms" % ["; ".join(lnotes), lms])
+			passed += 1
+		else:
+			print("FAIL     layout: " + lay_err)
+			failed += 1
+
 	print("%d passed, %d failed, %d pending" % [passed, failed, pending])
 	quit(1 if failed > 0 else 0)
 

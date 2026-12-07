@@ -119,7 +119,7 @@ func _draw() -> void:
 		var up: bool = m["side"] == "a"
 		var y0 := mid - BAR_H / 2.0 - 2.0 if up else mid + BAR_H / 2.0 + 2.0
 		var dir := -1.0 if up else 1.0
-		var s := 6.0 if m["kind"] == "blow" else 8.0
+		var s := (6.0 if m["kind"] == "blow" else 8.0) * (0.75 if on_dark else 1.0)
 		if m["kind"] == "down":
 			draw_circle(Vector2(x, y0 + dir * s), s * 0.7, col, true, -1.0, true)
 		else:

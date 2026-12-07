@@ -63,6 +63,8 @@ var _replay := false
 var _timeline: FightTimeline = null
 var _stage_card: Control = null
 var _hud_row: Control = null
+## FightStatus.all of the result: what ails each side at each tick.
+var _status := {}
 ## Copies the fight's code; shows once the fight is over.
 var _code_btn: Button = null
 
@@ -78,6 +80,7 @@ func build() -> void:
 				_events_at[e["t"]] = []
 			_events_at[e["t"]].append(e)
 	_lines = Report.log_lines(_result)
+	_status = FightStatus.all(_result)
 	_cont_after = null
 	_sheet = null
 	_k = 0
@@ -422,7 +425,8 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	card.add_theme_stylebox_override("panel", UiTheme.box(Color("#1b1512"), Ui.c("line"), 10, 1, 0, 0))
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	card.size_flags_stretch_ratio = 1.8 if main.compact else 1.25
-	card.custom_minimum_size.y = 170 if main.compact else 250
+	# A short phone needs every unit: the header and three log lines too.
+	card.custom_minimum_size.y = 160 if main.compact else 250
 	card.clip_contents = true
 	parent.add_child(card)
 	_stage_card = card
@@ -483,9 +487,24 @@ func _hud_box(box: VBoxContainer, side: String) -> void:
 	name.clip_text = true
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.add_theme_color_override("font_color", Ui.c("side_a" if side == "a" else "side_b").lightened(0.35))
-	var stance := Ui.label(box, " ", "Tag", false)
+	# The stance and, beside it, the status icons (what ails them).
+	var srow := Ui.hbox(box, 8)
+	var icons := StatusIcons.new()
+	icons.right = right
+	icons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	icons.tooltip_text = " "
+	icons.mouse_filter = Control.MOUSE_FILTER_PASS
+	var stance := Label.new()
+	stance.text = " "
+	stance.theme_type_variation = "Tag"
 	stance.horizontal_alignment = align
 	stance.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	if right:
+		srow.add_child(icons)
+		srow.add_child(stance)
+	else:
+		srow.add_child(stance)
+		srow.add_child(icons)
 	var blood := _meter(box, UiTheme.BLOOD, 18, right)
 	blood.tooltip_text = "Blood"
 	var num := Label.new()
@@ -499,7 +518,7 @@ func _hud_box(box: VBoxContainer, side: String) -> void:
 	num.offset_right = -6
 	var stamina := _meter(box, UiTheme.STAMINA, 8, right)
 	stamina.tooltip_text = "Stamina"
-	_hud[side] = {"blood": blood, "num": num, "stamina": stamina, "stance": stance}
+	_hud[side] = {"blood": blood, "num": num, "stamina": stamina, "stance": stance, "icons": icons}
 
 
 func _meter(parent: Node, color: Color, height: int, right_to_left: bool) -> ProgressBar:
@@ -531,6 +550,7 @@ func _apply_tick(snap: Dictionary, animate := true) -> void:
 		h["num"].text = str(blood)
 		var dead: bool = s.get("dead", false)
 		h["stance"].text = "Down" if dead else STANCE_LABELS.get(s.get("act"), " ")
+		h["icons"].set_items(_status.get(int(snap.get("t", -1)), {}).get(side, []))
 
 
 func _on_tick() -> void:

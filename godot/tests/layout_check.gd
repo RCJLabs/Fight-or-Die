@@ -1,0 +1,188 @@
+class_name LayoutCheck
+extends RefCounted
+## Lays every screen out at a few window sizes, phones included, and fails
+## when something is cut off: a control that runs past the window's edge
+## (not inside a ScrollContainer or a clipping parent, which mean to hide
+## what overflows). Screens in NO_SCROLL must also fit without scrolling.
+##
+## Phone sizes go through Main.fake_phone, as "--phone=WxH" does: 1150x470
+## lays out at about 920 x 376 units, a short wide phone in landscape.
+
+const SIZES := {
+	"short phone": Vector2i(1150, 470),
+	"16:9 phone": Vector2i(1200, 675),
+	"desktop": Vector2i.ZERO,
+}
+## Screens (and states) that should fit without scrolling.
+const NO_SCROLL := ["draft pick", "draft done"]
+const P := "user://layout_check_"
+const PATHS := ["save_path", "draft_path", "profile_path", "tips_path", "records_path", "online_path", "settings_path", "scenario_path", "plans_path"]
+
+
+## Returns "" if every screen fits at every size, else the problems found
+## (up to a few). `summary` gets a short report.
+static func run(tree: SceneTree, summary: Array) -> String:
+	var problems: Array = []
+	var shots := 0
+	for size_name in SIZES:
+		var r: Array = await _run_size(tree, size_name, SIZES[size_name])
+		shots += int(r[0])
+		problems.append_array(r[1])
+	for k in PATHS:
+		var f: String = P + k + ".json"
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+	summary.append("%d screens at %d sizes" % [shots / SIZES.size(), SIZES.size()])
+	if problems.is_empty():
+		return ""
+	return "%d layout problem(s): %s" % [problems.size(), "; ".join(PackedStringArray(problems.slice(0, 6)))]
+
+
+static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array:
+	for k in PATHS:
+		var f: String = P + k + ".json"
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+	var win := tree.root
+	if px == Vector2i.ZERO:
+		win.size = Vector2i(1280, 720)
+		win.content_scale_factor = 1.0
+	var main: Main = load("res://ui/main.tscn").instantiate()
+	for k in PATHS:
+		main.set(k, P + k + ".json")
+	main.tips_on = false
+	main.fake_phone = px
+	tree.root.add_child(main)
+	var problems: Array = []
+	var n := [0]  # (a lambda can't assign to an outer local)
+	var look := func(what: String) -> void:
+		for i in 4:
+			await tree.process_frame
+		n[0] += 1
+		problems.append_array(_check(main, "%s, %s" % [size_name, what], NO_SCROLL.has(what)))
+
+	await look.call("title")
+	main.open_warriors()
+	await look.call("warriors")
+	main.open_armory()
+	await look.call("armory")
+	main.open_achievements()
+	await look.call("stats")
+	main.open_scenarios()
+	await look.call("battles")
+	main.open_lab()
+	await look.call("lab")
+	main.start_draft("layout:1")
+	main.draft_seen = int(main.draft["turn"])
+	main.refresh()
+	await look.call("draft pick")
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.draft_seen = int(main.draft["turn"])
+	main.refresh()
+	await look.call("draft done")
+	main.start_drafted_run()
+	await look.call("shop")
+	if main.compact:
+		for pane in ["loadout", "tactics", "scout"]:
+			main.shop_pane = pane
+			main.refresh()
+			await look.call("shop " + pane)
+		main.shop_pane = "market"
+	main.start_fight()
+	main.screen._end_vs()
+	for i in 4:
+		main.screen._on_tick()
+	main.screen.toggle_pause()
+	await look.call("fight")
+	main.screen.finish()
+	await look.call("fight over")
+	# On to the run's end: buy nothing, fight until it's over.
+	var guard := 0
+	while main.run["status"] == "shopping" and guard < 40:
+		main.start_fight()
+		main.screen.finish()
+		main.after_fight()
+		guard += 1
+	if main.screen_name == "fight":
+		main.after_fight()
+	await look.call("end")
+	main.get_parent().remove_child(main)
+	main.free()
+	return [n[0], problems]
+
+
+## What's cut off on the screen as laid out now.
+static func _check(main: Main, where: String, no_scroll: bool) -> Array:
+	var out: Array = []
+	var view := main.get_viewport().get_visible_rect()
+	for root in [main.screen, main.get("_bar")]:
+		if root is Control:
+			_walk(root, view, where, no_scroll, out)
+	return out
+
+
+static func _walk(c: Control, view: Rect2, where: String, no_scroll: bool, out: Array) -> void:
+	if not c.is_visible_in_tree():
+		return
+	var r := c.get_global_rect()
+	if r.size.x > 0.5 and r.size.y > 0.5 and not view.grow(1.5).encloses(r):
+		var deep := _deepest_off(c, view)
+		var over := maxf(r.end.y - view.end.y, r.end.x - view.end.x)
+		out.append("%s: %s runs %.0f past the window; deepest: %s %s%s" % [where, _name(c), over, _name(deep), _rect(deep.get_global_rect()), _tall(deep)])
+		return
+	if c is ScrollContainer:
+		var inner := c.get_child(0) as Control if c.get_child_count() > 0 else null
+		if no_scroll and inner != null and (inner.get_combined_minimum_size().y > c.size.y + 1.5):
+			out.append("%s: %s needs scrolling (%.0f of %.0f tall)" % [where, _name(c), inner.get_combined_minimum_size().y, c.size.y])
+		# What's inside may scroll; the container itself is what must fit.
+		return
+	if c.clip_contents:
+		return
+	for ch in c.get_children():
+		if ch is Control and not (ch is Window):
+			_walk(ch, view, where, no_scroll, out)
+
+
+## The innermost visible control under c that runs off the window.
+static func _deepest_off(c: Control, view: Rect2) -> Control:
+	if c is ScrollContainer or c.clip_contents:
+		return c
+	for ch in c.get_children():
+		if ch is Control and ch.is_visible_in_tree():
+			var r: Rect2 = ch.get_global_rect()
+			if r.size.x > 0.5 and r.size.y > 0.5 and not view.grow(1.5).encloses(r):
+				return _deepest_off(ch, view)
+	return c
+
+
+## What makes a container as tall as it is: its children's minimum heights
+## (down through single children), for the report.
+static func _tall(c: Control) -> String:
+	var n := c
+	while n.get_child_count() == 1 and n.get_child(0) is Control:
+		n = n.get_child(0)
+	if n.get_child_count() < 2:
+		return ""
+	var parts: Array = []
+	for ch in n.get_children():
+		if ch is Control and ch.visible:
+			parts.append("%s %.0f" % [_name(ch).get_file() if false else str(ch.name).left(20) + (' "%s"' % str(ch.text).left(16) if (ch is Label or ch is Button) else ""), ch.get_combined_minimum_size().y])
+	return " [min heights: %s]" % ", ".join(PackedStringArray(parts))
+
+
+static func _name(c: Control) -> String:
+	var bits: Array = []
+	var n: Node = c
+	for i in 4:
+		if n == null or n is Main:
+			break
+		var label := str(n.name)
+		if n is Label or n is Button:
+			label += ' "%s"' % str(n.text).left(24)
+		bits.push_front(label)
+		n = n.get_parent()
+	return "/".join(PackedStringArray(bits))
+
+
+static func _rect(r: Rect2) -> String:
+	return "%.0f,%.0f %.0fx%.0f" % [r.position.x, r.position.y, r.size.x, r.size.y]

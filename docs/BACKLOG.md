@@ -624,13 +624,21 @@ Kept for later; not planned any time soon (December 2026).
 
 In the order we'd take them.
 
-- [ ] **Phone layout check** (S): a smoke test that opens every screen
-  at a small phone's size (about 920×376 layout units) and fails when
-  something is cut off or runs past the window. It would have caught the
-  cut-off fight result and the scrolling draft.
-- [ ] **Status icons on the health bars** (S): bleeding, stunned, a
-  disabled arm or leg, out of shots, low stamina, as small icons under
-  each fighter's bars. Now they're only in the log, which a phone hides.
+- [x] **Phone layout check** (S): done (7 December 2026).
+  godot/tests/layout_check.gd, a suite of run_golden (`--only=layout`):
+  14 screens and states at a short phone (1150×470 px, about 920×376
+  units), a 16:9 phone and the 1280×720 desktop; it fails on any control
+  past the window's edge outside a scroll or clip, and on scrolling in
+  the draft. Main.fake_phone fakes the phone. It found three: the phone
+  fight's page 6 units too tall, and the desktop end screen and Lab
+  running off the bottom at 1280×720 (now scrolling, buttons pinned).
+- [x] **Status icons on the health bars** (S): done (7 December 2026).
+  Beside each fighter's stance: a drop with the blood bled that tick, a
+  star for losing the next action (staggered, knocked down, netted,
+  thrown), an arm or leg crossed out (wound level 3), a spent arrow, an
+  empty stamina bar (exhausted). Read from the events
+  (godot/ui/fight_status.gd), drawn by godot/ui/widgets/status_icons.gd;
+  hover for what each means. UI only.
 - [ ] **Undo a purchase** (S): a full refund for anything bought in this
   shop visit, until you fight. A mis-tap costs gold on a phone. A logged
   action (verify.js).

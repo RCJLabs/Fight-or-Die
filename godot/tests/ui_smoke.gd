@@ -83,6 +83,38 @@ static func _check_coach() -> String:
 
 ## Run contracts (Contracts): each check met, broken, and a goal that
 ## forbids something counted only until the wins.
+## The fight screen's status icons (FightStatus), over a spread of fights:
+## every kind turns up, bleeding is never negative, nobody dead has any, and
+## out of shots only follows a last shot.
+static func _check_status() -> String:
+	var kinds := {}
+	for pair in [["apache", "knight"], ["mongol", "viking"], ["zulu", "samurai"], ["gladiator", "aztec"], ["comanche", "celt"], ["maori", "persian"]]:
+		for s in 6:
+			var r := Combat.simulate_fight(FightStage.iconic_build(pair[0]), FightStage.iconic_build(pair[1]), "ui-smoke:status:%s:%d" % [pair[0], s])
+			var st := FightStatus.all(r)
+			var shot_at := {}
+			for e in r["events"]:
+				if e["type"] == "attack" and e.get("lastShot", false) and not shot_at.has(e["who"]):
+					shot_at[e["who"]] = int(e["t"])
+			for e in r["events"]:
+				if e["type"] != "tick":
+					continue
+				for side in ["a", "b"]:
+					var list: Array = st[int(e["t"])][side]
+					if e[side].get("dead", false) and not list.is_empty():
+						return "status: a dead fighter has status icons"
+					for it in list:
+						kinds[it["kind"]] = true
+						if it["kind"] == "bleed" and int(it["n"]) <= 0:
+							return "status: bleeding of %d" % int(it["n"])
+						if it["kind"] == "shots" and int(e["t"]) < int(shot_at.get(side, 1 << 30)):
+							return "status: out of shots before the last shot"
+	for k in ["bleed", "reel", "arm", "leg", "shots", "winded"]:
+		if not kinds.has(k):
+			return "status: no fight showed %s" % k
+	return ""
+
+
 static func _check_codex() -> String:
 	var stats := PlayerStats.empty()
 	var run := Run.create_run("viking", "ui-smoke:codex")
@@ -784,6 +816,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_codex()
+	if err != "":
+		return _done(main, err)
+	err = _check_status()
 	if err != "":
 		return _done(main, err)
 	err = _check_nemesis(main)

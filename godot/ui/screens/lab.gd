@@ -35,9 +35,13 @@ func build() -> void:
 		left = Ui.scroll(holder, 8)
 		bottom = Ui.vbox(holder, 6)
 	else:
-		left = Ui.vbox(cols, 12)
-		left.custom_minimum_size.x = 500
-		bottom = left
+		# The settings scroll if they must; Run stays put under them.
+		var holder := Ui.vbox(cols, 12)
+		holder.custom_minimum_size.x = 500
+		holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left = Ui.scroll(holder, 12)
+		left.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+		bottom = Ui.vbox(holder, 6)
 	var title := Ui.hbox(left, 8)
 	Ui.label(title, "Settle the debate", "H1", false)
 	Ui.spacer(title)

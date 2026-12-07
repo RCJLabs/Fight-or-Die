@@ -20,9 +20,11 @@ func build() -> void:
 		page = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 6)
 		rounds_col = Ui.scroll(Ui.expand(Ui.vbox(cols, 0)), 8)
 	else:
-		page = Ui.vbox(Ui.margin(self, 24), 16)
+		# One column that scrolls if it must, the buttons pinned under it.
+		outer = Ui.vbox(Ui.margin(self, 24), 12)
+		page = Ui.scroll(outer, 16)
+		page.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 		rounds_col = page
-		outer = page
 
 	var banner := Ui.panel()
 	var color := Ui.c("win") if won else Ui.c("loss")

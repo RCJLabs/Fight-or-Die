@@ -369,6 +369,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **Collection codex:** every item you fight with is marked in the Armory: ○ fought with, ✓ won with, ★ crowned with. The header shows how much of the warrior's armory you've won with; win with all of it and the warrior gets 5 mastery XP and a gold edge in the Armory. The codex syncs with your records.
 
+**Status icons:** beside each fighter's stance during a fight: bleeding (with the blood lost that tick), losing the next action, an arm or leg out of action, out of shots, exhausted. Hover one for what it does.
+
 **Fight timeline:** under the fight, a bar marks the big blows, knockdowns and the death, with a ★ where the winner took the lead for good. Click or drag it to jump there; after the fight it replays from that point. Watching a fight for the first time, it shows only what has happened so far.
 
 **Run contracts:** each run draws an optional goal from its seed (`src/data/contracts.js`, checked by `godot/ui/contracts.gd`): win 5 without a missile weapon, without orders or supplies, losing at most one life, or without rerolling; 4 wins in a row; or end a run of 4+ wins in the full historical kit. Met, it pays 3–5 mastery XP to that warrior when the run ends. It changes no rules.
