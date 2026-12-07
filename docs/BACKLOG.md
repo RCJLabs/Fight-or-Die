@@ -619,3 +619,39 @@ Kept for later; not planned any time soon (December 2026).
   lives drawn as hearts (the phone's bar has no labels), ✓ ✗ – in the
   share card's squares, and 🟦🟧 in a copied daily result with that
   palette. Every other result already had words or ✓.
+
+## Fifth brainstorm (7 December 2026)
+
+In the order we'd take them.
+
+- [ ] **Phone layout check** (S): a smoke test that opens every screen
+  at a small phone's size (about 920×376 layout units) and fails when
+  something is cut off or runs past the window. It would have caught the
+  cut-off fight result and the scrolling draft.
+- [ ] **Status icons on the health bars** (S): bleeding, stunned, a
+  disabled arm or leg, out of shots, low stamina, as small icons under
+  each fighter's bars. Now they're only in the log, which a phone hides.
+- [ ] **Undo a purchase** (S): a full refund for anything bought in this
+  shop visit, until you fight. A mis-tap costs gold on a phone. A logged
+  action (verify.js).
+- [ ] **Compare with what you have** (S): hold an offer to see it beside
+  the item it replaces, with the changes colored: damage, coverage,
+  weight, reach. "What it changes" gives a score; this shows why.
+- [ ] **Phone vibration** (S): a short buzz on big blows, knockdowns and
+  the death, a longer one at the end. A setting turns it off.
+- [ ] **What would have won** (S–M): after a loss, rerun the fight a few
+  hundred times with your build plus one change (vambraces, another
+  target) and say "with Vambraces you win 61% instead of 34%".
+  Deterministic fights make it cheap; UI only.
+- [ ] **Tactics presets** (S): up to three saved tactics setups a warrior
+  (range, target, tempo, plan B), one tap to switch in the shop.
+- [ ] **Your best run as a champion** (S–M): your best crowned build
+  comes back now and then as a champion: "Your Knight of 12 March".
+  Reuses champions and the stats' best runs.
+- [ ] **Friend challenges** (M): send a build code as a challenge; the
+  friend fights it with their own build and the result shows in your
+  title news. Uses the server and build codes, no live lobby.
+- [ ] **Battle cry** (M–L): once a fight, one button: "Press!" (stamina
+  and accuracy for 2 ticks) or "Fall back!". The tick goes into the
+  fight's inputs, so fights stay deterministic and replays work. A rules
+  change: JS first, fixtures, port, server deploy.
