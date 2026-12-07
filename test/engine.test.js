@@ -1103,6 +1103,28 @@ test('run: a war council costs councilCost once a round, and is logged', () => {
   assert.deepEqual(run.log.filter((op) => op[0] === 'council'), [['council'], ['council']]);
 });
 
+test('run: every spoilsEvery wins, the beaten build’s gear is on offer at spoilsPrice', () => {
+  const run = Run.createRun('roman', 'spoils');
+  const beaten = { warriorId: 'viking', loadout: { main: { id: 'bearded-axe', q: 2 }, shield: { id: 'round-shield', q: 1 }, head: null }, perks: [] };
+  Run.recordResult(run, 'win', {}, beaten);
+  assert.equal(run.discoveries.length, 0, 'not after the first win');
+  Run.recordResult(run, 'win', {}, beaten);
+  const d = run.discoveries[0];
+  assert.equal(d.reason, 'spoils');
+  assert.equal(d.from, 'viking');
+  assert.deepEqual([...d.options].sort(), ['bearded-axe', 'round-shield']);
+  assert.deepEqual(d.costs, d.options.map((id) => Math.ceil(ITEMS[id].cost * Run.RULES.spoilsPrice)));
+  run.gold = 0;
+  assert.equal(Run.pickDiscovery(run, 0).ok, false, 'spoils cost gold');
+  run.gold = 20;
+  const id = d.options[0];
+  assert.ok(Run.pickDiscovery(run, 0).ok);
+  assert.equal(run.loadout[ITEMS[id].slot].id, id);
+  Run.recordResult(run, 'win');
+  Run.recordResult(run, 'win');
+  assert.ok(run.discoveries.every((x) => x.reason !== 'spoils'), 'no beaten build, no spoils');
+});
+
 test('verify: a logged run replays from its seed to the same run, and a doctored log does not', () => {
   for (const seed of ['verify:1', 'verify:2', 'verify:3']) {
     const run = playRun(seed, 'smart', null, { log: true });

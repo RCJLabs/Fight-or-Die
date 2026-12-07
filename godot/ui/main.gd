@@ -1281,14 +1281,18 @@ func pick_discovery(i: int) -> void:
 	var id: String = run["discoveries"][0]["options"][i] if not run["discoveries"].is_empty() and i < run["discoveries"][0]["options"].size() else ""
 	var from := _icon_rect("discover:%d" % i)
 	var res := Run.pick_discovery(run, i)
+	# A relic goes to the relic row; spoils of war (gear) to its slot.
+	var it: Dictionary = GameData.item(id) if id != "" else {}
+	var relic: bool = id != "" and it["slot"] == "relic"
+	var key := ("relic:" + id) if relic else ("slot:" + str(it.get("slot", "")))
 	if res["ok"]:
-		pulse_key = "relic:" + id if from.size.x <= 0.0 else ""
-		shop_sel = {"kind": "relic", "id": id}
+		pulse_key = key if from.size.x <= 0.0 else ""
+		shop_sel = {"kind": "relic", "id": id} if relic else {"kind": "slot", "slot": it["slot"]}
 	elif shop_sel is Dictionary and shop_sel["kind"] == "discover":
 		shop_sel = null
-	_after(res, "Took %s." % GameData.item(id)["name"] if id != "" else "")
+	_after(res, "Took %s." % it["name"] if id != "" else "")
 	if res["ok"] and from.size.x > 0.0:
-		_fly(GameData.item(id), 1, from, "relic:" + id)
+		_fly(it, 1, from, key)
 
 
 func skip_discovery() -> void:
@@ -1455,7 +1459,7 @@ func _resolve_round() -> Dictionary:
 	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
-	Run.record_result(r, outcome, summary)
+	Run.record_result(r, outcome, summary, opponent["build"])
 	# What beat you, for the shop to mark offers that answer it.
 	coach = {}
 	if outcome != "win":

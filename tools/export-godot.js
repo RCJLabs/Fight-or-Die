@@ -842,7 +842,10 @@ function runScriptCases() {
         result = Run.council(run);
       } else {
         op = ['recordResult', rng.pick(['win', 'win', 'loss', 'draw'])];
-        Run.recordResult(run, op[1]);
+        // Most wins beat a build, for the spoils of war.
+        const beaten = op[1] === 'win' && rng.chance(0.7) ? draftBot(rng.pick(WARRIOR_IDS), run.round, `golden:beaten:${warriorId}:${i}`, 'greedy').build : null;
+        if (beaten) op.push(beaten);
+        Run.recordResult(run, op[1], {}, beaten);
         result = null;
       }
       steps.push({ op, result, run: structuredClone(run) });

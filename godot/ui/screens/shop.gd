@@ -259,11 +259,14 @@ func _discovery(col: Control, columns: int) -> void:
 	var d: Dictionary = _r["discoveries"][0]
 	var head := Ui.hbox(col, 8)
 	var why := ""
-	if d["reason"] == "champion":
-		why = "[b]You beat %s:[/b] their spoils include a relic." % Ui.esc(GameData.champions()[d["from"]]["name"])
+	var spoils: bool = d["reason"] == "spoils"
+	if spoils:
+		why = "[b]Spoils of war![/b] You beat the %s: take a piece of their gear at half price." % Ui.esc(GameData.warrior(d["from"])["name"])
+	elif d["reason"] == "champion":
+		why = "[b]You beat %s:[/b] their spoils include a relic. Take one, free." % Ui.esc(GameData.champions()[d["from"]]["name"])
 	else:
-		why = "[b]Masterwork![/b] Your %s %s earns a relic." % [Ui.esc(GameData.item(d["from"])["name"]), Describe.stars(3)]
-	var t := Ui.rich(head, why + " Take one, free.", 14)
+		why = "[b]Masterwork![/b] Your %s %s earns a relic. Take one, free." % [Ui.esc(GameData.item(d["from"])["name"]), Describe.stars(3)]
+	var t := Ui.rich(head, why, 14)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var skip := Ui.button(head, "Skip", main.skip_discovery, "SmallButton")
 	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -288,24 +291,29 @@ func _discovery(col: Control, columns: int) -> void:
 		grid.add_child(tile)
 		var v := Ui.vbox(tile, 4)
 		var top := Ui.hbox(v, 6)
-		Ui.label(top, "%d · RELIC" % (i + 1), "Tag", false)
+		var cost := Run.discovery_cost(d, i)
+		Ui.label(top, "%d · %s" % [i + 1, Ui.slot_label(it["slot"]).to_upper()], "Tag", false)
 		Ui.spacer(top)
-		Ui.label(top, "free", "Gold", false)
+		Ui.label(top, "%dg" % cost if cost > 0 else "free", "Gold", false)
 		var pic := Ui.hbox(v, 10)
 		var icon := ItemIcon.new(it, 1, 40.0 if main.compact else 52.0)
 		pic.add_child(icon)
 		icons["discover:%d" % i] = icon
 		var name := Ui.label(pic, it["name"], "H3")
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		Ui.label(v, it["effect"], "SmallMuted")
+		Ui.label(v, it["effect"] if it.has("effect") else _summary(it), "SmallMuted")
+		if p["action"] == "replace":
+			Ui.label(v, "Replaces your %s" % GameData.item(p["replaces"]["id"])["name"], "SmallMuted")
 		if not main.compact:
-			Ui.label(v, it.get("note", ""), "Note")
+			var note := Ui.label(v, it.get("note", ""), "Note")
+			note.max_lines_visible = 3
+			note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var grow := Control.new()
 		grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(grow)
-		var b := Ui.button(v, "Relics full" if _full(p) else "Take", func(): main.pick_discovery(i), "SmallButton")
-		b.disabled = _full(p)
-		b.tooltip_text = "Sell a relic first" if _full(p) else "Key %d" % (i + 1)
+		var b := Ui.button(v, "Relics full" if _full(p) else ("Take  %dg" % cost if cost > 0 else "Take"), func(): main.pick_discovery(i), "SmallButton")
+		b.disabled = _full(p) or int(_r["gold"]) < cost
+		b.tooltip_text = "Sell a relic first" if _full(p) else ("You need %dg more" % (cost - int(_r["gold"])) if int(_r["gold"]) < cost else "Key %d" % (i + 1))
 
 
 ## "Tier 2 · Bleed": what the frame's color means, and the item's
@@ -1101,13 +1109,19 @@ func _item_details(box: VBoxContainer) -> void:
 				main.shop_sel = null
 				_item_details(box)
 				return
-			var p := Run.preview_item(_r, _r["discoveries"][0]["options"][s["i"]])
-			_item_head(box, p["item"], 1, "Free")
+			var dd: Dictionary = _r["discoveries"][0]
+			var p := Run.preview_item(_r, dd["options"][s["i"]])
+			var cost := Run.discovery_cost(dd, s["i"])
+			_item_head(box, p["item"], 1, "%dg" % cost if cost > 0 else "Free")
+			if dd["reason"] == "spoils":
+				_note(box, "Spoils from the %s: half its price, and from outside your own market." % GameData.warrior(dd["from"])["name"], "draw")
 			if _full(p):
 				_note(box, "Your %d relic slots are full. Sell one first." % Run.RULES["maxRelics"], "loss")
+			elif p["action"] == "replace":
+				_note(box, "Replaces your %s, which sells back for %dg." % [GameData.item(p["replaces"]["id"])["name"], p["refund"]], "draw")
 			_item_body(box, p["item"], 1)
-			var b := Ui.button(act, "Take it", func(): main.pick_discovery(s["i"]), "PrimaryButton")
-			b.disabled = _full(p)
+			var b := Ui.button(act, "Take it" + ("  (%dg)" % cost if cost > 0 else ""), func(): main.pick_discovery(s["i"]), "PrimaryButton")
+			b.disabled = _full(p) or int(_r["gold"]) < cost
 		"foe":
 			var e = _foe_entry(s["key"])
 			if e == null:

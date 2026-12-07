@@ -817,7 +817,7 @@ func _replay_script(c: Dictionary) -> Dictionary:
 			"council":
 				result = Run.council(run)
 			"recordResult":
-				Run.record_result(run, op[1])
+				Run.record_result(run, op[1], {}, op[2] if op.size() > 2 else null)
 			_:
 				push_error("unknown op %s" % op[0])
 		steps.append({"op": op, "result": result, "run": run.duplicate(true)})

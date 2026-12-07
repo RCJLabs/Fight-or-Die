@@ -557,8 +557,12 @@ Kept for later; not planned any time soon (December 2026).
   against the scouted opponent on this battlefield ("you win 14 of 25, a
   rough read, ±20"); then any offer can be asked about free, on the same
   fights. The fights run in the client (`godot/ui/council.gd`).
-- [ ] **Spoils of war** (M): after some wins, take one item from the beaten
-  warrior's kit (one of two), any culture. Variety; looting is historical.
+- [x] **Spoils of war** (M): done (7 December 2026). Every 2nd regular
+  win offers two pieces of the beaten build's gear, any culture, at half
+  price (a discovery with prices; `Run.recordResult`'s beaten build).
+  Half price, not free: draft bots never fight, so free spoils would be a
+  player-only boost. Smart bots taking only affordable gains: crowned 5.1%
+  vs 5.5% without, final 13.7% vs 12.9%, 2,000 runs each (noise).
 - [ ] **Battle supplies** (M): one-fight consumables (whetstone, spare
   quiver, dressings, a feast): counterplay after scouting, a gold sink.
 - [ ] **Alternate grips** (M): half-swording, a spear held short, an axe

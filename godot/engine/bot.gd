@@ -235,6 +235,11 @@ static func _resolve_discoveries(run: Dictionary, rng: Rng, personality: String)
 			var p := Run.preview_item(run, options[i])
 			if p["action"] != "perks-full" and p["action"] != "relics-full":
 				ok.append([i, p])
+		# Spoils of war cost gold and replace what they land on: only an affordable gain.
+		var d: Dictionary = run["discoveries"][0]
+		if d.get("reason") == "spoils":
+			ok = ok.filter(func(e): return Run.discovery_cost(d, e[0]) <= int(run["gold"]) and (e[1]["action"] != "replace"
+				or (not _bad_swap(run, e[1]["item"]) and GearValue.gear_gain(run, e[1]["item"]["slot"], {"id": e[1]["item"]["id"], "q": 1}) > 0)))
 		if ok.is_empty():
 			Run.skip_discovery(run)
 			continue

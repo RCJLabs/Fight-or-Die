@@ -15,6 +15,12 @@ const RULES := {
 	"startGold": 10,
 	"goldPerRound": 8,
 	"rerollCost": 1,
+	## Spoils of war: every this many regular wins, the beaten warrior's gear is on offer...
+	"spoilsEvery": 2,
+	## ...this many pieces of it...
+	"spoilsChoices": 2,
+	## ...at this share of the price, rounded up. Draft bots never fight, so spoils can't be free.
+	"spoilsPrice": 0.5,
 	## War council: a quick run of fights against the scouted opponent (the client plays them), paid once a round.
 	"councilCost": 1,
 	## +1 gold per this much banked at the end of a round...
@@ -473,6 +479,40 @@ static func _discover(run: Dictionary, reason: String, from) -> void:
 		run["discoveries"].append({"reason": reason, "from": from, "options": options})
 
 
+## Spoils of war: spoilsChoices pieces of the beaten opponent's gear (any
+## culture's) on offer at spoilsPrice, as a discovery with prices. Pieces
+## you already carry are left out.
+static func _spoils(run: Dictionary, beaten: Dictionary) -> void:
+	var rng := Rng.new("%s:spoils:%d" % [run["seed"], int(run["round"])])
+	var pool: Array = []
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = beaten.get("loadout", {}).get(slot)
+		if e == null or not GameData.items().has(e["id"]):
+			continue
+		var mine = run["loadout"].get(GameData.item(e["id"])["slot"])
+		if mine == null or mine["id"] != e["id"]:
+			pool.append(e["id"])
+	var options: Array = []
+	while options.size() < RULES["spoilsChoices"] and not pool.is_empty():
+		var id = rng.pick(pool)
+		options.append(id)
+		pool = pool.filter(func(x): return x != id)
+	if not options.is_empty():
+		run["discoveries"].append({"reason": "spoils", "from": beaten["warriorId"], "options": options,
+			"costs": options.map(func(id): return spoils_cost(id))})
+
+
+## What a piece of spoils costs.
+static func spoils_cost(id: String) -> int:
+	return ceili(float(GameData.item(id)["cost"]) * float(RULES["spoilsPrice"]))
+
+
+## What option i of a discovery costs: 0, or its price (spoils).
+static func discovery_cost(d: Dictionary, i: int) -> int:
+	var costs = d.get("costs")
+	return int(costs[i]) if costs is Array and i < costs.size() else 0
+
+
 ## The run's champions, drawn from its seed: one for each loot round, then
 ## the final one. Never a champion of your own warrior.
 static func champions_for_run(run: Dictionary) -> Dictionary:
@@ -508,6 +548,9 @@ static func pick_discovery(run: Dictionary, i: int) -> Dictionary:
 	var options: Array = run["discoveries"][0]["options"]
 	if i < 0 or i >= options.size():
 		return _err("Nothing there.")
+	var cost := discovery_cost(run["discoveries"][0], i)
+	if run["gold"] < cost:
+		return _err("Not enough gold.")
 	var p := preview_item(run, options[i])
 	var refusal = _refuse(p)
 	if refusal != null:
@@ -515,6 +558,7 @@ static func pick_discovery(run: Dictionary, i: int) -> Dictionary:
 	if p["action"] == "upgrade" and int(run["loadout"][p["item"]["slot"]]["q"]) >= int(GameData.const_value("MAX_QUALITY")):
 		return _err("It can’t be improved further.")
 	run["discoveries"].pop_front()
+	run["gold"] -= cost
 	_acquire(run, p)
 	_note(run, ["pickDiscovery", i])
 	return _ok()
@@ -815,7 +859,9 @@ static func next_round(run: Dictionary, plunder := 0) -> void:
 
 ## outcome: "win" | "loss" | "draw". summary's keys are added to the history entry.
 ## A champion round adds the champion's id to the entry: see champion_round.
-static func record_result(run: Dictionary, outcome: String, summary := {}) -> void:
+## Records a round's fight. beaten: the opponent's build, for the spoils of
+## war (without it there are none).
+static func record_result(run: Dictionary, outcome: String, summary := {}, beaten = null) -> void:
 	_note(run, ["fight", outcome])
 	var champ = champion_round(run)
 	# style: what the lobby saw you fight with; rival bots read it (Bot.style_of).
@@ -842,6 +888,8 @@ static func record_result(run: Dictionary, outcome: String, summary := {}) -> vo
 		run["streak"] = _next_streak(int(run["streak"]), outcome)
 		if outcome == "win":
 			run["wins"] += 1
+			if beaten is Dictionary and int(run["wins"]) % int(RULES["spoilsEvery"]) == 0:
+				_spoils(run, beaten)
 		elif outcome == "loss":
 			run["losses"] += 1
 			run["lives"] -= 1

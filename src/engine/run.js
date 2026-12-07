@@ -28,6 +28,12 @@ export const RULES = {
   startGold: 10,
   goldPerRound: 8,
   rerollCost: 1,
+  /** Spoils of war: every this many regular wins, the beaten warrior's gear is on offer… */
+  spoilsEvery: 2,
+  /** …this many pieces of it… */
+  spoilsChoices: 2,
+  /** …at this share of the price, rounded up. Draft bots never fight, so spoils can't be free. */
+  spoilsPrice: 0.5,
   /** War council: a quick run of fights against the scouted opponent (the client plays them), paid once a round. */
   councilCost: 1,
   /** +1 gold per this much banked at the end of a round… */
@@ -451,17 +457,44 @@ export function championRound(run) {
   return i >= 0 ? { id: c.loot[i], kind: 'loot' } : null;
 }
 
-/** Takes option `i` of the oldest pending discovery, for free. */
+/**
+ * Spoils of war: spoilsChoices pieces of the beaten opponent's gear (any
+ * culture's) on offer at spoilsPrice, as a discovery with prices. Pieces
+ * you already carry are left out.
+ */
+function spoils(run, beaten) {
+  const rng = createRng(`${run.seed}:spoils:${run.round}`);
+  let pool = GEAR_SLOTS.map((slot) => beaten?.loadout?.[slot]?.id).filter((id) => id && ITEMS[id] && run.loadout[ITEMS[id].slot]?.id !== id);
+  const options = [];
+  while (options.length < RULES.spoilsChoices && pool.length) {
+    const id = rng.pick(pool);
+    options.push(id);
+    pool = pool.filter((x) => x !== id);
+  }
+  if (options.length) {
+    run.discoveries.push({ reason: 'spoils', from: beaten.warriorId, options, costs: options.map((id) => spoilsCost(id)) });
+  }
+}
+
+/** What a piece of spoils costs. */
+export function spoilsCost(id) {
+  return Math.ceil(ITEMS[id].cost * RULES.spoilsPrice);
+}
+
+/** Takes option `i` of the oldest pending discovery: free, or at its price (spoils). */
 export function pickDiscovery(run, i) {
   const d = run.discoveries[0];
   if (!d) return { ok: false, error: 'Nothing to choose.' };
   const id = d.options[i];
   if (!id) return { ok: false, error: 'Nothing there.' };
+  const cost = d.costs?.[i] ?? 0;
+  if (run.gold < cost) return { ok: false, error: 'Not enough gold.' };
   const p = previewItem(run, id);
   const refusal = refuse(p);
   if (refusal) return refusal;
   if (p.action === 'upgrade' && run.loadout[p.item.slot].q >= MAX_QUALITY) return { ok: false, error: 'It can’t be improved further.' };
   run.discoveries.shift();
+  run.gold -= cost;
   acquire(run, p);
   note(run, 'pickDiscovery', i);
   return { ok: true };
@@ -731,7 +764,11 @@ export function nextRound(run, plunder = 0) {
 }
 
 /** @param {'win'|'loss'|'draw'} outcome */
-export function recordResult(run, outcome, summary = {}) {
+/**
+ * Records a round's fight. beaten: the opponent's build, for the spoils of
+ * war (playRound passes it; without it there are none).
+ */
+export function recordResult(run, outcome, summary = {}, beaten = null) {
   note(run, 'fight', outcome);
   const champ = championRound(run);
   run.history.push({
@@ -756,8 +793,10 @@ export function recordResult(run, outcome, summary = {}) {
     if (outcome === 'win') championReward(run, champ.id);
   } else {
     run.streak = nextStreak(run.streak, outcome);
-    if (outcome === 'win') run.wins++;
-    else if (outcome === 'loss') {
+    if (outcome === 'win') {
+      run.wins++;
+      if (beaten && run.wins % RULES.spoilsEvery === 0) spoils(run, beaten);
+    } else if (outcome === 'loss') {
       run.losses++;
       run.lives--;
     } else run.draws++;

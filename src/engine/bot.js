@@ -211,8 +211,12 @@ function wantsEvent(run, rng, personality) {
  */
 function resolveDiscoveries(run, rng, personality) {
   for (let guard = 0; guard < 10 && run.discoveries.length; guard++) {
-    const { options } = run.discoveries[0];
-    const ok = options.map((id, i) => [i, Run.previewItem(run, id)]).filter(([, p]) => p.action !== 'perks-full' && p.action !== 'relics-full');
+    const { options, reason, costs } = run.discoveries[0];
+    let ok = options.map((id, i) => [i, Run.previewItem(run, id)]).filter(([, p]) => p.action !== 'perks-full' && p.action !== 'relics-full');
+    // Spoils of war cost gold and replace what they land on: only an affordable gain.
+    if (reason === 'spoils') {
+      ok = ok.filter(([i, p]) => costs[i] <= run.gold && (p.action !== 'replace' || (!badSwap(run, p.item) && gearGain(run, p.item.slot, { id: p.item.id, q: 1 }) > 0)));
+    }
     if (!ok.length) {
       Run.skipDiscovery(run);
       continue;
@@ -479,7 +483,7 @@ export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}
     hooks.onShop?.(run);
     const result = simulateFight(Run.toBuild(run), opp.build, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
     const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
-    Run.recordResult(run, outcome, { opponent: opp.warriorId, method: result.method, ticks: result.ticks });
+    Run.recordResult(run, outcome, { opponent: opp.warriorId, method: result.method, ticks: result.ticks }, opp.build);
     hooks.onFight?.(run, { outcome, blood: result.final.a.blood, ticks: result.ticks, opponent: opp.warriorId });
   }
   return run;
@@ -543,6 +547,6 @@ export function playRound(run) {
   const opponent = opponentForRun(run);
   const result = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
-  Run.recordResult(run, outcome, { opponent: opponent.warriorId, method: result.method, ticks: result.ticks });
+  Run.recordResult(run, outcome, { opponent: opponent.warriorId, method: result.method, ticks: result.ticks }, opponent.build);
   return { opponent, result, outcome };
 }
