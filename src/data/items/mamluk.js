@@ -108,4 +108,9 @@ export const MAMLUK_ITEMS = [
     mods: { power: 0.08, staminaMax: 10 }, effect: '+8% damage, +10 max stamina.',
     note: 'In 1260 the Mamluks beat a Mongol army at Ayn Jalut in Palestine, one of the Mongols’ first major defeats.',
   },
+  {
+    id: 'arab-horse', name: 'Arabian horse', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 6, mount: 'arab-horse',
+    effect: 'Opens mounted; charges on the first tick. The charge lands surer and harder and can knock them down.',
+    note: 'Mamluks trained horse and rider together from boyhood (furusiyya); the lance exercises were a school of their own.',
+  },
 ];

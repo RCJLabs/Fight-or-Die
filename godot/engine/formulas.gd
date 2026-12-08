@@ -434,3 +434,37 @@ static func best_weapon(att: Combatant, def_c: Combatant, band: int) -> Variant:
 		if ex > 0 and (best == null or ex > best["exp"]):
 			best = {"w": w, "exp": ex}
 	return best
+
+
+## Horses (src/data/mounts.js): where a charge with `w` ends (polearm range
+## with a polearm, sword range with a main weapon), whether it can be made
+## from `band`, and its blow's bonus on this rider's horse.
+static func charge_band(w: Dictionary) -> int:
+	return REACH if w["slot"] == "long" else CLOSE
+
+
+static func can_charge(w: Dictionary, band: int) -> bool:
+	return not is_ranged(w) and (w["slot"] == "long" or w["slot"] == "main") and charge_band(w) > band
+
+
+static func charge_bonus(c: Combatant, w: Dictionary) -> Dictionary:
+	var base: Dictionary = GameData.charge()["long" if w["slot"] == "long" else "main"]
+	var h: Dictionary = c.mount
+	return {
+		"power": float(base["power"]) * float(h.get("power", 1.0)),
+		"accuracy": float(base["accuracy"]) + float(h.get("accuracy", 0.0)),
+		"knockdown": float(base["knockdown"]) + float(h.get("knockdown", 0.0)),
+	}
+
+
+## The chance a foot fighter stops a charge: standing with a polearm ready,
+## readier on guard. `rider`: the charging horse (its `brace` adds).
+static func brace_chance(c: Combatant, rider = null) -> float:
+	var type = c.action.get("type") if c.action != null else null
+	if c.mount != null or c.ready == null or type == "advance" or type == "retreat" or type == "stagger" or type == "charge":
+		return 0.0
+	if c.ready["slot"] != "long" or is_ranged(c.ready):
+		return 0.0
+	var brace: Dictionary = GameData.charge()["brace"]
+	var p := float(brace["guard"]) if type == "guard" else float(brace["stand"])
+	return maxf(0.0, p + float(rider.get("brace", 0.0) if rider != null else 0.0)) if p > 0 else 0.0

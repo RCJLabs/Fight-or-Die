@@ -138,4 +138,9 @@ export const KNIGHT_ITEMS = [
     mods: { grapple: 0.12, takedown: 0.3 }, effect: 'Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.',
     note: 'Ringen im Harnisch: throws and locks to set up the dagger, from the same fight books.',
   },
+  {
+    id: 'destrier', name: 'Destrier', culture: C, kind: 'perk', slot: 'perk', tier: 3, cost: 6, mount: 'destrier',
+    effect: 'Opens mounted; charges on the first tick, barded: braced polearms stop it less. The charge lands surer and harder and can knock them down.',
+    note: 'The great warhorse, trained to charge into a line and often barded; worth many times a riding horse.',
+  },
 ];

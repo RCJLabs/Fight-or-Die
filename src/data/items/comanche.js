@@ -86,4 +86,9 @@ export const COMANCHE_ITEMS = [
     mods: { power: 0.08, defense: 0.04, staminaMax: 5 }, effect: '+8% damage, +4% defense, +5 max stamina.',
     note: 'War leaders led by reputation; men followed a raid by choice.',
   },
+  {
+    id: 'mustang', name: 'War pony', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4, mount: 'mustang',
+    effect: 'Opens mounted, harder to hit with missiles; shoots, then charges on the third tick. The charge lands surer and harder and can knock them down.',
+    note: 'Comanche riders were the finest on the plains, shooting from under the horse’s neck at a gallop.',
+  },
 ];

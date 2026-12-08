@@ -309,6 +309,11 @@ static func _options(me: Combatant, opp: Combatant, band: int, here, p_opp: Dict
 ## second decision reuse the first one's expected-damage tables. Pass a fresh
 ## one per tick, or none.
 static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cache = null) -> Dictionary:
+	# Horses (src/data/mounts.js): a polearm set against a charge to come.
+	if opp.mount != null:
+		var brace = _brace_for(me, opp, band)
+		if brace != null:
+			return brace
 	var T := _tuning_of(me)
 	# Default expected damage for every band and weapon, both ways. decide
 	# reads a fixed state, so each value is computed once and reused wherever
@@ -379,3 +384,71 @@ static func _choose(me: Combatant, opp: Combatant, band: int, rng: Rng, T: Dicti
 			best_value = noisy
 			pick = o["act"]
 	return pick
+
+
+## JS decideMounted: a rider's choice (src/data/mounts.js). Shoot while the
+## horse will stand, then charge with the weapon whose charge is worth most,
+## or get down if none is worth what it gives up: the blow (less the chance
+## a polearm braced against it throws them) against the range it leaves
+## them at, as `decide` scores ranges, for the horizon's ticks.
+static func decide_mounted(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cache = null) -> Dictionary:
+	var T := _tuning_of(me)
+	var charge_rules := GameData.charge()
+	var mine: Array = []
+	var theirs: Array = []
+	for b in NUM_BANDS:
+		mine.append(_exp_or_zero(Formulas.best_weapon(me, opp, b)))
+		theirs.append(_exp_or_zero(Formulas.best_weapon(opp, me, b)))
+	var score := _band_scores(mine, theirs, me.tactics, T)
+	var best: float = score[band]
+	for b in range(band, NUM_BANDS):
+		best = maxf(best, score[b])
+	# A foe with a polearm braces it, on guard (_brace_for).
+	var pole = null
+	for w in opp.f.weapons:
+		if w["slot"] == "long" and not Formulas.is_ranged(w):
+			pole = w
+			break
+	var p_brace := maxf(0.0, float(charge_rules["brace"]["guard"]) + float(me.mount.get("brace", 0.0))) if pole != null else 0.0
+	var charge = null
+	for w in me.f.weapons:
+		if not Formulas.can_charge(w, band):
+			continue
+		var tb := Formulas.charge_band(w)
+		var ex := Formulas.expected_damage(me, opp, w, tb, "guard", pole) if pole != null else Formulas.expected_damage(me, opp, w, tb)
+		var blow := ex * float(Formulas.charge_bonus(me, w)["power"])
+		var gain := (1 - p_brace) * blow - p_brace * float(charge_rules["fall"]) - float(T["horizon"]) * maxf(0.0, best - float(score[tb]))
+		if charge == null or gain > charge["gain"]:
+			charge = {"w": w, "gain": gain}
+	var must_charge: bool = me.mounted_ticks + 1 >= int(me.mount.get("ticks", charge_rules["ticks"]))
+	# What they'd do on foot: still in the saddle while the horse will stand,
+	# shooting or keeping their range; else from this tick (getting down
+	# costs nothing).
+	var foot := me.clone()
+	foot.mount = null
+	var on_foot := decide(foot, opp, band, rng, tick_cache)
+	if not must_charge:
+		return on_foot
+	if charge != null and charge["gain"] > 0:
+		return {"type": "charge", "weapon": charge["w"], "ready": charge["w"]}
+	var off := on_foot.duplicate()
+	off["dismount"] = true
+	return off
+
+
+## JS braceFor: on foot against a rider whose charge comes this tick (it
+## comes when their horse says, src/data/mounts.js): brace a polearm for it.
+static func _brace_for(me: Combatant, opp: Combatant, band: int) -> Variant:
+	if me.mount != null or opp.mounted_ticks + 1 < int(opp.mount.get("ticks", GameData.charge()["ticks"])):
+		return null
+	var can := false
+	for w in opp.f.weapons:
+		if Formulas.can_charge(w, band):
+			can = true
+			break
+	if not can:
+		return null
+	for w in me.f.weapons:
+		if w["slot"] == "long" and not Formulas.is_ranged(w):
+			return {"type": "guard", "ready": w}
+	return null

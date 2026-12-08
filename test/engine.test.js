@@ -749,9 +749,11 @@ test('a fighter with a shield guards with a one-handed weapon in hand', () => {
     const [, B] = drafted(i);
     const fight = createFight(A, B, `guard:${i}`);
     while (!fight.over) {
+      // Against a rider (data/mounts.js), a polearm braced for the charge is right too.
+      const rider = !!fight.b.mount;
       stepFight(fight);
       // Once a pilum has fouled the shield, keeping the two-hander for its parry is right.
-      if (fight.a.action.type === 'guard' && !fight.a.shieldFouled) {
+      if (fight.a.action.type === 'guard' && !fight.a.shieldFouled && !rider) {
         guards++;
         assert.equal(fight.a.action.ready.hands, 1);
       }

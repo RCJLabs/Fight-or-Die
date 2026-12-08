@@ -45,6 +45,7 @@ import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
+import { CHARGE, MOUNT_IDS, MOUNTS } from '../src/data/mounts.js';
 import { ERAS } from '../src/data/eras.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
@@ -112,6 +113,7 @@ function exportData() {
     'godot/data/scenarios.json': dataFile({ scenarios: SCENARIOS }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
+    'godot/data/mounts.json': dataFile({ charge: CHARGE, mounts: MOUNTS }),
     'godot/data/eras.json': dataFile({ eras: ERAS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
@@ -399,6 +401,7 @@ const sideState = (c) => ({
   edge: c.edge,
   shieldFouled: c.shieldFouled,
   firstStrikeUsed: c.firstStrikeUsed,
+  mounted: !!c.mount,
   stunNext: c.stunNext,
   wear: c.wear,
   proofLeft: c.proofLeft,
@@ -435,8 +438,10 @@ function tracedFight(buildA, buildB, seed, opts) {
 function featuresOf(fx) {
   const out = new Set([`end:${fx.result.method}`]);
   for (const e of fx.events) {
-    if (e.type === 'attack') {
+    if (e.type === 'charge') out.add(e.braced ? 'charge:braced' : 'charge');
+    else if (e.type === 'attack') {
       out.add(`attack:${e.outcome}`);
+      if (e.charge) out.add('charge:blow');
       if (e.grip) out.add('grip');
       for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp', 'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied', 'split']) if (e[k]) out.add(k);
       if (e.split && e.shieldsLeft === 0) out.add('split:last');
@@ -467,6 +472,7 @@ const REQUIRED_FEATURES = [
   'end:yielded', 'end:first blood', 'death:yielded', 'death:first blood',
   'split', 'split:last',
   'end:missio', 'end:iugula', 'death:missio', 'death:iugula', 'crowd:with', 'crowd:from',
+  'charge', 'charge:braced', 'charge:blow', 'dismount', 'act:charge',
 ];
 
 /** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping, signature effects. */
@@ -580,6 +586,16 @@ function fightCases(pool) {
       const B = xrng.pick(pool);
       const A = j === 3 ? { ...A0, wounds: { arms: 1, torso: 1 } } : j === 4 ? { ...A0, cry: { t: 2, kind: 'press' } } : A0;
       cases.push(tracedFight(A, B, `golden:custom:${custom}:${j}`, j === 5 ? { custom, arena: 'mud' } : j === 6 ? { custom, maxTicks: 5 } : { custom }));
+    }
+  }
+  // Horses (data/mounts.js), their own rng: each rider on drafted builds,
+  // learning their horse in place of their third training.
+  const hrng = createRng('golden:horses');
+  for (const id of MOUNT_IDS) {
+    for (let j = 0; j < 4; j++) {
+      const A0 = draftBot(MOUNTS[id].warrior, 4 + 2 * j, `golden:horse:${id}:${j}`, 'smart').build;
+      const A = { ...A0, perks: [...A0.perks.filter((p) => !ITEMS[p].mount).slice(0, 2), id] };
+      cases.push(tracedFight(A, hrng.pick(pool), `golden:horse:${id}:${j}`, j === 3 ? { arena: 'mud' } : {}));
     }
   }
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.

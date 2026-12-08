@@ -851,7 +851,9 @@ function cmdHorses(o) {
       let ticks0 = 0;
       for (let i = 0; i < n; i++) {
         const key = `${seed}:${round}:${id}:${i}`;
-        const A = draftBot(id, round, `${key}:A`, 'smart').build;
+        // Without a horse bought as training: the lab adds one itself.
+        const drafted = draftBot(id, round, `${key}:A`, 'smart').build;
+        const A = { ...drafted, perks: drafted.perks.filter((p) => !ITEMS[p].mount) };
         const B = draftBot(rng.pick(WARRIOR_IDS), round, `${key}:B`, 'smart').build;
         const arena = arenaFor(key, round);
         const lance = !!A.loadout.long;

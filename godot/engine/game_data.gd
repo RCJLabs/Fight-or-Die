@@ -60,6 +60,8 @@ static var _mutator_ids: Array[String] = []
 static var _daily_mutators_from := ""
 static var _daily_deck_from := ""
 static var _customs: Dictionary = {}
+static var _charge: Dictionary = {}
+static var _mounts: Dictionary = {}
 static var _eras: Dictionary = {}
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
@@ -195,6 +197,9 @@ static func ensure_loaded() -> void:
 			_mutator_ids.append(m["id"])
 	var cud = load_json("customs.json")
 	_customs = cud["customs"] if cud is Dictionary else {}
+	var mod = load_json("mounts.json")
+	_charge = mod["charge"] if mod is Dictionary else {}
+	_mounts = mod["mounts"] if mod is Dictionary else {}
 	var erd = load_json("eras.json")
 	_eras = erd["eras"] if erd is Dictionary else {}
 	var ad = load_json("achievements.json")
@@ -397,6 +402,18 @@ static func daily_deck_from() -> String:
 static func customs() -> Dictionary:
 	ensure_loaded()
 	return _customs
+
+
+## Horses (src/data/mounts.js): the charge's rules (CHARGE).
+static func charge() -> Dictionary:
+	ensure_loaded()
+	return _charge
+
+
+## Horses (src/data/mounts.js) by id: {id, name, warrior, ticks?, power?, ...}.
+static func mounts() -> Dictionary:
+	ensure_loaded()
+	return _mounts
 
 
 ## Eras (src/data/eras.js) by id: {id, name, warriors, note}, for era drafts.

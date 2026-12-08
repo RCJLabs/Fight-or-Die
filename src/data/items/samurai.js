@@ -138,4 +138,9 @@ export const SAMURAI_ITEMS = [
     mods: { power: 0.12, defense: 0.07 }, effect: '+12% damage, +7% defense.',
     note: 'The Sengoku period (c. 1467–1615) was more than a century of near-constant war between rival lords.',
   },
+  {
+    id: 'kiso-horse', name: 'Kiso horse', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 5, mount: 'kiso-horse',
+    effect: 'Opens mounted; shoots, then charges on the second tick. The charge lands surer and harder and can knock them down.',
+    note: 'Japan’s native horses were small and sturdy; the early samurai fought as mounted archers first.',
+  },
 ];

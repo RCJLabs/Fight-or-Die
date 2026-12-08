@@ -85,6 +85,22 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	if start_band == null and arena != null:
 		start_band = GameData.arenas()[arena].get("startBand")
 	fight.band = 0 if start_band == null else int(start_band)
+	# Horses (src/data/mounts.js), learned as training (an item's `mount`):
+	# a rider opens mounted, with room to charge and a weapon to charge with.
+	# Not in a duel custom: those are fought on foot.
+	for pair in [[fight.a, build_a], [fight.b, build_b]]:
+		var c: Combatant = pair[0]
+		var horse_id = _mount_of(pair[1])
+		var horse = GameData.mounts().get(horse_id) if horse_id != null and fight.custom == null else null
+		if horse != null:
+			for w in c.f.weapons:
+				if Formulas.can_charge(w, fight.band):
+					c.mount = horse
+					c.mounted_ticks = 0
+					break
+	for c: Combatant in [fight.a, fight.b]:
+		if c.mount != null:
+			fight.events.append({"t": 0, "type": "mounted", "who": c.side, "horse": c.mount["id"]})
 	for c: Combatant in [fight.a, fight.b]:
 		# No giving ground (the holmgang): the farthest range they can stand
 		# at, the closest the fight has come to short of the clinch (the AI
@@ -196,6 +212,17 @@ static func _carry_wounds(c: Combatant, wounds) -> void:
 			c.wounds[loc] = level
 
 
+## The horse a build rides: its `mount`, else one learned as training.
+static func _mount_of(build: Dictionary) -> Variant:
+	if build.get("mount") != null:
+		return build["mount"]
+	for p in build.get("perks", []):
+		var item = GameData.items().get(p)
+		if item != null and item.get("mount") != null:
+			return item["mount"]
+	return null
+
+
 ## JS cloneFight(fight, seed): a copy that continues with its own rng, for
 ## rollouts. Fighters and items are shared; everything that changes is copied.
 ## Events start empty.
@@ -259,7 +286,9 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 			act["ready"] = r
 			choices.append(act)
 			continue
-		if me.decide_fn != null:
+		if me.mount != null:
+			choices.append(AI.decide_mounted(me, opp, fight.band, rng, tick_cache))
+		elif me.decide_fn != null:
 			choices.append(me.decide_fn.call(me, opp, fight.band, rng))
 		else:
 			choices.append(AI.decide(me, opp, fight.band, rng, tick_cache))
@@ -315,8 +344,37 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 		fight.over = true
 		return fight
 
-	# 3. Movement.
-	fight.band = _resolve_movement(a, b, band, rng, t, events)
+	# 3. Movement: a charge (src/data/mounts.js) covers the ground whatever the foe does.
+	var chargers: Array = []
+	for c in sides:
+		if c.mount != null and c.action["type"] == "charge":
+			chargers.append(c)
+	for c in sides:
+		if c.mount != null and c.action.get("dismount", false):
+			events.append({"t": t, "type": "dismount", "who": c.side, "horse": c.mount["id"]})
+			c.mount = null
+	if chargers.is_empty():
+		fight.band = _resolve_movement(a, b, band, rng, t, events)
+	else:
+		fight.band = _resolve_charges(fight, chargers, band, rng, t, events, custom)
+	for c in sides:
+		if c.mount == null:
+			continue
+		# Brought too close for a charge, a rider gets down without one.
+		var can := false
+		for w in c.f.weapons:
+			if Formulas.can_charge(w, fight.band):
+				can = true
+				break
+		if can:
+			c.mounted_ticks += 1
+		else:
+			events.append({"t": t, "type": "dismount", "who": c.side, "horse": c.mount["id"]})
+			c.mount = null
+	if a.dead or b.dead:
+		events.append(_snapshot_tick(t, fight.band, a, b))
+		fight.over = true
+		return fight
 	fight.ticks_at[fight.band] += 1
 	# No giving ground (the holmgang): the range closed to is the farthest they can stand at now.
 	if a.min_band >= 0:
@@ -489,13 +547,23 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 
 	var loc: String = rng.weighted(Formulas.location_entries(att.tactics["target"]))
 	ev["loc"] = loc
-	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0) 		+ (float(GameData.battle_cries()[att.cry["kind"]]["accuracy"]) if att.cry != null else 0.0)
-	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band) 		+ (float(GameData.battle_cries()[def_c.cry["kind"]]["defense"]) if def_c.cry != null else 0.0)
+	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0) \
+		+ (float(GameData.battle_cries()[att.cry["kind"]]["accuracy"]) if att.cry != null else 0.0) \
+		+ (float(att.charging["accuracy"]) if att.charging != null else 0.0)
+	# A rider (src/data/mounts.js) is a moving target for missiles.
+	var moving := 0.0
+	if def_c.mount != null and Formulas.is_ranged(w):
+		moving = float(def_c.mount.get("moving", GameData.charge()["moving"]))
+	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band) \
+		+ (float(GameData.battle_cries()[def_c.cry["kind"]]["defense"]) if def_c.cry != null else 0.0) \
+		+ moving
 	var p_hit := Formulas.clamp_js(acc - defense, 0.05, 0.95)
 	# A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
 	var first_power: bool = first_strike and float(att.f.mods["firstStrike"]) > 0
 	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_power else 1.0) \
-		* (Formulas.RIPOSTE["power"] if riposte else 1.0)
+		* (Formulas.RIPOSTE["power"] if riposte else 1.0) * (float(att.charging["power"]) if att.charging != null else 1.0)
+	if att.charging != null:
+		ev["charge"] = true
 
 	if not rng.chance(p_hit):
 		if band == Formulas.REACH and w["slot"] == "long":
@@ -583,6 +651,10 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 		if knock > 0.0 and not def_c.stun_next and rng.chance(knock):
 			def_c.stun_next = true
 			ev["knockedDown"] = true
+	# A charge (src/data/mounts.js) that lands can ride them down, armor or not.
+	if att.charging != null and not def_c.dead and not def_c.stun_next and rng.chance(float(att.charging["knockdown"])):
+		def_c.stun_next = true
+		ev["knockedDown"] = true
 	# A net (`entangles`) can tangle the target: they lose their next action.
 	if float(w.get("entangles", 0.0)) > 0.0 and not def_c.dead and rng.chance(float(w["entangles"])):
 		def_c.stun_next = true
@@ -687,6 +759,44 @@ static func _do_reload(c: Combatant, t: int, events: Array) -> void:
 	if c.reload_left[wid] == 0:
 		c.loaded[wid] = true
 	events.append({"t": t, "type": "reload", "who": c.side, "weapon": wid, "done": c.loaded[wid]})
+
+
+## JS resolveCharges (src/data/mounts.js): the range closes to the farthest
+## a charger rides to, and each lands its blow, unless the foe stands braced
+## with a polearm: then the horse shies and the rider is thrown. Either way
+## they're on foot.
+static func _resolve_charges(fight: Fight, chargers: Array, band: int, rng: Rng, t: int, events: Array, custom: Dictionary) -> int:
+	var to := band
+	for c: Combatant in chargers:
+		to = maxi(to, Formulas.charge_band(c.action["weapon"]))
+	for c: Combatant in chargers:
+		var foe: Combatant = fight.b if c == fight.a else fight.a
+		var w: Dictionary = c.action["weapon"]
+		var ev := {"t": t, "type": "charge", "who": c.side, "weapon": w["id"], "horse": c.mount["id"], "from": band, "to": to}
+		events.append(ev)
+		var bonus := Formulas.charge_bonus(c, w)
+		var horse = c.mount
+		c.mount = null
+		if c.dead or foe.dead:
+			continue
+		var brace := Formulas.brace_chance(foe, horse)
+		if brace > 0 and rng.chance(brace):
+			ev["braced"] = true
+			ev["by"] = foe.ready["id"]
+			c.stun_next = true
+			var fall := int(GameData.charge()["fall"])
+			var res := _apply_damage(c, "torso", fall, rng, custom)
+			ev["dmg"] = fall
+			if c.dead:
+				if c.death_cause == null:
+					c.death_cause = "killed"
+				events.append({"t": t, "type": "death", "who": c.side, "cause": c.death_cause, "by": foe.ready["id"]})
+			ev["woundUp"] = res["woundUp"]
+			continue
+		c.charging = bonus
+		_resolve_attack(c, foe, w, to, rng, t, events, custom)
+		c.charging = null
+	return to
 
 
 static func _dir_of(act: Dictionary) -> int:

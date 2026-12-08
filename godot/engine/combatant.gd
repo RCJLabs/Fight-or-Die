@@ -36,6 +36,11 @@ var struck := false
 ## This tick: the opponent's long weapon missed this fighter (its id), a chance to slip inside.
 var slip_past = null
 var stun_next := false
+## A horse (GameData.mounts()) while mounted, else null; ticks spent on it;
+## the charge's bonus while its blow resolves (Combat._resolve_charges).
+var mount = null
+var mounted_ticks := 0
+var charging = null
 ## Share of each piece of armor's stopping power that `sunder` blows have
 ## split (JS wear).
 var wear := {"head": 0.0, "torso": 0.0, "arms": 0.0, "legs": 0.0}
@@ -129,6 +134,9 @@ func clone() -> Combatant:
 	c.struck = struck
 	c.slip_past = slip_past
 	c.stun_next = stun_next
+	c.mount = mount
+	c.mounted_ticks = mounted_ticks
+	c.charging = charging
 	c.wear = wear.duplicate()
 	c.worn = worn
 	c.proof_left = proof_left.duplicate()

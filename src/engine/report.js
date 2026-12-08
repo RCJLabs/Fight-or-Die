@@ -34,6 +34,15 @@ export function formatEvent(e, names) {
       return `${A} ${BATTLE_CRIES[e.kind].log}.`;
     case 'crowd':
       return e.with ? `The crowd is with ${A}.` : `The crowd turns from ${A}.`;
+    // Horses (data/mounts.js): the horse is the item a rider learned.
+    case 'mounted':
+      return `${A} rides out on the ${itemName(e.horse)}.`;
+    case 'charge':
+      return e.braced
+        ? `${A} charges with the ${itemName(e.weapon)}, but ${B} braces the ${itemName(e.by)}: the horse shies, and ${A} is thrown (${e.dmg} dmg).`
+        : `${A} spurs the ${itemName(e.horse)} into a charge, ${itemName(e.weapon)} leveled!`;
+    case 'dismount':
+      return `${A} gets down from the ${itemName(e.horse)}.`;
     case 'death':
       if (e.cause === 'yielded') return `${A} yields.`;
       if (e.cause === 'first blood') return `${A} is badly wounded: first blood.`;

@@ -108,4 +108,9 @@ export const MONGOL_ITEMS = [
     mods: { accuracy: 0.05, staminaMax: 10 }, effect: '+5% accuracy, +10 max stamina.',
     note: 'The khan’s guard, drawn from the sons of commanders and trained as the army’s elite.',
   },
+  {
+    id: 'steppe-pony', name: 'Steppe pony', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 4, mount: 'steppe-pony',
+    effect: 'Opens mounted, harder to hit with missiles; shoots, then charges on the third tick. The charge lands surer and harder and can knock them down.',
+    note: 'Small, hardy and tireless; a Mongol rode with several, changing as each tired.',
+  },
 ];

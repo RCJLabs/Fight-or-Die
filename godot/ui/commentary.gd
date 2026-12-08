@@ -22,6 +22,10 @@ const SAY := {
 	"first_blood": ["First blood to {x}!", "{x} draws first blood.", "{x} strikes first, and it tells."],
 	"knockdown": ["{y} goes down!", "{x} knocks {y} off their feet!"],
 	"thrown": ["{x} throws {y} in the clinch!", "Into the clinch, and {y} hits the ground!"],
+	# Horses (src/data/mounts.js).
+	"charge": ["{x} charges!", "Here comes {x}, at the gallop!", "{x} spurs the horse in!"],
+	"braced": ["{y} braces the {weapon}, and the horse shies! {x} is thrown.", "The horse balks at {y}'s {weapon}: {x} hits the dirt!"],
+	"ridden_down": ["{x} rides {y} down!", "The charge bowls {y} over!"],
 	"entangled": ["{y} is caught in the net!", "{x} has {y} tangled up!"],
 	"stunned": ["A ringing blow to the head! {y} is reeling.", "{y} took that one on the helmet, and felt it."],
 	"split": ["{y}'s shield splits!", "There goes {y}'s shield!"],
@@ -46,7 +50,7 @@ const SAY := {
 }
 
 ## How much a moment matters when two want the same moment.
-const WEIGHT := {"end": 5, "knockdown": 4, "thrown": 4, "entangled": 4, "split": 4, "first_blood": 4, "turnaround": 4,
+const WEIGHT := {"end": 5, "knockdown": 4, "thrown": 4, "braced": 4, "ridden_down": 4, "charge": 3, "entangled": 4, "split": 4, "first_blood": 4, "turnaround": 4,
 	"stunned": 3, "trouble": 3, "gap": 3, "proof": 3, "misfire": 3, "big": 2, "riposte": 2, "exhausted": 2, "switch": 2, "open": 1}
 
 
@@ -111,7 +115,7 @@ static func lines(result: Dictionary) -> Array:
 					drawn = true
 					cands.append(_cand(t, "first_blood", ctx, seed))
 				if e.get("knockedDown", false):
-					cands.append(_cand(t, "knockdown", ctx, seed))
+					cands.append(_cand(t, "ridden_down" if e.get("charge", false) else "knockdown", ctx, seed))
 				elif e.get("thrown", false):
 					cands.append(_cand(t, "thrown", ctx, seed))
 				elif e.get("entangled", false):
@@ -124,6 +128,13 @@ static func lines(result: Dictionary) -> Array:
 					cands.append(_cand(t, "riposte", ctx, seed))
 				elif dmg >= BIG:
 					cands.append(_cand(t, "big", ctx, seed))
+			"charge":
+				if e.get("braced", false):
+					var pole = GameData.items().get(str(e.get("by", "")))
+					ctx["weapon"] = pole["name"] if pole != null else "spear"
+					cands.append(_cand(t, "braced", ctx, seed))
+				else:
+					cands.append(_cand(t, "charge", ctx, seed))
 			"exhausted":
 				if not spent[who]:
 					spent[who] = true

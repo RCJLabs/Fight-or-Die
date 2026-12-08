@@ -261,11 +261,10 @@ func _summarize_fighter(f: Fighter) -> Dictionary:
 ## state applied verbatim. Returns {a, b}.
 func _materialize(state: Dictionary) -> Dictionary:
 	var out := {}
+	# As JS materialize: a fight's combatants (orders' foe mods, a horse).
+	var fight := Combat.create_fight(state["builds"]["a"], state["builds"]["b"], "state")
 	for side in ["a", "b"]:
-		var foe_build: Dictionary = state["builds"]["b" if side == "a" else "a"]
-		var foe_order = GameData.order(foe_build["order"]) if foe_build.get("order") != null else null
-		var foe_mods = foe_order.get("foe") if foe_order != null else null
-		var c := Combatant.create(Fighter.derive(state["builds"][side], null, foe_mods), side)
+		var c: Combatant = fight.a if side == "a" else fight.b
 		var o: Dictionary = state[side]
 		c.stamina = o["stamina"]
 		c.wounds = o["wounds"].duplicate(true)
@@ -386,13 +385,16 @@ func _suite_decisions(cases: Array, _meta: Dictionary, stem: String) -> String:
 			var act := AI.decide(me, opp, band, Rng.new(d["seed"]))
 			var weapon = act.get("weapon")
 			var ready = act.get("ready")
-			decisions.append({
+			var got := {
 				"band": band, "side": side, "seed": d["seed"], "type": act["type"],
 				"weapon": null if weapon == null else weapon["id"],
 				"ready": null if ready == null else ready["id"],
-				"couldAttack": act["couldAttack"],
-				"closer": act.get("closer"),
-			})
+			}
+			# A polearm braced against a charge (AI._brace_for) has none, as in JS.
+			if act.has("couldAttack"):
+				got["couldAttack"] = act["couldAttack"]
+			got["closer"] = act.get("closer")
+			decisions.append(got)
 		var err := GoldenCompare.compare(c, {"state": c["state"], "decisions": decisions}, "%s[%d]" % [stem, i])
 		if err != "":
 			return err
@@ -474,6 +476,7 @@ func _side_state(c: Combatant) -> Dictionary:
 		"edge": c.edge.duplicate(true),
 		"shieldFouled": c.shield_fouled,
 		"firstStrikeUsed": c.first_strike_used,
+		"mounted": c.mount != null,
 		"stunNext": c.stun_next,
 		"wear": c.wear.duplicate(),
 		"proofLeft": c.proof_left.duplicate(),

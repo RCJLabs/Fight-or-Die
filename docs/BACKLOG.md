@@ -888,7 +888,7 @@ order we'd take them.
   culture's tradition (coats of arms, mon, painted Viking shields, legion
   emblems), shown on your fighter, your ghosts, in lobbies and on
   challenges. Cosmetic; pieces earned by mastery and achievements.
-- [ ] **Horses** (L): a mount slot for those who fought mounted (Mongol,
+- [x] **Horses** (L): a mount slot for those who fought mounted (Mongol,
   Comanche, Mamluk, Knight, Samurai, Conquistador): faster closing and
   opening of range, shooting from the saddle, a lance charge on the first
   close. The horse has its own blood; wound it badly and the rider is
@@ -913,9 +913,16 @@ order we'd take them.
   braced, 40–58% land, 5–15% knock down, 2–11% kill; fights 0.1–1 tick
   shorter. Polearms are the answer: against a foe without one, a horse is
   worth +12 to +30. Round 3 runs high because the lab's horse is free.
-  Next: price it (a training item in each rider's pool, about 8g, so codes,
-  verify and the market need nothing new), re-sim with the gold it costs,
-  then the port, and the art (a drawn horse, the charge, the throw).
+  Shipped 8 December 2026: training in each rider's pool (destrier and
+  Arabian tier 3, 6g; jennet and Kiso horse tier 2, 5g; the two ponies tier
+  2, 4g), priced from `npm run sim -- items` against each rider's other
+  training. The war pony was weak (+2.8 at round 9) and got surer and
+  harder to hit. Ported (golden fights for every horse, a `mounted` flag in
+  the trace), drawn (a horse per warrior, the charge, the throw, the horse
+  trotting off), in the log and commentary. Bot drafts: the Knight about +3
+  from round 6, the Comanche −5 to −7 at round 9 (README, Known gaps).
+  Later, maybe: more riders (Persian, Rajput, Joseon, Akali, Apache), a
+  horse in the shop preview, bots that value a horse by their build.
 - [ ] **Last stand** (M): hold the pass on one life against foe after foe,
   no market: wounds carry over (a little heals between), and after each
   win you may take one item from the fallen. How far you get is the

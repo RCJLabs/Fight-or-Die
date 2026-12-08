@@ -18,6 +18,7 @@
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
 import { CUSTOMS } from '../data/customs.js';
+import { ITEMS } from '../data/items/index.js';
 import { CHARGE, MOUNTS } from '../data/mounts.js';
 import { ORDERS } from '../data/orders.js';
 import { BATTLE_CRIES, TACTIC_SWITCHES } from '../data/tactics.js';
@@ -186,13 +187,15 @@ export function createFight(buildA, buildB, seed, opts = {}) {
   const b = createCombatant(fb, 'b');
   carryWounds(a, buildA.wounds);
   carryWounds(b, buildB.wounds);
-  // Horses (data/mounts.js): a rider opens mounted, with room to charge and
-  // a weapon to charge with. Not in a duel custom: those are fought on foot.
+  // Horses (data/mounts.js), learned as training (an item's `mount`): a
+  // rider opens mounted, with room to charge and a weapon to charge with.
+  // Not in a duel custom: those are fought on foot.
   for (const [c, build] of [
     [a, buildA],
     [b, buildB],
   ]) {
-    const horse = build.mount && !custom ? MOUNTS[build.mount] : null;
+    const horseId = build.mount ?? (build.perks ?? []).map((p) => ITEMS[p]?.mount).find(Boolean);
+    const horse = horseId && !custom ? MOUNTS[horseId] : null;
     if (horse && c.f.weapons.some((w) => F.canCharge(w, band))) {
       c.mount = horse;
       c.mountedTicks = 0;
@@ -222,6 +225,7 @@ export function createFight(buildA, buildB, seed, opts = {}) {
     ['b', ob],
   ])
     if (o) events.push({ t: 0, type: 'order', who: side, order: o.id });
+  for (const c of [a, b]) if (c.mount) events.push({ t: 0, type: 'mounted', who: c.side, horse: c.mount.id });
   return {
     seed: String(seed),
     rng: createRng(seed),
@@ -342,8 +346,8 @@ export function stepFight(fight, force = {}) {
   const chargers = [a, b].filter((c) => c.mount && c.action.type === 'charge');
   for (const c of [a, b]) {
     if (c.mount && c.action.dismount) {
+      events.push({ t, type: 'dismount', who: c.side, horse: c.mount.id });
       c.mount = null;
-      events.push({ t, type: 'dismount', who: c.side });
     }
   }
   fight.band = chargers.length ? resolveCharges(fight, chargers, band, rng, t, events, custom) : resolveMovement(a, b, band, rng, t, events);
@@ -352,8 +356,8 @@ export function stepFight(fight, force = {}) {
     // Brought too close for a charge, a rider gets down without one.
     if (c.f.weapons.some((w) => F.canCharge(w, fight.band))) c.mountedTicks++;
     else {
+      events.push({ t, type: 'dismount', who: c.side, horse: c.mount.id });
       c.mount = null;
-      events.push({ t, type: 'dismount', who: c.side });
     }
   }
   if (a.dead || b.dead) {
@@ -715,7 +719,7 @@ function resolveCharges(fight, chargers, band, rng, t, events, custom) {
   for (const c of chargers) {
     const foe = c === fight.a ? fight.b : fight.a;
     const w = c.action.weapon;
-    const ev = { t, type: 'charge', who: c.side, weapon: w.id, from: band, to };
+    const ev = { t, type: 'charge', who: c.side, weapon: w.id, horse: c.mount.id, from: band, to };
     events.push(ev);
     const bonus = F.chargeBonus(c, w);
     const horse = c.mount;

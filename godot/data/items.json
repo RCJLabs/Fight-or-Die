@@ -385,6 +385,18 @@
   "note": "The Sengoku period (c. 1467–1615) was more than a century of near-constant war between rival lords."
  },
  {
+  "id": "kiso-horse",
+  "name": "Kiso horse",
+  "culture": "samurai",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 5,
+  "mount": "kiso-horse",
+  "effect": "Opens mounted; shoots, then charges on the second tick. The charge lands surer and harder and can knock them down.",
+  "note": "Japan’s native horses were small and sturdy; the early samurai fought as mounted archers first."
+ },
+ {
   "id": "crossbow",
   "name": "Crossbow",
   "culture": "knight",
@@ -817,6 +829,18 @@
   },
   "effect": "Clinch: +12% accuracy, +30% throw chance; better at holding or escaping it.",
   "note": "Ringen im Harnisch: throws and locks to set up the dagger, from the same fight books."
+ },
+ {
+  "id": "destrier",
+  "name": "Destrier",
+  "culture": "knight",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 6,
+  "mount": "destrier",
+  "effect": "Opens mounted; charges on the first tick, barded: braced polearms stop it less. The charge lands surer and harder and can knock them down.",
+  "note": "The great warhorse, trained to charge into a line and often barded; worth many times a riding horse."
  },
  {
   "id": "viking-javelins",
@@ -2338,6 +2362,18 @@
   },
   "effect": "+5% accuracy, +10 max stamina.",
   "note": "The khan’s guard, drawn from the sons of commanders and trained as the army’s elite."
+ },
+ {
+  "id": "steppe-pony",
+  "name": "Steppe pony",
+  "culture": "mongol",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mount": "steppe-pony",
+  "effect": "Opens mounted, harder to hit with missiles; shoots, then charges on the third tick. The charge lands surer and harder and can knock them down.",
+  "note": "Small, hardy and tireless; a Mongol rode with several, changing as each tired."
  },
  {
   "id": "isijula",
@@ -4738,6 +4774,18 @@
   "note": "In 1260 the Mamluks beat a Mongol army at Ayn Jalut in Palestine, one of the Mongols’ first major defeats."
  },
  {
+  "id": "arab-horse",
+  "name": "Arabian horse",
+  "culture": "mamluk",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 3,
+  "cost": 6,
+  "mount": "arab-horse",
+  "effect": "Opens mounted; charges on the first tick. The charge lands surer and harder and can knock them down.",
+  "note": "Mamluks trained horse and rider together from boyhood (furusiyya); the lance exercises were a school of their own."
+ },
+ {
   "id": "arquebus",
   "name": "Arquebus",
   "culture": "landsknecht",
@@ -6138,6 +6186,18 @@
   },
   "effect": "+8% damage, +4% defense, +5 max stamina.",
   "note": "War leaders led by reputation; men followed a raid by choice."
+ },
+ {
+  "id": "mustang",
+  "name": "War pony",
+  "culture": "comanche",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 4,
+  "mount": "mustang",
+  "effect": "Opens mounted, harder to hit with missiles; shoots, then charges on the third tick. The charge lands surer and harder and can knock them down.",
+  "note": "Comanche riders were the finest on the plains, shooting from under the horse’s neck at a gallop."
  },
  {
   "id": "waraka",
@@ -7628,6 +7688,18 @@
   },
   "effect": "+12% damage, +5 max stamina.",
   "note": "The Spanish war cry called on Saint James, Spain’s patron saint. Some chroniclers told of the saint riding with them in battle."
+ },
+ {
+  "id": "jennet",
+  "name": "Jennet",
+  "culture": "conquistador",
+  "kind": "perk",
+  "slot": "perk",
+  "tier": 2,
+  "cost": 5,
+  "mount": "jennet",
+  "effect": "Opens mounted; charges on the first tick, surer and likelier to knock down. The charge lands surer and harder and can knock them down.",
+  "note": "Light Spanish horse ridden short-stirruped (a la jineta); in the Americas the horse alone was a weapon few foes had met."
  },
  {
   "id": "moro-javelins",

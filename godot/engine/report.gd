@@ -56,6 +56,15 @@ static func format_event(e: Dictionary, names: Dictionary) -> Variant:
 			return "%s %s." % [A, GameData.battle_cries()[e["kind"]]["log"]]
 		"crowd":
 			return ("The crowd is with %s." if e["with"] else "The crowd turns from %s.") % A
+		# Horses (src/data/mounts.js): the horse is the item a rider learned.
+		"mounted":
+			return "%s rides out on the %s." % [A, _item_name(e["horse"])]
+		"charge":
+			if e.get("braced", false):
+				return "%s charges with the %s, but %s braces the %s: the horse shies, and %s is thrown (%d dmg)." 					% [A, _item_name(e["weapon"]), B, _item_name(e["by"]), A, int(e["dmg"])]
+			return "%s spurs the %s into a charge, %s leveled!" % [A, _item_name(e["horse"]), _item_name(e["weapon"])]
+		"dismount":
+			return "%s gets down from the %s." % [A, _item_name(e["horse"])]
 		"death":
 			if e["cause"] == "yielded":
 				return "%s yields." % A

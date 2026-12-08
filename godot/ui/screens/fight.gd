@@ -594,6 +594,7 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	if not f.get("replay", false):
 		_stage_view.trims = {"a": Mastery.trim(main.records, _result["builds"]["a"]["warriorId"])}
 	_stage_view.setup({"a": _result["builds"]["a"], "b": f["opponent"]["build"]}, _result["staminaMax"], str(_result["seed"]), scene)
+	_stage_view.mount_riders(_result.get("events", []))
 	Ambience.set_scene(scene)
 	_stage_view.set_speed(main.fight_speed)
 	# Tap the fight to pause or play it.

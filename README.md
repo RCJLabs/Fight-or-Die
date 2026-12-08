@@ -19,6 +19,7 @@ npm run sim -- champions --rounds 4,8,15 -n 4000   # drafted builds against the 
 npm run sim -- bots --a smart --b greedy           # bot personalities head to head (--bots '{…}' tries BOT_RULES)
 npm run sim -- achievements                        # how often bot players earn each achievement
 npm run sim -- items --warrior maori               # what each item is worth: the same fights, one slot swapped
+npm run sim -- horses                              # each mounted warrior's drafted builds with and without their horse
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -671,6 +672,18 @@ speed. Focus shows as a thick accent ring and comes back to the same
 place after the screen rebuilds. A click or a touch hands back to the
 mouse.
 
+### Horses
+
+Six warriors who fought mounted can learn a horse as training (`src/data/mounts.js`): the Knight's destrier and the Mamluk's Arabian (tier 3, 6g), the Conquistador's jennet and the Samurai's Kiso horse (tier 2, 5g), and the Mongol's steppe pony and the Comanche's war pony (tier 2, 4g). It takes a training slot like any other.
+
+- **Riding out:** a rider opens the fight mounted, harder to hit with missiles, and fights from the saddle until their horse's charge tick, which both sides know: the first for the destrier, Arabian and jennet, the second for the Kiso horse, the third for the two horse archers' ponies.
+- **The charge:** on that tick they charge, covering the ground in one tick whatever the foe does, to polearm range with a polearm or sword range with a main weapon. The blow is surer (+20% with a polearm, +15% otherwise) and harder (×1.35, ×1.2), and can knock the foe down (30%, 15%). Or, if a charge isn't worth what it gives up (a horse archer's range, a wall of pikes), they get down at no cost. Then they fight on foot.
+- **Bracing:** a foot fighter on guard with a polearm braces against the charge. 30% of the time the horse shies and the rider is thrown (a lost turn and 6 damage); the destrier, barded, 20%. Polearms are the answer to horses: against a foe without one, a horse is worth 12 to 30 points of win rate.
+- **Not in duel customs:** the holmgang, trial by combat, first blood and the munus are fought on foot.
+- **Worth** (`npm run sim -- items`, 1,500 drafted builds, points of win rate at rounds 3/6/9): destrier +11.7/+5.9/+7.4, Arabian +8.6/+6.7/+11.0, jennet +12.1/+4.3/+6.3, steppe pony +6.4/+3.2/+4.0, Kiso horse +9.2/+7.4/+7.1; the war pony, made surer and harder to hit after the first pass, +4.4 at round 6 and +7.2 at round 9. About what each rider's other training is worth.
+
+On the stage the horse is drawn under its rider: the destrier in a caparison of the rider's color, the war pony a paint. A charge gallops in before its blow; a braced charge throws the rider; a rider who gets down sees the horse trot off.
+
 ### Battle damage
 
 Visual only (godot/ui/widgets/fight_stage.gd `_mark_hit`): every blow that
@@ -1021,6 +1034,7 @@ Iconic kit value (items and training) ranges from the Knight's 36g down to the M
 - **The bots' gear model misses 7% of clear choices.** Measured against paired fights in drafted builds (every slot, each item at ★ and ★★★, rounds 9 and 12, 300 builds per warrior), it picks the winner in 588 of the 631 pairs that differ by 5 points or more (December 2026, with tier-2 effects; 576 of 619 before them, 501 of 562 before the signature pass). Most misses are main weapons (33 of 43): it overrates heavy cutting blades, such as the Ethiopian's gorade over the shotel (by up to 14 points), the Ming changdao and the Highlander's claymore, and underrates the Zulu's isizenze. Other range weights or speed values, a field of ★★ or ★★★ builds, or a shield that doesn't count behind a two-hander all did as well or worse (92.4–93.2%). The trade musket and the jubba it once misjudged are now within 5 points of what it prefers.
 - **Four tier-2 items lose to a tier-1 rival even at ★★★**, by 3.5–7 points, so their effects don't close the gap: the gorade to the shotel, which gets past half a shield; the liwi bolas to the waraka's 14 stones; the macana, two-handed, to the champi and the Inca's shield; the trade hatchet to the ball-headed club. They're side-grades for now.
 - **Four pools have no dagger** (Inca, Māori, Persian, Zulu): their sources give them none. They fight in the clinch with short main weapons; the akinakes and the iklwa grapple at 60% to make up for it. Since the Persian's passive and the Celt's mail were fixed, the Persian scores 46–49% from round 6 on, and the Māori, with no dagger either, 52–55%: the dagger isn't the whole story.
+- **Horses moved a few warriors in the bot drafts** (8,000 fights a round, two seeds): the Knight up about 3 points from round 6, the Comanche down 5–7 at round 9. The Comanche's drop is mostly to riders (its round-9 builds often lack a polearm to brace) and partly bot shopping: offered a fourth training, bots buy training more often and gear less. Worth watching with real players before tuning.
 - **Stamina is a minor stat.** Fights of 7–8 ticks push anyone into exhaustion in only 11–12% of drafted fights, so +10 max stamina is worth under 1 point and stays a rider on other bonuses. Fatigue that bites earlier would change that, at the cost of a full rebalance; the footwork pass chose footwork dodges instead (see Snapshot).
 - **Fights are short:** 6.7 to 7.6 ticks on average by round, down from 14 before the AI rework, because fighters attack instead of dancing.
 - **The AI is one tick deep.** It doesn't plan combinations, such as baiting a guard and then recovering. It reads habits, not tempo. A headroom probe found two-tick plans worth 0.6–0.9 points of win chance per decision at rounds 6 and 9 (±0.5) and none at round 3, spread over one-off moments, so two-ply search isn't planned (`docs/BACKLOG.md`, Two-ply fight AI).

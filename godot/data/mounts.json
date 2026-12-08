@@ -1,0 +1,64 @@
+{
+ "charge": {
+  "ticks": 1,
+  "long": {
+   "power": 1.35,
+   "accuracy": 0.2,
+   "knockdown": 0.3
+  },
+  "main": {
+   "power": 1.2,
+   "accuracy": 0.15,
+   "knockdown": 0.15
+  },
+  "brace": {
+   "stand": 0,
+   "guard": 0.3
+  },
+  "moving": 0.1,
+  "fall": 6
+ },
+ "mounts": {
+  "destrier": {
+   "id": "destrier",
+   "name": "Destrier",
+   "warrior": "knight",
+   "knockdown": 0.05,
+   "brace": -0.1
+  },
+  "arab-horse": {
+   "id": "arab-horse",
+   "name": "Arabian horse",
+   "warrior": "mamluk",
+   "power": 0.9
+  },
+  "jennet": {
+   "id": "jennet",
+   "name": "Jennet",
+   "warrior": "conquistador",
+   "accuracy": 0.1,
+   "knockdown": 0.05
+  },
+  "steppe-pony": {
+   "id": "steppe-pony",
+   "name": "Steppe pony",
+   "warrior": "mongol",
+   "ticks": 3,
+   "moving": 0.15
+  },
+  "mustang": {
+   "id": "mustang",
+   "name": "War pony",
+   "warrior": "comanche",
+   "ticks": 3,
+   "moving": 0.2,
+   "accuracy": 0.1
+  },
+  "kiso-horse": {
+   "id": "kiso-horse",
+   "name": "Kiso horse",
+   "warrior": "samurai",
+   "ticks": 2
+  }
+ }
+}

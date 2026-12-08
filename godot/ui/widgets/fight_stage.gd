@@ -28,6 +28,17 @@ const IRON := Color("#4a4d55")
 const BRONZE := Color("#b5853a")
 const WOOD := Color("#7a5232")
 const GOLD := Color("#e3b341")
+## Horses (src/data/mounts.js): how far a rider sits above the ground, and
+## each horse's coat, mane and markings.
+const HORSE_SEAT := 18.0
+const HORSES := {
+	"destrier": {"coat": Color("#3b2a20"), "mane": Color("#16100c"), "barded": true},
+	"arab-horse": {"coat": Color("#d6d1c6"), "mane": Color("#8a8479")},
+	"jennet": {"coat": Color("#8a4a26"), "mane": Color("#4e2612")},
+	"steppe-pony": {"coat": Color("#a8875a"), "mane": Color("#33251a"), "stripe": true},
+	"mustang": {"coat": Color("#efe6d8"), "mane": Color("#3a2416"), "patches": Color("#6b3e22")},
+	"kiso-horse": {"coat": Color("#6e4528"), "mane": Color("#1e140e")},
+}
 
 const SKIN := {
 	"samurai": Color("#e2b68c"), "knight": Color("#eac39f"), "viking": Color("#f0cbab"),
@@ -275,6 +286,12 @@ class Body extends RefCounted:
 	## Swing trail: recent [hand, tip] pairs in world space.
 	var trail: Array = []
 	var trailing := false
+	## Horses (src/data/mounts.js): the horse ridden ("" for none), how far
+	## in the saddle (1 riding, 0 on foot: the horse trots off), and how hard
+	## it gallops.
+	var horse := ""
+	var mounted := 0.0
+	var gallop := 0.0
 
 
 var _bodies := {}
@@ -610,6 +627,12 @@ func play_tick(snap: Dictionary, events: Array) -> void:
 					_say(_bodies[e["who"]], "Loaded", Color("#d8d0c0"), 12)
 			"move":
 				_anim_move_event(e, delay)
+			"charge":
+				_anim_charge(e, delay)
+				delay += 0.3
+			"dismount":
+				var rider: Body = _bodies[e["who"]]
+				_after(delay + 0.1, func(): _dismount(rider))
 			"death":
 				# Out alive by a duel custom, or killed at the crowd's call (the
 				# munus): by a blow when it lands (_anim_attack), by bleeding now.
@@ -678,6 +701,7 @@ func snap_to(final: Dictionary, result: Dictionary, up_to_t := -1) -> void:
 	_texts.clear()
 	_parts = _parts.filter(func(p): return p["kind"] == "smoke")
 	_band = int(final["band"])
+	_mounts_at(result, up_to_t)
 	# The whole fight's battle damage, as watching it would have left it.
 	if result.get("events") is Array:
 		for b in _bodies.values():
@@ -1186,6 +1210,8 @@ func _iugula(b: Body) -> void:
 func _kill(b: Body, label: String) -> void:
 	if b.dead:
 		return
+	if b.mounted > 0.0:
+		_dismount(b)
 	b.dead = true
 	b.stunned = 0.0
 	if b.tw != null and b.tw.is_valid():
@@ -1542,7 +1568,8 @@ func _xform(b: Body) -> Transform2D:
 	var x := size.x * 0.5 - b.facing * (_half(b.band) - b.lunge + b.recoil) * s
 	if _solo:
 		x = size.x * 0.5
-	var base := Vector2(x, size.y * GROUND)
+	# In the saddle: the hip on the horse's back (_draw_horse).
+	var base := Vector2(x, size.y * GROUND - HORSE_SEAT * b.mounted * s)
 	return Transform2D(-b.facing * b.fall * 1.45, Vector2(b.facing * s, s), 0.0, base)
 
 
@@ -1636,6 +1663,8 @@ func _draw() -> void:
 		order = ["b", "a"]
 	for side in order:
 		_draw_trail(_bodies[side], cam)
+		if _bodies[side].mounted > 0.01:
+			_draw_horse(_bodies[side], cam)
 		_draw_body(_bodies[side], cam)
 	draw_set_transform_matrix(cam)
 	for sh in _shots:
@@ -1943,14 +1972,16 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 	var torso_id: String = b.gear.get("torso", "")
 	var jaguar := torso_id == "jaguar-tlahuiztli"
 
-	# Shadow and a ring in the side's color, so mirror matches read.
-	_ellipse(Vector2(0, 1), 22, 4, Color(0, 0, 0, 0.3))
+	# Shadow and a ring in the side's color, so mirror matches read: on the
+	# ground, under a rider's horse too.
+	var ground := Vector2(0, HORSE_SEAT * b.mounted)
+	_ellipse(Vector2(0, 1) + ground, 22, 4, Color(0, 0, 0, 0.3))
 	if b.fall < 0.5:
 		var ring := Ui.c("side_a" if b.side == "a" else "side_b").lightened(0.25)
 		var pts := PackedVector2Array()
 		for i in 25:
 			var a := TAU * i / 24.0
-			pts.append(Vector2(cos(a) * 24, 2 + sin(a) * 5))
+			pts.append(ground + Vector2(cos(a) * 24, 2 + sin(a) * 5))
 		draw_polyline(pts, Color(ring, 0.9), 2.5)
 
 	# Far arm (behind the body).
@@ -1963,7 +1994,13 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 	var bare: bool = LEGWEAR.get(b.warrior, ["", false])[1] and not jaguar
 	for foot in [sk["bf"], sk["ff"]]:
 		var front: bool = foot == sk["ff"]
-		var knee: Vector2 = (hip + foot) * 0.5 + Vector2(4 + b.crouch * 8, 0)
+		if b.mounted > 0.0:
+			# In the saddle: the far leg is behind the horse, the near one
+			# bent down its flank to the stirrup.
+			if not front and b.mounted > 0.5:
+				continue
+			foot = foot.lerp(Vector2(6, -22), b.mounted)
+		var knee: Vector2 = (hip + foot) * 0.5 + Vector2(4 + b.crouch * 8 + 8 * b.mounted, 0)
 		var c := leg_col if front else leg_col.darkened(0.2)
 		if jaguar:
 			c = Color("#d9a531") if front else Color("#b8881f")
@@ -3833,7 +3870,12 @@ func _draw_item() -> void:
 			_poly(PackedVector2Array([foot + Vector2(-5, -5), foot + Vector2(9, -4), foot + Vector2(10, 0), foot + Vector2(-5, 0)]),
 				Color("#2a1f18"))
 		"perk":
-			_item_scroll(box, c, tunic)
+			if it.get("mount") != null:
+				var k := box * 0.9 / 104.0
+				draw_set_transform(c + Vector2(-2, 46) * k, 0, Vector2(k, k))
+				_horse_shape(String(it["mount"]), tunic, 0.0, 1.0)
+			else:
+				_item_scroll(box, c, tunic)
 		"relic":
 			_item_medal(box, c)
 	draw_set_transform(Vector2.ZERO)
@@ -3931,3 +3973,186 @@ func _item_medal(box: float, c: Vector2) -> void:
 	draw_circle(Vector2.ZERO, 6.0, OUTLINE)
 	draw_circle(Vector2.ZERO, 4.8, Color("#7b4fa8"))
 	draw_circle(Vector2(-1.5, -1.8), 1.6, Color(1, 1, 1, 0.7))
+
+
+# ── Horses (src/data/mounts.js) ─────────────────────────────────────────────
+
+## Riders at the start of a fight: the `mounted` events (Combat), before the
+## first tick plays.
+func mount_riders(events: Array) -> void:
+	for e in events:
+		if e.get("type") == "mounted" and _bodies.has(e["who"]):
+			var b: Body = _bodies[e["who"]]
+			b.horse = String(e["horse"])
+			b.mounted = 1.0
+			b.gallop = 0.0
+	queue_redraw()
+
+
+## Who is still in the saddle after tick `up_to_t` (-1: the fight's end).
+func _mounts_at(result: Dictionary, up_to_t: int) -> void:
+	for b in _bodies.values():
+		b.horse = ""
+		b.mounted = 0.0
+		b.gallop = 0.0
+	for e in result.get("events", []):
+		var type = e.get("type")
+		if type == "mounted":
+			_bodies[e["who"]].horse = String(e["horse"])
+			_bodies[e["who"]].mounted = 1.0
+		elif (type == "charge" or type == "dismount" or type == "death") and (up_to_t < 0 or int(e["t"]) <= up_to_t):
+			_bodies[e["who"]].mounted = 0.0
+
+
+## A charge: the rider gallops in to the range it ends at, both close up,
+## and its blow lands after (the attack event). Braced, the horse shies and
+## throws its rider; else the rider gets down once the blow has landed.
+func _anim_charge(e: Dictionary, delay: float) -> void:
+	var rider: Body = _bodies[e["who"]]
+	var foe: Body = _bodies["b" if e["who"] == "a" else "a"]
+	var to := int(e["to"])
+	_after(delay, func():
+		_say(rider, "Charge!", GOLD, 18, 40.0)
+		_shake = maxf(_shake, 2.0)
+		Sfx.play("step", -6.0, 0.1))
+	var tw := _tween()
+	tw.tween_interval(delay)
+	tw.tween_property(rider, "gallop", 1.0, 0.08)
+	if to != _band:
+		_band = to
+		for b: Body in [rider, foe]:
+			var mv := _tween()
+			mv.tween_interval(delay)
+			mv.tween_property(b, "band", float(to), 0.28).set_trans(Tween.TRANS_SINE)
+			mv.tween_callback(func():
+				var w := _default_weapon(b, to)
+				if b != rider and w != b.weapon:
+					b.weapon = w
+					_set_body_tween(b, _apply_pose(b, _pose_for(b), 0.1)))
+	if e.get("braced", false):
+		_after(delay + 0.3, func():
+			_say(foe, "Braced!", Color("#f2d16b"), 15)
+			_say(rider, "Thrown!", Color("#ff8a6a"), 15, 26.0)
+			_shake = maxf(_shake, 5.0)
+			_buzz(60)
+			Sfx.play("fall", -2.0, 0.05)
+			_dust(rider)
+			_dismount(rider, 0.25))
+	else:
+		_after(delay + 0.45, func(): _dismount(rider, 0.35))
+
+
+## Off the horse: it trots off behind its rider, who stands on the ground.
+func _dismount(b: Body, dur := 0.45) -> void:
+	if b.mounted <= 0.0:
+		return
+	var tw := _tween()
+	tw.tween_property(b, "mounted", 0.0, dur).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(b, "gallop", 0.6, 0.1)
+	tw.tween_property(b, "gallop", 0.0, 0.2)
+
+
+func _draw_horse(b: Body, cam: Transform2D) -> void:
+	var s := _s()
+	var x := size.x * 0.5 - b.facing * (_half(b.band) - b.lunge + b.recoil) * s
+	# Leaving: it trots off behind where its rider stands, fading only at
+	# the last (its parts overlap, so a fade shows through them).
+	x -= b.facing * (1.0 - b.mounted) * 170.0 * s
+	draw_set_transform_matrix(cam * Transform2D(0, Vector2(b.facing * s, s), 0, Vector2(x, size.y * GROUND)))
+	var tunic: Color = UiTheme.WARRIOR_COLORS.get(b.warrior, Color("#777777"))
+	_horse_shape(b.horse, tunic, b.gallop, clampf(b.mounted / 0.3, 0.0, 1.0))
+
+
+## A horse in profile facing +x, hooves on y = 0, its back (under the
+## saddle) at y = -66: coat, mane, markings, a saddle cloth in the rider's
+## color (a full caparison on the destrier). gallop 0..1 swings the legs
+## and bobs the body; alpha fades it as it leaves.
+func _horse_shape(id: String, cloth: Color, gallop: float, alpha: float) -> void:
+	var h: Dictionary = HORSES.get(id, HORSES["kiso-horse"])
+	var coat: Color = h["coat"]
+	var mane: Color = h["mane"]
+	var fa := func(c: Color) -> Color: return Color(c, c.a * alpha)
+	var out: Color = fa.call(OUTLINE)
+	var ph := _time * 15.0
+	var o := Vector2(0, -absf(sin(ph)) * 3.0 * gallop + sin(_time * 1.6) * 0.4)
+	_ellipse(Vector2(0, 1), 42, 5, Color(0, 0, 0, 0.25 * alpha))
+	# Legs: the far pair darker, behind.
+	for far in [true, false]:
+		var lc: Color = coat.darkened(0.28) if far else coat
+		for front in [true, false]:
+			var x0 := (20.0 if front else -22.0) + (5.0 if far else 0.0)
+			var sw := sin(ph + (0.0 if front else PI) + (0.9 if far else 0.0)) * 0.6 * gallop
+			var top := Vector2(x0, -44) + o
+			var knee := top + Vector2(0, 22).rotated(sw)
+			var hoof := knee + Vector2(2.0 if front else -1.0, 20).rotated(sw * (1.6 if front else -0.5))
+			hoof.y = minf(hoof.y, -0.5)
+			var leg := PackedVector2Array([top, knee, hoof])
+			draw_polyline(leg, out, 8.0)
+			draw_polyline(leg, fa.call(lc), 5.5)
+			draw_rect(Rect2(hoof + Vector2(-3.5, -2.5), Vector2(7, 3.5)), fa.call(Color("#1c1410")))
+	# Tail, behind the body.
+	var sway := sin(_time * 2.1) * 2.0 - gallop * 6.0
+	var tail := PackedVector2Array([Vector2(-33, -60) + o, Vector2(-40 + sway * 0.3, -50) + o, Vector2(-41 + sway, -34) + o])
+	draw_polyline(tail, out, 7.0)
+	draw_polyline(tail, fa.call(mane), 5.0)
+	# Body: hindquarters, barrel and chest, outlined as one.
+	var neck := PackedVector2Array([Vector2(17, -62), Vector2(32, -48), Vector2(42, -82), Vector2(33, -89)])
+	var head := PackedVector2Array([Vector2(33, -90), Vector2(41, -93), Vector2(55, -75), Vector2(52, -69), Vector2(44, -70), Vector2(36, -79)])
+	for i in neck.size():
+		neck[i] += o
+	for i in head.size():
+		head[i] += o
+	var blobs := [[Vector2(-21, -55), 14.0, 13.0], [Vector2(0, -53), 29.0, 12.5], [Vector2(21, -54), 13.0, 13.0]]
+	for bl in blobs:
+		_ellipse(bl[0] + o, bl[1] + 1.8, bl[2] + 1.8, out)
+	for poly: PackedVector2Array in [neck, head]:
+		var ring := poly.duplicate()
+		ring.append(poly[0])
+		draw_polyline(ring, out, 3.6)
+	for bl in blobs:
+		_ellipse(bl[0] + o, bl[1], bl[2], fa.call(coat))
+	draw_colored_polygon(neck, fa.call(coat))
+	draw_colored_polygon(head, fa.call(coat))
+	# Markings: a paint's patches, a dun's stripe down the back.
+	if h.has("patches"):
+		var pc: Color = h["patches"]
+		_ellipse(Vector2(-18, -56) + o, 10, 8, fa.call(pc))
+		_ellipse(Vector2(8, -50) + o, 9, 6, fa.call(pc))
+		_ellipse(Vector2(34, -70) + o, 5, 7, fa.call(pc))
+	if h.get("stripe", false):
+		draw_line(Vector2(-30, -64) + o, Vector2(18, -64) + o, fa.call(mane), 2.0)
+	# Light along the top, shade underneath.
+	draw_line(Vector2(-22, -66) + o, Vector2(16, -64) + o, fa.call(Color(1, 1, 1, 0.12)), 3.0)
+	_ellipse(Vector2(0, -45) + o, 22, 3.5, fa.call(Color(0, 0, 0, 0.12)))
+	# Mane, forelock, ear, eye, nostril, bridle.
+	var mn := PackedVector2Array([Vector2(34, -90) + o, Vector2(27, -78) + o, Vector2(19, -64) + o])
+	draw_polyline(mn, fa.call(mane), 4.5)
+	draw_colored_polygon(PackedVector2Array([Vector2(35, -90) + o, Vector2(37, -98) + o, Vector2(40, -91) + o]), fa.call(coat.darkened(0.15)))
+	draw_circle(Vector2(42, -84) + o, 1.4, out)
+	draw_circle(Vector2(52, -72) + o, 1.0, out)
+	draw_line(Vector2(38, -86) + o, Vector2(50, -71) + o, fa.call(Color("#2a1a10")), 1.4)
+	# Saddle cloth in the rider's color, or the destrier's full caparison.
+	if h.get("barded", false):
+		var cap := PackedVector2Array([Vector2(-36, -63), Vector2(28, -64), Vector2(34, -38)])
+		for i in 7:
+			cap.append(Vector2(34 - (i + 0.5) * 10.0, -36 if i % 2 == 0 else -40))
+		cap.append(Vector2(-38, -38))
+		for i in cap.size():
+			cap[i] += o
+		draw_colored_polygon(cap, fa.call(cloth))
+		var ring := cap.duplicate()
+		ring.append(cap[0])
+		draw_polyline(ring, out, 2.0)
+		draw_line(Vector2(-37, -41) + o, Vector2(33, -41) + o, fa.call(GOLD), 1.6)
+	else:
+		_poly_a(PackedVector2Array([Vector2(-13, -67), Vector2(9, -67), Vector2(10, -50), Vector2(-14, -50)]), fa.call(cloth), out, o)
+	_poly_a(PackedVector2Array([Vector2(-11, -70), Vector2(5, -70), Vector2(8, -64), Vector2(-13, -64)]), fa.call(Color("#4a2e1a")), out, o)
+
+
+func _poly_a(pts: PackedVector2Array, color: Color, out: Color, o: Vector2) -> void:
+	for i in pts.size():
+		pts[i] += o
+	draw_colored_polygon(pts, color)
+	var ring := pts.duplicate()
+	ring.append(pts[0])
+	draw_polyline(ring, out, 2.0)

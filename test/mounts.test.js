@@ -1,19 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { ITEMS } from '../src/data/items/index.js';
 import { MOUNT_IDS, MOUNT_OF, MOUNTS } from '../src/data/mounts.js';
 import { WARRIORS } from '../src/data/warriors.js';
 import { draftBot } from '../src/engine/bot.js';
 import { simulateFight } from '../src/engine/combat.js';
 
-const drafted = (id, round, seed) => draftBot(id, round, seed, 'smart').build;
+/** A drafted build, without a horse unless asked for. */
+const drafted = (id, round, seed) => {
+  const b = draftBot(id, round, seed, 'smart').build;
+  return { ...b, perks: b.perks.filter((p) => !ITEMS[p].mount) };
+};
 
-test('horses: each belongs to a warrior who fought mounted, one each', () => {
+test('horses: each is training in its warrior’s pool, one each', () => {
   for (const id of MOUNT_IDS) {
     assert.ok(WARRIORS[MOUNTS[id].warrior], id);
     assert.equal(MOUNT_OF[MOUNTS[id].warrior], id);
-    assert.ok(MOUNTS[id].note, `${id} has a note`);
+    const item = ITEMS[id];
+    assert.ok(item, `${id} is an item`);
+    assert.equal(item.kind, 'perk');
+    assert.equal(item.mount, id);
+    assert.equal(item.culture, WARRIORS[MOUNTS[id].warrior].culture);
+    assert.ok(item.note, `${id} has a note`);
   }
+});
+
+test('horses: learned as training, a horse mounts the fighter', () => {
+  const A = drafted('knight', 6, 'horse:learn:a');
+  const B = drafted('roman', 6, 'horse:learn:b');
+  const perks = [...A.perks.filter((p) => !ITEMS[p].mount).slice(0, 2), 'destrier'];
+  const r = simulateFight({ ...A, perks }, B, 'horse:learn');
+  assert.ok(r.events.some((e) => e.who === 'a' && (e.type === 'charge' || e.type === 'dismount')));
 });
 
 test('horses: a rider charges or gets down, once, by the horse’s tick; fights stay deterministic', () => {

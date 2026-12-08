@@ -1,7 +1,7 @@
 /**
- * Horses, charge only (a lab, December 2026). No market sells them yet:
- * `npm run sim -- horses` puts them on drafted builds of the warriors who
- * fought mounted, to see what they're worth before they go in a pool.
+ * Horses, charge only (December 2026). Each warrior who fought mounted can
+ * learn one as training (its item's `mount` names it here); `npm run sim --
+ * horses` measures what each is worth on drafted builds.
  *
  * A rider opens the fight mounted, at long range or polearm range. Until
  * the horse's charge tick (`ticks`, known to both sides) they fight from
@@ -42,27 +42,21 @@ export const CHARGE = {
 export const MOUNTS = {
   destrier: {
     id: 'destrier', name: 'Destrier', warrior: 'knight', knockdown: 0.05, brace: -0.1,
-    note: 'The great warhorse, trained to charge into a line and often barded; worth many times a riding horse.',
   },
   'arab-horse': {
     id: 'arab-horse', name: 'Arabian horse', warrior: 'mamluk', power: 0.9,
-    note: 'Mamluks trained horse and rider together from boyhood (furusiyya); the lance exercises were a school of their own.',
   },
   jennet: {
     id: 'jennet', name: 'Jennet', warrior: 'conquistador', accuracy: 0.1, knockdown: 0.05,
-    note: 'Light Spanish horse ridden short-stirruped (a la jineta); in the Americas the horse alone was a weapon few foes had met.',
   },
   'steppe-pony': {
     id: 'steppe-pony', name: 'Steppe pony', warrior: 'mongol', ticks: 3, moving: 0.15,
-    note: 'Small, hardy and tireless; a Mongol rode with several, changing as each tired.',
   },
   mustang: {
-    id: 'mustang', name: 'War pony', warrior: 'comanche', ticks: 3, moving: 0.15,
-    note: 'Comanche riders were the finest on the plains, shooting from under the horse’s neck at a gallop.',
+    id: 'mustang', name: 'War pony', warrior: 'comanche', ticks: 3, moving: 0.2, accuracy: 0.1,
   },
   'kiso-horse': {
     id: 'kiso-horse', name: 'Kiso horse', warrior: 'samurai', ticks: 2,
-    note: 'Japan’s native horses were small and sturdy; the early samurai fought as mounted archers first.',
   },
 };
 

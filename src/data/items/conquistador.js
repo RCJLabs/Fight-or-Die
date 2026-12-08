@@ -115,4 +115,9 @@ export const CONQUISTADOR_ITEMS = [
     mods: { power: 0.12, staminaMax: 5 }, effect: '+12% damage, +5 max stamina.',
     note: 'The Spanish war cry called on Saint James, Spain’s patron saint. Some chroniclers told of the saint riding with them in battle.',
   },
+  {
+    id: 'jennet', name: 'Jennet', culture: C, kind: 'perk', slot: 'perk', tier: 2, cost: 5, mount: 'jennet',
+    effect: 'Opens mounted; charges on the first tick, surer and likelier to knock down. The charge lands surer and harder and can knock them down.',
+    note: 'Light Spanish horse ridden short-stirruped (a la jineta); in the Americas the horse alone was a weapon few foes had met.',
+  },
 ];
