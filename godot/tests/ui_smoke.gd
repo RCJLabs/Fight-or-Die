@@ -807,7 +807,27 @@ static func _check_play_on(main: Main) -> String:
 			for x in rec["fights"]:
 				if x.get("fight") != null:
 					f = x
-			if f != null:
+			# Pick the winner: call every rival fight, a's side to win by a
+			# kill; showing the results scores each call once.
+			var before := Calls.of(main.stats)
+			var called := 0
+			for i in rec["fights"].size():
+				if rec["fights"][i]["a"] != Lobby.PLAYER:
+					main.call_play_on(int(rec["round"]), i, "a", "killed")
+					called += 1
+			main.refresh()
+			main.play_on_reveal()
+			main.play_on_reveal()
+			var after := Calls.of(main.stats)
+			var right := 0
+			for v in main.play_on["scored"].values():
+				right += 1 if v["right"] else 0
+			if after["made"] - before["made"] != called or after["right"] - before["right"] != right or main.play_on["tally"]["made"] != called:
+				err = "calls weren't scored once each: %s → %s, %d called" % [before, after, called]
+			elif PlayerStats.from(main.stats).get("calls") != after:
+				err = "calls didn't survive the stats file"
+			main.play_on["revealed"] = false
+			if err == "" and f != null:
 				main.watch_lobby_fight(int(rec["round"]), f)
 				if main.screen_name != "fight" or not main.fight.get("spectate", false):
 					err = "a lobby fight didn't play as one watched"

@@ -162,6 +162,18 @@ func _play(server: String) -> String:
 	watcher.after_fight()
 	if watcher.screen_name != "lobby":
 		return "watching a lobby fight came back to %s" % watcher.screen_name
+	# Pick the winner in a live lobby: a round hidden, called, then shown.
+	var lr := int(pick["round"])
+	watcher.live_watch_shown.erase(lr)
+	var lcalls: Array = watcher.live_watch_view["fights"].filter(func(f): return int(f["round"]) == lr and not watcher.live_watch_seen.has(Main.live_key(f)))
+	var before := Calls.of(watcher.stats)
+	for f in lcalls:
+		watcher.call_live(f, "b")
+	watcher.live_reveal(lr)
+	var after := Calls.of(watcher.stats)
+	var want := lcalls.filter(func(f): return f["outcome"] == "loss").size()
+	if after["made"] - before["made"] != lcalls.size() or after["right"] - before["right"] != want:
+		return "live calls scored %s → %s, for %d calls (%d right)" % [before, after, lcalls.size(), want]
 	print("PASS     watching the lobby: %d fights over %d rounds; %s vs %s played as listed (%s)" % [
 		watcher.live_watch_view["fights"].size(), ROUNDS, pick["names"]["a"], pick["names"]["b"], pick["outcome"]])
 	# Leaving hands the seat to a bot.

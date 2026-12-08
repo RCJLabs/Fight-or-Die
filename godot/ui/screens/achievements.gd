@@ -93,6 +93,12 @@ func _stats(page: VBoxContainer) -> void:
 	var h := Unlocks.heroic_of(main.profile)
 	if h > 0:
 		_tile(tiles, "H%d" % h, "highest Heroic", Ui.c("gold"))
+	# Pick the winner (Calls): fights called while watching a lobby.
+	var c := Calls.of(st)
+	if c["made"] > 0:
+		_tile(tiles, "%d/%d" % [c["right"], c["made"]], "winners called right")
+		if c["best"] > 1:
+			_tile(tiles, str(c["best"]), "calls right in a row, best")
 	_nemesis(page, st)
 	_top(page, st)
 	_foes(page, st)

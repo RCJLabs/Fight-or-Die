@@ -866,6 +866,10 @@ order we'd take them.
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players
   who are out or waiting call the other fights.
+  Step 1 done: calls while watching a lobby (the solo lobby playing on, a
+  live lobby after your run), scored when results show, kept in stats
+  (`godot/ui/calls.gd`). Still to do: the daily of ghost-pool builds and a
+  predictors' board (server), and calls by players waiting between rounds.
 - [ ] **Heraldry** (M): your own shield device and banner from each
   culture's tradition (coats of arms, mon, painted Viking shields, legion
   emblems), shown on your fighter, your ghosts, in lobbies and on

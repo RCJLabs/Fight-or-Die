@@ -1950,7 +1950,8 @@ func open_play_on() -> void:
 	if not can_play_on():
 		return
 	if play_on.get("seed") != Rng.seed_string(run["seed"]):
-		play_on = {"seed": Rng.seed_string(run["seed"]), "state": PlayOn.start(run), "before": null, "revealed": true, "watched": {}, "view": 0}
+		play_on = {"seed": Rng.seed_string(run["seed"]), "state": PlayOn.start(run), "before": null, "revealed": true, "watched": {}, "view": 0,
+			"calls": {}, "scored": {}, "tally": {"made": 0, "right": 0, "hows": 0}}
 	lobby_live = false
 	show_screen("lobby")
 
@@ -1967,6 +1968,8 @@ func play_on_next(reveal := false) -> void:
 	if PlayOn.is_done(st):
 		return
 	var catching := not play_on_caught_up()
+	# The round shown until now: its results show from here on.
+	score_play_on_round()
 	play_on["before"] = st["seats"].duplicate(true)
 	PlayOn.play_round(st, run)
 	# A champions' round changes nothing in the table: on to the next.
@@ -1979,6 +1982,87 @@ func play_on_next(reveal := false) -> void:
 
 func play_on_reveal() -> void:
 	play_on["revealed"] = true
+	score_play_on_round()
+
+
+# ── Pick the winner (Calls) ────────────────────────────────────────────────
+
+## Your call on a fight of the lobby playing on, by "round:index":
+## {w: "a" | "b", how: method or ""}.
+func call_play_on(round: int, i: int, w: String, how := "") -> void:
+	var key := "%d:%d" % [round, i]
+	if play_on["scored"].has(key):
+		return
+	play_on["calls"][key] = {"w": w, "how": how}
+
+
+## Scores the calls on the newest round (or only fight `only` of it) whose
+## results now show. Returns how many it scored.
+func score_play_on_round(only := -1) -> int:
+	var st: Dictionary = play_on.get("state", {})
+	if st.is_empty() or st["rounds"].is_empty():
+		return 0
+	var rec: Dictionary = st["rounds"].back()
+	var n := 0
+	for i in rec["fights"].size():
+		if only >= 0 and i != only:
+			continue
+		var key := "%d:%d" % [int(rec["round"]), i]
+		var c = play_on["calls"].get(key)
+		if c == null or play_on["scored"].has(key):
+			continue
+		var f: Dictionary = rec["fights"][i]
+		var v := Calls.judge(c, f["outcome"], f.get("method"))
+		play_on["scored"][key] = v
+		Calls.count(stats, v)
+		var t: Dictionary = play_on["tally"]
+		t["made"] += 1
+		t["right"] += 1 if v["right"] else 0
+		t["hows"] += 1 if v["how"] else 0
+		n += 1
+	if n > 0:
+		save_records()
+	return n
+
+
+## A live lobby's fight by key, for calls: "round|a|b|champion".
+static func live_key(f: Dictionary) -> String:
+	return "%d|%s|%s|%s" % [int(f["round"]), str(f.get("a")), str(f.get("b")), str(f.get("champion"))]
+
+
+func call_live(f: Dictionary, w: String, how := "") -> void:
+	var key := live_key(f)
+	if live_watch_scored.has(key):
+		return
+	live_watch_calls[key] = {"w": w, "how": how}
+
+
+## Whether a live round's results show: rounds there when you started
+## watching do; later ones once you show them (live_reveal).
+func live_round_shown(round: int) -> bool:
+	return live_watch_shown.has(round)
+
+
+## Shows a live round's results (or one fight's, watched), scoring the calls on them.
+func live_reveal(round: int, only: Dictionary = {}) -> void:
+	if only.is_empty():
+		live_watch_shown[round] = true
+	var n := 0
+	var fights: Array = live_watch_view.get("fights", []) if live_watch_view is Dictionary else []
+	for f in fights:
+		if int(f["round"]) != round or (not only.is_empty() and live_key(f) != live_key(only)):
+			continue
+		var key := live_key(f)
+		live_watch_seen[key] = true
+		var c = live_watch_calls.get(key)
+		if c == null or live_watch_scored.has(key):
+			continue
+		var v := Calls.judge(c, f["outcome"], f.get("method"))
+		live_watch_scored[key] = v
+		Calls.count(stats, v)
+		n += 1
+	if n > 0:
+		save_records()
 
 
 ## A seat's name as the lobby shows it: "You", "Kit (Brawler)".
@@ -2974,6 +3058,13 @@ var lobby_live := false
 var live_watch_view = null
 var live_watch_error := ""
 var live_watch_codes := {}
+## Pick the winner in a live lobby: calls and verdicts by live_key, the
+## rounds whose results show, and fights seen one by one.
+var live_watch_calls := {}
+var live_watch_scored := {}
+var live_watch_shown := {}
+var live_watch_seen := {}
+var _live_watch_primed := false
 var _live_watch_busy := false
 var _live_watch_next := 0
 
@@ -2991,6 +3082,11 @@ func open_live_watch() -> void:
 		live_watch_view = null
 		live_watch_error = ""
 		live_watch_codes = {}
+		live_watch_calls = {}
+		live_watch_scored = {}
+		live_watch_shown = {}
+		live_watch_seen = {}
+		_live_watch_primed = false
 	_live_watch_next = 0
 	lobby_live = true
 	show_screen("lobby")
@@ -3013,6 +3109,12 @@ func _live_watch_tick() -> void:
 	if r["ok"]:
 		live_watch_view = r["data"]
 		live_watch_error = ""
+		# What was played before you started watching shows at once; what
+		# comes after waits for your calls.
+		if not _live_watch_primed:
+			_live_watch_primed = true
+			for f in live_watch_view.get("fights", []):
+				live_watch_shown[int(f["round"])] = true
 	elif r["status"] in [401, 404, 409]:
 		live_watch_error = "The lobby is gone: the server keeps a lobby only while it plays."
 		live_watch = ""
@@ -3033,6 +3135,8 @@ func watch_live_fight(round: int, f: Dictionary) -> void:
 		live_watch_codes[round] = r["data"]["fights"]
 	for x in live_watch_codes[round]:
 		if x["a"] == f["a"] and x["b"] == f["b"] and x.get("champion") == f.get("champion"):
+			# Watching it shows its result: a call on it is scored.
+			live_reveal(round, f)
 			watch_code(str(x["code"]), true)
 			return
 	toast("That fight isn't on the server any more.", "error")

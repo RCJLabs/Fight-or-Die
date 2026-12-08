@@ -761,10 +761,21 @@ hidden, and the table as it was, until you watch its fights or show them,
 or skip to the end. Over 200 bot runs, a rival is crowned in 55 lobbies,
 and a lobby lasts 15.9 rounds.
 
+**Pick the winner** (`godot/ui/calls.gd`): while a fight's result is
+hidden, you can call it: who wins, and if you like how (a kill, bleeding
+out, on points, or the twist's custom's own ending: yields, first blood,
+spared, iugula). A call is scored when its result shows, whether you watch
+the fight or show the round, and only once. The lobby screen shows this
+lobby's tally and your all-time record; the stats screen shows calls made,
+right, and the best streak. Your calls are kept in your stats, so they sync
+between devices. They change no run.
+
 A live lobby's run (`docs/MULTIPLAYER.md`) has real players for rivals:
 its end screen says **Watch your lobby** instead, with the players'
 table and every round's fights as the server checked them, each to watch,
-until the lobby is done.
+until the lobby is done. Rounds played before you start watching show
+at once; each later one stays hidden for your calls until you show it or
+watch its fights.
 
 ### Snapshot
 

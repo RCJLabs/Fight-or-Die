@@ -79,6 +79,9 @@ static func from(d) -> Dictionary:
 	var n = _nemesis(d.get("nemesis"))
 	if n != null:
 		out["nemesis"] = n
+	# Pick the winner (Calls).
+	if d.get("calls") is Dictionary:
+		out["calls"] = Calls.of(d)
 	if d.get("settled") is Array:
 		for s in d["settled"]:
 			if s is Dictionary and s.get("name") is String and GameData.warriors().has(s.get("warriorId")):
@@ -257,6 +260,8 @@ static func merge(mine: Dictionary, theirs) -> Dictionary:
 			settled.append(s)
 	settled.sort_custom(func(a, b): return a["date"] > b["date"])
 	out["settled"] = settled.slice(0, SETTLED)
+	if out.has("calls") or t.has("calls"):
+		out["calls"] = Calls.merge(out, t)
 	# A nemesis either has, unless it's one this device already beat.
 	if not out.has("nemesis") and t.has("nemesis") and not seen.has("%s|%s" % [t["nemesis"]["name"], t["nemesis"]["since"]]):
 		out["nemesis"] = t["nemesis"]
