@@ -508,9 +508,10 @@ come from bots, which is the biggest known gap).
 
 ## Housekeeping and release
 
-- [ ] **Known gaps is stale** (S): README still says the browser version
+- [x] **Known gaps is stale** (S): README still says the browser version
   lags (the Godot web export fixed that) and that online has no live
-  lobbies (they shipped). Update those lines.
+  lobbies (they shipped). Update those lines. Done 8 December 2026, with
+  the status line (34 warriors, everything online).
 
 - [x] **README refresh** (S): status, the Godot client, all 22 warriors,
   a 2 × 20,000-fight balance snapshot, the iconic-kit and Knight notes, item

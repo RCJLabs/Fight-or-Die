@@ -2,7 +2,7 @@
 
 A loadout auto-battler with historical warriors. Pick a warrior, buy weapons, armor and training between rounds, and set tactics. Your fighter then duels a rival build on their own.
 
-**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 26 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Multiplayer: duels between friends by build code, and online runs against other players' ghosts on a zero-dependency server that checks every run by replaying it, with a daily leaderboard ([Online](#online), `docs/MULTIPLAYER.md`). The server runs at https://fight-or-die.fly.dev.
+**Status: the Godot 4 client is the main version**, with Windows and Android debug builds and a web export (the same game in a browser; see [Web build](#web-build)). It has drawn and animated fighters, music, sound effects and battlefield ambience, plus unlocks, tips, achievements and the daily challenge. The plain-JS browser version in this repo is the original prototype: the same engine and rules, without those, kept as the reference engine and its tools. 34 warriors (each draft offers 10), synergies, interest, market tiers, relics, champions and bot opponents. The fight AI reads its opponent and values each option in damage (see [AI](#ai)). Multiplayer: duels between friends by build code; online runs against other players' ghosts on a zero-dependency server that checks every run by replaying it; live lobbies of up to six players; friend challenges; the daily and weekly leaderboards; and Pick the winner, a daily game of calling fights between real builds ([Online](#online), `docs/MULTIPLAYER.md`). The server runs at https://fight-or-die.fly.dev.
 
 ## Run it
 
@@ -58,7 +58,7 @@ npm run serve          # then open http://localhost:8080/godot/build/web/
 npm run server         # http://localhost:8787 (Node 22.13+; PORT, DB_PATH)
 ```
 
-Then Online on the game's main menu: the server's address and a name. Online runs meet ghosts, other players' builds from the same round, and the server replays each run from its action log to check it (`src/engine/verify.js`); finished dailies go on the day's leaderboard. Friend duels (Duel a friend, with build codes) need no server. `docs/MULTIPLAYER.md` has the design, the API and hosting notes.
+Then Online on the game's main menu: the server's address and a name. Online runs meet ghosts, other players' builds from the same round, and the server replays each run from its action log to check it (`src/engine/verify.js`); finished dailies go on the day's leaderboard. Live lobbies put up to six players in one draft on one clock, with bots in empty seats; friend challenges send your build for friends to beat; Pick the winner deals five fights a day between real builds to call; a link code plays as you on another device, and your save syncs between them. Friend duels (Duel a friend, with build codes) need no server. `docs/MULTIPLAYER.md` has the design, the API and hosting notes.
 
 ### Play the prototype from a file (OneDrive, Dropbox, a USB stick)
 
@@ -1031,6 +1031,7 @@ Iconic kit value (items and training) ranges from the Knight's 36g down to the M
   - every warrior spans several centuries of gear
   - the two-handed-vs-shield rule is a simplification
   - Aztec gear is the least certain, since the sources are mostly post-conquest Spanish accounts and codices. Worth a review by someone who knows the material.
-- **The browser version lags the Godot client:** no music, sound effects, ambience, armory, daily challenge, unlocks, tips or achievements (see `docs/BACKLOG.md`, Web version parity).
+- **The plain-JS prototype lags the Godot client:** no music, sound effects, ambience, armory, daily challenge, unlocks, tips, achievements or online play (see `docs/BACKLOG.md`, Web version parity). It's kept as the reference engine and its tools; to play in a browser, use the Godot client's web export ([Web build](#web-build)).
 - **Battlefield ambience is weather and wildlife only.** The licensed packs have no crowd or distant battle to use.
-- No PWA shell yet. Online has no live lobbies or accounts (`docs/MULTIPLAYER.md`).
+- No PWA shell yet. Online play has no accounts or passwords: a player is a secret token on the device. A link code moves it to another device, and a lost token is a new player (`docs/MULTIPLAYER.md`).
+- **The Android build is debug-signed**, not ready for a store (`docs/BACKLOG.md`, Store readiness).

@@ -1,0 +1,75 @@
+# Every push and pull request: the JS engine's tests (golden fixtures
+# included: `npm test` fails if `npm run export:godot` would change them),
+# then the Godot port's suites and the online end-to-end tests against a
+# local server. Catches a JS rule change that wasn't ported before it
+# reaches a build.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  js:
+    name: JS engine and server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # node:sqlite (the server) needs Node 22.13 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+
+  godot:
+    name: Godot port
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+      # The licensed music and sound aren't in git; the game runs without them.
+      - name: Import the project
+        run: ~/godot/godot --headless --path godot --import || true
+      - name: Golden fixtures, UI smoke and layout
+        run: ~/godot/godot --headless --path godot -s res://tests/run_golden.gd
+      - name: Online end to end (a local server)
+        run: |
+          DB_PATH=:memory: PORT=8798 node server/main.js > server.log 2>&1 &
+          curl -s --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8798/v1/health
+          FOD_SERVER=http://localhost:8798 ~/godot/godot --headless --path godot -s res://tests/online_e2e.gd
+      # A fresh server: the first run's ghosts would change the second's.
+      - name: Live lobby end to end (a fresh local server)
+        run: |
+          pkill -f "node server/main.js" || true
+          DB_PATH=:memory: PORT=8799 node server/main.js > server-live.log 2>&1 &
+          curl -s --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8799/v1/health
+          FOD_SERVER=http://localhost:8799 ~/godot/godot --headless --path godot -s res://tests/live_e2e.gd
+      - name: Server logs
+        if: failure()
+        run: cat server.log server-live.log 2>/dev/null || true
