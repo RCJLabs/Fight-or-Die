@@ -41,6 +41,7 @@ static var _supplies: Dictionary = {}
 static var _contracts: Array = []
 static var _chronicles: Dictionary = {}
 static var _chronicle_rules: Dictionary = {}
+static var _rivalries: Array = []
 static var _supply_rules: Dictionary = {}
 static var _order_ids: Array[String] = []
 static var _bot_rules: Dictionary = {}
@@ -149,6 +150,9 @@ static func ensure_loaded() -> void:
 	var chd = load_json("chronicles.json")
 	_chronicles = chd["chronicles"] if chd is Dictionary else {}
 	_chronicle_rules = chd["rules"] if chd is Dictionary else {"chapters": [], "factMax": 140}
+
+	var rvd = load_json("rivalries.json")
+	_rivalries = rvd["rivalries"] if rvd is Dictionary else []
 
 	var supd = load_json("supplies.json")
 	_supplies = {}
@@ -429,6 +433,20 @@ static func chronicle(warrior_id: String) -> Dictionary:
 static func chronicle_rules() -> Dictionary:
 	ensure_loaded()
 	return _chronicle_rules
+
+
+## Real rivalries (src/data/rivalries.js): [{a, b, won, battle, text}].
+static func rivalries() -> Array:
+	ensure_loaded()
+	return _rivalries
+
+
+## The rivalry between two warriors, either way round, or {} (rivalryOf).
+static func rivalry(a: String, b: String) -> Dictionary:
+	for r in rivalries():
+		if (r["a"] == a and r["b"] == b) or (r["a"] == b and r["b"] == a):
+			return r
+	return {}
 
 
 static func mastery() -> Dictionary:

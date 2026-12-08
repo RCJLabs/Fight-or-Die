@@ -64,6 +64,14 @@ static func _met(id: String, profile: Dictionary, run: Dictionary, fight) -> boo
 				if h["outcome"] == "win" and loot.has(h.get("champion")):
 					beaten += 1
 			return beaten >= GameData.champion_rules()["lootRounds"].size()
+		"history-repeats", "rewrite-history":
+			# A win over a warrior yours met in history: as the side that won
+			# the battle, or the side that lost it.
+			var last = _last_fight(run)
+			if not won or not (last is Dictionary):
+				return false
+			var r := GameData.rivalry(str(run["warriorId"]), str(last.get("opponent", "")))
+			return not r.is_empty() and (r["won"] == run["warriorId"]) == (id == "history-repeats")
 		"ten-wins":
 			return done
 		"crowned":

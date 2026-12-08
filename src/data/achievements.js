@@ -45,6 +45,9 @@ export const ACHIEVEMENTS = [
   { id: 'champions-bane', group: 'fights', name: 'Champion’s bane', desc: 'Beat a champion.' },
   { id: 'unscathed', group: 'fights', name: 'Unscathed', desc: 'Beat a champion without losing any blood.' },
   { id: 'both-champions', group: 'fights', name: 'Twice the spoils', desc: 'Beat both loot champions in one run.' },
+  // Real rivalries (src/data/rivalries.js): warriors whose peoples met in battle.
+  { id: 'history-repeats', group: 'fights', name: 'History repeats', desc: 'Win a real rivalry, two warriors who met in battle, as the side that won that day.' },
+  { id: 'rewrite-history', group: 'fights', name: 'Rewrite history', desc: 'Win a real rivalry, two warriors who met in battle, as the side that lost that day.' },
   { id: 'ten-wins', group: 'runs', name: 'Ten victories', desc: 'Finish a run.' },
   { id: 'crowned', group: 'runs', name: 'Crowned', desc: 'Beat the final champion.' },
   { id: 'flawless', group: 'runs', name: 'Flawless', desc: 'Finish a run without losing a fight.' },

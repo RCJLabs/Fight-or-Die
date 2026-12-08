@@ -732,14 +732,23 @@ order we'd take them.
   meeting George III in 1776; Nawi dying in 1979; some 5,000 soldiers
   after Geronimo's band; the mehter as the oldest military band. Claims
   resting on tradition already say so ("is said to", "tradition says").
-- [ ] **Real rivalries** (S–M): when two warriors who really met fight,
-  the VS card says so ("They met: Ain Jalut, 1260") with two lines of
-  history: Spartan and Persian (Thermopylae), Mongol and Mamluk (Ain
-  Jalut), Mongol and Samurai (1274, 1281), Samurai against Joseon and
-  Ming (the Imjin War), Conquistador and Inca (Cajamarca), Legionary and
-  Celt (Alesia), Hussite and Knight. Achievements: "History repeats" (win
-  as the side that won) and "Rewrite history" (win as the side that
-  lost).
+- [x] **Real rivalries** (S–M): done (7 December 2026).
+  src/data/rivalries.js: 26 pairs whose peoples fought, each with one
+  battle, who won it and a story that fits the VS card (Plataea, Alesia,
+  Spartacus, Edessa, Ain Jalut, Hakata Bay, Legnica, Mansurah, Domažlice,
+  Varna, Pavia, Dyrrhachium, Marj Dabiq, Vienna, Chaldiran, Wayna Daga,
+  Haengju, Pyongyang, Cajamarca and more). Pairs whose eras don't meet
+  are left out (the New Kingdom Egyptian against Ethiopia in 1876, the
+  Highlander against the Knight). Zulu, Māori, Agojie, Tlingit, Hawaiian,
+  Haudenosaunee, Viking and Highlander have none: their enemies aren't in
+  the roster. The VS card tells the battle and what a win would make of
+  it, and stays up 2.4 s longer; the log opens with it; the result says
+  whether history repeated. The chronicle lists each warrior's battles
+  (Met in battle, open to all). Achievements: History repeats and Rewrite
+  history; bot players earn each in about 10% of runs, every career
+  both, a median of 4 to 6 runs in. Text only, outside the rules stamp.
+  Checked by test/rivalries.test.js, the golden achievement cases and the
+  UI smoke test (a real first-round fight with a rival).
 - [ ] **Duel customs** (M–L): real dueling traditions as fight rules,
   each with a history card: holmgang (three shields each, used up in
   turn; no giving ground), the munus (a crowd won by bold, bloody

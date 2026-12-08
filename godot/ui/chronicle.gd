@@ -4,7 +4,8 @@ extends RefCounted
 ## warrior, opened from the Warriors screen. The first chapter is open to
 ## everyone; the others open with the warrior's mastery (Mastery), at the
 ## levels in CHRONICLE_RULES.chapters. The VS card before a fight gives one
-## of the opponent's facts (fact). UI only: nothing here touches a run.
+## of the opponent's facts (fact). Below the chapters, open to all, the
+## warriors they met in battle (Rivalry). UI only: nothing here touches a run.
 
 
 ## The chapters: [{id, title, level}], in order.
@@ -102,6 +103,16 @@ static func show(main: Main, warrior_id: String) -> AcceptDialog:
 				_para(v, c.get("game", ""), text_w)
 			_:
 				_para(v, c.get(str(ch["id"]), ""), text_w)
+	# Met in battle (Rivalry): open to all, so you can go looking for them.
+	var rivals := Rivalry.of_warrior(warrior_id)
+	if not rivals.is_empty():
+		v.add_child(HSeparator.new())
+		Ui.label(v, "Met in battle", "Tag", false).add_theme_color_override("font_color", Ui.c("gold"))
+		for rv in rivals:
+			var head := Ui.label(v, "vs %s · %s · %s" % [GameData.warrior(rv["rival"])["name"], rv["battle"], "won" if rv["won"] else "lost"], "", false)
+			head.add_theme_color_override("font_color", Ui.c("win") if rv["won"] else Ui.c("loss"))
+			_para(v, rv["text"], text_w, "Small")
+		_para(v, "Win one of these fights for an achievement: History repeats as the side that won that day, Rewrite history as the side that lost.", text_w, "SmallMuted")
 	var facts: Array = c.get("facts", [])
 	if not facts.is_empty():
 		v.add_child(HSeparator.new())

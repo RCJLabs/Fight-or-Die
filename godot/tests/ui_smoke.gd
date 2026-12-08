@@ -339,6 +339,89 @@ static func _check_chronicle(main: Main) -> String:
 	return ""
 
 
+## Real rivalries (Rivalry): the warriors' lists, what a win would make of
+## it, the chronicle's Met in battle (and none for a warrior without); a
+## fight between warriors who met in history tells the battle on the versus
+## card and in the log, and says after the fight whether history repeated;
+## a win earns History repeats or Rewrite history.
+static func _check_rivalry(main: Main) -> String:
+	var ml := Rivalry.of_warrior("mamluk")
+	if ml.size() != 3 or ml.filter(func(x): return x["won"]).size() != 2:
+		return "rivalry: the Mamluk's rivals: %s" % str(ml)
+	var ain := GameData.rivalry("mongol", "mamluk")
+	if Rivalry.stake(ain, "mamluk") != "Win, and history repeats." or Rivalry.stake(ain, "mongol") != "Win, and rewrite history.":
+		return "rivalry: the stakes are wrong"
+	if Rivalry.verdict(ain, "mongol") != "History rewritten (Ain Jalut, 1260): the Mongol wins this time." or Rivalry.verdict(ain, "") != "":
+		return "rivalry: the verdict is wrong: %s" % Rivalry.verdict(ain, "mongol")
+	var count := func(d: Node) -> Array:
+		var n := [0, 0]
+		var walk := func(x: Node, rec: Callable) -> void:
+			if x is Label and x.text == "Met in battle":
+				n[0] += 1
+			if x is Label and x.text.begins_with("vs "):
+				n[1] += 1
+			for c in x.get_children():
+				rec.call(c, rec)
+		walk.call(d, walk)
+		return n
+	var d := Chronicle.show(main, "mamluk")
+	var got: Array = count.call(d)
+	d.free()
+	if got != [1, 3]:
+		return "rivalry: the Mamluk's chronicle lists %s" % str(got)
+	d = Chronicle.show(main, "zulu")
+	got = count.call(d)
+	d.free()
+	if got != [0, 0]:
+		return "rivalry: the Zulu's chronicle lists rivals: %s" % str(got)
+	# A Knight run whose first fight is with a rival.
+	main.clear_run()
+	var found := ""
+	for i in 60:
+		main.new_run("knight", "ui-smoke:rival:%d" % i)
+		var opp: String = main.scout()["warriorId"]
+		if not GameData.rivalry("knight", opp).is_empty():
+			found = opp
+			break
+		main.clear_run()
+	if found == "":
+		return "rivalry: no Knight run met a rival in its first fight"
+	main.start_fight()
+	var fs = main.screen
+	var r := GameData.rivalry("knight", found)
+	var n: Dictionary = fs._note()
+	if n.get("text") != r["text"] or n.get("stake") != Rivalry.stake(r, "knight"):
+		return "rivalry: the Knight v %s card says %s" % [found, str(n)]
+	var shown := [false]
+	var look := func(x: Node, rec: Callable) -> void:
+		if x is RichTextLabel and x.text.contains("HISTORY · " + r["battle"]) and x.text.contains(r["text"]) and x.text.contains(n["stake"]):
+			shown[0] = true
+		for c in x.get_children():
+			rec.call(c, rec)
+	look.call(fs._vs, look)
+	if not shown[0] or not fs._log.get_parsed_text().contains("History: %s. %s" % [r["battle"], r["text"]]):
+		return "rivalry: the battle isn't on the versus card and in the log"
+	fs.finish()
+	var side = fs._result.get("winner")
+	var verdict := Rivalry.verdict(r, str(fs._result["builds"][side]["warriorId"]) if side is String else "")
+	var said := [false]
+	var find := func(x: Node, rec: Callable) -> void:
+		if (x is Label and x.text == verdict) or (x is RichTextLabel and x.get_parsed_text() == verdict):
+			said[0] = true
+		for c in x.get_children():
+			rec.call(c, rec)
+	find.call(fs, find)
+	if verdict != "" and not said[0]:
+		return "rivalry: the result doesn't say \"%s\"" % verdict
+	if main.fight["outcome"] == "win":
+		var want := "history-repeats" if r["won"] == "knight" else "rewrite-history"
+		if not Achievements.is_earned(main.profile, want):
+			return "rivalry: a Knight win over the %s didn't earn %s" % [found, want]
+	main.after_fight()
+	main.clear_run()
+	return ""
+
+
 ## Challenge codes are found in what a friend pastes (the server's part
 ## is in online_e2e.gd).
 static func _check_challenge_codes(main: Main) -> String:
@@ -1124,6 +1207,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _check_challenge_codes(main)
 	if err == "":
 		err = _check_chronicle(main)
+	if err == "":
+		err = _check_rivalry(main)
 	if err != "":
 		return _done(main, err)
 	main.clear_run()

@@ -213,10 +213,11 @@ func build() -> void:
 	if compact:
 		# Three lines: most exchanges fit; longer ones drop the moves first.
 		_log.custom_minimum_size.y = 3 * (_log.get_theme_font("normal_font").get_height(14) + 3)
-	# A fact about the opponent (Chronicle), as on the versus card: on top of
-	# the log, or in the phone's box until the first exchange takes its place.
-	if _fact() != "":
-		_log.append_text("[i][color=%s]Did you know? %s[/color][/i]\n" % [Ui.hex("muted"), Ui.esc(_fact())])
+	# What the versus card tells (_note), on top of the log too, or in the
+	# phone's box until the first exchange takes its place.
+	var note := _note()
+	if not note.is_empty():
+		_log.append_text("[i][color=%s]%s %s[/color][/i]\n" % [Ui.hex("muted"), note["log"], Ui.esc(note["text"])])
 
 	var side := Ui.expand(Ui.vbox(cols, 0), 2.0)
 	_side = side
@@ -345,10 +346,10 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	var right := _vs_side(row, "b")
-	# One fact about the opponent (Chronicle); the card stays a little
-	# longer to read it.
-	var fact := _fact()
-	if fact != "":
+	# The history of the two warriors (Rivalry), or one fact about the
+	# opponent (Chronicle); the card stays a little longer to read it.
+	var note := _note()
+	if not note.is_empty():
 		var fl := RichTextLabel.new()
 		fl.bbcode_enabled = true
 		fl.fit_content = true
@@ -356,13 +357,17 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fl.add_theme_font_size_override("normal_font_size", 13 if compact else 15)
 		fl.add_theme_font_size_override("bold_font_size", 13 if compact else 15)
-		fl.text = "[center][b][color=#%s]DID YOU KNOW?[/color][/b]  [color=#ffffffd0]%s[/color][/center]" % [
-			ItemIcon.TIER_COLORS[2].lightened(0.2).to_html(false), Ui.esc(fact)]
+		var gold := ItemIcon.TIER_COLORS[2].lightened(0.2).to_html(false)
+		var stake := ""
+		if note.has("stake"):
+			stake = "  [b][color=#%s]%s[/color][/b]" % [gold, note["stake"]]
+		fl.text = "[center][b][color=#%s]%s[/color][/b]  [color=#ffffffd0]%s[/color]%s[/center]" % [
+			gold, Ui.esc(note["head"]), Ui.esc(note["text"]), stake]
 		stack.add_child(fl)
 	_vs.gui_input.connect(func(e: InputEvent):
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not Ui.was_drag():
 			_end_vs())
-	_vs_left = (2.4 + (1.2 if fact != "" else 0.0)) / sqrt(float(main.fight_speed))
+	_vs_left = (2.4 + float(note.get("hold", 0.0))) / sqrt(float(main.fight_speed))
 	# In turn: you, the rival, then the VS with a clash.
 	_vs.modulate.a = 0.0
 	left.modulate.a = 0.0
@@ -378,6 +383,23 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 		Sfx.play("clash", -8.0))
 	tw.tween_property(vs, "modulate:a", 1.0, 0.08)
 	tw.parallel().tween_property(vs, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## What the versus card and the top of the log tell: the battle the two
+## warriors' peoples fought, if they met in history (Rivalry), else a fact
+## about the opponent (Chronicle). {head, log, text, hold (more seconds on
+## the card), stake? (what a win would make of it: not in a replay)}, or {}.
+func _note() -> Dictionary:
+	var r := Rivalry.of_result(_result)
+	if not r.is_empty():
+		var n := {"head": "HISTORY · %s" % r["battle"], "log": "History: %s." % r["battle"], "text": r["text"], "hold": 2.4}
+		if not _replay:
+			n["stake"] = Rivalry.stake(r, str(_result["builds"]["a"]["warriorId"]))
+		return n
+	var fact := _fact()
+	if fact == "":
+		return {}
+	return {"head": "DID YOU KNOW?", "log": "Did you know?", "text": fact, "hold": 1.2}
 
 
 ## A fact about the opponent's warrior (Chronicle.fact), the same for the
@@ -884,6 +906,12 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	var title := Ui.label(rb, {"win": "Victory", "loss": "Defeat"}.get(outcome, "Draw"), "H1")
 	title.add_theme_color_override("font_color", color)
 	Ui.label(rb, b["headline"], "H3")
+	# Two warriors who met in history (Rivalry): did it go the same way?
+	var rv := Rivalry.of_result(_result)
+	var side = _result.get("winner")
+	if not rv.is_empty() and side is String:
+		var verdict := Ui.label(rb, Rivalry.verdict(rv, str(_result["builds"][side]["warriorId"])), "Small")
+		verdict.add_theme_color_override("font_color", Ui.c("gold"))
 	if b["decisive"] != null:
 		Ui.label(rb, "Decisive blow: %s" % b["decisive"], "Small")
 	_what_if(rb, f, 14)
@@ -964,6 +992,11 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 	sc.add_child(res)
 	pulse_targets["tip:result"] = res
 	var rb := Ui.vbox(res, 3)
+	# Two warriors who met in history (Rivalry): first, as on a computer.
+	var rv := Rivalry.of_result(_result)
+	var side = _result.get("winner")
+	if not rv.is_empty() and side is String:
+		Ui.rich(rb, "[color=%s]%s[/color]" % [Ui.hex("gold"), Ui.esc(Rivalry.verdict(rv, str(_result["builds"][side]["warriorId"])))], 14)
 	if b["decisive"] != null:
 		Ui.rich(rb, "[b]Decisive blow:[/b] %s" % Ui.esc(b["decisive"]), 14)
 	else:

@@ -11,6 +11,7 @@
  */
 import { ACHIEVEMENT_RULES, ACHIEVEMENTS } from '../data/achievements.js';
 import { CHAMPION_RULES } from '../data/champions.js';
+import { rivalryOf } from '../data/rivalries.js';
 import { UNLOCK_RULES } from '../data/unlocks.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { buildSynergies } from './fighter.js';
@@ -57,6 +58,13 @@ function met(id, profile, run, fight) {
       const loot = championsForRun(run).loot;
       const beaten = run.history.filter((h) => h.outcome === 'win' && loot.includes(h.champion)).length;
       return beaten >= CHAMPION_RULES.lootRounds.length;
+    }
+    case 'history-repeats':
+    case 'rewrite-history': {
+      // A win over a warrior yours met in history: as the side that won the
+      // battle, or the side that lost it.
+      const r = won ? rivalryOf(run.warriorId, lastFight(run)?.opponent) : null;
+      return r != null && (r.won === run.warriorId) === (id === 'history-repeats');
     }
     case 'ten-wins':
       return done;

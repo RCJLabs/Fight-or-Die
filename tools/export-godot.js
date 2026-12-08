@@ -47,6 +47,7 @@ import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../sr
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
 import { CONTRACTS } from '../src/data/contracts.js';
 import { CHRONICLE_RULES, CHRONICLES } from '../src/data/chronicles.js';
+import { RIVALRIES, RIVALRY_RULES } from '../src/data/rivalries.js';
 import { SCENARIOS } from '../src/data/scenarios.js';
 import * as Scenario from '../src/engine/scenario.js';
 import { achievementProgress, checkAchievements } from '../src/engine/achievements.js';
@@ -104,6 +105,7 @@ function exportData() {
     'godot/data/kits.json': dataFile({ kits: ALT_KITS, mastery: MASTERY }),
     'godot/data/contracts.json': dataFile({ contracts: CONTRACTS }),
     'godot/data/chronicles.json': dataFile({ rules: CHRONICLE_RULES, chronicles: CHRONICLES }),
+    'godot/data/rivalries.json': dataFile({ rules: RIVALRY_RULES, rivalries: RIVALRIES }),
     'godot/data/scenarios.json': dataFile({ scenarios: SCENARIOS }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
@@ -814,6 +816,16 @@ function achievementCases() {
   });
   matched.perks = ['ringen'];
   check(Unlocks.createProfile(), matched, null);
+  // Real rivalries: a Mamluk beats a Mongol, as at Ain Jalut; a Mongol beats
+  // a Mamluk, the other way; a Mongol loses to one; a Zulu, who has no
+  // rival in the roster, beats a Mongol.
+  for (const [you, them, outcome] of [['mamluk', 'mongol', 'win'], ['mongol', 'mamluk', 'win'], ['mongol', 'mamluk', 'loss'], ['zulu', 'mongol', 'win']]) {
+    const r = Run.createRun(you, `golden:ach:rival:${you}:${outcome}`);
+    r.history = [{ round: 1, outcome, opponent: them }];
+    const p = Unlocks.createProfile();
+    if (outcome === 'loss') p.achievements['first-blood'] = 'x';
+    check(p, r, { outcome, blood: 40, ticks: 9 });
+  }
   const missing = ACHIEVEMENT_IDS.filter((id) => !cases.some((c) => c.earned.includes(id)));
   if (missing.length) throw new Error(`achievement cases never earn: ${missing.join(', ')}`);
   return cases;
