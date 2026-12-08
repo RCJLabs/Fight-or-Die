@@ -10,7 +10,8 @@
  *
  * A duel custom (data/customs.js, opts.custom) can end a fight with a
  * fighter out of it alive: they yield, or take first blood. They're out as
- * the dead are (`dead`), with that cause.
+ * the dead are (`dead`), with that cause. The holmgang's lets no one give
+ * ground and wears shields out.
  */
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
@@ -173,13 +174,27 @@ export function createFight(buildA, buildB, seed, opts = {}) {
   const field = oa?.field ?? ob?.field;
   const arena = opts.arena && field ? field : opts.arena ?? null;
   const custom = opts.custom && Object.hasOwn(CUSTOMS, opts.custom) ? opts.custom : null;
+  const rules = custom ? CUSTOMS[custom] : null;
   const bands = [oa?.band, ob?.band].filter((x) => x != null);
+  const band = opts.startBand ?? (bands.length ? Math.max(...bands) : arena ? ARENAS[arena].startBand ?? 0 : 0);
   const fa = deriveFighter(buildA, arena, ob?.foe);
   const fb = deriveFighter(buildB, arena, oa?.foe);
   const a = createCombatant(fa, 'a');
   const b = createCombatant(fb, 'b');
   carryWounds(a, buildA.wounds);
   carryWounds(b, buildB.wounds);
+  for (const c of [a, b]) {
+    // No giving ground (the holmgang): the farthest range they can stand at,
+    // the closest the fight has come to short of the clinch (the AI reads it
+    // too).
+    if (rules?.holdGround) c.minBand = Math.min(band, CLOSE);
+    // Shields used up in turn (the holmgang): how many are left, and the
+    // blows the one in use has stopped.
+    if (rules?.shields && c.f.shield) {
+      c.shields = rules.shields;
+      c.shieldWear = 0;
+    }
+  }
   const events = [];
   for (const [side, o] of [
     ['a', oa],
@@ -199,7 +214,7 @@ export function createFight(buildA, buildB, seed, opts = {}) {
     b,
     arena,
     ...(custom ? { custom } : {}),
-    band: opts.startBand ?? (bands.length ? Math.max(...bands) : arena ? ARENAS[arena].startBand ?? 0 : 0),
+    band,
     t: 0,
     ticksAt: [0, 0, 0, 0],
     events,
@@ -299,6 +314,8 @@ export function stepFight(fight, force = {}) {
   // 3. Movement.
   fight.band = resolveMovement(a, b, band, rng, t, events);
   fight.ticksAt[fight.band]++;
+  // No giving ground (the holmgang): the range closed to is the farthest they can stand at now.
+  if (a.minBand != null) for (const c of [a, b]) c.minBand = Math.max(c.minBand, Math.min(fight.band, CLOSE));
 
   // 4. Bleeding, regen.
   endOfTick(a, t, events, custom);
@@ -386,6 +403,8 @@ function snapshotTick(t, band, a, b) {
       dead: c.dead && !out,
       // Out of the fight alive: the cause.
       ...(out ? { out: c.deathCause } : {}),
+      // Shields left, where they wear out (the holmgang).
+      ...(c.shields != null ? { shields: c.shields } : {}),
       act: c.action.type,
     };
   };
@@ -436,11 +455,17 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
     F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0) + (riposte ? F.RIPOSTE.accuracy : 0) + (att.cry ? BATTLE_CRIES[att.cry.kind].accuracy : 0);
   const defense = F.passiveDefense(def) + F.actionDefense(def, w, band) + (def.cry ? BATTLE_CRIES[def.cry.kind].defense : 0);
   const pHit = F.clamp(acc - defense, 0.05, 0.95);
+  // A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
+  const firstPower = firstStrike && att.f.mods.firstStrike > 0;
+  const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstPower ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
 
   if (!rng.chance(pHit)) {
     if (band === REACH && w.slot === 'long') def.slipPast = w.id;
     // Attribute some misses to the shield (always in play against missiles).
-    const blocked = F.shieldInPlay(def, band) && (def.action.type === 'guard' || F.isRanged(w)) && rng.chance(0.6);
+    // Where shields wear out (the holmgang), every miss it's in play for
+    // lands on it.
+    const wears = def.shields != null;
+    const blocked = F.shieldInPlay(def, band) && (wears || ((def.action.type === 'guard' || F.isRanged(w)) && rng.chance(0.6)));
     ev.outcome = blocked ? 'blocked' : 'miss';
     if (blocked) {
       def.stats.blocks++;
@@ -448,6 +473,7 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
         def.shieldFouled = true;
         ev.fouled = true;
       }
+      if (wears) wearShield(def, w, band, mult, ev, custom);
     }
     return;
   }
@@ -465,9 +491,6 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
   const sundered = covered && !!w.sunder;
   const red = covered ? F.reduction(w, attack.type, armor) * F.armorLeft(def, w, loc) : 0;
   if (sundered) def.wear[loc] = Math.min(1, def.wear[loc] + w.sunder);
-  // A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
-  const firstPower = firstStrike && att.f.mods.firstStrike > 0;
-  const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstPower ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
   let dmg = Math.round(attack.power * F.weaponEff(w, band) * mult * rng.range(0.8, 1.2) * (1 - red));
   // `proof` armor stops the first shot or arrow that would get through it.
   const proof = covered && dmg >= 6 && F.isRanged(w) && def.proofLeft[loc] > 0;
@@ -533,6 +556,23 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
   }
 }
 
+/**
+ * A blow a shield stopped, where shields wear out (the holmgang,
+ * data/customs.js): it counts the weapon's heaviest blow, as hard as it would
+ * have landed, and a shield that has stopped enough splits. The next is
+ * taken up; the last gone, they fight on without (F.shieldUsable).
+ */
+function wearShield(def, w, band, mult, ev, custom) {
+  let heaviest = 0;
+  for (const a of w.attacks) heaviest = Math.max(heaviest, a.power);
+  def.shieldWear += heaviest * F.weaponEff(w, band) * mult;
+  if (def.shieldWear < custom.shieldToughness * def.f.shield.item.weight) return;
+  def.shields--;
+  def.shieldWear = 0;
+  ev.split = true;
+  ev.shieldsLeft = def.shields;
+}
+
 function applyDamage(def, loc, dmg, rng, custom = null) {
   const sev = F.severity(dmg);
   def.blood -= dmg;
@@ -575,9 +615,11 @@ function doReload(c, t, events) {
 }
 
 const dirOf = (act) => (act.type === 'advance' ? 1 : act.type === 'retreat' ? -1 : 0);
-const clampBand = (x) => Math.max(0, Math.min(GRAPPLE, x));
+const clampBand = (x, floor) => Math.max(floor, Math.min(GRAPPLE, x));
 
 function resolveMovement(a, b, band, rng, t, events) {
+  // No giving ground (the holmgang): no stepping back past minBand.
+  const floor = a.minBand ?? 0;
   const da = dirOf(a.action);
   const db = dirOf(b.action);
   if (da === 0 && db === 0) {
@@ -590,7 +632,7 @@ function resolveMovement(a, b, band, rng, t, events) {
 
   // Same direction: both close in, or both back off.
   if (da === db) {
-    const to = clampBand(band + da);
+    const to = clampBand(band + da, floor);
     if (to !== band) events.push({ t, type: 'move', kind: da > 0 ? 'both-close' : 'both-back', from: band, to });
     return to;
   }
@@ -600,7 +642,7 @@ function resolveMovement(a, b, band, rng, t, events) {
     const adv = da > 0 ? a : b;
     const ret = da > 0 ? b : a;
     const advWins = rng.chance(F.pursuitChance(adv, ret));
-    const to = clampBand(band + (advWins ? 1 : -1));
+    const to = clampBand(band + (advWins ? 1 : -1), floor);
     events.push({ t, type: 'move', kind: 'contest', who: adv.side, winner: advWins ? adv.side : ret.side, from: band, to });
     return to;
   }
@@ -609,7 +651,7 @@ function resolveMovement(a, b, band, rng, t, events) {
   const mover = da !== 0 ? a : b;
   const other = mover === a ? b : a;
   const dir = da || db;
-  const to = clampBand(band + dir);
+  const to = clampBand(band + dir, floor);
   if (to === band) return band;
 
   // A blow that lands can stop a rush into the clinch.

@@ -111,11 +111,13 @@ static func _band_scores(mine: Array, theirs: Array, tactics: Dictionary, T: Dic
 	return out
 
 
-## Best gain from moving in direction `dir`.
-static func _move_gain(score: Array, band: int, dir: int, attack_now: float, T: Dictionary) -> float:
+## Best gain from moving in direction `dir`. floor_band: the farthest range
+## anyone can stand at (Combatant.min_band: in the holmgang no one gives
+## ground).
+static func _move_gain(score: Array, band: int, dir: int, attack_now: float, T: Dictionary, floor_band := 0) -> float:
 	var gain := -INF
 	var b := band + dir
-	while b >= 0 and b < score.size():
+	while b >= floor_band and b < score.size():
 		var steps := absi(b - band)
 		gain = maxf(gain, (score[b] - score[band]) * T["horizon"] - steps * attack_now)
 		b += dir
@@ -124,23 +126,23 @@ static func _move_gain(score: Array, band: int, dir: int, attack_now: float, T: 
 
 ## Each range's score, allowing that from there the opponent may take the
 ## fight a band their way: a range looks safe only if they'd stay in it.
-static func _lookahead(score: Array, opp_score: Array, theirs: Array, T: Dictionary) -> Array:
+static func _lookahead(score: Array, opp_score: Array, theirs: Array, T: Dictionary, floor_band := 0) -> Array:
 	var k: float = T.get("lookahead", 0.0)
 	if k == 0.0:
 		return score
 	var out: Array = []
 	for b in score.size():
-		var d := _opponent_direction(opp_score, b, theirs[b], T)
+		var d := _opponent_direction(opp_score, b, theirs[b], T, floor_band)
 		out.append(score[b] + k * (score[b + d] - score[b]) if d != 0 else score[b])
 	return out
 
 
 ## Which way the opponent probably wants to move (-1, 0, +1).
-static func _opponent_direction(opp_score: Array, band: int, opp_attack_now: float, T: Dictionary) -> int:
+static func _opponent_direction(opp_score: Array, band: int, opp_attack_now: float, T: Dictionary, floor_band := 0) -> int:
 	var dir := 0
 	var best: float = T["moveThreshold"]
 	for d in [-1, 1]:
-		var g := _move_gain(opp_score, band, d, opp_attack_now, T)
+		var g := _move_gain(opp_score, band, d, opp_attack_now, T, floor_band)
 		if g > best:
 			best = g
 			dir = d
@@ -325,10 +327,12 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 	var here = me_best[band]
 	var attack_now := _attack_value(me, here, T)
 	var opp_score := _band_scores(theirs, mine, opp.tactics, T)
-	var opp_dir := _opponent_direction(opp_score, band, _attack_value(opp, opp_best[band], T), T)
+	# No giving ground (Combatant.min_band, the holmgang): the same for both.
+	var floor_band := maxi(0, me.min_band)
+	var opp_dir := _opponent_direction(opp_score, band, _attack_value(opp, opp_best[band], T), T, floor_band)
 
 	var act := _choose(me, opp, band, rng, T, mine, theirs, here, attack_now, opp_dir, opp_score,
-		me_table[band], opp_table[band], opp_best[band])
+		me_table[band], opp_table[band], opp_best[band], floor_band)
 	# act.weapon ?? act.ready ?? here?.w ?? me.ready
 	var ready = act.get("weapon")
 	if ready == null:
@@ -348,16 +352,16 @@ static func decide(me: Combatant, opp: Combatant, band: int, rng: Rng, tick_cach
 
 static func _choose(me: Combatant, opp: Combatant, band: int, rng: Rng, T: Dictionary,
 		mine: Array, theirs: Array, here, attack_now: float, opp_dir: int, opp_score: Array,
-		me_neutral: PackedFloat64Array, opp_neutral: PackedFloat64Array, opp_best_here) -> Dictionary:
+		me_neutral: PackedFloat64Array, opp_neutral: PackedFloat64Array, opp_best_here, floor_band := 0) -> Dictionary:
 	# 1. Movement, shield up if there is one.
 	if me.stamina >= Formulas.move_cost(me) + 5:
-		var score := _lookahead(_band_scores(mine, theirs, me.tactics, T), opp_score, theirs, T)
+		var score := _lookahead(_band_scores(mine, theirs, me.tactics, T), opp_score, theirs, T, floor_band)
 		var dir := 0
 		var best: float = T["moveThreshold"]
 		for d in [-1, 1]:
-			if band + d < 0 or band + d >= NUM_BANDS:
+			if band + d < floor_band or band + d >= NUM_BANDS:
 				continue
-			var g: float = _move_gain(score, band, d, attack_now, T) * _move_success(me, opp, band, d, opp_dir, T) \
+			var g: float = _move_gain(score, band, d, attack_now, T, floor_band) * _move_success(me, opp, band, d, opp_dir, T) \
 				+ rng.range_f(-1, 1) * T["moveNoise"]
 			if g > best:
 				best = g

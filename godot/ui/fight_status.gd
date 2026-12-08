@@ -11,6 +11,8 @@ extends RefCounted
 ##   leg      a leg crippled (legs wound level 3)
 ##   shots    out of shots: the ranged weapon is spent
 ##   winded   exhausted: stamina under Formulas.EXHAUSTED_BELOW
+##   shields  shields left where they wear out (the holmgang): n, 0 once
+##            the last is split
 ##
 ## Each is {kind, n, text}.
 
@@ -52,6 +54,10 @@ static func all(result: Dictionary) -> Dictionary:
 				at[side] = list
 				prev[side] = float(s["blood"])
 				continue
+			if s.get("shields") != null:
+				var n := int(s["shields"])
+				list.append({"kind": "shields", "n": n, "text": ("Shields: %d left. Each splits under the blows it stops." % n) if n > 0
+					else "No shield left: the last one is split."})
 			if reel[side] != "":
 				list.append({"kind": "reel", "n": 0, "text": "%s: loses the next action." % reel[side]})
 			var bled := roundi(prev[side] - float(s["blood"]) - hit[side])

@@ -444,8 +444,11 @@ ones (lives, rivals ahead) last. Re-run after balance changes.
 
 Twists on a whole run's rules (`src/data/mutators.js`). The draft screen
 picks one for your own runs; the daily challenge has one a day (from 7
-December 2026; from 8 December dealt like a deck, each twist once a week
-and never two days running); live lobbies play without. Rival bots and
+December 2026; from 8 December dealt like a deck, each twist once in
+every run of as many days as there are twists, never two days running;
+a twist added later starts the deals over on its own first day, with it
+in: Holmgang from 15 December, so 8 days a round); live lobbies play
+without. Rival bots and
 champions draft under the same twist, and online runs meet ghosts from
 runs with the same twist only. A twist acts through the builds, the
 battlefield and the duel custom (below), which fight codes carry, so
@@ -463,6 +466,7 @@ same seeds, December 2026:
 | Plunder | +2 gold a win, no interest | 9.7% | 22.7% | 5.9 | 7 |
 | Trial by combat | Brought to 30 blood or less, a fighter yields and loses (Duel customs, below) | 6.0% | 13.9% | 5.1 | 5 |
 | To first blood | An arm or leg put out of use loses the fight (Duel customs) | 5.9% | 13.6% | 5.1 | 5 |
+| Holmgang | No one gives ground once the fight closes in; three shields each, split by the blows they stop (Duel customs) | 6.0% | 14.6% | 5.2 | 7 |
 
 Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
@@ -472,9 +476,9 @@ Plunder is the generous one: only the player collects win gold.
 
 Real dueling traditions as the rules a fight is fought by
 (`src/data/customs.js`), each brought to every fight of a run by the twist
-of the same name. A custom changes how a fight ends: the loser goes out
-alive, not dead (the result's method `yielded` or `first blood`; the tick
-snapshot's `out`).
+of the same name. A custom changes how a fight ends or how it is fought.
+Under the first two the loser goes out alive, not dead (the result's
+method `yielded` or `first blood`; the tick snapshot's `out`).
 
 - **Trial by combat:** a fighter brought to 30 blood or less yields, and
   loses. Medieval courts let God judge a case by combat; a loser who
@@ -487,15 +491,39 @@ snapshot's `out`).
   usual. A serious wound (level 2) was tried first: the first good hit
   ended most fights in under 3 ticks, and the unarmored Hawaiian Koa and
   Agojie fell to 21–37%.
+- **Holmgang:** no one gives ground. Once the fight has closed to a range,
+  neither fighter can step back out of it, though a clinch can still be
+  broken, back to sword range (the combatant's `minBand`). A fighter with
+  a shield has three, used in turn: every miss with the shield in play
+  lands on it, and a shield splits once the blows it has stopped (each
+  counted as the weapon's heaviest attack, as hard as it would have
+  landed) come to 10 for every kg it weighs; the last one gone, they fight
+  on without. The Norse holmgang was a duel by law on a cloak pegged to
+  the ground, with three shields each; Iceland outlawed it in the early
+  1000s. The fights open at their usual range, not on the cloak: started
+  at sword range with no stepping back, the clinch fighters (Tlingit,
+  Hawaiian Koa) won 7 fights in 10 and the archers (Persian, Egyptian) 3
+  in 10, with their bows or without (the warriors spread over 10.5 points,
+  against 2.9 as usual). Opening as usual, no warrior moves more than 6
+  points (Rajput +5.6, Mongol −4.7; spread 3.4), and fights run about as
+  long as usual. About 4 shield bearers in 10 lose at least one shield,
+  and 1 in 16 all three. Nor does a fight end at blood on the cloak, as
+  in the sagas: To first blood showed that a fight ended by the first
+  bleeding wound is over before anything else counts.
 
-The fight AI needed no change: it weighs blood against the opponent's,
-not against fixed levels, so a yield line shifts nothing for it. The
+For the yield lines the fight AI needed no change: it weighs blood
+against the opponent's, not against fixed levels. Under the holmgang it
+plans only the moves it may make, so it never tries to step back past
+the range the fight has closed to. The
 fight screen shows the custom as a chip in the header (the rule on hover)
 and under the VS, and the run's first fight opens with its history card.
 On the stage a yield throws the weapon down and sinks to the knees; first
-blood staggers back, hurt, the weapon lowered. `npm run sim -- drafts
---custom trial` (or `first-blood`) measures one; `npm run sim -- fight
---custom trial` shows one fight.
+blood staggers back, hurt, the weapon lowered; a split shield throws off
+splinters ("Shield split, 2 left"), and the shields left show by the
+bars. `npm run sim -- drafts --custom trial` (or `first-blood`,
+`holmgang`) measures one; `--mutator holmgang` drafts the builds under
+the whole twist as well. `npm run sim -- fight --custom trial` shows one
+fight.
 
 ### Historical battles
 

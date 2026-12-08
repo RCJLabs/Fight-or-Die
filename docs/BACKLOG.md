@@ -248,6 +248,9 @@ Still open from the same UI brainstorm:
   background (`UiTheme.paper_material`) that cards let through faintly.
   Empty slots show a faint picture of what goes there. Clear of the
   *Deadliest Warrior* look (CLAUDE.md).
+- [x] **Dialog titles** (S): a dialog's title sits in its own bar, inside
+  the dialog's frame (UiTheme `DIALOG_TITLE_H`); it was drawn on whatever
+  lay behind, the top bar on a phone. Done 8 December 2026.
 
 ## Content
 
@@ -771,10 +774,25 @@ order we'd take them.
     a chip with the rule, and the run's first fight a history card.
     Checked by test/customs.test.js, golden fights, replays and dailies,
     and the UI smoke test.
-  - [ ] Step 2: holmgang (three shields each, used up in turn; no giving
-    ground) and the munus (a crowd won by bold, bloody fighting; lose
-    with it behind you and missio spares the life). These need engine
-    pieces (shields used up, a crowd meter), not just a new way to end.
+  - [x] Step 2a, the holmgang: done (8 December 2026). No one gives
+    ground: once the fight has closed to a range, neither can step back
+    out of it (combat.js `minBand`, raised after each tick's moves; the
+    fight AI plans within it), though a clinch can still be broken. A
+    fighter with a shield has three: every miss with it in play lands on
+    it, and one splits at 10 power for every kg it weighs (no shield
+    left, formulas.js `shieldUsable` is false). It opens at the usual
+    range: started at sword range with no stepping back (the cloak), the
+    warriors spread over 10.5 points (clinch fighters 7 in 10, archers 3
+    in 10, with their bows or without); opening as usual, 3.4, none
+    moved more than 6. In the daily from 15 December: the deck starts
+    over with it in, 8 days a round, never the same twist twice running
+    across the join. The stage throws splinters and says "Shield split,
+    2 left"; the bars show the shields left. Checked by
+    test/customs.test.js, the golden fights (split, split:last), replays
+    and dailies, and the UI smoke test.
+  - [ ] Step 2b, the munus (a crowd won by bold, bloody fighting; lose
+    with it behind you and missio spares the life). Needs a crowd meter,
+    not just a new way to end.
 - [ ] **Era drafts** (S–M): drafts from one age or region, with that age's
   gear only (no plate in the Bronze Age): Bronze and Iron (Egyptian,
   Spartan, Persian, Celt, Legionary, Gladiator), the Americas, the

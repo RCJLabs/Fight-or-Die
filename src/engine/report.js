@@ -56,6 +56,12 @@ function formatAttack(e, A, B) {
   if (e.outcome === 'miss') return `${lead}: misses.${ammo}`;
   if (e.outcome === 'blocked') {
     if (e.fouled) return `${lead}: it sticks in ${B}’s shield, and ${B} has to drop it.${ammo}`;
+    // A shield split (the holmgang): the next is taken up, if there's one left.
+    if (e.split) {
+      return e.shieldsLeft > 0
+        ? `${lead}: it splits ${B}’s shield, and ${B} takes up another (${e.shieldsLeft} left).${ammo}`
+        : `${lead}: it splits ${B}’s last shield.${ammo}`;
+    }
     return `${lead}: blocked by ${B}’s shield.${ammo}`;
   }
 

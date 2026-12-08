@@ -403,6 +403,10 @@ const sideState = (c) => ({
   habits: c.habits,
   dead: c.dead,
   deathCause: c.deathCause,
+  // No giving ground (the holmgang): the farthest range they can stand at.
+  ...(c.minBand != null ? { minBand: c.minBand } : {}),
+  // Where shields wear out (the holmgang): how many are left, and the wear.
+  ...(c.shields != null ? { shields: c.shields, shieldWear: c.shieldWear } : {}),
 });
 
 function tracedFight(buildA, buildB, seed, opts) {
@@ -429,7 +433,8 @@ function featuresOf(fx) {
     if (e.type === 'attack') {
       out.add(`attack:${e.outcome}`);
       if (e.grip) out.add('grip');
-      for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp', 'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied']) if (e[k]) out.add(k);
+      for (const k of ['fouled', 'chipped', 'firstStrike', 'riposte', 'stunned', 'lethal', 'lastShot', 'woundUp', 'knockedDown', 'bleeding', 'sundered', 'proof', 'steadied', 'split']) if (e[k]) out.add(k);
+      if (e.split && e.shieldsLeft === 0) out.add('split:last');
     } else if (e.type === 'move') out.add(`move:${e.kind}${e.ok === false ? ':failed' : ''}`);
     else if (e.type === 'reload') out.add(`reload:${e.done ? 'done' : 'partial'}`);
     else if (e.type === 'death') out.add(`death:${e.cause}`);
@@ -454,6 +459,7 @@ const REQUIRED_FEATURES = [
   ...Object.keys(BATTLE_CRIES).map((id) => `cry:${id}`),
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
   'end:yielded', 'end:first blood', 'death:yielded', 'death:first blood',
+  'split', 'split:last',
 ];
 
 /** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping, signature effects. */

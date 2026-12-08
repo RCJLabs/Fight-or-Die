@@ -3,8 +3,8 @@ extends Control
 ## A row of small drawn icons for what ails a fighter (FightStatus): a red
 ## drop with the blood lost to bleeding, a gold star for losing the next
 ## action, an arm or a leg crossed out, a spent arrow, an empty stamina
-## bar. Hover (or long-press) one for what it means. right: lined up from
-## the right edge, for side b.
+## bar, a shield with the number left (the holmgang). Hover (or long-press)
+## one for what it means. right: lined up from the right edge, for side b.
 
 const S := 14.0
 const GAP := 5.0
@@ -32,7 +32,7 @@ func _slots() -> Array:
 	var widths: Array = []
 	for it in items:
 		var w := S
-		if it["kind"] == "bleed":
+		if it["kind"] == "bleed" or it["kind"] == "shields" and int(it["n"]) > 0:
 			w += 2.0 + font.get_string_size(str(it["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		widths.append(w)
 	var total := 0.0
@@ -79,6 +79,15 @@ func _draw() -> void:
 				draw_line(c + Vector2(-6, 5), c + Vector2(5, -6), col, 1.6, true)
 				draw_colored_polygon(PackedVector2Array([c + Vector2(6, -7), c + Vector2(1, -5.5), c + Vector2(4.5, -2)]), col)
 				draw_line(c + Vector2(-6, -6), c + Vector2(6, 6), red, 2.0, true)
+			"shields":
+				if int(it["n"]) > 0:
+					draw_circle(c, 6.5, Color("#a07a4a"), true, -1.0, true)
+					draw_arc(c, 6.5, 0.0, TAU, 20, Color("#5a3d20"), 1.2, true)
+					draw_circle(c, 2.0, Color(0.82, 0.82, 0.8), true, -1.0, true)
+					draw_string(font, o + Vector2(S + 2.0, S - 2.0), str(it["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.95, 0.9, 0.8))
+				else:
+					draw_arc(c, 6.0, 0.0, TAU, 20, Color(0.85, 0.85, 0.85), 1.5, true)
+					_cross(c, red)
 			"winded":
 				var r2 := Rect2(o + Vector2(0, 4), Vector2(S - 2, S - 8))
 				draw_rect(r2, Color("#d9a92e"), false, 1.5)

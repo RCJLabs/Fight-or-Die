@@ -9,6 +9,13 @@
    "id": "first-blood",
    "name": "To first blood",
    "wound": 3
+  },
+  "holmgang": {
+   "id": "holmgang",
+   "name": "Holmgang",
+   "holdGround": true,
+   "shields": 3,
+   "shieldToughness": 10
   }
  }
 }

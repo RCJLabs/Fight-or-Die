@@ -457,7 +457,7 @@ func _strip_nested(trace: Array) -> Array:
 ## Same shape as sideState in tools/export-godot.js, copied per tick.
 func _side_state(c: Combatant) -> Dictionary:
 	var weapon = c.action.get("weapon")
-	return {
+	var out := {
 		"act": c.action["type"],
 		"weapon": null if weapon == null else weapon["id"],
 		"ready": null if c.ready == null else c.ready["id"],
@@ -482,6 +482,14 @@ func _side_state(c: Combatant) -> Dictionary:
 		"dead": c.dead,
 		"deathCause": c.death_cause,
 	}
+	# No giving ground (the holmgang): the farthest range they can stand at.
+	if c.min_band >= 0:
+		out["minBand"] = c.min_band
+	# Where shields wear out (the holmgang): how many are left, and the wear.
+	if c.shields >= 0:
+		out["shields"] = c.shields
+		out["shieldWear"] = c.shield_wear
+	return out
 
 
 ## {seed, builds, winner, method, ticks, ticksAt, final}

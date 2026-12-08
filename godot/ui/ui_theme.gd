@@ -68,6 +68,11 @@ static var P: Dictionary = LIGHT
 static var COMPACT := false
 
 
+## Height of a dialog's title bar (Window title_height), which its frame
+## takes in.
+const DIALOG_TITLE_H := 34
+
+
 static func box(bg: Color, border: Color = Color.TRANSPARENT, radius := 8, border_w := 1, mx := 12, my := 8) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -180,8 +185,23 @@ static func build(dark: bool, compact := false) -> Theme:
 	t.set_color("font_color", "PopupMenu", P["fg"])
 	t.set_color("font_hover_color", "PopupMenu", P["fg"])
 	t.set_stylebox("hover", "PopupMenu", box(P["line"], Color.TRANSPARENT, 4, 0, 6, 2))
-	t.set_stylebox("panel", "AcceptDialog", box(P["bg"], P["line"], 10, 1, 16, 12))
-	t.set_stylebox("embedded_border", "Window", box(P["bg"], P["line"], 10, 1, 16, 32))
+	# A dialog: a rounded frame round a square content panel (a window's
+	# own dark background showed at rounded corners). The frame takes in the
+	# title bar above the content: without it the title was drawn on
+	# whatever lay behind, the top bar on a phone.
+	var dialog_panel := box(P["bg"], P["line"], 0, 1, 16, 12)
+	# Past the window's edge a little, so a row of pixels left over by
+	# scaling doesn't show the window's dark background.
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+		dialog_panel.set_expand_margin(side, 2)
+	t.set_stylebox("panel", "AcceptDialog", dialog_panel)
+	var frame := box(P["card"], P["line"], 10, 1, 16, 32)
+	frame.expand_margin_top = DIALOG_TITLE_H
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+		frame.set_expand_margin(side, 5)
+	t.set_stylebox("embedded_border", "Window", frame)
+	t.set_stylebox("embedded_unfocused_border", "Window", frame)
+	t.set_constant("title_height", "Window", DIALOG_TITLE_H)
 	t.set_color("title_color", "Window", P["fg"])
 
 	# Panels

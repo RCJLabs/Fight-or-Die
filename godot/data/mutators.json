@@ -76,6 +76,16 @@
    },
    "note": "Many duels of honor were fought only to first blood, au premier sang: once one man was wounded too badly to fight on equal terms, the seconds stopped the fight, and honor was satisfied.",
    "dailyFrom": "2026-12-08"
+  },
+  {
+   "id": "holmgang",
+   "name": "Holmgang",
+   "desc": "Every fight is a holmgang: no one gives ground. Once the fight closes in, neither can step back out of that range, though a clinch can still be broken. Everyone with a shield has 3, and a shield splits under the blows it stops.",
+   "effect": {
+    "custom": "holmgang"
+   },
+   "note": "The Norse holmgang was a duel by law, fought on a cloak pegged to the ground. Each man had three shields to be hewn apart in turn, and to step off the cloak was to give ground. Iceland outlawed it in the early 1000s.",
+   "dailyFrom": "2026-12-15"
   }
  ]
 }

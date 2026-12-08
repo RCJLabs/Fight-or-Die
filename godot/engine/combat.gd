@@ -63,6 +63,7 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	# A duel custom (src/data/customs.js): one this version knows, or none.
 	var custom = opts.get("custom")
 	fight.custom = custom if custom is String and GameData.customs().has(custom) else null
+	var rules: Dictionary = GameData.customs()[fight.custom] if fight.custom != null else {}
 	fight.seed = Rng.seed_string(seed_value)
 	fight.rng = Rng.new(seed_value)
 	var max_ticks = opts.get("maxTicks")
@@ -84,6 +85,17 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	if start_band == null and arena != null:
 		start_band = GameData.arenas()[arena].get("startBand")
 	fight.band = 0 if start_band == null else int(start_band)
+	for c: Combatant in [fight.a, fight.b]:
+		# No giving ground (the holmgang): the farthest range they can stand
+		# at, the closest the fight has come to short of the clinch (the AI
+		# reads it too).
+		if rules.get("holdGround", false):
+			c.min_band = mini(fight.band, Formulas.CLOSE)
+		# Shields used up in turn (the holmgang): how many are left, and the
+		# blows the one in use has stopped.
+		if rules.get("shields") and c.f.shield != null:
+			c.shields = int(rules["shields"])
+			c.shield_wear = 0.0
 	return fight
 
 
@@ -295,6 +307,10 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	# 3. Movement.
 	fight.band = _resolve_movement(a, b, band, rng, t, events)
 	fight.ticks_at[fight.band] += 1
+	# No giving ground (the holmgang): the range closed to is the farthest they can stand at now.
+	if a.min_band >= 0:
+		for c: Combatant in [a, b]:
+			c.min_band = maxi(c.min_band, mini(fight.band, Formulas.CLOSE))
 
 	# 4. Bleeding, regen.
 	_end_of_tick(a, t, events, custom)
@@ -397,6 +413,9 @@ static func _tick_side(c: Combatant) -> Dictionary:
 	# Out of the fight alive: the cause.
 	if out:
 		s["out"] = c.death_cause
+	# Shields left, where they wear out (the holmgang).
+	if c.shields >= 0:
+		s["shields"] = c.shields
 	s["act"] = c.action["type"]
 	return s
 
@@ -452,19 +471,28 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	var acc := Formulas.accuracy(att, w, band, loc) + (0.2 if first_strike else 0.0) + (Formulas.RIPOSTE["accuracy"] if riposte else 0.0) 		+ (float(GameData.battle_cries()[att.cry["kind"]]["accuracy"]) if att.cry != null else 0.0)
 	var defense := Formulas.passive_defense(def_c) + Formulas.action_defense(def_c, w, band) 		+ (float(GameData.battle_cries()[def_c.cry["kind"]]["defense"]) if def_c.cry != null else 0.0)
 	var p_hit := Formulas.clamp_js(acc - defense, 0.05, 0.95)
+	# A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
+	var first_power: bool = first_strike and float(att.f.mods["firstStrike"]) > 0
+	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_power else 1.0) \
+		* (Formulas.RIPOSTE["power"] if riposte else 1.0)
 
 	if not rng.chance(p_hit):
 		if band == Formulas.REACH and w["slot"] == "long":
 			def_c.slip_past = w["id"]
 		# Attribute some misses to the shield (always in play against missiles).
+		# Where shields wear out (the holmgang), every miss it's in play for
+		# lands on it.
+		var wears := def_c.shields >= 0
 		var blocked: bool = Formulas.shield_in_play(def_c, band) \
-			and (def_c.action["type"] == "guard" or Formulas.is_ranged(w)) and rng.chance(0.6)
+			and (wears or ((def_c.action["type"] == "guard" or Formulas.is_ranged(w)) and rng.chance(0.6)))
 		ev["outcome"] = "blocked" if blocked else "miss"
 		if blocked:
 			def_c.stats["blocks"] += 1
 			if w.get("foulsShield", false):
 				def_c.shield_fouled = true
 				ev["fouled"] = true
+			if wears:
+				_wear_shield(def_c, w, band, mult, ev, custom)
 		return
 
 	var attack: Dictionary = Formulas.best_attack(att, def_c, w, loc, band)["attack"]
@@ -483,10 +511,6 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	if sundered:
 		def_c.wear[loc] = minf(1.0, float(def_c.wear[loc]) + sunder)
 		def_c.worn = true
-	# A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
-	var first_power: bool = first_strike and float(att.f.mods["firstStrike"]) > 0
-	var mult := Formulas.power_mult(att) * Formulas.edge_of(att, w) * (1.3 if first_power else 1.0) \
-		* (Formulas.RIPOSTE["power"] if riposte else 1.0)
 	var dmg := roundi(float(attack["power"]) * Formulas.weapon_eff(w, band) * mult * rng.range_f(0.8, 1.2) * (1 - red))
 	# `proof` armor stops the first shot or arrow that would get through it.
 	var proof: bool = covered and dmg >= 6 and Formulas.is_ranged(w) and int(def_c.proof_left.get(loc, 0)) > 0
@@ -552,6 +576,24 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 		events.append({"t": t, "type": "death", "who": def_c.side, "cause": def_c.death_cause, "by": wid})
 
 
+## JS wearShield: a blow a shield stopped, where shields wear out (the
+## holmgang, src/data/customs.js): it counts the weapon's heaviest blow, as
+## hard as it would have landed, and a shield that has stopped enough splits.
+## The next is taken up; the last gone, they fight on without
+## (Formulas.shield_usable).
+static func _wear_shield(def_c: Combatant, w: Dictionary, band: int, mult: float, ev: Dictionary, custom: Dictionary) -> void:
+	var heaviest := 0.0
+	for a in w["attacks"]:
+		heaviest = maxf(heaviest, float(a["power"]))
+	def_c.shield_wear += heaviest * Formulas.weapon_eff(w, band) * mult
+	if def_c.shield_wear < float(custom["shieldToughness"]) * float(def_c.f.shield["item"]["weight"]):
+		return
+	def_c.shields -= 1
+	def_c.shield_wear = 0.0
+	ev["split"] = true
+	ev["shieldsLeft"] = def_c.shields
+
+
 static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng, custom := {}) -> Dictionary:
 	var sev := Formulas.severity(dmg)
 	def_c.blood -= dmg
@@ -599,11 +641,13 @@ static func _dir_of(act: Dictionary) -> int:
 	return 1 if type == "advance" else (-1 if type == "retreat" else 0)
 
 
-static func _clamp_band(x: int) -> int:
-	return maxi(0, mini(Formulas.GRAPPLE, x))
+static func _clamp_band(x: int, floor_band: int) -> int:
+	return maxi(floor_band, mini(Formulas.GRAPPLE, x))
 
 
 static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t: int, events: Array) -> int:
+	# No giving ground (the holmgang): no stepping back past min_band.
+	var floor_band := maxi(0, a.min_band)
 	var da := _dir_of(a.action)
 	var db := _dir_of(b.action)
 	if da == 0 and db == 0:
@@ -621,7 +665,7 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 
 	# Same direction: both close in, or both back off.
 	if da == db:
-		var to := _clamp_band(band + da)
+		var to := _clamp_band(band + da, floor_band)
 		if to != band:
 			events.append({"t": t, "type": "move", "kind": "both-close" if da > 0 else "both-back", "from": band, "to": to})
 		return to
@@ -631,7 +675,7 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 		var adv := a if da > 0 else b
 		var ret := b if da > 0 else a
 		var adv_wins := rng.chance(Formulas.pursuit_chance(adv, ret))
-		var to := _clamp_band(band + (1 if adv_wins else -1))
+		var to := _clamp_band(band + (1 if adv_wins else -1), floor_band)
 		events.append({"t": t, "type": "move", "kind": "contest", "who": adv.side,
 			"winner": adv.side if adv_wins else ret.side, "from": band, "to": to})
 		return to
@@ -640,7 +684,7 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 	var mover := a if da != 0 else b
 	var other := b if mover == a else a
 	var dir := da if da != 0 else db
-	var to := _clamp_band(band + dir)
+	var to := _clamp_band(band + dir, floor_band)
 	if to == band:
 		return band
 

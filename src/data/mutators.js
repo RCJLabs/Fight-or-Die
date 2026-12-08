@@ -79,6 +79,14 @@ export const MUTATORS = {
     note: 'Many duels of honor were fought only to first blood, au premier sang: once one man was wounded too badly to fight on equal terms, the seconds stopped the fight, and honor was satisfied.',
     dailyFrom: '2026-12-08',
   },
+  holmgang: {
+    id: 'holmgang',
+    name: 'Holmgang',
+    desc: `Every fight is a holmgang: no one gives ground. Once the fight closes in, neither can step back out of that range, though a clinch can still be broken. Everyone with a shield has ${CUSTOMS.holmgang.shields}, and a shield splits under the blows it stops.`,
+    effect: { custom: 'holmgang' },
+    note: 'The Norse holmgang was a duel by law, fought on a cloak pegged to the ground. Each man had three shields to be hewn apart in turn, and to step off the cloak was to give ground. Iceland outlawed it in the early 1000s.',
+    dailyFrom: '2026-12-15',
+  },
 };
 
 export const MUTATOR_IDS = Object.keys(MUTATORS);
@@ -89,6 +97,7 @@ export const DAILY_MUTATORS_FROM = '2026-12-07';
 /**
  * From this day the daily deals its mutators like a deck: each one once in
  * every run of as many days as there are, shuffled anew each time
- * (dailyMutator). The days before drew one at random each day.
+ * (dailyMutator). The days before drew one at random each day. A mutator
+ * that joins later starts the deals over on its dailyFrom, with it in.
  */
 export const DAILY_DECK_FROM = '2026-12-08';

@@ -6,7 +6,7 @@
  *   node tools/sim.js replay   --code FOD-…    a fight code (Copy fight code in the game), with its full log
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
  *   node tools/sim.js debate   --code DEBATE-…  a debate code (Settle the debate in the game), and its result
- *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain] [--custom trial]
+ *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain] [--custom trial] [--mutator holmgang]
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
  *   node tools/sim.js bots     [--a smart] [--b greedy] [--rounds 3,6,9,12] [-n 2000] [--seed S]
@@ -62,8 +62,17 @@ import { createRng } from '../src/engine/rng.js';
 import { RULES, toBuild } from '../src/engine/run.js';
 import { createProfile, recordFight } from '../src/engine/unlocks.js';
 
-/** simulateFight's opts from --arena and --custom (a duel custom, data/customs.js). */
-const fightOpts = (o) => ({ ...(o.arena ? { arena: o.arena } : {}), ...(o.custom ? { custom: o.custom } : {}) });
+/**
+ * simulateFight's opts from --arena, --custom (a duel custom,
+ * data/customs.js) and --mutator (a run twist, data/mutators.js: its
+ * battlefield and custom, unless --arena or --custom say otherwise).
+ */
+const fightOpts = (o) => {
+  const m = o.mutator ? MUTATORS[o.mutator].effect : {};
+  const arena = o.arena ?? m.arena;
+  const custom = o.custom ?? m.custom;
+  return { ...(arena ? { arena } : {}), ...(custom ? { custom } : {}) };
+};
 
 function parseArgs(argv) {
   const [cmd = 'help', ...rest] = argv;
@@ -88,9 +97,9 @@ const shown = (build) => ({ style: build.loadout.ranged ? 'ranged' : 'melee' });
  * drafted, standing in for the build a rival showed in its last fight.
  * Returns the two runs.
  */
-function draftPair([wa, keyA, pa], [wb, keyB, pb], round) {
-  const ra = draftRun(wa, round, keyA, pa, wb);
-  const rb = draftRun(wb, round, keyB, pb, wa);
+function draftPair([wa, keyA, pa], [wb, keyB, pb], round, mutator = null) {
+  const ra = draftRun(wa, round, keyA, pa, wb, mutator);
+  const rb = draftRun(wb, round, keyB, pb, wa, mutator);
   if (pa === 'smart') orderFor(ra, keyA, shown(rb));
   if (pb === 'smart') orderFor(rb, keyB, shown(ra));
   return [ra, rb];
@@ -197,6 +206,9 @@ function cmdDrafts(o) {
   const rounds = String(o.rounds ?? '2,5,8')
     .split(',')
     .map(Number);
+  // --mutator: both sides draft under the twist's rules, and fight by them.
+  const mutator = o.mutator ?? null;
+  if (mutator && !MUTATORS[mutator]) throw new Error(`Unknown mutator "${mutator}". Options: ${MUTATOR_IDS.join(', ')}`);
 
   for (const round of rounds) {
     const rng = createRng(`${seed}:${round}`);
@@ -221,7 +233,7 @@ function cmdDrafts(o) {
       const wb = rng.pick(WARRIOR_IDS);
       const pa = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
       const pb = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
-      const [A, B] = draftPair([wa, `${seed}:${round}:${i}:A`, pa], [wb, `${seed}:${round}:${i}:B`, pb], round).map(toBuild);
+      const [A, B] = draftPair([wa, `${seed}:${round}:${i}:A`, pa], [wb, `${seed}:${round}:${i}:B`, pb], round, mutator).map(toBuild);
       const r = simulateFight(A, B, `${seed}:${round}:${i}`, fightOpts(o));
       ticks += r.ticks;
       methods[r.method] = (methods[r.method] ?? 0) + 1;

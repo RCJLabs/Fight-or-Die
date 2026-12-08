@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CUSTOMS } from '../src/data/customs.js';
+import { CLOSE, GRAPPLE } from '../src/data/constants.js';
 import { DAILY_DECK_FROM, MUTATOR_IDS, MUTATORS } from '../src/data/mutators.js';
 import { WARRIOR_IDS } from '../src/data/warriors.js';
 import { playRound } from '../src/engine/bot.js';
@@ -46,6 +47,62 @@ test('first blood: the first disabling wound ends it, and the wounded lose', () 
   assert.ok(ended > pairs.length / 4, `${ended} ended by first blood`);
 });
 
+test('holmgang: no one gives ground, short of breaking a clinch', () => {
+  let closed = 0;
+  for (const [a, b, seed] of pairs) {
+    const r = simulateFight(kit(a), kit(b), seed, { custom: 'holmgang' });
+    assert.equal(r.custom, 'holmgang');
+    let closest = 0;
+    for (const e of r.events.filter((e) => e.type === 'tick')) {
+      assert.ok(e.band >= Math.min(closest, CLOSE), `${a} v ${b}: back to ${e.band} at ${e.t}, after ${closest}`);
+      closest = Math.max(closest, e.band);
+    }
+    if (closest >= CLOSE) closed++;
+    // The AI doesn't try: no step back from sword range or farther in.
+    let band = r.events.find((e) => e.type === 'tick')?.band;
+    for (const e of r.events.filter((e) => e.type === 'tick').slice(1)) {
+      for (const s of ['a', 'b']) if (e[s].act === 'retreat') assert.equal(band, GRAPPLE, `${a} v ${b}: a step back at ${e.t}`);
+      band = e.band;
+    }
+  }
+  assert.ok(closed > pairs.length / 2, `${closed} fights closed in`);
+});
+
+test('holmgang: three shields each, split in turn by the blows they stop', () => {
+  const { shields, shieldToughness } = CUSTOMS.holmgang;
+  let split = 0;
+  let allGone = 0;
+  for (const [a, b, seed] of pairs) {
+    const builds = [kit(a), kit(b)];
+    const r = simulateFight(builds[0], builds[1], seed, { custom: 'holmgang' });
+    const ticks = r.events.filter((e) => e.type === 'tick');
+    for (const [i, side] of ['a', 'b'].entries()) {
+      const shield = builds[i].loadout.shield;
+      // Only those who carry one have any.
+      assert.equal(ticks[0][side].shields != null, !!shield, `${side} of ${a} v ${b}`);
+      if (!shield) continue;
+      const foe = side === 'a' ? 'b' : 'a';
+      const splits = r.events.filter((e) => e.type === 'attack' && e.who === foe && e.split);
+      assert.deepEqual(splits.map((e) => e.shieldsLeft), Array.from({ length: splits.length }, (_, k) => shields - 1 - k));
+      assert.equal(ticks.at(-1)[side].shields, shields - splits.length);
+      split += splits.length;
+      if (splits.length === shields) {
+        allGone++;
+        // The last gone, nothing more lands on it.
+        const after = r.events.filter((e) => e.type === 'attack' && e.who === foe && e.t > splits.at(-1).t);
+        assert.ok(after.every((e) => e.outcome !== 'blocked'), `${a} v ${b}: blocked with no shield left`);
+      }
+    }
+    assert.ok(logLines(r).filter((l) => l.text?.includes('splits')).length >= r.events.filter((e) => e.split).length);
+  }
+  assert.ok(split > 20 && allGone > 0, `${split} split, ${allGone} fought on without (toughness ${shieldToughness}/kg)`);
+  // Shields last where they don't wear out.
+  for (const [a, b, seed] of pairs.slice(0, 30)) {
+    const r = simulateFight(kit(a), kit(b), seed);
+    assert.ok(!r.events.some((e) => e.split || e.type === 'tick' && e.a.shields != null));
+  }
+});
+
 test('customs: the same fight twice, and none changes a fight without one', () => {
   const [a, b] = [kit('knight'), kit('mongol')];
   assert.deepEqual(simulateFight(a, b, 's', { custom: 'trial' }), simulateFight(a, b, 's', { custom: 'trial' }));
@@ -59,6 +116,7 @@ test('customs: fight codes carry them, with battle cries or without', () => {
     { a, b, seed: 'x', arena: 'mud', names: null, round: 4, custom: 'first-blood' },
     { a: { ...a, cry: { t: 3, kind: 'press' } }, b, seed: 'y', arena: null, names: { a: 'A', b: 'B' }, round: null, custom: 'trial' },
     { a, b, seed: 'z', arena: null, names: null, round: 2 },
+    { a, b, seed: 'w', arena: 'rain', names: null, round: 7, custom: 'holmgang' },
   ]) {
     const d = decodeFight(encodeFight(fight));
     assert.ok(d.ok && d.sameRules);
@@ -70,7 +128,7 @@ test('customs: fight codes carry them, with battle cries or without', () => {
 });
 
 test('customs: a run under one fights every round by it, its opponents too', () => {
-  for (const mutator of ['trial', 'first-blood']) {
+  for (const mutator of ['trial', 'first-blood', 'holmgang']) {
     const run = createRun('viking', `custom-run:${mutator}`, null, 0, mutator);
     const { result } = playRound(run);
     assert.equal(result.custom, MUTATORS[mutator].effect.custom);
@@ -83,14 +141,24 @@ test('the daily: days before the deck keep their draw; then every mutator once a
   const old = MUTATOR_IDS.filter((id) => !MUTATORS[id].dailyFrom);
   assert.equal(dailyMutator('2026-12-07'), createRng('daily:2026-12-07:mutator').pick(old));
   assert.equal(dailyMutator('2026-12-06'), null);
-  const day = (k) => {
-    const n = dayNumber(DAILY_DECK_FROM) + k;
-    // Back to "YYYY-MM-DD" by search: the test may use Date.
-    return new Date(n * 86400000).toISOString().slice(0, 10);
-  };
-  assert.equal(day(0), DAILY_DECK_FROM);
-  const n = MUTATOR_IDS.length;
-  const seq = Array.from({ length: n * 30 }, (_, k) => dailyMutator(day(k)));
-  for (let k = 0; k < seq.length; k += n) assert.equal(new Set(seq.slice(k, k + n)).size, n, `the deal from day ${k}`);
-  for (let k = 1; k < seq.length; k++) assert.notEqual(seq[k], seq[k - 1], `day ${k} repeats`);
+  // Back to "YYYY-MM-DD": the test may use Date.
+  const date = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+  assert.equal(date(dayNumber(DAILY_DECK_FROM)), DAILY_DECK_FROM);
+  // The deck's first week, as it was dealt before the holmgang joined.
+  assert.deepEqual(
+    Array.from({ length: 7 }, (_, k) => dailyMutator(date(dayNumber('2026-12-08') + k))),
+    ['unarmored', 'blood-moon', 'trial', 'missiles', 'first-blood', 'veterans', 'plunder'],
+  );
+  // From each day a mutator joins, the deals start over with it in.
+  const joins = [...new Set([DAILY_DECK_FROM, ...MUTATOR_IDS.map((id) => MUTATORS[id].dailyFrom).filter((d) => d > DAILY_DECK_FROM)])].sort();
+  const end = dayNumber(joins.at(-1)) + MUTATOR_IDS.length * 30;
+  for (const [i, from] of joins.entries()) {
+    const to = i + 1 < joins.length ? dayNumber(joins[i + 1]) : end;
+    const pool = MUTATOR_IDS.filter((id) => (MUTATORS[id].dailyFrom ?? '') <= from);
+    for (let k = dayNumber(from); k + pool.length <= to; k += pool.length) {
+      const deal = Array.from({ length: pool.length }, (_, j) => dailyMutator(date(k + j)));
+      assert.deepEqual([...deal].sort(), [...pool].sort(), `the deal from ${date(k)}`);
+    }
+  }
+  for (let k = dayNumber(DAILY_DECK_FROM) + 1; k < end; k++) assert.notEqual(dailyMutator(date(k)), dailyMutator(date(k - 1)), `${date(k)} repeats`);
 });

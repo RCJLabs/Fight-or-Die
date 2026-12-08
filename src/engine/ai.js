@@ -103,11 +103,13 @@ function bandScores(mine, theirs, tactics, T) {
 
 /**
  * Best gain from moving in direction `dir`: the better range's advantage over
- * the horizon, minus the attacks given up while walking there.
+ * the horizon, minus the attacks given up while walking there. `floor`: the
+ * farthest range anyone can stand at (combat.js minBand: in the holmgang no
+ * one gives ground).
  */
-function moveGain(score, band, dir, attackNow, T) {
+function moveGain(score, band, dir, attackNow, T, floor = 0) {
   let gain = -Infinity;
-  for (let b = band + dir; b >= 0 && b < score.length; b += dir) {
+  for (let b = band + dir; b >= floor && b < score.length; b += dir) {
     const steps = Math.abs(b - band);
     gain = Math.max(gain, (score[b] - score[band]) * T.horizon - steps * attackNow);
   }
@@ -118,20 +120,20 @@ function moveGain(score, band, dir, attackNow, T) {
  * Each range's score, allowing that from there the opponent may take the
  * fight a band their way: a range looks safe only if they'd stay in it.
  */
-function lookahead(score, oppScore, theirs, T) {
+function lookahead(score, oppScore, theirs, T, floor = 0) {
   if (!T.lookahead) return score;
   return score.map((s, b) => {
-    const d = opponentDirection(oppScore, b, theirs[b], T);
+    const d = opponentDirection(oppScore, b, theirs[b], T, floor);
     return d ? s + T.lookahead * (score[b + d] - s) : s;
   });
 }
 
 /** Which way the opponent probably wants to move (−1, 0, +1), judged the same way. */
-function opponentDirection(oppScore, band, oppAttackNow, T) {
+function opponentDirection(oppScore, band, oppAttackNow, T, floor = 0) {
   let dir = 0;
   let best = T.moveThreshold;
   for (const d of [-1, 1]) {
-    const g = moveGain(oppScore, band, d, oppAttackNow, T);
+    const g = moveGain(oppScore, band, d, oppAttackNow, T, floor);
     if (g > best) {
       best = g;
       dir = d;
@@ -294,9 +296,11 @@ export function decide(me, opp, band, rng) {
   const here = F.bestWeapon(me, opp, band);
   const attackNow = attackValue(me, here, T);
   const oppScore = bandScores(theirs, mine, opp.tactics, T);
-  const oppDir = opponentDirection(oppScore, band, attackValue(opp, F.bestWeapon(opp, me, band), T), T);
+  // No giving ground (combat.js minBand, the holmgang): the same for both.
+  const floor = me.minBand ?? 0;
+  const oppDir = opponentDirection(oppScore, band, attackValue(opp, F.bestWeapon(opp, me, band), T), T, floor);
 
-  const act = choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore });
+  const act = choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore, floor });
   act.ready = act.weapon ?? act.ready ?? here?.w ?? me.ready;
   // Would I rather fight one band closer? If their long weapon misses, I slip inside (combat.js).
   if (band + 1 < BANDS.length) {
@@ -307,16 +311,16 @@ export function decide(me, opp, band, rng) {
   return act;
 }
 
-function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore }) {
+function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, oppScore, floor }) {
   // 1. Movement, shield up if there is one.
   if (me.stamina >= F.moveCost(me) + 5) {
-    const score = lookahead(bandScores(mine, theirs, me.tactics, T), oppScore, theirs, T);
+    const score = lookahead(bandScores(mine, theirs, me.tactics, T), oppScore, theirs, T, floor);
     let dir = 0;
     let best = T.moveThreshold;
     for (const d of [-1, 1]) {
-      if (band + d < 0 || band + d >= BANDS.length) continue;
+      if (band + d < floor || band + d >= BANDS.length) continue;
       const g =
-        moveGain(score, band, d, attackNow, T) * moveSuccess(me, opp, band, d, oppDir, T) + rng.range(-1, 1) * T.moveNoise;
+        moveGain(score, band, d, attackNow, T, floor) * moveSuccess(me, opp, band, d, oppDir, T) + rng.range(-1, 1) * T.moveNoise;
       if (g > best) {
         best = g;
         dir = d;

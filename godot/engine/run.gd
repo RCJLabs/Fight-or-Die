@@ -238,20 +238,49 @@ static func daily_mutator(date) -> Variant:
 	if not (date is String) or date < GameData.daily_mutators_from():
 		return null
 	# A mutator joins on its dailyFrom: the days before keep theirs.
-	var pool: Array = GameData.mutator_ids().filter(func(id): return str(GameData.mutators()[id].get("dailyFrom", GameData.daily_mutators_from())) <= date)
+	var pool: Array = GameData.mutator_ids().filter(func(id): return _joined_on(id) <= date)
 	if date < GameData.daily_deck_from():
 		return Rng.new("daily:%s:mutator" % date).pick(pool)
-	# Dealt like a deck: every mutator once in each run of pool.size() days,
-	# and never the same two days running where one deal meets the next.
-	var day := day_number(date) - day_number(GameData.daily_deck_from())
+	return _deck_card(pool, day_number(date) - day_number(_deck_from(pool)))
+
+
+static func _joined_on(id) -> String:
+	return str(GameData.mutators()[id].get("dailyFrom", GameData.daily_mutators_from()))
+
+
+## JS deckFrom: the day a pool's deals start: daily_deck_from, or the day its
+## newest mutator joined.
+static func _deck_from(pool: Array) -> String:
+	var from: String = GameData.daily_deck_from()
+	for id in pool:
+		if _joined_on(id) > from:
+			from = _joined_on(id)
+	return from
+
+
+## JS deckCard: the mutator a pool's deals give on its `day`th day: every one
+## once in each run of pool.size() days, and never the same two days running,
+## where one deal meets the next or a mutator joins: there the first two swap.
+static func _deck_card(pool: Array, day: int) -> Variant:
 	var n := pool.size()
 	var k := floori(float(day) / n)
 	var deck := _shuffled(Rng.new("daily:deck:%d" % k), pool)
-	if day >= n and n > 2 and deck[0] == _shuffled(Rng.new("daily:deck:%d" % (k - 1)), pool)[n - 1]:
+	var before = _shuffled(Rng.new("daily:deck:%d" % (k - 1)), pool)[n - 1] if k > 0 else _last_before(pool)
+	if n > 2 and deck[0] == before:
 		var first = deck[0]
 		deck[0] = deck[1]
 		deck[1] = first
 	return deck[day % n]
+
+
+## JS lastBefore: the last day's mutator before a pool's deals start: null
+## where the deck itself started.
+static func _last_before(pool: Array) -> Variant:
+	var from := _deck_from(pool)
+	if from == GameData.daily_deck_from():
+		return null
+	var old: Array = pool.filter(func(id): return _joined_on(id) < from)
+	return _deck_card(old, day_number(from) - 1 - day_number(_deck_from(old)))
 
 
 ## Fisher–Yates with an rng (JS shuffleWith, as Lobby deals seats).

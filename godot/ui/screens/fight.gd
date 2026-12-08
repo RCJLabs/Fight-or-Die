@@ -407,6 +407,14 @@ static func custom_rule(id: String, named := true) -> String:
 	var rule := ""
 	if c.get("yieldAt") != null:
 		rule = "a fighter brought to %d blood or less yields, and loses." % int(c["yieldAt"])
+	elif c.get("holdGround", false):
+		# The holmgang. The short form fits the VS card on a phone.
+		var n := int(c.get("shields", 0))
+		if named:
+			rule = ("no one gives ground. Once the fight closes in, neither can step back out of that range, though a clinch can still"
+				+ " be broken. Everyone with a shield has %d, and each splits under the blows it stops.") % n
+		else:
+			rule = "no one gives ground, and shields split: %d each." % n
 	elif w >= 3:
 		# At 3 only a limb's counts: a wound that bad to the head or torso kills.
 		rule = "a fighter whose arm or leg is put out of use loses."

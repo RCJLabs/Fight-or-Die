@@ -145,12 +145,13 @@ static func _parry(ready) -> float:
 	return (PARRY["twoHanded"] if ready.get("hands") == 2 else 0.0) + float(ready.get("parry", 0.0))
 
 
-## A shield only helps when the weapon in hand (`ready`) is one-handed.
+## A shield only helps when the weapon in hand (`ready`) is one-handed, and
+## while there's one left (`shields`, where they wear out: the holmgang).
 ## ready: UNSET (use c.ready), null (empty hand) or a weapon.
 static func shield_usable(c: Combatant, ready = UNSET) -> bool:
 	if ready is StringName:
 		ready = c.ready
-	return c.f.shield != null and not c.shield_fouled and (ready == null or ready.get("hands") == 1)
+	return c.f.shield != null and not c.shield_fouled and c.shields != 0 and (ready == null or ready.get("hands") == 1)
 
 
 ## Shields help at every range except the clinch.

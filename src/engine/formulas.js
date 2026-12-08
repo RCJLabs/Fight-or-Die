@@ -75,8 +75,12 @@ export const SHIELD = { guard: 1, passiveMelee: 0.35, vsTwoHanded: 0.4 };
 export const PARRY = { twoHanded: 0.1 };
 const parry = (ready) => (ready && !isRanged(ready) ? (ready.hands === 2 ? PARRY.twoHanded : 0) + (ready.parry ?? 0) : 0);
 
-/** A shield only helps when the weapon in hand (`ready`) is one-handed. */
-export const shieldUsable = (c, ready = c.ready) => !!c.f.shield && !c.shieldFouled && (!ready || ready.hands === 1);
+/**
+ * A shield only helps when the weapon in hand (`ready`) is one-handed, and
+ * while there's one left (`shields`, where they wear out: the holmgang).
+ */
+export const shieldUsable = (c, ready = c.ready) =>
+  !!c.f.shield && !c.shieldFouled && c.shields !== 0 && (!ready || ready.hands === 1);
 
 /** Shields help at every range except the clinch, where a big shield is in the way. */
 export const shieldInPlay = (c, band, ready = c.ready) => shieldUsable(c, ready) && band !== GRAPPLE;

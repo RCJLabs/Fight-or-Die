@@ -234,6 +234,9 @@ class Body extends RefCounted:
 	## on the shield, which crack it.
 	var marks: Array = []
 	var shield_hits := 0
+	## Shields left where they wear out (the holmgang): split ones are
+	## gone, and with the last the shield isn't drawn. -1: not counted.
+	var shields := -1
 	## The weapon dropped when they fell (one only).
 	var dropped := false
 	var side := "a"
@@ -669,6 +672,7 @@ func snap_to(final: Dictionary, result: Dictionary, up_to_t := -1) -> void:
 		for b in _bodies.values():
 			b.marks.clear()
 			b.shield_hits = 0
+			b.shields = -1
 		for e in result["events"]:
 			if e.get("type") == "attack" and (up_to_t < 0 or int(e["t"]) <= up_to_t):
 				_mark_hit(_bodies["b" if e["who"] == "a" else "a"], e)
@@ -1010,8 +1014,15 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 			_sparks(where, -away, 10)
 			if def.gear.get("shield", "") in WOOD_SHIELDS:
 				_chips(where, -away, 6)
-			_say(def, "Blocked" if shield else "Parried", Color("#e8e2d0"), 15)
 			_react(def, {"shield_up": 1.0, "recoil": 6.0}, 0.05, 0.25)
+			if e.get("split", false):
+				# The holmgang: split to pieces, and the next taken up (or none).
+				_chips(where, -away, 18)
+				Sfx.play("hit_heavy", -8.0)
+				var left := int(e.get("shieldsLeft", 0))
+				_say(def, ("Shield split, %d left" % left) if left > 0 else "Last shield split!", Color("#f2a65a"), 15)
+			else:
+				_say(def, "Blocked" if shield else "Parried", Color("#e8e2d0"), 15)
 			if e.get("fouled", false):
 				_say(def, "Shield fouled!", Color("#f2a65a"), 14, 22.0)
 			_shake = maxf(_shake, 2.0)
@@ -1453,7 +1464,7 @@ func _skeleton(b: Body) -> Dictionary:
 	var shield := shoulder + side * 3 + up * -16 + Vector2(15 + b.shield_up * 4, 0) + up * (b.shield_up * 12)
 	var off_hand: Vector2
 	var k := _kind(b.weapon)
-	if b.gear.has("shield") and (not b.dead or b.out != ""):
+	if b.gear.has("shield") and b.shields != 0 and (not b.dead or b.out != ""):
 		off_hand = shield + Vector2(-4, 4)
 	elif k in LONG or k in ["bow", "crossbow", "gun"]:
 		off_hand = hand + wdir * (22.0 if k in LONG else 14.0)
@@ -1912,8 +1923,9 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 	# Battle damage on armor and clothes (_mark_hit), under the shield.
 	_draw_marks(b, skin)
 
-	# Shield in front, cracked by the blows it took.
-	if b.gear.has("shield") and (not b.dead or b.out != ""):
+	# Shield in front, cracked by the blows it took (in the holmgang, the
+	# one in hand: the split ones are gone).
+	if b.gear.has("shield") and b.shields != 0 and (not b.dead or b.out != ""):
 		_draw_shield(b.gear["shield"], sk["shield"], xf, tunic)
 		if b.shield_hits > 0:
 			_draw_cracks(b, sk["shield"], xf)
@@ -1942,12 +1954,16 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 ## Battle damage from a blow (_impact, and snap_to for a whole fight): a
 ## dent where armor turned or let it through, a rent in cloth where it hit
 ## unarmored, a crack in the shield that blocked it. Offsets come from the
-## event, so a skipped fight shows the same marks as a watched one.
+## event, so a skipped fight shows the same marks as a watched one. A blow
+## that split a shield (the holmgang) leaves the next one whole, or none.
 func _mark_hit(def: Body, e: Dictionary) -> void:
 	var outcome: String = e.get("outcome", "miss")
 	var loc: String = e.get("loc", "torso")
 	if outcome == "blocked":
-		if def.gear.has("shield"):
+		if e.get("split", false):
+			def.shield_hits = 0
+			def.shields = int(e.get("shieldsLeft", 0))
+		elif def.gear.has("shield"):
 			def.shield_hits += 1
 		return
 	if outcome == "miss" or int(e.get("dmg", 0)) <= 0 and outcome != "deflected":

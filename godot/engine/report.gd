@@ -84,6 +84,11 @@ static func _format_attack(e: Dictionary, A: String, B: String) -> String:
 	if outcome == "blocked":
 		if e.get("fouled", false):
 			return "%s: it sticks in %s’s shield, and %s has to drop it.%s" % [lead, B, B, ammo]
+		# A shield split (the holmgang): the next is taken up, if there's one left.
+		if e.get("split", false):
+			if int(e["shieldsLeft"]) > 0:
+				return "%s: it splits %s’s shield, and %s takes up another (%d left).%s" % [lead, B, B, int(e["shieldsLeft"]), ammo]
+			return "%s: it splits %s’s last shield.%s" % [lead, B, ammo]
 		return "%s: blocked by %s’s shield.%s" % [lead, B, ammo]
 
 	var how: String = "shot" if ranged else e["attackType"]

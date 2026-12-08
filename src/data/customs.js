@@ -11,6 +11,24 @@
  *            formulas.js WOUND_THRESHOLDS), anywhere, ends the fight: the
  *            wounded side loses (cause 'first blood'). At 3 only a limb's
  *            counts: a wound that bad to the head or torso kills.
+ *   holdGround  no one gives ground: once the fight has closed to a range,
+ *            neither can step back out of it (combat.js minBand). A clinch
+ *            can still be broken, back to sword range.
+ *   shields  each fighter who carries a shield has this many of it, used up
+ *            in turn. A miss with the shield in play lands on it, and a
+ *            shield splits once the blows it has stopped (each the heaviest
+ *            the weapon has, as hard as it would have landed) come to
+ *            shieldToughness for every kg it weighs. The last one gone,
+ *            they fight on without.
+ *
+ * The holmgang was fought on a cloak, but its fights open at their usual
+ * range: started at sword range with no stepping back, the clinch fighters
+ * (Tlingit, Hawaiian Koa) won seven fights in ten and the archers (Persian,
+ * Egyptian) three in ten, taking the bows away or not; opening as usual,
+ * no warrior moves more than 6 points. Nor does it end at blood on the
+ * cloak, as the sagas have it (the more wounded man paid three marks of
+ * silver to go free): To first blood showed that a fight ended by the first
+ * bleeding wound is over before anything else counts.
  *
  * First blood is at 3, a disabling wound, not 2: at 2 the first good hit
  * ended most fights in under 3 ticks, before footwork, the clinch or
@@ -30,6 +48,13 @@ export const CUSTOMS = {
     id: 'first-blood',
     name: 'To first blood',
     wound: 3,
+  },
+  holmgang: {
+    id: 'holmgang',
+    name: 'Holmgang',
+    holdGround: true,
+    shields: 3,
+    shieldToughness: 10,
   },
 };
 

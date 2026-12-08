@@ -220,16 +220,37 @@ export function mutatorRules(runOrId) {
 export function dailyMutator(date) {
   if (typeof date !== 'string' || date < DAILY_MUTATORS_FROM) return null;
   // A mutator joins on its dailyFrom: the days before keep theirs.
-  const pool = MUTATOR_IDS.filter((id) => (MUTATORS[id].dailyFrom ?? DAILY_MUTATORS_FROM) <= date);
+  const pool = MUTATOR_IDS.filter((id) => joinedOn(id) <= date);
   if (date < DAILY_DECK_FROM) return createRng(`daily:${date}:mutator`).pick(pool);
-  // Dealt like a deck: every mutator once in each run of pool.length days,
-  // and never the same two days running where one deal meets the next.
-  const day = dayNumber(date) - dayNumber(DAILY_DECK_FROM);
+  return deckCard(pool, dayNumber(date) - dayNumber(deckFrom(pool)));
+}
+
+const joinedOn = (id) => MUTATORS[id].dailyFrom ?? DAILY_MUTATORS_FROM;
+
+/** The day a pool's deals start: DAILY_DECK_FROM, or the day its newest mutator joined. */
+const deckFrom = (pool) => pool.map(joinedOn).reduce((a, b) => (b > a ? b : a), DAILY_DECK_FROM);
+
+/**
+ * The mutator a pool's deals give on its `day`th day: every one once in each
+ * run of pool.length days, and never the same two days running, where one
+ * deal meets the next or a mutator joins: there the first two swap.
+ */
+function deckCard(pool, day) {
   const n = pool.length;
   const deal = (k) => shuffleWith(createRng(`daily:deck:${k}`), pool);
-  const deck = deal(Math.floor(day / n));
-  if (day >= n && n > 2 && deck[0] === deal(Math.floor(day / n) - 1)[n - 1]) [deck[0], deck[1]] = [deck[1], deck[0]];
+  const k = Math.floor(day / n);
+  const deck = deal(k);
+  const before = k > 0 ? deal(k - 1)[n - 1] : lastBefore(pool);
+  if (n > 2 && deck[0] === before) [deck[0], deck[1]] = [deck[1], deck[0]];
   return deck[day % n];
+}
+
+/** The last day's mutator before a pool's deals start: null where the deck itself started. */
+function lastBefore(pool) {
+  const from = deckFrom(pool);
+  if (from === DAILY_DECK_FROM) return null;
+  const old = pool.filter((id) => joinedOn(id) < from);
+  return deckCard(old, dayNumber(from) - 1 - dayNumber(deckFrom(old)));
 }
 
 /** Fisher–Yates with an rng (as lobby.js deals seats). */

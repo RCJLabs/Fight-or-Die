@@ -45,6 +45,15 @@ var worn := false
 var proof_left := {}
 ## Extra bleeding a turn from `bleed` wounds (JS bleedRate).
 var bleed_rate := 0.0
+## No giving ground (the holmgang): the farthest range this fighter can
+## stand at, the closest the fight has come to short of the clinch, or -1
+## where they can give ground (JS minBand, undefined there). The AI reads it.
+var min_band := -1
+## Shields left where they wear out (the holmgang), or -1 where they don't
+## (JS shields, undefined there).
+var shields := -1
+## The blows the shield in use has stopped (JS shieldWear).
+var shield_wear := 0.0
 ## What the opponent's AI has seen: how often this fighter attacked when it could.
 var habits := {"chances": 0, "attacks": 0}
 var dead := false
@@ -118,6 +127,9 @@ func clone() -> Combatant:
 	c.worn = worn
 	c.proof_left = proof_left.duplicate()
 	c.bleed_rate = bleed_rate
+	c.min_band = min_band
+	c.shields = shields
+	c.shield_wear = shield_wear
 	c.habits = habits.duplicate(true)
 	c.dead = dead
 	c.death_cause = death_cause

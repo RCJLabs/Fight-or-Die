@@ -474,6 +474,56 @@ static func _check_customs(main: Main) -> String:
 			break
 		if not found:
 			return "customs: no %s run's first fight ended by %s" % [mut, cause]
+	# The holmgang has no ending of its own: shields split, counted on the
+	# bars and the stage, and its rule and history are on the cards.
+	var holm_upper: String = str(GameData.customs()["holmgang"]["name"]).to_upper()
+	var split_seen := false
+	for i in 12:
+		main.clear_run()
+		main.run = Run.create_run("viking", "ui-smoke:custom:holmgang:%d" % i, null, 0, "holmgang", null)
+		main.run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
+		main.show_screen("shop")
+		main.start_fight()
+		var result: Dictionary = main.fight["result"]
+		if result.get("custom") != "holmgang":
+			return "holmgang: a holmgang run's fight isn't fought by it: %s" % str(result.get("custom"))
+		var splits: Array = result["events"].filter(func(e): return e.get("split", false))
+		if splits.is_empty():
+			continue
+		split_seen = true
+		var fs = main.screen
+		var seen := [0, false]
+		var look := func(x: Node, rec: Callable) -> void:
+			if x is Label and x.text.contains(holm_upper):
+				seen[0] += 1
+			if x is Control and x.tooltip_text == fs.custom_rule("holmgang"):
+				seen[1] = true
+			for c in x.get_children():
+				rec.call(c, rec)
+		look.call(fs, look)
+		if seen[0] < 2 or not seen[1]:
+			return "holmgang: it isn't on the fight's header and versus card (%s)" % str(seen)
+		var note: Dictionary = fs._note()
+		if note.get("head") != holm_upper or note.get("text", "") == "" or note.get("stake") != fs.custom_rule("holmgang", false):
+			return "holmgang: the first fight's card says %s" % str(note)
+		fs.finish()
+		var last: Dictionary = splits.back()
+		var def_side: String = "b" if last["who"] == "a" else "a"
+		var body = fs._stage_view._bodies[def_side]
+		if body.shields != int(last["shieldsLeft"]):
+			return "holmgang: %s has %d shields left, but the stage draws %d" % [def_side, int(last["shieldsLeft"]), body.shields]
+		var ticks: Array = result["events"].filter(func(e): return e["type"] == "tick")
+		if not ticks.back()[def_side].get("dead", false):
+			var icons: Array = fs._hud[def_side]["icons"].items.filter(func(it): return it["kind"] == "shields")
+			if icons.size() != 1 or int(icons[0]["n"]) != int(last["shieldsLeft"]):
+				return "holmgang: the bars show shields %s, not %d" % [str(icons), int(last["shieldsLeft"])]
+		var said: String = Report.format_event(last, result["names"])
+		if not said.contains("splits") or not fs._log.get_parsed_text().contains(said):
+			return "holmgang: the log doesn't say \"%s\"" % said
+		main.after_fight()
+		break
+	if not split_seen:
+		return "holmgang: no Viking holmgang run's first fight split a shield"
 	main.clear_run()
 	return ""
 
