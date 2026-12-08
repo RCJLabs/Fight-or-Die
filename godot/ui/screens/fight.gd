@@ -73,6 +73,10 @@ var _status := {}
 var _code_btn: Button = null
 ## The battle cry buttons (Main.battle_cry), while one can be called.
 var _cry_box: Control = null
+## Commentary lines by tick, and the caption that shows them over the stage.
+var _comments := {}
+var _caption: PanelContainer = null
+var _caption_tween: Tween = null
 
 
 func build() -> void:
@@ -86,6 +90,11 @@ func build() -> void:
 				_events_at[e["t"]] = []
 			_events_at[e["t"]].append(e)
 	_lines = Report.log_lines(_result)
+	# Commentary, by tick: a line at the fight's big moments (Settings).
+	_comments = {}
+	if Settings.commentary == "on":
+		for c in Commentary.lines(_result):
+			_comments[int(c["t"])] = c
 	_status = FightStatus.all(_result)
 	_cont_after = null
 	_sheet = null
@@ -597,6 +606,20 @@ func _stage(parent: Node, f: Dictionary) -> void:
 	_paused_mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE, 36)
 	_paused_mark.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_paused_mark.visible = false
+	# Commentary at the top of the stage, between the two fighters' bars.
+	_caption = PanelContainer.new()
+	_caption.add_theme_stylebox_override("panel", UiTheme.box(Color(0.06, 0.04, 0.04, 0.72), Color.TRANSPARENT, 8, 0, 14, 6))
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var cap := Label.new()
+	cap.add_theme_font_size_override("font_size", 14 if main.compact else 17)
+	cap.add_theme_color_override("font_color", Color("#f4ead6"))
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption.add_child(cap)
+	holder.add_child(_caption)
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE, 14)
+	_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_caption.grow_vertical = Control.GROW_DIRECTION_END
+	_caption.visible = false
 	# Blood and stamina over the top corners, fighting-game style.
 	var hud := HBoxContainer.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -710,12 +733,42 @@ func _on_tick() -> void:
 	_apply_tick(tick)
 	_stage_view.play_tick(tick, _events_at.get(tick["t"], []))
 	_raise_music(tick)
+	_comment(int(tick["t"]))
 	_k += 1
 	main.fight["seen"] = maxi(int(main.fight.get("seen", 0)), _k)
 	_update_tick_label()
 	_timeline.cur = _k
 	_timeline.queue_redraw()
 	_update_cry()
+
+
+## The commentary's line for tick t, if it has one: shown over the stage,
+## then faded (sooner at higher speeds).
+func _comment(t: int) -> void:
+	if _caption == null or not _comments.has(t):
+		return
+	if _caption_tween != null:
+		_caption_tween.kill()
+	var l: Label = _caption.get_child(0)
+	l.text = _comments[t]["text"]
+	# Wrapped to the room between the two fighters' bars.
+	var room: float = _caption.get_parent().size.x - 2.0 * ((210.0 if main.compact else 300.0) + 30.0)
+	var fs := l.get_theme_font_size("font_size")
+	var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if room > 120.0 and wide > room:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = room
+	else:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size.x = 0
+	_caption.visible = true
+	_caption.modulate.a = 1.0
+	_caption.reset_size()
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE, 14)
+	_caption_tween = create_tween()
+	_caption_tween.tween_interval((3.2 if _comments[t]["kind"] == "end" else 2.4) / main.fight_speed)
+	_caption_tween.tween_property(_caption, "modulate:a", 0.0, 0.4)
+	_caption_tween.tween_callback(func(): _caption.visible = false)
 
 
 ## The battle cry buttons show only at the furthest tick seen: no looking
@@ -818,6 +871,9 @@ func toggle_pause() -> void:
 	_stage_view.set_paused(_timer.paused)
 	_pause.text = "Play" if _timer.paused else "Pause"
 	_paused_mark.visible = _timer.paused
+	# The pause sign takes the stage's foot.
+	if _caption != null and _timer.paused:
+		_caption.visible = false
 
 
 ## The phone's speed button: 1×, 2×, 4×, then 1× again.
@@ -848,6 +904,9 @@ func _finish(snap: bool) -> void:
 	if _vs != null:
 		_vs.queue_free()
 		_vs = null
+	# Skipped to the end: no line left over from mid-fight.
+	if snap and _caption != null:
+		_caption.visible = false
 	# The fight is over on screen: record it, and fill in the result.
 	if main.fight.get("pending", false):
 		main.settle_fight()

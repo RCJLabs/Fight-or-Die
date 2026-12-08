@@ -556,7 +556,7 @@ func _how() -> void:
 ## Accessibility (Settings): colors, interface size, motion; and what the
 ## controller's buttons do. Saved and applied with Save.
 func settings_dialog() -> void:
-	var pick := {"colors": Settings.colors, "size": Settings.size, "motion": Settings.motion, "vibration": Settings.vibration}
+	var pick := {"colors": Settings.colors, "size": Settings.size, "motion": Settings.motion, "vibration": Settings.vibration, "commentary": Settings.commentary}
 	var d := ConfirmationDialog.new()
 	d.title = "Settings"
 	d.ok_button_text = "Save"
@@ -574,6 +574,8 @@ func settings_dialog() -> void:
 		[["100%", 1.0], ["115%", 1.15], ["130%", 1.3]], "size")
 	section.call("Motion", "Reduced: no screen shake, pauses on heavy blows or slow motion in fights.",
 		[["Full", "full"], ["Reduced", "reduced"]], "motion")
+	section.call("Fight commentary", "A line of play-by-play over the fight at its big moments: first blood, a knockdown, a shield split, the end.",
+		[["On", "on"], ["Off", "off"]], "commentary")
 	if Haptics.available():
 		section.call("Vibration", "A buzz for heavy blows, knockdowns and deaths, two taps for a win and a long buzz for a loss. Sound on or off.",
 			[["On", "on"], ["Off", "off"]], "vibration")
@@ -586,6 +588,7 @@ func settings_dialog() -> void:
 		Settings.size = pick["size"]
 		Settings.motion = pick["motion"]
 		Settings.vibration = pick["vibration"]
+		Settings.commentary = pick["commentary"]
 		main.apply_settings.call_deferred())
 	main.add_child(d)
 	d.visibility_changed.connect(func():

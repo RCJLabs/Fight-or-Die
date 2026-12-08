@@ -765,7 +765,44 @@ static func _check_era(main: Main) -> String:
 	if err != "":
 		return err
 	var po_err := _check_play_on(main)
-	return po_err if po_err != "" else _check_tale()
+	if po_err != "":
+		return po_err
+	var tale_err := _check_tale()
+	return tale_err if tale_err != "" else _check_commentary()
+
+
+## Fight commentary: every fight ends on a line about its end, the lines
+## keep apart, nothing is left unfilled, and "Your X" reads "your X" in a
+## sentence.
+static func _check_commentary() -> String:
+	var ids: Array = GameData.warrior_ids()
+	var lines_seen := 0
+	for i in 120:
+		var a: Dictionary = Bot.draft_bot(ids[i % ids.size()], 2 + i % 9, "comm:%d:a" % i, "smart")["build"]
+		var b: Dictionary = Bot.draft_bot(ids[(i * 7 + 3) % ids.size()], 2 + i % 9, "comm:%d:b" % i, "smart")["build"]
+		var opts := {"names": {"a": "Your Viking", "b": "Kit's Samurai"}} if i % 2 == 0 else {}
+		if i % 10 == 5:
+			opts["custom"] = ["holmgang", "trial", "first-blood", "munus"][i % 4]
+		var r := Combat.simulate_fight(a, b, "comm:%d" % i, opts)
+		var ls := Commentary.lines(r)
+		lines_seen += ls.size()
+		if ls.is_empty() or ls.back()["kind"] != "end" or ls.size() > Commentary.MOST:
+			return "fight %d's commentary doesn't end on its end: %s" % [i, ls]
+		for k in ls.size():
+			var text: String = ls[k]["text"]
+			if text.contains("{"):
+				return "a commentary line came out unfilled: %s" % text
+			# "Your Viking" only where a sentence starts.
+			var at := text.find("Your Viking")
+			while at >= 0:
+				if at > 0 and not (at >= 2 and text[at - 2] in [".", "!", "?"]):
+					return "a commentary line has \"Your\" mid-sentence: %s" % text
+				at = text.find("Your Viking", at + 1)
+			if k > 0 and ls[k]["kind"] != "end" and int(ls[k]["t"]) - int(ls[k - 1]["t"]) < Commentary.GAP:
+				return "two commentary lines too close: %s" % [ls]
+	if lines_seen < 120 * 2:
+		return "commentary said only %d lines over 120 fights" % lines_seen
+	return ""
 
 
 ## The run's tale: every warrior has a voice, and every kind of run (the

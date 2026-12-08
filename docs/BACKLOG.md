@@ -479,10 +479,11 @@ come from bots, which is the biggest known gap).
   week drafts on the same seed, and on Sunday the server plays the final
   builds as an elimination bracket, with every fight watchable. Reuses
   ghosts, verify.js and fight codes.
-- [ ] **Fight commentary** (S–M): a line or two of play-by-play over the
+- [x] **Fight commentary** (S–M): a line or two of play-by-play over the
   fight stage at the moments the breakdown already finds: first blood, the
   turning point, a shield cracking, a knockdown, a comeback. Short
   templates per event, warrior and weapon names filled in. Off in settings.
+  Done: `godot/ui/commentary.gd`, a caption over the stage.
 - [ ] **Sandbox in the client** (M): `tools/ai-lab.js` for players. Build
   any loadout for any unlocked warrior, set tactics, and fight any other
   build as often as you like, with the breakdown. Unlocked after a first

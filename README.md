@@ -384,6 +384,8 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **What would have won:** after a loss, ask, and the fight is replayed 32 times as you fought it and 32 times with each single change (another tactic, or one of the best gear swaps your market offers); the changes that win clearly more often are listed, like "Buy Kabuto (3g): 41% (was 16%)".
 
+**Fight commentary** (`godot/ui/commentary.gd`): a line of play-by-play over the top of the stage, between the two fighters' bars, at a fight's big moments: first blood, a knockdown or a throw, a net, a head blow that rocks them, a shield split, a gap found in the armor, a shot turned by proof armor, a misfire, Plan B, running out of breath, real trouble (under 25 blood), a turnaround, and always the end (a kill, bleeding out, yielding, the crowd's verdict, points, both falling). It's picked from the fight's events before the fight plays: the weightiest moments first, never two lines within four ticks, nine at most, about two in a typical fight. Spectated fights and replays get it too. Settings turns it off.
+
 **Vibration:** on phones (and phone browsers), heavy blows, knockdowns and deaths buzz, and the end of a fight says how it went: two taps for a win, a long buzz for a loss. Settings turns it off; it no longer depends on the sound.
 
 **Undo and compare:** Undo (or Z) takes the last purchase back for its full price until you do anything but buy or change tactics. An offer that would replace or upgrade something lists what changes, stat by stat, in its card and its tooltip. On a phone, hold a finger on anything for its tooltip.

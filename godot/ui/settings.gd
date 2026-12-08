@@ -11,6 +11,8 @@ extends RefCounted
 ##   motion  "full", or "reduced": no screen shake, hit-stop, slow motion
 ##           or push-in in fights (FightStage).
 ##   vibration  "on" or "off": buzzes on phones in fights (Haptics).
+##   commentary "on" or "off": a line of play-by-play over the fight at its
+##           big moments (Commentary).
 
 const SIZES := [1.0, 1.15, 1.3]
 
@@ -18,6 +20,7 @@ static var colors := "standard"
 static var size := 1.0
 static var motion := "full"
 static var vibration := "on"
+static var commentary := "on"
 static var path := "user://settings.json"
 
 
@@ -36,6 +39,7 @@ static func load_from(p := "") -> void:
 	size = 1.0
 	motion = "full"
 	vibration = "on"
+	commentary = "on"
 	if not FileAccess.file_exists(path):
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -47,6 +51,8 @@ static func load_from(p := "") -> void:
 		motion = d["motion"]
 	if d.get("vibration") in ["on", "off"]:
 		vibration = d["vibration"]
+	if d.get("commentary") in ["on", "off"]:
+		commentary = d["commentary"]
 	var s := float(d.get("size", 1.0))
 	for v in SIZES:
 		if absf(s - v) < 0.01:
@@ -56,4 +62,4 @@ static func load_from(p := "") -> void:
 static func save() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"colors": colors, "size": size, "motion": motion, "vibration": vibration}))
+		f.store_string(JSON.stringify({"colors": colors, "size": size, "motion": motion, "vibration": vibration, "commentary": commentary}))
