@@ -40,6 +40,37 @@ static func run(tree: SceneTree, summary: Array) -> String:
 	return "%d layout problem(s): %s" % [problems.size(), "; ".join(PackedStringArray(problems.slice(0, 6)))]
 
 
+## A day of Pick the winner as the server sends it (server/picks.js), offline.
+static func fake_picks() -> Dictionary:
+	var ids := ["viking", "samurai", "knight", "aztec", "zulu", "roman", "mongol", "celt", "spartan", "ming"]
+	var names := ["Ragnhild", "Takeshi", null, "Itzel", "Bongani", "Marcus", "Temujin", null, "Leonidas", "Wei"]
+	var matchups: Array = []
+	for i in 5:
+		var side := func(k: int) -> Dictionary:
+			var b: Dictionary = Bot.draft_bot(ids[k], 6 + k % 3, "layout:picks:%d" % k, "smart")["build"]
+			return {"name": names[k], "warriorId": ids[k], "round": 6 + k % 3, "ghost": names[k] != null,
+				"code": Replay.encode_build({"build": b, "round": 6 + k % 3})}
+		matchups.append({"a": side.call(i * 2), "b": side.call(i * 2 + 1), "arena": "open-field"})
+	return {"date": Daily.today(), "view": {"date": Daily.today(), "count": 5, "hows": ["killed", "bled out", "decision"], "matchups": matchups, "you": null},
+		"calls": [null, null, null, null, null], "error": "", "busy": false}
+
+
+static func fake_picks_result(p: Dictionary) -> Dictionary:
+	var results: Array = []
+	var calls: Array = []
+	var verdicts: Array = []
+	for i in 5:
+		results.append({"outcome": ["win", "loss", "win", "draw", "loss"][i], "method": ["killed", "bled out", "decision", "decision", "killed"][i],
+			"ticks": 200, "code": ""})
+		calls.append({"w": "a" if i % 2 == 0 else "b", "how": "killed" if i == 0 else ""})
+		verdicts.append({"right": i != 3, "how": i == 0})
+	var top: Array = []
+	for i in 12:
+		top.append({"rank": i + 1, "name": "Caller %d" % (i + 1), "right": 5 - i / 3, "hows": 1 if i < 2 else 0, "you": i == 4})
+	return {"calls": calls, "right": 4, "hows": 1, "verdicts": verdicts, "results": results, "streak": 3,
+		"board": {"date": p["date"], "players": 31, "top": top.slice(0, 10), "you": top[4]}}
+
+
 static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array:
 	for k in PATHS:
 		var f: String = P + k + ".json"
@@ -74,6 +105,15 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	await look.call("battles")
 	main.open_lab()
 	await look.call("lab")
+	# Pick the winner, from a made-up day: calls half made, then the results.
+	main.picks = fake_picks()
+	main.call_pick(0, "a", "killed")
+	main.call_pick(1, "b")
+	main.show_screen("picks")
+	await look.call("picks")
+	main.picks["view"]["you"] = fake_picks_result(main.picks)
+	main.refresh()
+	await look.call("picks called")
 	# A nemesis brings their warrior: eleven to draft (Lobby.create_draft).
 	var field: Array = Lobby.create_draft("layout:11")["offered"]
 	var extra: String = GameData.warrior_ids().filter(func(w): return not field.has(w))[0]

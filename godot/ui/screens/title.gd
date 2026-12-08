@@ -172,7 +172,8 @@ func _menu(body: VBoxContainer) -> void:
 		var row2 := _pair(body)
 		# Packed four to a row, the color alone says there's news.
 		_item(row2, "Challenges", challenges_dialog, "PrimaryButton" if ch_news > 0 else "", "K", ("%d new" % ch_news) if ch_news > 0 and _dense < 3 else "").tooltip_text = ch_tip
-		_item(row2, "Leaderboards", board_dialog, "", "B").tooltip_text = "Today's daily and the week's online runs (B)"
+		var called = main.picks["view"].get("you") if main.picks.get("date") == Daily.today() and main.picks.get("view") is Dictionary else null
+		_item(row2, "Pick the winner" if not _short() else "Picks", main.open_picks, "", "P", ("%d/5" % int(called["right"])) if called is Dictionary and _dense < 3 else "").tooltip_text = "Five fights between real players' builds, the same for everyone today: call the winners (P)"
 	else:
 		var row := _pair(body)
 		_item(row, "Challenges", challenges_dialog, "", "K").tooltip_text = ch_tip
@@ -200,6 +201,7 @@ func _menu(body: VBoxContainer) -> void:
 	_foot(foot, "Watch", watch_dialog, "Paste a fight or debate code (R)")
 	_foot(foot, "Duel", duel_dialog, "Fight a friend's build code here, offline (F)")
 	if main.is_registered():
+		_foot(foot, "Leaderboards" if not _short() else "Boards", board_dialog, "Today's daily and the week's online runs (B)")
 		_foot(foot, "Online" if online_tag == "" or _short() else "Online: %s" % online_tag, online_dialog, "Your name, the server, and your save on other devices (O)")
 	_foot(foot, "Settings", settings_dialog, "Colors, interface size, motion, vibration and controller (S)")
 	if OS.has_feature("pc") and not main.compact:
@@ -968,6 +970,10 @@ func on_key(k: Key) -> bool:
 			if not main.is_registered():
 				return false
 			board_dialog()
+		KEY_P:
+			if not main.is_registered():
+				return false
+			main.open_picks()
 		_:
 			return false
 	return true

@@ -57,6 +57,8 @@ func _main() -> void:
 		ada.queue_free()
 	if err == "":
 		err = await _daily(server, "Cy%s" % tag)
+	if err == "":
+		err = await _picks(server, "Di%s" % tag)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("online_e2e_"):
 			DirAccess.remove_absolute("user://" + f)
@@ -244,4 +246,38 @@ func _daily(server: String, who: String) -> String:
 	print("PASS     save sync: progress went both ways between the linked devices")
 	main.queue_free()
 	other.queue_free()
+	return ""
+
+
+## Pick the winner: the day's five fights load, every call is sent, the
+## server's verdicts are counted in your stats once, and a fight plays.
+func _picks(server: String, who: String) -> String:
+	var main := _new_main(who)
+	var e: String = await main.connect_online(server, who, true)
+	if e != "":
+		return e
+	main.open_picks()
+	if not await _until(func(): return main.picks.get("view") is Dictionary or str(main.picks.get("error", "")) != ""):
+		return "the day's picks never loaded"
+	if not (main.picks["view"] is Dictionary):
+		return "the picks didn't load: %s" % main.picks["error"]
+	var n: int = main.picks["calls"].size()
+	for i in n:
+		main.call_pick(i, "a" if i % 2 == 0 else "b", "killed" if i == 0 else "")
+	if not main.picks_ready():
+		return "five calls made, but not ready to send"
+	main.send_picks()
+	if not await _until(func(): return main.picks["view"] is Dictionary and main.picks["view"].get("you") is Dictionary):
+		return "the calls were never scored"
+	var you: Dictionary = main.picks["view"]["you"]
+	var c := Calls.of(main.stats)
+	if c["made"] != n or c["right"] != int(you["right"]):
+		return "the calls counted %s in your stats, for %d right of %d" % [c, int(you["right"]), n]
+	if main.screen_name != "picks":
+		return "not on the picks screen"
+	main.watch_pick(0)
+	if main.screen_name != "fight":
+		return "a called fight didn't play"
+	print("PASS     pick the winner: %s called %d of %d, #%d of %d today" % [who, int(you["right"]), n, int(you["board"]["you"]["rank"]), int(you["board"]["players"])])
+	main.queue_free()
 	return ""

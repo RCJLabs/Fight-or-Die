@@ -19,6 +19,7 @@ const SCREENS := {
 	"fight": preload("res://ui/screens/fight.tscn"),
 	"end": preload("res://ui/screens/end.tscn"),
 	"lobby": preload("res://ui/screens/lobby.tscn"),
+	"picks": preload("res://ui/screens/picks.tscn"),
 	"lab": preload("res://ui/screens/lab.tscn"),
 	"armory": preload("res://ui/screens/armory.tscn"),
 	"achievements": preload("res://ui/screens/achievements.tscn"),
@@ -384,7 +385,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "warriors", "lab", "armory", "achievements", "scenarios", "lobby":
+		"title", "warriors", "lab", "armory", "achievements", "scenarios", "lobby", "picks":
 			return "menu"
 	return name
 
@@ -914,7 +915,7 @@ func go_back() -> void:
 				home()
 		"lobby":
 			show_screen("end" if run != null else "title")
-		"shop", "lab", "armory", "end", "draft", "achievements", "warriors":
+		"shop", "lab", "armory", "end", "draft", "achievements", "warriors", "picks":
 			home()
 
 
@@ -1815,7 +1816,7 @@ func watch_code(code: String, spectate := false) -> String:
 			if GameData.champions()[id]["name"] == f["names"]["b"]:
 				opponent["champion"] = {"id": id, "name": f["names"]["b"], "kind": "replay"}
 	if screen_name != "fight":
-		_replay_back = screen_name if screen_name in ["title", "end", "lab", "lobby"] else "title"
+		_replay_back = screen_name if screen_name in ["title", "end", "lab", "lobby", "picks"] else "title"
 	shop_sel = null
 	fight = {"result": result, "opponent": opponent, "outcome": "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw"),
 		"round": int(f["round"]) if f["round"] != null else 0, "before": null, "revealed": false, "replay": true, "spectate": spectate,
@@ -2658,6 +2659,97 @@ func _connect_online(server: String, name: String, play: bool) -> String:
 	save_online()
 	fetch_ghost_news(true)
 	return ""
+
+
+# ── Pick the winner, the daily (server/picks.js) ──
+
+## The day's five matchups of real players' builds and your calls on them:
+## {date, view (GET /v1/picks/:date: matchups, hows, and `you` once you've
+## called), calls ([{w, how}] or null each), error, busy}.
+var picks := {}
+
+
+func open_picks() -> void:
+	var date := Daily.today()
+	if picks.get("date") != date:
+		picks = {"date": date, "view": null, "calls": [], "error": "", "busy": false}
+	show_screen("picks")
+	if picks["view"] == null:
+		load_picks()
+
+
+func load_picks() -> void:
+	if picks.is_empty() or picks["busy"]:
+		return
+	var date: String = picks["date"]
+	picks["busy"] = true
+	picks["error"] = ""
+	if screen_name == "picks":
+		refresh()
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/picks/%s" % date)
+	if picks.get("date") != date:
+		return
+	picks["busy"] = false
+	if r["ok"]:
+		picks["view"] = r["data"]
+		var n := int(r["data"].get("count", 0))
+		if picks["calls"].size() != n:
+			picks["calls"] = []
+			for i in n:
+				picks["calls"].append(null)
+	else:
+		picks["error"] = r["error"]
+	if screen_name == "picks":
+		refresh()
+
+
+## Your call on matchup i, before you've sent them.
+func call_pick(i: int, w: String, how := "") -> void:
+	if not (picks.get("view") is Dictionary) or picks["view"].get("you") != null or i < 0 or i >= picks["calls"].size():
+		return
+	picks["calls"][i] = {"w": w, "how": how}
+
+
+## Whether every matchup has a call, so they can be sent.
+func picks_ready() -> bool:
+	return picks.get("view") is Dictionary and picks["view"].get("you") == null and not picks["calls"].is_empty() and picks["calls"].all(func(c): return c != null)
+
+
+## Sends your calls (POST /v1/picks/:date): the server fights the matchups
+## and scores them. Counted in your stats (Calls) once, here.
+func send_picks() -> void:
+	if not picks_ready() or picks["busy"]:
+		return
+	var date: String = picks["date"]
+	picks["busy"] = true
+	refresh()
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/picks/%s" % date, {"calls": picks["calls"]})
+	if picks.get("date") != date:
+		return
+	picks["busy"] = false
+	if r["ok"]:
+		picks["view"]["you"] = r["data"]
+		for v in r["data"].get("verdicts", []):
+			Calls.count(stats, v)
+		save_records()
+		toast("You called %d of %d right." % [int(r["data"]["right"]), picks["calls"].size()])
+	elif r["status"] == 409:
+		# Called on another device: that day's calls stand.
+		picks["view"] = null
+		load_picks()
+		return
+	else:
+		toast("The server didn't take your calls. %s" % r["error"], "error")
+	if screen_name == "picks":
+		refresh()
+
+
+## Plays matchup i's fight, once you've called.
+func watch_pick(i: int) -> void:
+	var you = picks.get("view", {}).get("you") if picks.get("view") is Dictionary else null
+	if not (you is Dictionary) or i >= you["results"].size() or you["results"][i] == null:
+		return
+	watch_code(str(you["results"][i]["code"]), true)
 
 
 ## The day's leaderboard (GET /v1/daily/:date): {ok, data: {entries, you,

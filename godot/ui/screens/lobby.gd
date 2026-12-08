@@ -208,11 +208,11 @@ func _round(col: VBoxContainer, st: Dictionary, compact: bool) -> void:
 		var rl := Ui.label(names, res, "SmallMuted", false)
 		rl.add_theme_color_override("font_color", color)
 		if show:
-			_verdict(names, po.get("scored", {}).get(key))
+			Calls.verdict(names, po.get("scored", {}).get(key))
 		else:
 			rl.visible = false
 			var rnd := int(rec["round"])
-			_call_box(names, po.get("calls", {}).get(key), main.seat_fighter(a_seat), b_short, Calls.hows(main.run.get("mutator")),
+			Calls.call_box(names, po.get("calls", {}).get(key), main.seat_fighter(a_seat), b_short, Calls.hows(main.run.get("mutator")),
 				func(w: String, how: String): main.call_play_on(rnd, i, w, how); rebuild())
 		var b_warrior = _b_warrior(f, st, int(rec["round"]))
 		if b_warrior != null:
@@ -478,10 +478,10 @@ func _live_round(col: VBoxContainer, v: Dictionary, compact: bool) -> void:
 				res += " (%s)" % how
 			var rl := Ui.label(names, res, "SmallMuted", false)
 			rl.add_theme_color_override("font_color", Ui.c("gold") if f["outcome"] != "draw" else Ui.c("draw"))
-			_verdict(names, main.live_watch_scored.get(key))
+			Calls.verdict(names, main.live_watch_scored.get(key))
 		else:
 			hidden_any = true
-			_call_box(names, main.live_watch_calls.get(key), str(f["names"]["a"]), str(f["names"]["b"]), Calls.hows(null),
+			Calls.call_box(names, main.live_watch_calls.get(key), str(f["names"]["a"]), str(f["names"]["b"]), Calls.hows(null),
 				func(w: String, how: String): main.call_live(f, w, how); rebuild())
 		var w := Ui.button(row, "▶ Watch", func(): main.watch_live_fight(round, f), "SmallButton")
 		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -504,43 +504,6 @@ func _calls_line(head: HBoxContainer, tally: Dictionary) -> void:
 	var l := Ui.label(head, text, "SmallMuted", false)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.tooltip_text = "Pick the winner: call a hidden fight's winner, and how if you like. Scored when its result shows."
-
-
-## The call on a fight whose result is still hidden: who wins, then how.
-## on_pick(w, how) records it.
-func _call_box(box: VBoxContainer, call, a_name: String, b_name: String, hows: Array, on_pick: Callable) -> void:
-	var line := Ui.hbox(box, 6)
-	var q := Ui.label(line, "Who wins?" if call == null else "Your call:", "SmallMuted", false)
-	q.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for side in [["a", a_name], ["b", b_name]]:
-		var picked: bool = call != null and call["w"] == side[0]
-		var keep_how: String = str(call.get("how", "")) if call != null else ""
-		var b := Ui.button(line, ("✓ " if picked else "") + side[1], func(): on_pick.call(side[0], keep_how), "SmallButton")
-		b.tooltip_text = "Call %s to win" % side[1]
-		if picked:
-			b.add_theme_color_override("font_color", Ui.c("accent"))
-	if call == null:
-		return
-	var hl := Ui.hbox(box, 6)
-	Ui.label(hl, "How?", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for m in hows:
-		var chosen: bool = str(call.get("how", "")) == m
-		var w: String = call["w"]
-		var hb := Ui.button(hl, ("✓ " if chosen else "") + Calls.HOW_LABELS.get(m, m), func(): on_pick.call(w, "" if chosen else m), "SmallButton")
-		hb.tooltip_text = "Optional: call how it ends too"
-		if chosen:
-			hb.add_theme_color_override("font_color", Ui.c("accent"))
-
-
-## How a scored call went, under the result.
-func _verdict(box: VBoxContainer, v) -> void:
-	if not (v is Dictionary):
-		return
-	var text := "Your call: right" if v["right"] else "Your call: wrong"
-	if v["how"]:
-		text += ", and how"
-	var l := Ui.label(box, ("✓ " if v["right"] else "✗ ") + text, "SmallMuted", false)
-	l.add_theme_color_override("font_color", Ui.c("win") if v["right"] else Ui.c("loss"))
 
 
 func _live_view(r: int) -> void:

@@ -12,6 +12,8 @@
  *   challenges    a build a player sent friends to beat, by a short id,
  *                 and the duel custom it is fought by, if any
  *   challenge_answers  each friend's answer: one a friend, judged here
+ *   picks_days    Pick the winner: each day's matchups, dealt once (picks.js)
+ *   picks         each player's calls on a day's matchups, scored
  *
  * A live lobby's run (server/lobbies.js) keeps its warrior and rivals in
  * runs.live, and the opponents it was served carry the side it fought as.
@@ -121,6 +123,22 @@ CREATE TABLE IF NOT EXISTS daily (
   created INTEGER NOT NULL,
   PRIMARY KEY (date, player_id)
 );
+CREATE TABLE IF NOT EXISTS picks_days (
+  date TEXT PRIMARY KEY,
+  stamp TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS picks (
+  date TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  calls TEXT NOT NULL,
+  right INTEGER NOT NULL,
+  hows INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (date, player_id)
+);
+CREATE INDEX IF NOT EXISTS picks_player ON picks (player_id, date);
 `;
 
 /** Plain objects, not SQLite's null-prototype rows. */
@@ -181,6 +199,15 @@ export function openStore(path = ':memory:') {
     answersFor: q('SELECT * FROM challenge_answers WHERE owner_id = ? ORDER BY id DESC LIMIT ?'),
     board: q(`SELECT d.*, p.name FROM daily d JOIN players p ON p.id = d.player_id WHERE d.date = ?
       ORDER BY d.crowned DESC, d.wins DESC, d.lives DESC, d.losses ASC, d.rounds ASC, d.created ASC`),
+    picksPool: q(`SELECT s.* FROM snapshots s JOIN runs r ON r.id = s.run_id
+      WHERE s.stamp = ? AND s.round >= ? AND s.created > ? AND r.good = 1 ORDER BY s.created DESC LIMIT 500`),
+    picksDay: q('SELECT * FROM picks_days WHERE date = ?'),
+    addPicksDay: q('INSERT OR IGNORE INTO picks_days (date, stamp, data, created) VALUES (?, ?, ?, ?)'),
+    pickOf: q('SELECT * FROM picks WHERE date = ? AND player_id = ?'),
+    addPick: q('INSERT OR IGNORE INTO picks (date, player_id, calls, right, hows, created) VALUES (?, ?, ?, ?, ?, ?)'),
+    picksBoard: q(`SELECT k.*, p.name FROM picks k JOIN players p ON p.id = k.player_id WHERE k.date = ?
+      ORDER BY k.right DESC, k.hows DESC, k.created ASC`),
+    pickDates: q('SELECT date FROM picks WHERE player_id = ? ORDER BY date DESC LIMIT 400'),
   };
   return {
     db,
@@ -227,6 +254,22 @@ export function openStore(path = ':memory:') {
     answer: (challengeId, challengerId) => plain(st.answer.get(challengeId, challengerId)),
     answerCount: (challengeId) => st.answerCount.get(challengeId).n,
     answersFor: (ownerId, limit) => st.answersFor.all(ownerId, limit).map(plain),
+    picksPool: (stamp, minRound, since) => st.picksPool.all(stamp, minRound, since).map(plain),
+    /** A day's matchups, or null before they're dealt. */
+    picksDay: (date) => {
+      const d = plain(st.picksDay.get(date));
+      return d ? { ...d, data: JSON.parse(d.data) } : null;
+    },
+    /** Keeps a day's matchups; false if another request dealt them first. */
+    addPicksDay: (date, stamp, data, created) => st.addPicksDay.run(date, stamp, JSON.stringify(data), created).changes > 0,
+    pickOf: (date, playerId) => {
+      const k = plain(st.pickOf.get(date, playerId));
+      return k ? { ...k, calls: JSON.parse(k.calls) } : null;
+    },
+    /** False when this player has called the day already. */
+    addPick: (k) => st.addPick.run(k.date, k.playerId, JSON.stringify(k.calls), k.right, k.hows, k.created).changes > 0,
+    picksBoard: (date) => st.picksBoard.all(date).map(plain),
+    pickDates: (playerId) => st.pickDates.all(playerId).map((r) => r.date),
     close: () => db.close(),
   };
 }

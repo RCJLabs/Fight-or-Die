@@ -188,6 +188,25 @@ lists the top 100. Its other tab, **Online runs this week**, ranks finished
 online runs from the last seven days, checked by the server, by the crown,
 wins and fewer losses (`GET /v1/runs/week`).
 
+## Pick the winner
+
+Five fights a day between real players' builds (`server/picks.js`), the
+same for everyone. The first request for a day deals them from the ghost
+pool: snapshots under the current rules from round 5 on, from the last 21
+days, two different players' builds within two rounds of each other, and
+other warriors where the pool allows. A bot's build fills a side when the
+pool is thin. The server fights each one when it deals the day and keeps
+the results, so a later rules change doesn't change them.
+
+Until you call, the client gets only the two builds (codes, rounds, names)
+and the battlefield, not the seed, so the result can't be worked out. You
+call all five (a winner each, and optionally killed, bled out or on
+points) in one `POST`; the server scores them, once a player a day, and
+answers with each result, its fight code to watch, your score, your days
+in a row and the day's callers (best first: most right, then most hows,
+then who called first). The calls also count in your stats' calls record
+(`godot/ui/calls.gd`), the same one lobby calls use.
+
 ## The server
 
 `server/` is plain Node with no dependencies: `node:http` and
@@ -226,6 +245,9 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/lobbies/:code/ready` | `{ round, log, ghosts }` → lobby |
 | `POST /v1/lobbies/:code/leave` | `{ left }` |
 | `GET /v1/lobbies/:code/fights/:round` | the round's fights, each with its fight code, for watching |
+| `GET /v1/picks/:date` | `{ date, count, hows, matchups, you }` (`you` once you've called) |
+| `POST /v1/picks/:date` | `{ calls: [{ w, how }] }` → `{ right, hows, verdicts, results, streak, board }` |
+| `GET /v1/picks/:date/board` | `{ date, players, top, you }` |
 
 - **Who you are:** registering returns a secret token, sent as
   `Authorization: Bearer …`; the server keeps only its hash. No accounts or

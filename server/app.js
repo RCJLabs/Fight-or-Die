@@ -28,6 +28,11 @@
  *   POST  /v1/lobbies/:code/leave
  *   GET   /v1/lobbies/:code/fights/:round   the round's fights, with codes to watch
  *
+ * Pick the winner (server/picks.js), a day's five matchups of real builds:
+ *   GET   /v1/picks/:date          the matchups (and your calls and results, once made)
+ *   POST  /v1/picks/:date          { calls: [{ w, how }] } → results, your rank and streak
+ *   GET   /v1/picks/:date/board    the day's callers, best first
+ *
  * Players send `Authorization: Bearer <token>`. Errors are { error } with a
  * 4xx status; 409 with { error, stamp } means the client's game rules
  * differ from the server's (update one or the other).
@@ -43,6 +48,7 @@ import { RULES, dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
 import { rivalFights } from '../src/engine/lobby.js';
 import { SEATS, createLobbies, lobbyFor, pairings } from './lobbies.js';
+import { PICKS_RULES, badCalls, dealPicks, fightPick, scoreCalls, shownSide } from './picks.js';
 
 export const LIMITS = {
   /** Largest request body, in bytes. */
@@ -707,6 +713,68 @@ export function createApp(store, opts = {}) {
     return { rank: b.you.rank, players: b.players, entry: b.you };
   }
 
+  // ── Pick the winner ──
+
+  /** A day's matchups, dealt from the ghost pool the first time they're asked for. */
+  function picksDay(date) {
+    let day = store.picksDay(date);
+    if (!day) {
+      const pool = store.picksPool(stamp, PICKS_RULES.minRound, now() - PICKS_RULES.poolDays * DAY_MS);
+      // Fought once, when dealt: a rules change later doesn't change a day's results.
+      const dealt = dealPicks(date, pool, random).map((m) => ({ ...m, result: fightPick(m) }));
+      store.addPicksDay(date, stamp, dealt, now());
+      day = store.picksDay(date);
+    }
+    return day.data;
+  }
+
+  /** The days in a row you've called, up to `date`. */
+  function picksStreak(playerId, date) {
+    const days = new Set(store.pickDates(playerId));
+    let n = 0;
+    for (let d = dayOf(date); days.has(new Date(d * DAY_MS).toISOString().slice(0, 10)); d--) n++;
+    return n;
+  }
+
+  /** The day's callers: { players, top (10), you }. */
+  function picksBoard(date, player) {
+    const rows = store.picksBoard(date);
+    const entry = (k, i) => ({ rank: i + 1, name: k.name, right: k.right, hows: k.hows, you: !!player && k.player_id === player.id });
+    const mine = player ? rows.findIndex((k) => k.player_id === player.id) : -1;
+    return { date, players: rows.length, top: rows.slice(0, 10).map(entry), you: mine >= 0 ? entry(rows[mine], mine) : null };
+  }
+
+  /** Your calls on a day and how they went, with the fights to watch. */
+  function picksResult(date, player, mine) {
+    const results = picksDay(date).map((m) => m.result);
+    const scored = scoreCalls(mine.calls, results);
+    return { calls: mine.calls, right: scored.right, hows: scored.hows, verdicts: scored.verdicts, results, streak: picksStreak(player.id, date),
+      board: picksBoard(date, player) };
+  }
+
+  function picksView(req, date) {
+    const player = auth(req);
+    checkDate(date);
+    const day = picksDay(date);
+    const mine = store.pickOf(date, player.id);
+    return { date, count: day.length, hows: PICKS_RULES.hows, matchups: day.map((m) => ({ a: shownSide(m.a), b: shownSide(m.b), arena: m.arena })),
+      you: mine ? picksResult(date, player, mine) : null };
+  }
+
+  function callPicks(req, date, body) {
+    const player = auth(req);
+    checkDate(date);
+    const err = badCalls(body.calls);
+    if (err) throw new HttpError(400, err);
+    const calls = body.calls.map((c) => ({ w: c.w, how: c.how || '' }));
+    const results = picksDay(date).map((m) => m.result);
+    const scored = scoreCalls(calls, results);
+    if (!store.addPick({ date, playerId: player.id, calls, right: scored.right, hows: scored.hows, created: now() })) {
+      throw new HttpError(409, 'You’ve called that day already.');
+    }
+    return picksResult(date, player, store.pickOf(date, player.id));
+  }
+
   function dailyBoard(req, date) {
     if (!DATE.test(date)) throw new HttpError(400, 'Bad date.');
     let player = null;
@@ -757,6 +825,14 @@ export function createApp(store, opts = {}) {
       if (m === 'POST' && p.length === 2) return newChallenge(req, body);
       if (m === 'GET' && p.length === 3) return challengeView(req, p[2].toUpperCase());
       if (m === 'POST' && p.length === 4 && p[3] === 'answer') return answerChallenge(req, p[2].toUpperCase(), body);
+    }
+    if (p[1] === 'picks') {
+      if (m === 'GET' && p.length === 3) return picksView(req, p[2]);
+      if (m === 'POST' && p.length === 3) return callPicks(req, p[2], body);
+      if (m === 'GET' && p.length === 4 && p[3] === 'board') {
+        if (!DATE.test(p[2])) throw new HttpError(400, 'Bad date.');
+        return picksBoard(p[2], req.headers.authorization ? auth(req) : null);
+      }
     }
     if (p[1] === 'daily' && p.length === 3) {
       if (m === 'POST') return dailyResult(req, p[2], body);

@@ -770,6 +770,14 @@ lobby's tally and your all-time record; the stats screen shows calls made,
 right, and the best streak. Your calls are kept in your stats, so they sync
 between devices. They change no run.
 
+Online there's also a daily **Pick the winner** (title screen, P): five
+fights between real players' builds from the ghost pool, the same for
+everyone that day. You see each side's warrior, round and gear, call all
+five and send them; the server fights them, scores your calls once, and
+shows the results to watch, your days in a row and the day's callers
+(`docs/MULTIPLAYER.md`). Leaderboards moved to the title screen's footer
+row to make room.
+
 A live lobby's run (`docs/MULTIPLAYER.md`) has real players for rivals:
 its end screen says **Watch your lobby** instead, with the players'
 table and every round's fights as the server checked them, each to watch,

@@ -83,3 +83,42 @@ static func summary(stats: Dictionary) -> String:
 	if c["best"] > 1:
 		bits.append("best streak %d" % c["best"])
 	return " · ".join(bits)
+
+
+# ── The buttons ─────────────────────────────────────────────────────────────
+
+## The call on a fight whose result is still hidden: who wins, then how.
+## on_pick(w, how) records it.
+static func call_box(box: VBoxContainer, call, a_name: String, b_name: String, hows: Array, on_pick: Callable) -> void:
+	var line := Ui.hbox(box, 6)
+	var q := Ui.label(line, "Who wins?" if call == null else "Your call:", "SmallMuted", false)
+	q.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for side in [["a", a_name], ["b", b_name]]:
+		var picked: bool = call != null and call["w"] == side[0]
+		var keep_how: String = str(call.get("how", "")) if call != null else ""
+		var b := Ui.button(line, ("✓ " if picked else "") + side[1], func(): on_pick.call(side[0], keep_how), "SmallButton")
+		b.tooltip_text = "Call %s to win" % side[1]
+		if picked:
+			b.add_theme_color_override("font_color", Ui.c("accent"))
+	if call == null:
+		return
+	var hl := Ui.hbox(box, 6)
+	Ui.label(hl, "How?", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for m in hows:
+		var chosen: bool = str(call.get("how", "")) == m
+		var w: String = call["w"]
+		var hb := Ui.button(hl, ("✓ " if chosen else "") + Calls.HOW_LABELS.get(m, m), func(): on_pick.call(w, "" if chosen else m), "SmallButton")
+		hb.tooltip_text = "Optional: call how it ends too"
+		if chosen:
+			hb.add_theme_color_override("font_color", Ui.c("accent"))
+
+
+## How a scored call went, under the result.
+static func verdict(box: VBoxContainer, v) -> void:
+	if not (v is Dictionary):
+		return
+	var text := "Your call: right" if v["right"] else "Your call: wrong"
+	if v["how"]:
+		text += ", and how"
+	var l := Ui.label(box, ("✓ " if v["right"] else "✗ ") + text, "SmallMuted", false)
+	l.add_theme_color_override("font_color", Ui.c("win") if v["right"] else Ui.c("loss"))
