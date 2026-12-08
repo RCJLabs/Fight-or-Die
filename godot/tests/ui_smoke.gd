@@ -764,7 +764,71 @@ static func _check_era(main: Main) -> String:
 	main.show_screen("end")
 	if err != "":
 		return err
-	return _check_play_on(main)
+	var po_err := _check_play_on(main)
+	return po_err if po_err != "" else _check_tale()
+
+
+## The run's tale: every warrior has a voice, and every kind of run (the
+## crown, the final lost, out of lives; streaks, champions) tells a whole
+## tale with nothing left unfilled.
+static func _check_tale() -> String:
+	var ids: Array = GameData.warrior_ids()
+	if RunTale.VOICE_OF.keys().size() != ids.size() or not ids.all(func(w): return RunTale.VOICE_OF.has(w)):
+		return "a warrior has no voice for their tale"
+	var shapes := {
+		"crowned": ["win", "loss", "loss", "win", "win", "win", "win", "win", "loss", "win", "win", "win", "win"],
+		"won": ["loss", "win", "win", "win", "win", "draw", "win", "win", "win", "win", "win", "loss"],
+		"lost": ["win", "loss", "loss", "loss", "win", "loss", "loss"],
+		"short": ["loss", "loss", "loss", "loss", "loss"],
+	}
+	var voices := {}
+	for i in ids.size():
+		var wid: String = ids[i]
+		for shape in shapes:
+			var r := Run.create_run(wid, "tale:%s:%s" % [wid, shape])
+			var champs: Dictionary = Run.champions_for_run(r)
+			var outs: Array = shapes[shape]
+			var hist: Array = []
+			var wins := 0
+			for k in outs.size():
+				var h := {"round": k + 1, "outcome": outs[k], "opponent": ids[(i + k + 1) % ids.size()], "method": ["killed", "bled out", "decision"][k % 3]}
+				if k + 1 == 4:
+					h["champion"] = champs["loot"][0]
+				if shape in ["crowned", "won"] and k == outs.size() - 1:
+					h["champion"] = champs["final"]
+				wins += 1 if outs[k] == "win" else 0
+				hist.append(h)
+			r["history"] = hist
+			r["wins"] = wins
+			r["status"] = "won" if shape in ["crowned", "won"] else "lost"
+			r["crowned"] = shape == "crowned"
+			var t := RunTale.tell(r, func(h): return "the %s" % GameData.warrior(h["opponent"])["name"], "Bo" if i % 2 == 0 else "")
+			voices[t["voice"]] = true
+			var all: String = t["title"] + " " + " ".join(PackedStringArray(t["lines"]))
+			if all.contains("{") or all.contains("}") or all.contains("  ") or t["lines"].size() < 3 or t["lines"].size() > 9:
+				return "%s's %s tale didn't come out whole: %s" % [wid, shape, RunTale.as_text(t)]
+			for l in t["lines"]:
+				if not (l.ends_with(".") or l.ends_with("!") or l.ends_with("?")):
+					return "%s's tale has a line that doesn't end a sentence: %s" % [wid, l]
+			if shape == "crowned" and not all.contains("crown"):
+				return "%s's crowned tale doesn't mention the crown" % wid
+	# Lives: champions' fights cost none. Losses in rounds 1, 3, 4 (a
+	# champion's), 5 and 6, out in 7: one life left from round 6.
+	var r2 := Run.create_run("knight", "tale:lives")
+	var hist2: Array = []
+	for k in 7:
+		var h2 := {"round": k + 1, "outcome": "win" if k == 1 else "loss", "opponent": "viking", "method": "killed"}
+		if k == 3:
+			h2["champion"] = Run.champions_for_run(r2)["loot"][0]
+		hist2.append(h2)
+	r2["history"] = hist2
+	r2["status"] = "lost"
+	var t2 := " ".join(PackedStringArray(RunTale.tell(r2, func(h): return "the Viking")["lines"]))
+	if not t2.contains("sixth round") or t2.contains("fifth round"):
+		return "the tale's last life is in the wrong round: %s" % t2
+	if voices.size() != RunTale.VOICES.size():
+		return "only %d of the tale's %d voices told a tale" % [voices.size(), RunTale.VOICES.size()]
+	return ""
 
 
 ## The end screen of a lost run (highlights, rewards) and the lobby playing

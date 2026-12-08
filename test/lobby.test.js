@@ -18,6 +18,9 @@ let rolls = 0;
 before(async () => {
   const store = openStore(':memory:');
   server = createServer(createApp(store, { now: () => clock, random: () => ((rolls++ * 0.618034) % 1) }));
+  // Replays run between requests: a kept-alive socket mustn't time out
+  // as the next request goes on it (ECONNRESET).
+  server.keepAliveTimeout = 60000;
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
 });

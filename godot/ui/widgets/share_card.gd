@@ -5,8 +5,8 @@ extends RefCounted
 ## again. Rendered off screen at 1200 x 630 (a link preview's shape), saved
 ## as a PNG (on the web, downloaded), and its code copied with it.
 ##
-## spec: {tag, headline, lines: [String], builds: [build, build?],
-##        scene?, code, code_hint, file}
+## spec: {tag, headline, head_variation?, prose?, lines: [String],
+##        builds: [build, build?], scene?, code, code_hint, file}
 
 const SIZE := Vector2i(1200, 630)
 
@@ -53,6 +53,7 @@ static func _layout(root: Control, spec: Dictionary) -> void:
 	var field := FightStage.new()
 	root.add_child(field)
 	field.set_anchors_preset(Control.PRESET_FULL_RECT)
+	field.size = Vector2(SIZE)
 	field.show_backdrop(builds[0], spec.get("scene", FightStage.home_scene(builds[0]["warriorId"])))
 	# The fighters on the right, facing each other; one alone stands centered there.
 	var spots: Array = [[0.47, 0.71, false], [0.70, 0.94, true]] if builds.size() > 1 else [[0.55, 0.85, false]]
@@ -72,10 +73,16 @@ static func _layout(root: Control, spec: Dictionary) -> void:
 	var v := Ui.vbox(card, 10)
 	var tag := Ui.label(v, str(spec.get("tag", "")).to_upper(), "Tag")
 	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var head := Ui.label(v, spec["headline"], "Display")
+	var head := Ui.label(v, spec["headline"], spec.get("head_variation", "Display"))
+	if spec.has("head_variation"):
+		head.add_theme_font_override("font", UiTheme.HEADING_FONT)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if spec.has("head_color"):
 		head.add_theme_color_override("font_color", spec["head_color"])
+	if spec.get("prose", "") != "":
+		var p := Ui.label(v, spec["prose"], "")
+		p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p.add_theme_font_size_override("font_size", 17)
 	for line in spec.get("lines", []):
 		var l := Ui.label(v, line, "H3")
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

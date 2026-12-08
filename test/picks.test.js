@@ -73,6 +73,9 @@ let clock = Date.parse('2026-12-08T12:00:00Z');
 
 before(async () => {
   server = createServer(createApp(openStore(':memory:'), { now: () => clock, random: () => 0.37 }));
+  // Replays run between requests: a kept-alive socket mustn't time out
+  // as the next request goes on it (ECONNRESET).
+  server.keepAliveTimeout = 60000;
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
 });

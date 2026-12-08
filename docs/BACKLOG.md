@@ -887,8 +887,9 @@ order we'd take them.
   win you may take one item from the fallen. How far you get is the
   score, on a daily board with the same foes for everyone. Needs fights
   that start with wounds, as a relay of Teams of two would.
-- [ ] **Your run as a chronicle** (S–M): at a run's end, a short account of
+- [x] **Your run as a chronicle** (S–M): at a run's end, a short account of
   it in the style of the warrior's culture (a Norse saga, Roman annals, a
   Japanese war tale), from the run's real moments (first blood, the
   nemesis, a comeback, the crown) by templates, no AI. Shareable as text
-  or an image card.
+  or an image card. Done: `godot/ui/run_tale.gd`, six voices, on the end
+  screen with Copy and Share as a card.

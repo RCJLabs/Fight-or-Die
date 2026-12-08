@@ -37,6 +37,7 @@ func build() -> void:
 		var row := Ui.hbox(left, 14)
 		_highlights(Ui.expand(Ui.vbox(row, 0)), r, compact)
 		_rewards(Ui.expand(Ui.vbox(row, 0)), r, compact)
+	_tale(right, r)
 	_rounds(right, r, compact)
 
 	var actions := Ui.hbox(outer, 10 if compact else 12)
@@ -275,6 +276,42 @@ func _highlights(col: VBoxContainer, r: Dictionary, compact: bool) -> void:
 			var b := Ui.button(row, "▶ Watch", func(): main.watch_code(code), "SmallButton")
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			b.tooltip_text = "Watch this fight again"
+
+
+# ── The tale ───────────────────────────────────────────────────────────────
+
+## The run told in its warrior's tradition (RunTale).
+func tale(r: Dictionary) -> Dictionary:
+	return RunTale.tell(r, func(h): return opponent_of(r, h), main.player_name())
+
+
+func _tale(col: VBoxContainer, r: Dictionary) -> void:
+	if r.get("history", []).is_empty():
+		return
+	var t := tale(r)
+	var card := Ui.card(col, "Card", 6)
+	var head := Ui.hbox(card, 8)
+	var title := Ui.label(head, t["title"], "H3", false)
+	title.add_theme_font_override("font", UiTheme.HEADING_FONT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tag := Ui.label(head, "A %s" % t["voice"], "Tag", false)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var body := Ui.label(card, " ".join(PackedStringArray(t["lines"])), "Muted")
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var row := Ui.hbox(card, 8)
+	Ui.button(row, "Copy the tale", func():
+		DisplayServer.clipboard_set(RunTale.as_text(t))
+		main.toast("The tale is copied."), "SmallButton").tooltip_text = "As text, to paste anywhere"
+	Ui.button(row, "Share as a card", func(): tale_card(t), "SmallButton").tooltip_text = "A picture of the tale, with your warrior"
+
+
+## The tale as a picture (ShareCard), with your warrior in their final kit.
+func tale_card(t: Dictionary) -> void:
+	var r: Dictionary = main.run
+	ShareCard.share(main, {"tag": "A %s · %d rounds" % [t["voice"], r["history"].size()], "headline": t["title"], "head_variation": "H1",
+		"prose": " ".join(PackedStringArray(t["lines"])), "builds": [Run.to_build(r)], "code": main.build_code(),
+		"code_hint": "Duel a friend → paste:", "file": "tale"})
 
 
 # ── Rewards ────────────────────────────────────────────────────────────────
