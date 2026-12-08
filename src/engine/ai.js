@@ -17,6 +17,7 @@
  * someone who waits.
  */
 import { BANDS, GRAPPLE } from '../data/constants.js';
+import { CHARGE } from '../data/mounts.js';
 import * as F from './formulas.js';
 
 const RANGE_BIAS = 1.5;
@@ -286,6 +287,11 @@ function options(me, opp, band, here, pOpp, T) {
  * @returns {{type: string, weapon?: object, ready: object|null, couldAttack: boolean}}
  */
 export function decide(me, opp, band, rng) {
+  // Horses (data/mounts.js): a polearm set against a charge to come.
+  if (opp.mount) {
+    const brace = braceFor(me, opp, band);
+    if (brace) return brace;
+  }
   const T = tuningOf(me);
   const mine = [];
   const theirs = [];
@@ -340,4 +346,53 @@ function choose(me, opp, band, rng, T, { mine, theirs, here, attackNow, oppDir, 
     }
   }
   return pick;
+}
+
+/**
+ * A rider's choice (data/mounts.js): shoot while the horse will stand, then
+ * charge with the weapon whose charge is worth most, or get down if none is
+ * worth what it gives up: the blow (less the chance a polearm braced
+ * against it throws them) against the range it leaves them at, as `decide`
+ * scores ranges, for the horizon's ticks.
+ */
+export function decideMounted(me, opp, band, rng) {
+  const T = tuningOf(me);
+  const mine = [];
+  const theirs = [];
+  for (let b = 0; b < BANDS.length; b++) {
+    mine[b] = F.bestWeapon(me, opp, b)?.exp ?? 0;
+    theirs[b] = F.bestWeapon(opp, me, b)?.exp ?? 0;
+  }
+  const score = bandScores(mine, theirs, me.tactics, T);
+  const best = Math.max(...score.slice(band));
+  // A foe with a polearm braces it, on guard (braceFor).
+  const pole = opp.f.weapons.find((w) => w.slot === 'long' && !F.isRanged(w));
+  const pBrace = pole ? Math.max(0, CHARGE.brace.guard + (me.mount.brace ?? 0)) : 0;
+  let charge = null;
+  for (const w of me.f.weapons) {
+    if (!F.canCharge(w, band)) continue;
+    const tb = F.chargeBand(w);
+    const blow = F.expectedDamage(me, opp, w, tb, pole ? { defAction: 'guard', defReady: pole } : {}) * F.chargeBonus(me, w).power;
+    const gain = (1 - pBrace) * blow - pBrace * CHARGE.fall - T.horizon * Math.max(0, best - score[tb]);
+    if (!charge || gain > charge.gain) charge = { w, gain };
+  }
+  const mustCharge = me.mountedTicks + 1 >= (me.mount.ticks ?? CHARGE.ticks);
+  // What they'd do on foot: still in the saddle while the horse will stand,
+  // shooting or keeping their range; else from this tick (getting down
+  // costs nothing).
+  const foot = decide({ ...me, mount: null }, opp, band, rng);
+  if (!mustCharge) return foot;
+  if (charge && charge.gain > 0) return { type: 'charge', weapon: charge.w, ready: charge.w };
+  return { ...foot, dismount: true };
+}
+
+/**
+ * On foot against a rider whose charge comes this tick (it comes when their
+ * horse says, data/mounts.js): brace a polearm for it.
+ */
+function braceFor(me, opp, band) {
+  if (me.mount || opp.mountedTicks + 1 < (opp.mount.ticks ?? CHARGE.ticks)) return null;
+  if (!opp.f.weapons.some((w) => F.canCharge(w, band))) return null;
+  const pole = me.f.weapons.find((w) => w.slot === 'long' && !F.isRanged(w));
+  return pole ? { type: 'guard', ready: pole } : null;
 }

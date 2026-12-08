@@ -45,6 +45,7 @@ import { CHAMPION_IDS, CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.j
 import { BAND_LABELS, GEAR_SLOTS } from '../src/data/constants.js';
 import { ITEMS, itemsForCulture } from '../src/data/items/index.js';
 import { ORDER_IDS, ORDERS } from '../src/data/orders.js';
+import { MOUNT_OF, MOUNTS } from '../src/data/mounts.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
@@ -821,6 +822,77 @@ if (opts.bots) Object.assign(BOT_RULES, JSON.parse(opts.bots));
  * Historical scenarios: each fight's win rate with the defaults, and with
  * the best choices, over attempts 0..n-1 (the seeds a player's retries get).
  */
+/**
+ * Horses, charge only (data/mounts.js, a lab): each mounted warrior's
+ * drafted builds with and without their horse, against drafted foes, the
+ * same fights. Δ is the points of win rate the horse adds; split by whether
+ * the build has a polearm to charge with and whether the foe has one to
+ * brace. Then what the charges did.
+ */
+function cmdHorses(o) {
+  const seed = o.seed ?? 'horses';
+  const n = Number(o.n ?? 600);
+  const k = Number(o.k ?? 4);
+  const rounds = String(o.rounds ?? '3,6,9').split(',').map(Number);
+  const riders = o.warrior ? [o.warrior] : Object.keys(MOUNT_OF);
+  const pts = (r) => (r.winner === 'a' ? 1 : r.winner === 'b' ? 0 : 0.5);
+  const sign = (d) => `${d >= 0 ? '+' : ''}${d.toFixed(1)}`;
+  for (const round of rounds) {
+    console.log(`
+══ Round ${round} · ${n} drafted builds per rider × ${k} fights, with and without the horse ══`);
+    console.log(`  ${pad('', 14)}${['base', 'Δ all', 'Δ lance', 'Δ no lance', 'Δ v brace', 'Δ v none'].map((h) => lpad(h, 11)).join('')}   charges: braced, hit, knocked down, killed · ticks`);
+    for (const id of riders) {
+      const rng = createRng(`${seed}:${round}:${id}`);
+      const cell = () => ({ n: 0, d: 0 });
+      const c = { all: cell(), lance: cell(), none: cell(), vBrace: cell(), vNone: cell() };
+      let base = 0;
+      const ch = { n: 0, braced: 0, hit: 0, down: 0, kill: 0 };
+      let ticks = 0;
+      let ticks0 = 0;
+      for (let i = 0; i < n; i++) {
+        const key = `${seed}:${round}:${id}:${i}`;
+        const A = draftBot(id, round, `${key}:A`, 'smart').build;
+        const B = draftBot(rng.pick(WARRIOR_IDS), round, `${key}:B`, 'smart').build;
+        const arena = arenaFor(key, round);
+        const lance = !!A.loadout.long;
+        const brace = !!B.loadout.long;
+        let s0 = 0;
+        let s1 = 0;
+        for (let j = 0; j < k; j++) {
+          const r0 = simulateFight(A, B, `${key}:${j}`, { arena });
+          const r1 = simulateFight({ ...A, mount: MOUNT_OF[id] }, B, `${key}:${j}`, { arena });
+          s0 += pts(r0);
+          s1 += pts(r1);
+          ticks0 += r0.ticks;
+          ticks += r1.ticks;
+          for (const e of r1.events) {
+            if (e.type === 'charge') {
+              ch.n++;
+              if (e.braced) ch.braced++;
+            }
+            if (e.type === 'attack' && e.charge) {
+              if (e.dmg != null) ch.hit++;
+              if (e.knockedDown) ch.down++;
+              if (r1.events.some((d) => d.type === 'death' && d.t === e.t && d.who === 'b')) ch.kill++;
+            }
+          }
+        }
+        const d = (s1 - s0) / k;
+        base += s0 / k;
+        for (const name of ['all', lance ? 'lance' : 'none', brace ? 'vBrace' : 'vNone']) {
+          c[name].n++;
+          c[name].d += d;
+        }
+      }
+      const show = (e) => (e.n ? `${sign((100 * e.d) / e.n)} (${e.n})` : '—');
+      const row = [pct(base, n), show(c.all), show(c.lance), show(c.none), show(c.vBrace), show(c.vNone)];
+      console.log(
+        `  ${pad(MOUNTS[MOUNT_OF[id]].name, 14)}${row.map((x) => lpad(x, 11)).join('')}   ${pct(ch.braced, ch.n)}, ${pct(ch.hit, ch.n)}, ${pct(ch.down, ch.n)}, ${pct(ch.kill, ch.n)} · ${(ticks0 / n / k).toFixed(1)} → ${(ticks / n / k).toFixed(1)}`,
+      );
+    }
+  }
+}
+
 function cmdScenarios(o) {
   const n = Number(o.n ?? 60);
   const rate = (scn, i, picks, tactics) => {
@@ -881,6 +953,7 @@ const commands = {
   drafts: cmdDrafts,
   champions: cmdChampions,
   orders: cmdOrders,
+  horses: cmdHorses,
   bots: cmdBots,
   achievements: cmdAchievements,
   items: cmdItems,

@@ -18,9 +18,10 @@
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
 import { CUSTOMS } from '../data/customs.js';
+import { CHARGE, MOUNTS } from '../data/mounts.js';
 import { ORDERS } from '../data/orders.js';
 import { BATTLE_CRIES, TACTIC_SWITCHES } from '../data/tactics.js';
-import { decide } from './ai.js';
+import { decide, decideMounted } from './ai.js';
 import { deriveFighter } from './fighter.js';
 import * as F from './formulas.js';
 import { createRng } from './rng.js';
@@ -185,6 +186,18 @@ export function createFight(buildA, buildB, seed, opts = {}) {
   const b = createCombatant(fb, 'b');
   carryWounds(a, buildA.wounds);
   carryWounds(b, buildB.wounds);
+  // Horses (data/mounts.js): a rider opens mounted, with room to charge and
+  // a weapon to charge with. Not in a duel custom: those are fought on foot.
+  for (const [c, build] of [
+    [a, buildA],
+    [b, buildB],
+  ]) {
+    const horse = build.mount && !custom ? MOUNTS[build.mount] : null;
+    if (horse && c.f.weapons.some((w) => F.canCharge(w, band))) {
+      c.mount = horse;
+      c.mountedTicks = 0;
+    }
+  }
   for (const c of [a, b]) {
     // No giving ground (the holmgang): the farthest range they can stand at,
     // the closest the fight has come to short of the clinch (the AI reads it
@@ -273,6 +286,7 @@ export function stepFight(fight, force = {}) {
     if (me.stunNext) return { type: 'stagger', ready: me.ready };
     const forced = force[me.side];
     if (forced) return { ...forced, ready: forced.weapon ?? forced.ready ?? me.ready };
+    if (me.mount) return decideMounted(me, opp, fight.band, rng);
     // `me.decide` / `me.tuning` let tools/ai-lab.js seat a different AI on one side.
     return (me.decide ?? decide)(me, opp, fight.band, rng);
   });
@@ -324,8 +338,29 @@ export function stepFight(fight, force = {}) {
     return fight;
   }
 
-  // 3. Movement.
-  fight.band = resolveMovement(a, b, band, rng, t, events);
+  // 3. Movement: a charge (data/mounts.js) covers the ground whatever the foe does.
+  const chargers = [a, b].filter((c) => c.mount && c.action.type === 'charge');
+  for (const c of [a, b]) {
+    if (c.mount && c.action.dismount) {
+      c.mount = null;
+      events.push({ t, type: 'dismount', who: c.side });
+    }
+  }
+  fight.band = chargers.length ? resolveCharges(fight, chargers, band, rng, t, events, custom) : resolveMovement(a, b, band, rng, t, events);
+  for (const c of [a, b]) {
+    if (!c.mount) continue;
+    // Brought too close for a charge, a rider gets down without one.
+    if (c.f.weapons.some((w) => F.canCharge(w, fight.band))) c.mountedTicks++;
+    else {
+      c.mount = null;
+      events.push({ t, type: 'dismount', who: c.side });
+    }
+  }
+  if (a.dead || b.dead) {
+    events.push(snapshotTick(t, fight.band, a, b));
+    fight.over = true;
+    return fight;
+  }
   fight.ticksAt[fight.band]++;
   // No giving ground (the holmgang): the range closed to is the farthest they can stand at now.
   if (a.minBand != null) for (const c of [a, b]) c.minBand = Math.max(c.minBand, Math.min(fight.band, CLOSE));
@@ -471,12 +506,22 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
   const loc = rng.weighted(F.locationEntries(att.tactics.target));
   ev.loc = loc;
   const acc =
-    F.accuracy(att, w, band, loc) + (firstStrike ? 0.2 : 0) + (riposte ? F.RIPOSTE.accuracy : 0) + (att.cry ? BATTLE_CRIES[att.cry.kind].accuracy : 0);
-  const defense = F.passiveDefense(def) + F.actionDefense(def, w, band) + (def.cry ? BATTLE_CRIES[def.cry.kind].defense : 0);
+    F.accuracy(att, w, band, loc) +
+    (firstStrike ? 0.2 : 0) +
+    (riposte ? F.RIPOSTE.accuracy : 0) +
+    (att.cry ? BATTLE_CRIES[att.cry.kind].accuracy : 0) +
+    (att.charging ? att.charging.accuracy : 0);
+  const defense =
+    F.passiveDefense(def) +
+    F.actionDefense(def, w, band) +
+    (def.cry ? BATTLE_CRIES[def.cry.kind].defense : 0) +
+    (def.mount && F.isRanged(w) ? def.mount.moving ?? CHARGE.moving : 0);
   const pHit = F.clamp(acc - defense, 0.05, 0.95);
   // A trained first strike lands harder too; a weapon's `firstBlow` only first and surer.
   const firstPower = firstStrike && att.f.mods.firstStrike > 0;
-  const mult = F.powerMult(att) * F.edgeOf(att, w) * (firstPower ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1);
+  const mult =
+    F.powerMult(att) * F.edgeOf(att, w) * (firstPower ? 1.3 : 1) * (riposte ? F.RIPOSTE.power : 1) * (att.charging ? att.charging.power : 1);
+  if (att.charging) ev.charge = true;
 
   if (!rng.chance(pHit)) {
     if (band === REACH && w.slot === 'long') def.slipPast = w.id;
@@ -558,6 +603,11 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
       def.stunNext = true;
       ev.knockedDown = true;
     }
+  }
+  // A charge (data/mounts.js) that lands can ride them down, armor or not.
+  if (att.charging && !def.dead && !def.stunNext && rng.chance(att.charging.knockdown)) {
+    def.stunNext = true;
+    ev.knockedDown = true;
   }
   // A net (`entangles`) can tangle the target: they lose their next action.
   if (w.entangles && !def.dead && rng.chance(w.entangles)) {
@@ -653,6 +703,43 @@ function doReload(c, t, events) {
   c.reloadLeft[w.id] = Math.max(0, c.reloadLeft[w.id] - 1);
   if (c.reloadLeft[w.id] === 0) c.loaded[w.id] = true;
   events.push({ t, type: 'reload', who: c.side, weapon: w.id, done: c.loaded[w.id] });
+}
+
+/**
+ * Charges (data/mounts.js): the range closes to the farthest a charger rides
+ * to, and each lands its blow, unless the foe stands braced with a polearm:
+ * then the horse shies and the rider is thrown. Either way they're on foot.
+ */
+function resolveCharges(fight, chargers, band, rng, t, events, custom) {
+  const to = Math.max(band, ...chargers.map((c) => F.chargeBand(c.action.weapon)));
+  for (const c of chargers) {
+    const foe = c === fight.a ? fight.b : fight.a;
+    const w = c.action.weapon;
+    const ev = { t, type: 'charge', who: c.side, weapon: w.id, from: band, to };
+    events.push(ev);
+    const bonus = F.chargeBonus(c, w);
+    const horse = c.mount;
+    c.mount = null;
+    if (c.dead || foe.dead) continue;
+    const brace = F.braceChance(foe, horse);
+    if (brace > 0 && rng.chance(brace)) {
+      ev.braced = true;
+      ev.by = foe.ready.id;
+      c.stunNext = true;
+      const res = applyDamage(c, 'torso', CHARGE.fall, rng, custom);
+      ev.dmg = CHARGE.fall;
+      if (c.dead) {
+        c.deathCause ??= 'killed';
+        events.push({ t, type: 'death', who: c.side, cause: c.deathCause, by: foe.ready.id });
+      }
+      Object.assign(ev, { woundUp: res.woundUp });
+      continue;
+    }
+    c.charging = bonus;
+    resolveAttack(c, foe, w, to, rng, t, events, custom);
+    c.charging = null;
+  }
+  return to;
 }
 
 const dirOf = (act) => (act.type === 'advance' ? 1 : act.type === 'retreat' ? -1 : 0);

@@ -866,6 +866,14 @@ order we'd take them.
   quick pings ("going heavy"). A solo version with an AI partner plays
   offline. Later, a relay: the winner stays in with their wounds (the
   engine piece Last stand needs too).
+  Decided 8 December 2026: two duels a round (2–0 wins, 1–1 on blood
+  left), everyone fights every round. Before each round you see the other
+  pair and choose who fights whom. First an offline **Duo run**: you and
+  an AI partner from the draft against bot pairs, shared lives, no server.
+  Online after that: 8-seat live lobbies (four pairs, bots in empty seats,
+  a team code to join with a friend), not 12. Gifts between partners wait:
+  the server checks each run alone, and gifts tie two runs together. Two
+  fights a round are shown one after the other, not side by side (phones).
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players
@@ -886,6 +894,28 @@ order we'd take them.
   close. The horse has its own blood; wound it badly and the rider is
   thrown. Spears and pikes get their historical edge. The biggest rules
   change here: sim it before shipping.
+  Decided 8 December 2026: **charge only**, not a horse with its own blood.
+  Lab done (`src/data/mounts.js`, the engine's charge, `npm run sim --
+  horses`; dormant: no market sells a horse, so no fight or fixture
+  changes). A rider opens mounted and fights from the saddle, harder to
+  hit with missiles, until their horse's charge tick, known to both sides:
+  tick 1 for the Knight's destrier, the Mamluk's Arabian and the
+  Conquistador's jennet, 2 for the Samurai's Kiso horse, 3 for the Mongol
+  and Comanche horse archers. Then they charge (one surer, harder blow, to
+  polearm range with a polearm or sword range with a main weapon, with a
+  chance to knock down) or get down at no cost. A foot fighter on guard
+  with a polearm braces: 30% the horse shies and the rider is thrown.
+  Results, 1,000 drafted builds per rider × 4 fights with and without the
+  horse, rounds 3/6/9, points of win rate: destrier +13.9/+5.2/+3.1,
+  Arabian +9.9/+4.7/+8.0, jennet +7.5/+2.4/+4.6, steppe pony +5.0/+3.8/+4.0,
+  war pony +3.6/+3.8/+3.2, Kiso horse +7.8/+5.3/+5.0. About a main
+  weapon's worth from round 6 (README: +4.4 and +3.3). 15–28% of charges
+  braced, 40–58% land, 5–15% knock down, 2–11% kill; fights 0.1–1 tick
+  shorter. Polearms are the answer: against a foe without one, a horse is
+  worth +12 to +30. Round 3 runs high because the lab's horse is free.
+  Next: price it (a training item in each rider's pool, about 8g, so codes,
+  verify and the market need nothing new), re-sim with the gold it costs,
+  then the port, and the art (a drawn horse, the charge, the throw).
 - [ ] **Last stand** (M): hold the pass on one life against foe after foe,
   no market: wounds carry over (a little heals between), and after each
   win you may take one item from the fallen. How far you get is the

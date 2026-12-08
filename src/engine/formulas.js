@@ -6,6 +6,7 @@
  * a derived fighter `c.f` plus live state (stamina, wounds, ammo…).
  */
 import { BANDS, CLOSE, GRAPPLE, LOCATIONS, REACH, LOCATION_ACCURACY, LOCATION_WEIGHTS, TARGET_FOCUS } from '../data/constants.js';
+import { CHARGE } from '../data/mounts.js';
 
 export const EXHAUSTED_BELOW = 25;
 export const BLEED_PER_SEVERITY = 0.5;
@@ -290,4 +291,25 @@ export function bestWeapon(att, def, band) {
     if (exp > 0 && (!best || exp > best.exp)) best = { w, exp };
   }
   return best;
+}
+
+/**
+ * Horses (data/mounts.js): where a charge with `w` ends (polearm range with
+ * a polearm, sword range with a main weapon), whether it can be made from
+ * `band`, and its blow's bonus on this rider's horse.
+ */
+export const chargeBand = (w) => (w.slot === 'long' ? REACH : CLOSE);
+export const canCharge = (w, band) => !isRanged(w) && (w.slot === 'long' || w.slot === 'main') && chargeBand(w) > band;
+export function chargeBonus(c, w) {
+  const base = CHARGE[w.slot === 'long' ? 'long' : 'main'];
+  const h = c.mount;
+  return { power: base.power * (h.power ?? 1), accuracy: base.accuracy + (h.accuracy ?? 0), knockdown: base.knockdown + (h.knockdown ?? 0) };
+}
+/** The chance a foot fighter stops a charge: standing with a polearm ready, readier on guard. */
+export function braceChance(c, rider = null) {
+  const type = c.action?.type;
+  if (c.mount || !c.ready || type === 'advance' || type === 'retreat' || type === 'stagger' || type === 'charge') return 0;
+  if (c.ready.slot !== 'long' || isRanged(c.ready)) return 0;
+  const p = type === 'guard' ? CHARGE.brace.guard : CHARGE.brace.stand;
+  return p > 0 ? Math.max(0, p + (rider?.brace ?? 0)) : 0;
 }
