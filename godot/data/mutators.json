@@ -96,6 +96,56 @@
    },
    "note": "A munus was a gladiator show. A beaten man raised a finger to appeal; the crowd cried “Mitte!” (let him go) or “Iugula!” (kill him), and the giver of the games decided. Most were spared.",
    "dailyFrom": "2026-12-22"
+  },
+  {
+   "id": "era-ancient",
+   "name": "Bronze and Iron",
+   "desc": "An era draft: only Egyptian, Persian Immortal, Spartan, Celt, Legionary and Gladiator are drafted, and the rivals and champions come from them. Any of them is yours to pick, recruited or not.",
+   "effect": {
+    "era": "ancient"
+   },
+   "note": "From the chariots of New Kingdom Egypt to the Roman arena, some 1,600 years. Persia fought the Greeks and ruled Egypt; Rome conquered Gaul, and trained captives as gladiators.",
+   "dailyFrom": "2026-12-31"
+  },
+  {
+   "id": "era-medieval",
+   "name": "The Middle Ages",
+   "desc": "An era draft: only Viking, Varangian, Knight, Samurai, Mongol, Mamluk, Rajput, Hussite and Ming Soldier are drafted, and the rivals and champions come from them. Any of them is yours to pick, recruited or not.",
+   "effect": {
+    "era": "medieval"
+   },
+   "note": "From the Viking raids to the Hussite wars, about 800 to 1450. Many of these met: the Mamluks beat the Mongols at Ain Jalut in 1260, the samurai threw back two Mongol invasions, and Vikings served Byzantium as its Varangian Guard.",
+   "dailyFrom": "2026-12-31"
+  },
+  {
+   "id": "era-americas",
+   "name": "The Americas",
+   "desc": "An era draft: only Jaguar Warrior, Inca, Conquistador, Comanche, Apache, Haudenosaunee and Tlingit are drafted, and the rivals and champions come from them. Any of them is yours to pick, recruited or not.",
+   "effect": {
+    "era": "americas"
+   },
+   "note": "Cortés took Tenochtitlan in 1521, and Pizarro’s men the Inca Empire in the 1530s. To the north, the Haudenosaunee held the balance between the empires for two centuries, and the Comanche and Apache kept their lands into the 1870s and 1880s.",
+   "dailyFrom": "2026-12-31"
+  },
+  {
+   "id": "era-gunpowder",
+   "name": "The Gunpowder Age",
+   "desc": "An era draft: only Janissary, Landsknecht, Conquistador, Ming Soldier, Shaolin Monk, Joseon Soldier, Ethiopian, Agojie, Akali, Highlander, Zulu and Moro are drafted, and the rivals and champions come from them. Any of them is yours to pick, recruited or not.",
+   "effect": {
+    "era": "gunpowder"
+   },
+   "note": "From about 1450, firearms spread across the world, but blades, spears and shields still decided many fights: the Janissaries carried muskets and yatagans, the Highlanders charged with broadsword and targe, and the Zulu closed with the stabbing spear.",
+   "dailyFrom": "2026-12-31"
+  },
+  {
+   "id": "era-pacific",
+   "name": "The Pacific",
+   "desc": "An era draft: only Māori Toa, Hawaiian Koa, Moro, Tlingit, Samurai, Joseon Soldier and Ming Soldier are drafted, and the rivals and champions come from them. Any of them is yours to pick, recruited or not.",
+   "effect": {
+    "era": "pacific"
+   },
+   "note": "The peoples of the Pacific and its rim: Māori and Hawaiian warriors of the islands, the Moro of the southern Philippines, the Tlingit of the Northwest Coast, and Japan, Korea and Ming China, whose armies and fleets met in the Imjin War of 1592–1598.",
+   "dailyFrom": "2026-12-31"
   }
  ]
 }

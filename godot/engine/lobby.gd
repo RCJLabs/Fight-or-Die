@@ -33,13 +33,19 @@ static func _shuffled(rng: Rng, arr: Array) -> Array:
 ## as in the daily challenge. Warriors you may not pick are listed in the
 ## draft's "locked". nemesis: {name, style, warriorId}, your nemesis, who
 ## takes a rival seat (NEMESIS_RULES.seat) with their warrior, or null.
-static func create_draft(seed_value, unlocked = null, nemesis = null) -> Dictionary:
+## mutator: an era draft keeps to its era (all of it yours to pick; a
+## nemesis of another age stays away) and sets the draft's mutator; any
+## other changes nothing here (JS createDraft).
+static func create_draft(seed_value, unlocked = null, nemesis = null, mutator = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:draft" % seed_s)
 	var order := _shuffled(rng, [PLAYER] + RIVAL_SEATS)
-	var pool: Array = _shuffled(rng, GameData.warrior_ids())
+	var era = Run.era_warriors(mutator)
+	if era != null and nemesis is Dictionary and not era.has(nemesis["warriorId"]):
+		nemesis = null
+	var pool: Array = _shuffled(rng, GameData.warrior_ids() if era == null else era)
 	var field: Array = pool.slice(0, OFFERED)
-	var open: Array = GameData.warrior_ids() if unlocked == null else unlocked
+	var open: Array = era if era != null else (GameData.warrior_ids() if unlocked == null else unlocked)
 	# Too few you may pick: swap warriors you can't, last drawn first, for
 	# ones you can from further down the shuffle. No extra draws.
 	var need := mini(int(GameData.unlock_rules()["draftMinOpen"]), open.size())
@@ -66,6 +72,8 @@ static func create_draft(seed_value, unlocked = null, nemesis = null) -> Diction
 			field.append(nemesis["warriorId"])
 			offered = GameData.warrior_ids().filter(func(w): return field.has(w))
 	var draft := {"version": 1, "seed": seed_s, "order": order, "offered": offered, "prefs": prefs, "picks": picks, "turn": 0, "rivals": rivals}
+	if era != null:
+		draft["mutator"] = mutator
 	var locked: Array = offered.filter(func(w): return not open.has(w))
 	if not locked.is_empty():
 		draft["locked"] = locked

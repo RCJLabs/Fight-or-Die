@@ -210,7 +210,7 @@ static func heroic_rules(run_or_level) -> Dictionary:
 
 
 ## No mutator: the usual rules.
-const NO_MUTATOR := {"arena": null, "quality": 1, "noSlots": [], "startRanged": false, "slotWeight": {}, "winGold": 0, "noInterest": false, "custom": null}
+const NO_MUTATOR := {"arena": null, "quality": 1, "noSlots": [], "startRanged": false, "slotWeight": {}, "winGold": 0, "noInterest": false, "custom": null, "era": null}
 
 
 ## A mutator id, or null for none or one that doesn't exist (JS mutatorId).
@@ -230,6 +230,17 @@ static func mutator_rules(run_or_id) -> Dictionary:
 		var v = e[k]
 		out[k] = int(v) if (v is float and k in ["quality", "winGold"]) else v
 	return out
+
+
+## The warriors an era draft (a run's mutator, or a mutator id) keeps to,
+## in roster order (src/data/eras.js), or null when it's no era draft (JS
+## eraWarriors).
+static func era_warriors(run_or_id) -> Variant:
+	var era = mutator_rules(run_or_id)["era"]
+	if era == null or not GameData.eras().has(era):
+		return null
+	var ws: Array = GameData.eras()[era]["warriors"]
+	return GameData.warrior_ids().filter(func(w): return ws.has(w))
 
 
 ## The daily's mutator for a date ("YYYY-MM-DD"), drawn from the date; null
@@ -629,10 +640,14 @@ static func discovery_cost(d: Dictionary, i: int) -> int:
 
 
 ## The run's champions, drawn from its seed: one for each loot round, then
-## the final one. Never a champion of your own warrior.
+## the final one. Never a champion of your own warrior; in an era draft,
+## only champions of its warriors.
 static func champions_for_run(run: Dictionary) -> Dictionary:
 	var rng := Rng.new("%s:champions" % run["seed"])
-	var pool: Array = GameData.champion_ids().filter(func(id): return GameData.champions()[id]["warriorId"] != run["warriorId"])
+	var era = era_warriors(run)
+	var pool: Array = GameData.champion_ids().filter(func(id):
+		var w: String = GameData.champions()[id]["warriorId"]
+		return w != run["warriorId"] and (era == null or era.has(w)))
 	var picks: Array = []
 	for i in GameData.champion_rules()["lootRounds"].size() + 1:
 		var id = rng.pick(pool)

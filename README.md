@@ -447,8 +447,8 @@ picks one for your own runs; the daily challenge has one a day (from 7
 December 2026; from 8 December dealt like a deck, each twist once in
 every run of as many days as there are twists, never two days running;
 a twist added later starts the deals over on its own first day, with it
-in: Holmgang from 15 December, so 8 days a round, and the Munus from 22
-December, 9); live lobbies play
+in: Holmgang from 15 December, so 8 days a round, the Munus from 22
+December, 9, and the five era drafts from 31 December, 14); live lobbies play
 without. Rival bots and
 champions draft under the same twist, and online runs meet ghosts from
 runs with the same twist only. A twist acts through the builds, the
@@ -475,6 +475,45 @@ bot gains a little from most, as greedy and random rivals use them worse.
 Plunder and the Munus are the generous ones: only the player collects win
 gold, and only the player has lives for the crowd to spare (runs under the
 munus last 13.2 rounds, against 11.8).
+
+### Era drafts
+
+Five twists keep a run to one age or region (`src/data/eras.js`):
+
+| Era | Warriors |
+|---|---|
+| Bronze and Iron | Egyptian, Persian Immortal, Spartan, Celt, Legionary, Gladiator |
+| The Middle Ages | Viking, Varangian, Knight, Samurai, Mongol, Mamluk, Rajput, Hussite, Ming Soldier |
+| The Americas | Jaguar Warrior, Inca, Conquistador, Comanche, Apache, Haudenosaunee, Tlingit |
+| The Gunpowder Age | Janissary, Landsknecht, Conquistador, Ming Soldier, Shaolin Monk, Joseon Soldier, Ethiopian, Agojie, Akali, Highlander, Zulu, Moro |
+| The Pacific | Māori Toa, Hawaiian Koa, Moro, Tlingit, Samurai, Joseon Soldier, Ming Soldier |
+
+The draft offers only the era's warriors (up to the usual ten), every one
+of them yours to pick, recruited or not, as in the daily. The rivals, the
+fallback bots and the champions all come from the era, and a nemesis of
+another age stays out of the draft. Gear needs no rule: the shop sells
+only your own culture's, and spoils come from the beaten, so a Bronze and
+Iron run never sees plate. Choosing an era on the draft screen draws the
+draft again from the same seed; back to no twist, it is the draft before.
+Online, era runs meet only ghosts of the same era, like any twist. As a
+twist, an era can't be combined with another one.
+
+`npm run sim -- drafts --rounds 3,6,9 -n 4000 --mutator era-…`: the
+spread between the best and worst warrior of each era, in points, against
+the full roster's:
+
+| Roster | Round 3 | Round 6 | Round 9 | Outliers |
+|---|---|---|---|---|
+| All 34 | 14.2 | 19.0 | 19.3 | |
+| Bronze and Iron | 11.7 | 9.7 | 9.5 | Persian 55% at round 6 |
+| The Middle Ages | 7.1 | 10.9 | 19.0 | Knight 61.7%, Varangian 42.6% at round 9 |
+| The Americas | 7.5 | 7.8 | 7.0 | |
+| The Gunpowder Age | 8.7 | 11.4 | 10.6 | Akali 44.2% at round 6 |
+| The Pacific | 11.2 | 13.6 | 9.5 | Samurai 59.4% at round 6, Hawaiian 44% at round 9 |
+
+No era is more lopsided than the full roster; the Americas are the most
+even. The knight's late plate is what stretches the Middle Ages, as it
+does the full roster.
 
 ### Duel customs
 

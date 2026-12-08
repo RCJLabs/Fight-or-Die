@@ -820,11 +820,23 @@ order we'd take them.
     Checked by test/server.test.js (a challenge's custom, a bad one, none;
     the column added to an old database) and online_e2e.gd (a holmgang
     challenge, answered and fought by it).
-- [ ] **Era drafts** (S–M): drafts from one age or region, with that age's
+- [x] **Era drafts** (S–M): drafts from one age or region, with that age's
   gear only (no plate in the Bronze Age): Bronze and Iron (Egyptian,
   Spartan, Persian, Celt, Legionary, Gladiator), the Americas, the
   Gunpowder Age, the Pacific. A weekly rotation; shows at a glance who
   could really have met.
+  Done as five twists (`era-ancient`, `era-medieval`, `era-americas`,
+  `era-gunpowder`, `era-pacific`; `src/data/eras.js`, effect `era`), so
+  the draft-screen picker, the daily deck (from 31 December), the
+  server's checks and ghost pools by twist all carry them. `createDraft`
+  takes the mutator: the era's warriors only, all open, an off-era
+  nemesis dropped; `championsForRun` and `opponentFor` keep to the era;
+  the shop needs nothing (own culture's gear). The Godot draft screen
+  draws the draft again when the twist's era changes (`_redraw_draft`).
+  The Middle Ages got a medieval era too. Checked by test/eras.test.js,
+  the runs.json mutator fixtures and ui_smoke `_check_era`; spreads in
+  the README. Not done: an era combined with another twist (a twist is
+  one at a time), and a weekly rotation beyond the daily deck.
 - [ ] **Teams of two** (L): live lobbies of 12, six teams of two drafting
   in snake order. Each round two duels side by side: 2–0 wins, 1–1 goes
   to the team with more blood left. A shared purse (gold or an item to

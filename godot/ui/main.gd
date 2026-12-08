@@ -1033,6 +1033,8 @@ func start_daily() -> void:
 	# The day's twist, the same for everyone (the server checks under it).
 	var mut = Run.daily_mutator(date)
 	if mut != null:
+		if Run.era_warriors(mut) != null:
+			_redraw_draft(mut)
 		draft["mutator"] = mut
 	save_draft()
 	daily["days"][date] = {"status": "drafting"}
@@ -1094,7 +1096,11 @@ func _make_draft(seed_value, every_warrior: bool, online_id := "") -> void:
 	var roster = null if every_warrior else profile["unlocked"].duplicate()
 	# Your nemesis comes to your own runs; the daily is the same for everyone.
 	var nemesis = null if every_warrior else PlayerStats.nemesis_for_draft(stats)
-	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster, nemesis)
+	# Your twist: an era draft keeps to its era from the start.
+	draft = Lobby.create_draft(new_seed() if seed_value == null else seed_value, roster, nemesis,
+		null if every_warrior else Run.mutator_id(mutator_pick))
+	# Kept to draw the draft again if the twist changes its era (_redraw_draft).
+	draft["nemesisFor"] = nemesis
 	# Heroic levels are for your own runs; the daily is the same for everyone.
 	var top := Unlocks.heroic_of(profile)
 	if not every_warrior and top > 0:
@@ -1133,13 +1139,30 @@ func set_heroic(level: int) -> void:
 func set_mutator(id: String) -> void:
 	if draft == null or draft.has("live") or draft.get("daily") != null:
 		return
+	var before = Run.era_warriors(draft.get("mutator"))
 	mutator_pick = id if Run.mutator_id(id) != null else ""
+	if Run.era_warriors(mutator_pick) != before:
+		_redraw_draft(Run.mutator_id(mutator_pick))
 	if mutator_pick != "":
 		draft["mutator"] = mutator_pick
 	else:
 		draft.erase("mutator")
 	save_draft()
 	refresh()
+
+
+## The draft drawn again for a twist that changes who may be drafted (an
+## era draft, src/data/eras.js): the same seed, roster and nemesis, the rest
+## kept (Heroic level, the daily, the online id); a pick made goes with it.
+## The server draws it the same way (verify.js).
+func _redraw_draft(mut) -> void:
+	var old: Dictionary = draft
+	draft = Lobby.create_draft(old["seed"], old.get("roster"), old.get("nemesisFor"), mut)
+	for k in old:
+		if not k in ["version", "seed", "order", "offered", "prefs", "picks", "turn", "rivals", "locked", "mutator"]:
+			draft[k] = old[k]
+	draft_seen = 0
+	_set_draft_deadline()
 
 
 ## A run mutator's name and what it does, for labels and tooltips.

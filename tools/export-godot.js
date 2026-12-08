@@ -44,6 +44,7 @@ import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
+import { ERAS } from '../src/data/eras.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
 import { CONTRACTS } from '../src/data/contracts.js';
@@ -110,6 +111,7 @@ function exportData() {
     'godot/data/scenarios.json': dataFile({ scenarios: SCENARIOS }),
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
+    'godot/data/eras.json': dataFile({ eras: ERAS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
@@ -1507,8 +1509,11 @@ function rivalCases() {
 function mutatorCases() {
   const out = MUTATOR_IDS.map((mutator, k) => {
     const seed = `golden:mutator:${k}`;
-    const draft = Lobby.createDraft(seed, null);
-    Lobby.pick(draft, Lobby.pickable(draft)[k % 3]);
+    // An era draft keeps to its era from the draft on.
+    const draft = Lobby.createDraft(seed, null, null, mutator);
+    // (An era's draft may leave fewer than three to pick from.)
+    const left = Lobby.pickable(draft);
+    Lobby.pick(draft, left[(k % 3) % left.length]);
     draft.mutator = mutator;
     const run = Lobby.startRun(draft);
     const created = structuredClone(run);

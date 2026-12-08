@@ -59,7 +59,7 @@ import { breakdownLines, formatLog } from '../src/engine/report.js';
 import { decodeDebate, decodeFight } from '../src/engine/replay.js';
 import { rivalFor } from '../src/engine/lobby.js';
 import { createRng } from '../src/engine/rng.js';
-import { RULES, toBuild } from '../src/engine/run.js';
+import { RULES, eraWarriors, toBuild } from '../src/engine/run.js';
 import { createProfile, recordFight } from '../src/engine/unlocks.js';
 
 /**
@@ -209,11 +209,13 @@ function cmdDrafts(o) {
   // --mutator: both sides draft under the twist's rules, and fight by them.
   const mutator = o.mutator ?? null;
   if (mutator && !MUTATORS[mutator]) throw new Error(`Unknown mutator "${mutator}". Options: ${MUTATOR_IDS.join(', ')}`);
+  // An era draft's twist: only its warriors meet.
+  const roster = eraWarriors(mutator) ?? WARRIOR_IDS;
 
   for (const round of rounds) {
     const rng = createRng(`${seed}:${round}`);
     // matrix[x][y] = { score, n }: x's results against y (draws count half)
-    const matrix = Object.fromEntries(WARRIOR_IDS.map((x) => [x, Object.fromEntries(WARRIOR_IDS.map((y) => [y, { score: 0, n: 0 }]))]));
+    const matrix = Object.fromEntries(roster.map((x) => [x, Object.fromEntries(roster.map((y) => [y, { score: 0, n: 0 }]))]));
     const synergyStats = {};
     const methods = {};
     let ticks = 0;
@@ -229,8 +231,8 @@ function cmdDrafts(o) {
     };
 
     for (let i = 0; i < n; i++) {
-      const wa = rng.pick(WARRIOR_IDS);
-      const wb = rng.pick(WARRIOR_IDS);
+      const wa = rng.pick(roster);
+      const wb = rng.pick(roster);
       const pa = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
       const pb = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
       const [A, B] = draftPair([wa, `${seed}:${round}:${i}:A`, pa], [wb, `${seed}:${round}:${i}:B`, pb], round, mutator).map(toBuild);
@@ -269,15 +271,22 @@ function cmdDrafts(o) {
     console.log(`\n══ Round ${round} · ${n} drafted fights · seed ${seed} ══`);
     const short = (id) => WARRIORS[id].name.slice(0, 8);
     console.log('\nWarrior score vs other warriors (mirrors excluded), then row-vs-column matrix');
-    for (const x of WARRIOR_IDS) {
+    for (const x of roster) {
       let sc = 0;
       let cnt = 0;
-      for (const y of WARRIOR_IDS) if (y !== x) (sc += matrix[x][y].score), (cnt += matrix[x][y].n);
+      for (const y of roster) if (y !== x) (sc += matrix[x][y].score), (cnt += matrix[x][y].n);
       console.log(`  ${pad(WARRIORS[x].name, 16)}${lpad(pct(sc, cnt), 7)}  (${cnt} fights)`);
     }
-    console.log(`  ${pad('', 10)}${WARRIOR_IDS.map((y) => lpad(short(y), 9)).join('')}`);
-    for (const x of WARRIOR_IDS) {
-      const cells = WARRIOR_IDS.map((y) => (x === y ? lpad('·', 9) : lpad(pct(matrix[x][y].score, matrix[x][y].n), 9)));
+    const scores = roster.map((x) => {
+      let sc = 0;
+      let cnt = 0;
+      for (const y of roster) if (y !== x) (sc += matrix[x][y].score), (cnt += matrix[x][y].n);
+      return (100 * sc) / cnt;
+    });
+    console.log(`  spread ${(Math.max(...scores) - Math.min(...scores)).toFixed(1)} points`);
+    console.log(`  ${pad('', 10)}${roster.map((y) => lpad(short(y), 9)).join('')}`);
+    for (const x of roster) {
+      const cells = roster.map((y) => (x === y ? lpad('·', 9) : lpad(pct(matrix[x][y].score, matrix[x][y].n), 9)));
       console.log(`  ${pad(short(x), 10)}${cells.join('')}`);
     }
     console.log(`\nAvg length ${(ticks / n).toFixed(1)} ticks · ${Object.entries(methods).map(([m, c]) => `${m} ${pct(c, n)}`).join(' · ')}`);

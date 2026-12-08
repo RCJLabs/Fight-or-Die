@@ -714,7 +714,55 @@ static func _check_twist(main: Main) -> String:
 	main.mutator_pick = ""
 	main.run = keep
 	main.show_screen("end")
-	return "" if ok else "a twist chosen in the draft didn't make an unarmored run"
+	if not ok:
+		return "a twist chosen in the draft didn't make an unarmored run"
+	return _check_era(main)
+
+
+## An era draft: choosing its twist on the draft screen draws the draft
+## again from the era's warriors (a locked one too), the run keeps to it,
+## and back to no twist the draft is the one before.
+static func _check_era(main: Main) -> String:
+	var keep = main.run
+	var unlocked: Array = main.profile["unlocked"]
+	main.run = null
+	main.mutator_pick = ""
+	main.start_draft("ui-smoke:era")
+	var plain: Array = main.draft["offered"].duplicate()
+	main.set_mutator("era-ancient")
+	var era: Array = GameData.eras()["ancient"]["warriors"]
+	var d: Dictionary = main.draft
+	var err := ""
+	if not d["offered"].all(func(w): return era.has(w)) or d.has("locked") or d.get("mutator") != "era-ancient":
+		err = "an era twist didn't draw the draft from its era: %s" % [d["offered"]]
+	elif main.draft.get("roster") == null or main.draft.get("seed") != "ui-smoke:era":
+		err = "drawing the era's draft lost the seed or roster"
+	if err == "":
+		var mine = Lobby.pickable(d).filter(func(w): return not unlocked.has(w))
+		var pick: String = mine[0] if not mine.is_empty() else Lobby.pickable(d)[0]
+		main.draft_pick(pick)
+		main.start_drafted_run()
+		var r: Dictionary = main.run
+		var champs: Dictionary = Run.champions_for_run(r)
+		if r.get("mutator") != "era-ancient" or r["warriorId"] != pick:
+			err = "the era draft's run lost its twist or pick"
+		elif not r["lobby"]["rivals"].all(func(x): return era.has(x["warriorId"])):
+			err = "an era run's rivals weren't from its era"
+		elif not (champs["loot"] + [champs["final"]]).all(func(id): return era.has(GameData.champions()[id]["warriorId"])):
+			err = "an era run's champions weren't from its era"
+		main.clear_run()
+	if err == "":
+		main.start_draft("ui-smoke:era")
+		main.set_mutator("era-ancient")
+		main.set_mutator("")
+		if main.draft["offered"] != plain or main.draft.has("mutator"):
+			err = "back to no twist, the draft wasn't the one before"
+		main.draft = null
+		main.save_draft()
+	main.mutator_pick = ""
+	main.run = keep
+	main.show_screen("end")
+	return err
 
 
 ## Historical battles: the list and a briefing build; choices and tactics

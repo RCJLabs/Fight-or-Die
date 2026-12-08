@@ -15,8 +15,12 @@
  * and fights. A nemesis, a rival who beat you twice in an earlier run, can
  * take a seat with the warrior it had then.
  *
+ * An era draft (the run's mutator, data/eras.js) offers only that era's
+ * warriors, every one of them yours to pick, and a nemesis of another age
+ * stays away.
+ *
  * The draft is plain JSON like the run, and everything in it follows from
- * the seed, the nemesis and the player's pick.
+ * the seed, the nemesis, the mutator and the player's pick.
  */
 import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES } from '../data/champions.js';
@@ -48,13 +52,18 @@ function shuffled(rng, arr) {
  *   Warriors you may not pick are listed in the draft's `locked`.
  * @param {object|null} [nemesis] { name, style, warriorId }: your nemesis,
  *   who takes a rival seat (NEMESIS_RULES.seat) with their warrior.
+ * @param {string|null} [mutator] the run's mutator: an era draft keeps to
+ *   its era (and sets the draft's `mutator`); any other changes nothing
+ *   here, and is set on the draft by whoever makes the run.
  */
-export function createDraft(seed, unlocked = null, nemesis = null) {
+export function createDraft(seed, unlocked = null, nemesis = null, mutator = null) {
   const rng = createRng(`${seed}:draft`);
   const order = shuffled(rng, [PLAYER, ...RIVAL_SEATS]);
-  const pool = shuffled(rng, WARRIOR_IDS);
+  const era = Run.eraWarriors(mutator);
+  if (era && nemesis && !era.includes(nemesis.warriorId)) nemesis = null;
+  const pool = shuffled(rng, era ?? WARRIOR_IDS);
   const field = pool.slice(0, OFFERED);
-  const open = new Set(unlocked ?? WARRIOR_IDS);
+  const open = new Set(era ?? unlocked ?? WARRIOR_IDS);
   // Too few you may pick: swap warriors you can't, last drawn first, for
   // ones you can from further down the shuffle. No extra draws, so the
   // seed's draft is otherwise unchanged.
@@ -82,6 +91,7 @@ export function createDraft(seed, unlocked = null, nemesis = null) {
     }
   }
   const draft = { version: 1, seed: String(seed), order, offered, prefs, picks, turn: 0, rivals };
+  if (era) draft.mutator = mutator;
   const locked = offered.filter((w) => !open.has(w));
   if (locked.length) draft.locked = locked;
   botsPick(draft);

@@ -450,7 +450,8 @@ static func opponent_for(seed_value, round: int, foe = null, heroic = 0, mutator
 	var h := Run.heroic_rules(heroic)
 	var key := "%s:opp:%d" % [Rng.seed_string(seed_value), round]
 	var rng := Rng.new(key)
-	var warrior_id: String = rng.pick(GameData.warrior_ids())
+	var era = Run.era_warriors(mutator)
+	var warrior_id: String = rng.pick(GameData.warrior_ids() if era == null else era)
 	var personality := "smart" if rng.chance(float(GameData.bot_rules()["smartShare"])) or int(h["smartRivals"]) else "random"
 	return draft_bot(warrior_id, round + int(h["rivalLead"]), key, personality, foe, mutator)
 

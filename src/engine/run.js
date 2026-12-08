@@ -18,7 +18,8 @@ import { ITEMS, RELIC_IDS, itemsForCulture } from '../data/items/index.js';
 import { ORDERS } from '../data/orders.js';
 import { SUPPLIES, SUPPLY_RULES } from '../data/supplies.js';
 import { BATTLE_CRIES, DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
-import { WARRIORS } from '../data/warriors.js';
+import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
+import { ERAS } from '../data/eras.js';
 import { kitToLoadout } from './builds.js';
 import { arenaForRun } from './arena.js';
 import { ARENAS } from '../data/arenas.js';
@@ -197,7 +198,7 @@ export function heroicRules(runOrLevel) {
 }
 
 /** No mutator: the usual rules. */
-const NO_MUTATOR = Object.freeze({ arena: null, quality: 1, noSlots: [], startRanged: false, slotWeight: {}, winGold: 0, noInterest: false, custom: null });
+const NO_MUTATOR = Object.freeze({ arena: null, quality: 1, noSlots: [], startRanged: false, slotWeight: {}, winGold: 0, noInterest: false, custom: null, era: null });
 
 /** A mutator id, or null for none or one that doesn't exist. */
 export function mutatorId(id) {
@@ -211,6 +212,15 @@ export function mutatorId(id) {
 export function mutatorRules(runOrId) {
   const id = mutatorId(typeof runOrId === 'object' ? (runOrId?.mutator ?? null) : runOrId);
   return id ? { ...NO_MUTATOR, ...MUTATORS[id].effect } : NO_MUTATOR;
+}
+
+/**
+ * The warriors an era draft (a run's mutator, or a mutator id) keeps to,
+ * in roster order (data/eras.js), or null when it's no era draft.
+ */
+export function eraWarriors(runOrId) {
+  const era = mutatorRules(runOrId).era;
+  return era ? WARRIOR_IDS.filter((w) => ERAS[era].warriors.includes(w)) : null;
 }
 
 /**
@@ -539,11 +549,13 @@ function discover(run, reason, from) {
 
 /**
  * The run's champions, drawn from its seed: one for each loot round, then
- * the final one. Never a champion of your own warrior.
+ * the final one. Never a champion of your own warrior; in an era draft,
+ * only champions of its warriors.
  */
 export function championsForRun(run) {
   const rng = createRng(`${run.seed}:champions`);
-  let pool = CHAMPION_IDS.filter((id) => CHAMPIONS[id].warriorId !== run.warriorId);
+  const era = eraWarriors(run);
+  let pool = CHAMPION_IDS.filter((id) => CHAMPIONS[id].warriorId !== run.warriorId && (!era || era.includes(CHAMPIONS[id].warriorId)));
   const picks = [];
   for (let i = 0; i <= CHAMPION_RULES.lootRounds.length; i++) {
     const id = rng.pick(pool);

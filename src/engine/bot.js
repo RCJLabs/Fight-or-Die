@@ -427,7 +427,7 @@ export function opponentFor(seed, round, foe = null, heroic = 0, mutator = null)
   const h = Run.heroicRules(heroic);
   const key = `${seed}:opp:${round}`;
   const rng = createRng(key);
-  const warriorId = rng.pick(WARRIOR_IDS);
+  const warriorId = rng.pick(Run.eraWarriors(mutator) ?? WARRIOR_IDS);
   const personality = rng.chance(BOT_RULES.smartShare) || h.smartRivals ? 'smart' : 'random';
   return draftBot(warriorId, round + h.rivalLead, key, personality, foe, mutator);
 }
@@ -463,7 +463,7 @@ export function rivalOpponent(seed, rival, round, foe = null, heroic = 0, mutato
  *   kit                  'alt': the player's alternate starting kit
  */
 export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}) {
-  const draft = createDraft(seed, unlocked, hooks.nemesis ?? null);
+  const draft = createDraft(seed, unlocked, hooks.nemesis ?? null, hooks.mutator ?? null);
   if (hooks.heroic) draft.heroic = hooks.heroic;
   if (hooks.mutator) draft.mutator = hooks.mutator;
   if (hooks.kit) draft.kit = hooks.kit;

@@ -17,6 +17,8 @@
  *   noInterest   the bank pays no interest
  *
  *   custom       every round is fought by this duel custom (data/customs.js)
+ *   era          an era draft (data/eras.js): only that era's warriors are
+ *                drafted, as rivals and champions too; any is yours to pick
  *
  * Fights stay deterministic: a mutator acts through the builds the run
  * makes, the battlefield it fights on and the custom it fights by, all of
@@ -26,6 +28,21 @@
  * so a mutator added later doesn't change the days before.
  */
 import { CUSTOMS } from './customs.js';
+import { ERAS, ERA_IDS } from './eras.js';
+import { WARRIORS } from './warriors.js';
+
+/** "A, B and C". */
+const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join(''));
+
+/** An era draft's twist (data/eras.js). */
+const eraTwist = (era) => ({
+  id: `era-${era}`,
+  name: ERAS[era].name,
+  desc: `An era draft: only ${listed(ERAS[era].warriors.map((w) => WARRIORS[w].name))} are drafted, and the rivals and champions come from them. Any of them is yours to pick, recruited or not.`,
+  effect: { era },
+  note: ERAS[era].note,
+  dailyFrom: '2026-12-31',
+});
 
 export const MUTATORS = {
   'blood-moon': {
@@ -95,6 +112,7 @@ export const MUTATORS = {
     note: 'A munus was a gladiator show. A beaten man raised a finger to appeal; the crowd cried “Mitte!” (let him go) or “Iugula!” (kill him), and the giver of the games decided. Most were spared.',
     dailyFrom: '2026-12-22',
   },
+  ...Object.fromEntries(ERA_IDS.map((era) => [`era-${era}`, eraTwist(era)])),
 };
 
 export const MUTATOR_IDS = Object.keys(MUTATORS);

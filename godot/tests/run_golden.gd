@@ -766,8 +766,9 @@ func _replay_nemesis(c: Dictionary) -> Dictionary:
 func _replay_mutator(c: Dictionary) -> Dictionary:
 	var seed: String = c["seed"]
 	var k := int(seed.get_slice(":", 2))
-	var draft := Lobby.create_draft(seed, null)
-	Lobby.pick(draft, Lobby.pickable(draft)[k % 3])
+	var draft := Lobby.create_draft(seed, null, null, c["mutator"])
+	var left := Lobby.pickable(draft)
+	Lobby.pick(draft, left[(k % 3) % left.size()])
 	draft["mutator"] = c["mutator"]
 	var run := Lobby.start_run(draft)
 	var created := run.duplicate(true)

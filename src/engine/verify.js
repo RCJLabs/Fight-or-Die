@@ -89,7 +89,7 @@ export function replayRun(claim) {
     if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
     run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic, mutator, kit);
   } else {
-    const draft = createDraft(seed, unlocked, nemesis && { name: nemesis.name, style: nemesis.style, warriorId: nemesis.warriorId });
+    const draft = createDraft(seed, unlocked, nemesis && { name: nemesis.name, style: nemesis.style, warriorId: nemesis.warriorId }, mutator);
     if (heroic) draft.heroic = heroic;
     if (mutator) draft.mutator = mutator;
     if (kit) draft.kit = kit;
