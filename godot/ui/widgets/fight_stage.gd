@@ -265,7 +265,7 @@ class Body extends RefCounted:
 	var act := ""
 	var dead := false
 	## Out of the fight alive by a duel custom (Combat.OUT_ALIVE): its cause,
-	## "yielded" or "first blood"; dead is set too. "" otherwise.
+	## "yielded", "first blood" or "missio"; dead is set too. "" otherwise.
 	var out := ""
 	var stunned := 0.0
 	var tired := false
@@ -611,13 +611,24 @@ func play_tick(snap: Dictionary, events: Array) -> void:
 			"move":
 				_anim_move_event(e, delay)
 			"death":
-				# Out alive by a duel custom: by a blow when it lands
-				# (_anim_attack), by bleeding now.
-				if e["cause"] in Combat.OUT_ALIVE:
-					if not e.has("by"):
-						_after(0.3, func(): _out(_bodies[e["who"]], String(e["cause"])))
-				elif e["cause"] != "killed":
-					_after(0.3, func(): _kill(_bodies[e["who"]], "Bled out"))
+				# Out alive by a duel custom, or killed at the crowd's call (the
+				# munus): by a blow when it lands (_anim_attack), by bleeding now.
+				var who: Body = _bodies[e["who"]]
+				if e.has("by"):
+					pass
+				elif e["cause"] in Combat.OUT_ALIVE:
+					_after(0.3, func(): _out(who, String(e["cause"])))
+				elif e["cause"] == "iugula":
+					_after(0.3, func(): _iugula(who))
+				else:
+					_after(0.3, func(): _kill(who, "Bled out"))
+			"crowd":
+				# The crowd (the munus) comes round to them, or turns away.
+				var fan: Body = _bodies[e["who"]]
+				if e["with"]:
+					_after(delay + 0.25, func(): _say(fan, "The crowd roars!", GOLD, 14))
+				else:
+					_after(delay + 0.25, func(): _say(fan, "Jeers", Color("#9fb0c8"), 13))
 	# Stances for whoever didn't swing this tick.
 	for side in ["a", "b"]:
 		var b: Body = _bodies[side]
@@ -722,7 +733,7 @@ func snap_to(final: Dictionary, result: Dictionary, up_to_t := -1) -> void:
 		elif s.get("out") != null:
 			b.dead = true
 			b.out = String(s["out"])
-			if b.out == "yielded":
+			if b.out == "yielded" or b.out == "missio":
 				_drop(b, b.weapon if b.weapon != "" else _default_weapon(b, _band), 34.0)
 				b.weapon = ""
 			b.recoil = 18.0
@@ -837,10 +848,11 @@ func _dead_pose() -> Dictionary:
 		"shield_up": 0.0, "lunge": 0.0}
 
 
-## Out of the fight alive (_out): sunk at the knees, head bowed, arms down;
-## after first blood, the weapon held low and the other hand on the wound.
+## Out of the fight alive (_out): sunk at the knees, head bowed, arms down
+## (a yield, or spared by the crowd); after first blood, the weapon held low
+## and the other hand on the wound.
 func _out_pose(cause: String) -> Dictionary:
-	if cause == "yielded":
+	if cause == "yielded" or cause == "missio":
 		return {"arm": 1.4, "tilt": 0.3, "extend": -0.4, "off_arm": 1.5, "lean": 0.32, "crouch": 1.6,
 			"shield_up": 0.0, "lunge": 0.0}
 	return {"arm": 1.15, "tilt": 0.55, "extend": -0.3, "off_arm": 0.35, "lean": 0.22, "crouch": 1.0,
@@ -1083,6 +1095,8 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 		_buzz(90)
 		if death["cause"] in Combat.OUT_ALIVE:
 			_out(def, String(death["cause"]))
+		elif death["cause"] == "iugula":
+			_iugula(def)
 		else:
 			_kill(def, "")
 
@@ -1108,7 +1122,8 @@ func _flash(b: Body, c: Color, amount: float) -> void:
 
 ## Out of the fight alive, by a duel custom (src/data/customs.js): no fall
 ## and no pool of blood. A yield throws the weapon down and sinks to the
-## knees; first blood staggers back, hurt, the weapon lowered.
+## knees, as does an appeal the crowd grants (missio); first blood staggers
+## back, hurt, the weapon lowered.
 func _out(b: Body, cause: String) -> void:
 	if b.dead:
 		return
@@ -1119,17 +1134,52 @@ func _out(b: Body, cause: String) -> void:
 		b.tw.kill()
 	if b.rtw != null and b.rtw.is_valid():
 		b.rtw.kill()
-	var yielded := cause == "yielded"
-	_say(b, "Yields" if yielded else "First blood!", Color("#f2d16b") if yielded else Color("#ff8a6a"), 16)
+	var kneel := cause == "yielded" or cause == "missio"
+	if cause == "missio":
+		# Spared by the crowd: on their knees, as they appealed.
+		_say(b, "Missio!", GOLD, 18)
+	else:
+		_say(b, "Yields" if kneel else "First blood!", Color("#f2d16b") if kneel else Color("#ff8a6a"), 16)
 	var tw := _tween()
-	_parallel(tw, b, {"recoil": 18.0 if yielded else 26.0, "lunge": 0.0, "fall": 0.0}, 0.4, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_parallel(tw, b, {"recoil": 18.0 if kneel else 26.0, "lunge": 0.0, "fall": 0.0}, 0.4, Tween.TRANS_QUAD, Tween.EASE_OUT)
 	_parallel(tw.parallel(), b, _out_pose(cause), 0.45)
 	tw.tween_callback(func():
 		_buzz(40)
-		if yielded:
+		if kneel:
 			# The weapon thrown down before them.
 			_drop(b, b.weapon, 34.0)
 			b.weapon = "")
+	b.tw = tw
+
+
+## Beaten in a munus, with the crowd against them: they sink to their knees
+## and appeal, the weapon thrown down; the crowd calls for their death
+## ("Iugula!"), and they fall as the killed do.
+func _iugula(b: Body) -> void:
+	if b.dead:
+		return
+	b.dead = true
+	b.stunned = 0.0
+	if b.tw != null and b.tw.is_valid():
+		b.tw.kill()
+	if b.rtw != null and b.rtw.is_valid():
+		b.rtw.kill()
+	_say(b, "Iugula!", Color("#ff8a6a"), 18)
+	var tw := _tween()
+	_parallel(tw, b, {"recoil": 18.0, "lunge": 0.0, "fall": 0.0}, 0.35, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_parallel(tw.parallel(), b, _out_pose("missio"), 0.4)
+	tw.tween_callback(func():
+		_drop(b, b.weapon, 34.0)
+		b.weapon = "")
+	tw.tween_interval(0.3)
+	_parallel(tw, b, {"fall": 1.0, "recoil": 22.0}, 0.5, Tween.TRANS_QUAD, Tween.EASE_IN)
+	_parallel(tw.parallel(), b, _dead_pose(), 0.4)
+	tw.tween_callback(func():
+		Sfx.play("fall", 0.0, 0.03)
+		_shake = maxf(_shake, 9.0)
+		_buzz(50)
+		_dust(b)
+		_pools.append({"who": b.side, "r": 0.0, "grow": 30.0}))
 	b.tw = tw
 
 
@@ -1215,19 +1265,74 @@ func _dust(b: Body) -> void:
 ## in ring) goes before the words, as on the item's picture in the shop.
 func _say(b: Body, text: String, color: Color, size: int, lift := 0.0, glyph := "", ring := GOLD) -> void:
 	var head := _to_screen(b, _skeleton(b)["head"])
-	# Keep stacked texts apart: above any of theirs still showing near this
-	# height (a bleeding cut that knocks them down says both).
+	# Where it starts on screen: over the head (lift: higher), clear of every
+	# text still showing there. Above this fighter's own while the stage has
+	# room (a bleeding cut that knocks them down says both); else beside,
+	# out on this fighter's side: up close the other's words cross over this
+	# one's head, and the top of a short stage (a phone's, or zoomed in)
+	# holds a line or two ("Found a gap!" printed over "Thrown!").
 	# (At least 22 px apart: text keeps its size on a phone's small stage.)
-	var gap := maxf(22.0, 22.0 / _s())
-	var bumped := true
-	while bumped:
-		bumped = false
+	var gap := 22.0 * maxf(1.0, _s())
+	var half := _text_half(text, size, glyph)
+	var top := _text_top(size)
+	var other = _bodies.get("a" if b.side == "b" else "b")
+	var away := 0.0 if other == null else signf(head.x - _to_screen(other, _skeleton(other)["head"]).x)
+	if away == 0.0:
+		away = 1.0 if b.side == "b" else -1.0
+	var me := _cam * (head + Vector2(0, -30.0 - lift) * _s())
+	me.y = maxf(me.y, top)
+	var life := 1.6 if glyph != "" else 1.3
+	var climb := 26.0 * _s() / life  # px a second, as _draw_text rises it
+	# Apart now, and still when the other stops counting (0.9 s old): one
+	# rising into another held at the top comes closer ("Missio!" into "The
+	# crowd roars!"). Up only if that keeps them apart then too.
+	# (Every move is one way, up or out, so this ends. A hair under the gap:
+	# a text moved to exactly one gap away can come out a rounding error
+	# short of it, and was moved again to the same place, for ever.)
+	for _i in 8:
+		var moved := false
 		for t in _texts:
-			if t.get("who") == b.side and t["t"] < 0.9 and absf(float(t["lift"]) - lift) < gap:
-				lift = float(t["lift"]) + gap
-				bumped = true
-	_texts.append({"who": b.side, "text": text, "pos": head + Vector2(0, -30.0 - lift) * _s(), "t": 0.0, "lift": lift,
-		"life": 1.6 if glyph != "" else 1.3, "color": color, "size": size, "rise": 26.0, "glyph": glyph, "ring": ring})
+			if not t.has("who") or t["t"] >= 0.9:
+				continue
+			var them := _text_at(t)
+			var room := float(t.get("half", 40.0)) + half + 6.0
+			if absf(them.x - me.x) >= room - 0.01:
+				continue
+			var ahead := 0.9 - float(t["t"])
+			var later := _text_at(t, ahead).y
+			var near := absf(them.y - me.y) < gap - 0.01
+			if not near and absf(later - maxf(me.y - climb * ahead, top)) >= gap - 0.01:
+				continue
+			var up := them.y - gap
+			if t["who"] == b.side and near and up >= top and later - maxf(up - climb * ahead, top) >= gap - 0.01:
+				me.y = up
+			else:
+				me.x = them.x + away * room
+			moved = true
+		if not moved:
+			break
+	_texts.append({"who": b.side, "text": text, "pos": _cam.affine_inverse() * me, "t": 0.0, "half": half,
+		"life": life, "color": color, "size": size, "rise": 26.0, "glyph": glyph, "ring": ring})
+
+
+## Half the width a callout is drawn at (_draw_text), its badge and all.
+func _text_half(text: String, size: int, glyph: String) -> float:
+	var px := int(size * maxf(1.0, _s()))
+	var lead := px * 1.5 + 5.0 if glyph != "" else 0.0
+	return (_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + lead) * 0.5
+
+
+## The highest a callout's baseline goes (_draw_text): its size below the top.
+func _text_top(size: int) -> float:
+	return int(size * maxf(1.0, _s())) * 1.15 + 2.0
+
+
+## Where a callout's middle is on screen (_draw_text), now or `ahead`
+## seconds on: through the camera, risen, and held under the top.
+func _text_at(t: Dictionary, ahead := 0.0) -> Vector2:
+	var f := (float(t["t"]) + ahead) / float(t["life"])
+	var p: Vector2 = _cam * Vector2(t["pos"]) + Vector2(0, -float(t["rise"]) * f * _s())
+	return Vector2(p.x, maxf(p.y, _text_top(int(t["size"]))))
 
 
 ## The ring of an effect's badge: the tier color of the item it came from.

@@ -11,7 +11,9 @@
  * A duel custom (data/customs.js, opts.custom) can end a fight with a
  * fighter out of it alive: they yield, or take first blood. They're out as
  * the dead are (`dead`), with that cause. The holmgang's lets no one give
- * ground and wears shields out.
+ * ground and wears shields out. The munus's has a crowd whose favor goes to
+ * bold, bloody fighting; the beaten appeal to it, and it spares the ones it
+ * favors.
  */
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
@@ -194,6 +196,12 @@ export function createFight(buildA, buildB, seed, opts = {}) {
       c.shields = rules.shields;
       c.shieldWear = 0;
     }
+    // The crowd (the munus): its favor, and whether it's with them (at
+    // missio or more) as last told.
+    if (rules?.crowd) {
+      c.favor = 0;
+      c.crowdWith = false;
+    }
   }
   const events = [];
   for (const [side, o] of [
@@ -281,6 +289,11 @@ export function stepFight(fight, force = {}) {
       events.push({ t, type: 'stagger', who: me.side });
     }
     payCost(me);
+    // The crowd (the munus) jeers a step back and a turn behind the guard.
+    if (me.favor != null) {
+      if (type === 'retreat') cheer(me, -custom.crowd.back, custom);
+      else if (type === 'guard') cheer(me, -custom.crowd.guard, custom);
+    }
   }
 
   // 2. Attacks at the current range. Initiative: weapon speed, fit for this range, luck.
@@ -322,6 +335,8 @@ export function stepFight(fight, force = {}) {
   endOfTick(b, t, events, custom);
   endCry(a);
   endCry(b);
+  // The crowd (the munus): who it's with now.
+  if (a.favor != null) for (const c of [a, b]) crowdTurns(c, t, events, custom);
   events.push(snapshotTick(t, fight.band, a, b));
   a.prevAction = a.action.type;
   b.prevAction = b.action.type;
@@ -392,7 +407,7 @@ export function fightResult(fight) {
 }
 
 /** Ways out of a fight alive (data/customs.js): `dead`, but not dead. */
-const OUT_ALIVE = new Set(['yielded', 'first blood']);
+const OUT_ALIVE = new Set(['yielded', 'first blood', 'missio']);
 
 function snapshotTick(t, band, a, b) {
   const s = (c) => {
@@ -405,6 +420,8 @@ function snapshotTick(t, band, a, b) {
       ...(out ? { out: c.deathCause } : {}),
       // Shields left, where they wear out (the holmgang).
       ...(c.shields != null ? { shields: c.shields } : {}),
+      // The crowd's favor (the munus).
+      ...(c.favor != null ? { favor: c.favor } : {}),
       act: c.action.type,
     };
   };
@@ -430,6 +447,8 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
   const ev = { t, type: 'attack', who: att.side, weapon: w.id, band };
   if (w.gripOf) ev.grip = w.gripOf;
   events.push(ev);
+  // The crowd (the munus) cheers a blow swung up close.
+  if (att.favor != null && band >= CLOSE && !F.isRanged(w)) cheer(att, custom.crowd.bold, custom);
 
   if (F.isRanged(w)) {
     att.ammo[w.id]--;
@@ -503,6 +522,8 @@ function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
   ws.hits++;
   s.damage += dmg;
   ws.damage += dmg;
+  // The crowd (the munus) cheers the blood.
+  if (att.favor != null) cheer(att, dmg * custom.crowd.blood, custom);
   if (gap) s.gaps++;
   if (covered && dmg < 6) s.turned++;
 
@@ -573,6 +594,30 @@ function wearShield(def, w, band, mult, ev, custom) {
   ev.shieldsLeft = def.shields;
 }
 
+/**
+ * A duel custom's way out for the badly hurt (data/customs.js): blood at its
+ * line or below, they yield ('yielded'), or appeal to the crowd and are
+ * spared ('missio') or killed ('iugula'). Null above it, and with no line.
+ */
+function beaten(c, custom) {
+  if (custom.yieldAt && c.blood <= custom.yieldAt) return 'yielded';
+  if (custom.appealAt && c.blood <= custom.appealAt) return c.favor >= custom.missio ? 'missio' : 'iugula';
+  return null;
+}
+
+/** The crowd's favor (the munus), up or down by n, kept from 0 to its max. */
+function cheer(c, n, custom) {
+  c.favor = Math.max(0, Math.min(custom.crowd.max, c.favor + n));
+}
+
+/** A fighter still in it whom the crowd has come round to, or turned from (the munus). */
+function crowdTurns(c, t, events, custom) {
+  const now = c.favor >= custom.missio;
+  if (c.dead || now === c.crowdWith) return;
+  c.crowdWith = now;
+  events.push({ t, type: 'crowd', who: c.side, with: now });
+}
+
 function applyDamage(def, loc, dmg, rng, custom = null) {
   const sev = F.severity(dmg);
   def.blood -= dmg;
@@ -590,13 +635,9 @@ function applyDamage(def, loc, dmg, rng, custom = null) {
   if (lethal || def.blood <= 0) def.dead = true;
   else if (custom) {
     // A duel custom puts them out alive: a new wound bad enough for first
-    // blood, or blood low enough to yield.
-    const cause =
-      custom.wound && def.wounds[loc] > before && def.wounds[loc] >= custom.wound
-        ? 'first blood'
-        : custom.yieldAt && def.blood <= custom.yieldAt
-          ? 'yielded'
-          : null;
+    // blood, or blood low enough to yield. Or to appeal (the munus): out,
+    // alive or not as the crowd decides.
+    const cause = custom.wound && def.wounds[loc] > before && def.wounds[loc] >= custom.wound ? 'first blood' : beaten(def, custom);
     if (cause) {
       def.dead = true;
       def.deathCause = cause;
@@ -683,11 +724,12 @@ function endOfTick(c, t, events, custom = null) {
       events.push({ t, type: 'death', who: c.side, cause: 'bled out' });
       return;
     }
-    // Trial by combat (data/customs.js): bled low enough, they yield.
-    if (custom?.yieldAt && c.blood <= custom.yieldAt) {
+    // Bled low enough, they yield (trial by combat), or appeal (the munus).
+    const cause = custom ? beaten(c, custom) : null;
+    if (cause) {
       c.dead = true;
-      c.deathCause = 'yielded';
-      events.push({ t, type: 'death', who: c.side, cause: 'yielded' });
+      c.deathCause = cause;
+      events.push({ t, type: 'death', who: c.side, cause });
       return;
     }
   }

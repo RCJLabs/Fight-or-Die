@@ -447,7 +447,8 @@ picks one for your own runs; the daily challenge has one a day (from 7
 December 2026; from 8 December dealt like a deck, each twist once in
 every run of as many days as there are twists, never two days running;
 a twist added later starts the deals over on its own first day, with it
-in: Holmgang from 15 December, so 8 days a round); live lobbies play
+in: Holmgang from 15 December, so 8 days a round, and the Munus from 22
+December, 9); live lobbies play
 without. Rival bots and
 champions draft under the same twist, and online runs meet ghosts from
 runs with the same twist only. A twist acts through the builds, the
@@ -467,10 +468,13 @@ same seeds, December 2026:
 | Trial by combat | Brought to 30 blood or less, a fighter yields and loses (Duel customs, below) | 6.0% | 13.9% | 5.1 | 5 |
 | To first blood | An arm or leg put out of use loses the fight (Duel customs) | 5.9% | 13.6% | 5.1 | 5 |
 | Holmgang | No one gives ground once the fight closes in; three shields each, split by the blows they stop (Duel customs) | 6.0% | 14.6% | 5.2 | 7 |
+| Munus | Brought to 30 blood or less, a fighter appeals to the crowd: with its favor (50 or more) they are spared, and a loss spared costs no life (Duel customs) | 8.1% | 19.5% | 5.8 | 5 |
 
 Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
-Plunder is the generous one: only the player collects win gold.
+Plunder and the Munus are the generous ones: only the player collects win
+gold, and only the player has lives for the crowd to spare (runs under the
+munus last 13.2 rounds, against 11.8).
 
 ### Duel customs
 
@@ -478,7 +482,8 @@ Real dueling traditions as the rules a fight is fought by
 (`src/data/customs.js`), each brought to every fight of a run by the twist
 of the same name. A custom changes how a fight ends or how it is fought.
 Under the first two the loser goes out alive, not dead (the result's
-method `yielded` or `first blood`; the tick snapshot's `out`).
+method `yielded` or `first blood`; the tick snapshot's `out`), and under
+the munus if the crowd spares them (`missio`).
 
 - **Trial by combat:** a fighter brought to 30 blood or less yields, and
   loses. Medieval courts let God judge a case by combat; a loser who
@@ -510,9 +515,28 @@ method `yielded` or `first blood`; the tick snapshot's `out`).
   and 1 in 16 all three. Nor does a fight end at blood on the cloak, as
   in the sagas: To first blood showed that a fight ended by the first
   bleeding wound is over before anything else counts.
+- **Munus:** a crowd watches, and keeps a favor for each fighter, from 0
+  to 100: +1 for every point of damage they deal, +6 for every blow they
+  swing at sword range or in the clinch, −10 for every step back and −5
+  for every turn behind the guard. A fighter brought to 30 blood or less
+  appeals for mercy. With the crowd's favor at 50 or more they are
+  spared (`missio`) and go out alive, and a loss spared costs the player
+  no life, though it counts as a loss; without it the crowd cries
+  "Iugula!" and they die (`iugula`). A munus was a show of gladiators: a
+  beaten one raised a finger to appeal, and the giver of the games
+  decided, swayed by the crowd's cries of "Mitte!" (let him go) or
+  "Iugula!" (kill him). Most were spared; trained fighters were costly.
+  The appeal comes at the trial's line, so the fights are the trial's,
+  winners and lengths alike (test/customs.test.js checks it), and the
+  warriors' spread is as usual: the crowd decides only who lives. It
+  spares about a third of those who appeal: 27% of fighters set to hold
+  distance and be patient, 44% of those set to press and be relentless.
+  A smart bot is spared 0.84 losses a run.
 
 For the yield lines the fight AI needed no change: it weighs blood
-against the opponent's, not against fixed levels. Under the holmgang it
+against the opponent's, not against fixed levels. Nor for the crowd: the
+munus changes no fight, only what a lost one costs, and the AI fights to
+win, not to please the crowd; a player's tactics can do that. Under the holmgang it
 plans only the moves it may make, so it never tries to step back past
 the range the fight has closed to. The
 fight screen shows the custom as a chip in the header (the rule on hover)
@@ -520,8 +544,14 @@ and under the VS, and the run's first fight opens with its history card.
 On the stage a yield throws the weapon down and sinks to the knees; first
 blood staggers back, hurt, the weapon lowered; a split shield throws off
 splinters ("Shield split, 2 left"), and the shields left show by the
-bars. `npm run sim -- drafts --custom trial` (or `first-blood`,
-`holmgang`) measures one; `--mutator holmgang` drafts the builds under
+bars. Under the munus a laurel wreath by the bars shows the crowd's
+favor, gold once it would spare them; the crowd's turns are called ("The
+crowd roars!", "Jeers"); a fighter it spares kneels ("Missio!"), and one
+it refuses kneels, then falls ("Iugula!"). A spared loss says so on the
+result: "Missio: the crowd spared you. No life lost." The stage's
+callouts keep clear of each other: above the fighter's own while there
+is room, else beside them, out on that fighter's side. `npm run sim -- drafts --custom trial` (or `first-blood`,
+`holmgang`, `munus`) measures one; `--mutator holmgang` drafts the builds under
 the whole twist as well. `npm run sim -- fight --custom trial` shows one
 fight.
 

@@ -32,9 +32,14 @@ export function formatEvent(e, names) {
       return `${A} ${TACTIC_SWITCHES.find((c) => c.id === e.when)?.log ?? 'changes plan'} and switches tactics: ${tacticsWords(e.tactics)}.`;
     case 'cry':
       return `${A} ${BATTLE_CRIES[e.kind].log}.`;
+    case 'crowd':
+      return e.with ? `The crowd is with ${A}.` : `The crowd turns from ${A}.`;
     case 'death':
       if (e.cause === 'yielded') return `${A} yields.`;
       if (e.cause === 'first blood') return `${A} is badly wounded: first blood.`;
+      // The munus: the beaten appeal, and the crowd decides.
+      if (e.cause === 'missio') return `${A} is beaten and appeals for mercy. The crowd cries “Mitte!”, and ${A} is spared.`;
+      if (e.cause === 'iugula') return `${A} is beaten and appeals for mercy, but the crowd cries “Iugula!”, and ${A} is killed.`;
       return e.cause === 'bled out' ? `${A} bleeds out.` : `${A} falls.`;
     case 'end':
       if (e.method === 'decision') return `Time is called. ${names[e.winner]} wins on condition.`;
@@ -147,7 +152,17 @@ export function formatLog(result) {
   return logLines(result).map((l) => `[${String(l.t).padStart(2, '0')}] ${l.text}`);
 }
 
-const METHOD_WORDS = { killed: 'killed', 'bled out': 'bled out', yielded: 'yielded', 'first blood': 'first blood', decision: 'on condition', draw: 'draw', mutual: 'both fell' };
+const METHOD_WORDS = {
+  killed: 'killed',
+  'bled out': 'bled out',
+  yielded: 'yielded',
+  'first blood': 'first blood',
+  missio: 'the loser spared',
+  iugula: 'killed at the crowd’s call',
+  decision: 'on condition',
+  draw: 'draw',
+  mutual: 'both fell',
+};
 
 export function breakdown(result) {
   const { names, final } = result;

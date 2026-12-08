@@ -39,10 +39,11 @@ func setup(result: Dictionary, lines: Array) -> void:
 			text_at[int(l["t"])].append(l["text"])
 	marks = []
 	# The blow that put a side out alive (a duel custom: first blood, a
-	# yield) is marked like a deadly one: by tick, the side put out.
+	# yield, missio), or to their knees to be killed at the crowd's call
+	# (iugula), is marked like a deadly one: by tick, the side put out.
 	var put_out := {}
 	for e in result["events"]:
-		if e["type"] == "death" and e.has("by") and e["cause"] in Combat.OUT_ALIVE:
+		if e["type"] == "death" and e.has("by") and (e["cause"] in Combat.OUT_ALIVE or e["cause"] == "iugula"):
 			put_out[int(e["t"])] = e["who"]
 	for e in result["events"]:
 		if e["type"] != "attack" or not index_of.has(int(e["t"])):

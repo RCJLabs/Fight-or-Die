@@ -87,6 +87,14 @@ export const MUTATORS = {
     note: 'The Norse holmgang was a duel by law, fought on a cloak pegged to the ground. Each man had three shields to be hewn apart in turn, and to step off the cloak was to give ground. Iceland outlawed it in the early 1000s.',
     dailyFrom: '2026-12-15',
   },
+  munus: {
+    id: 'munus',
+    name: 'Munus',
+    desc: `Every fight is a munus, before a crowd that loves bold, bloody fighting: blood drawn and blows swung up close win its favor, and stepping back or guarding loses it. A fighter brought to ${CUSTOMS.munus.appealAt} blood or less appeals for mercy. With the crowd’s favor at ${CUSTOMS.munus.missio} or more they are spared (missio), and a loss spared costs no life; without it, they die.`,
+    effect: { custom: 'munus' },
+    note: 'A munus was a gladiator show. A beaten man raised a finger to appeal; the crowd cried “Mitte!” (let him go) or “Iugula!” (kill him), and the giver of the games decided. Most were spared.',
+    dailyFrom: '2026-12-22',
+  },
 };
 
 export const MUTATOR_IDS = Object.keys(MUTATORS);

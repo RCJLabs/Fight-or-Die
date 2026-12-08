@@ -17,7 +17,7 @@ const STANCE_LABELS := {
 	"retreat": "Backing off", "reload": "Reloading", "stagger": "Staggered",
 }
 ## Out of the fight alive by a duel custom (Combat.OUT_ALIVE), on the bars.
-const OUT_LABELS := {"yielded": "Yielded", "first blood": "First blood"}
+const OUT_LABELS := {"yielded": "Yielded", "first blood": "First blood", "missio": "Spared"}
 ## Wound levels (src/engine/formulas.js) in a custom's rule.
 const WOUND_WORDS := {1: "wound", 2: "serious wound", 3: "grievous wound"}
 
@@ -407,6 +407,14 @@ static func custom_rule(id: String, named := true) -> String:
 	var rule := ""
 	if c.get("yieldAt") != null:
 		rule = "a fighter brought to %d blood or less yields, and loses." % int(c["yieldAt"])
+	elif c.get("appealAt") != null:
+		# The munus. The short form fits the VS card on a phone.
+		if named:
+			rule = ("a crowd watches, and bold, bloody fighting wins its favor: blood drawn and blows swung up close win it, stepping"
+				+ " back and guarding lose it. A fighter brought to %d blood or less appeals for mercy. With the crowd’s favor at %d or"
+				+ " more they are spared, and a loss spared costs no life; without it, they die.") % [int(c["appealAt"]), int(c["missio"])]
+		else:
+			rule = "win the crowd’s favor, and a loss costs no life."
 	elif c.get("holdGround", false):
 		# The holmgang. The short form fits the VS card on a phone.
 		var n := int(c.get("shields", 0))
@@ -971,6 +979,8 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	var title := Ui.label(rb, {"win": "Victory", "loss": "Defeat"}.get(outcome, "Draw"), "H1")
 	title.add_theme_color_override("font_color", color)
 	Ui.label(rb, b["headline"], "H3")
+	if _spared_line(f) != "":
+		Ui.label(rb, _spared_line(f), "H3").add_theme_color_override("font_color", Ui.c("gold"))
 	# Two warriors who met in history (Rivalry): did it go the same way?
 	var rv := Rivalry.of_result(_result)
 	var side = _result.get("winner")
@@ -1066,6 +1076,8 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.rich(rb, "[b]Decisive blow:[/b] %s" % Ui.esc(b["decisive"]), 14)
 	else:
 		Ui.rich(rb, "[b]%s[/b]" % Ui.esc(b["headline"]), 14)
+	if _spared_line(f) != "":
+		Ui.rich(rb, "[color=%s][b]%s[/b][/color]" % [Ui.hex("gold"), Ui.esc(_spared_line(f))], 14)
 	_what_if(rb, f, 13)
 	var why := _insight_line(13)
 	if why != null:
@@ -1098,6 +1110,14 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
+
+
+## A loss the crowd spared (the munus): no life lost. Not in a champion's
+## round, where a loss costs none anyway.
+func _spared_line(f: Dictionary) -> String:
+	if _replay or f.get("outcome") != "loss" or _result.get("method") != "missio" or f["opponent"].get("champion") is Dictionary:
+		return ""
+	return "Missio: the crowd spared you. No life lost."
 
 
 ## Against your own best crowned run, come back as a ghost: how it went.

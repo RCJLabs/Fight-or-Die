@@ -20,6 +20,18 @@
  *            the weapon has, as hard as it would have landed) come to
  *            shieldToughness for every kg it weighs. The last one gone,
  *            they fight on without.
+ *   crowd    a crowd watches, and its favor goes to bold, bloody fighting:
+ *            each fighter's, from 0 up to `max` (combat.js `favor`), wins
+ *            `blood` for every point of damage they deal and `bold` for
+ *            every blow they swing at sword range or in the clinch, and
+ *            loses `back` for every step back they try and `guard` for
+ *            every turn behind their guard.
+ *   appealAt the beaten appeal for mercy: a fighter whose blood falls to
+ *            this or less, still alive, is out of the fight, and the crowd
+ *            decides. With its favor at `missio` or more they are spared
+ *            (cause 'missio', out alive); without it, killed (cause
+ *            'iugula'). A run's loss by missio costs no life (run.js
+ *            recordResult).
  *
  * The holmgang was fought on a cloak, but its fights open at their usual
  * range: started at sword range with no stepping back, the clinch fighters
@@ -55,6 +67,13 @@ export const CUSTOMS = {
     holdGround: true,
     shields: 3,
     shieldToughness: 10,
+  },
+  munus: {
+    id: 'munus',
+    name: 'Munus',
+    crowd: { blood: 1, bold: 6, back: 10, guard: 5, max: 100 },
+    appealAt: 30,
+    missio: 50,
   },
 };
 

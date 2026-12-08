@@ -16,6 +16,19 @@
    "holdGround": true,
    "shields": 3,
    "shieldToughness": 10
+  },
+  "munus": {
+   "id": "munus",
+   "name": "Munus",
+   "crowd": {
+    "blood": 1,
+    "bold": 6,
+    "back": 10,
+    "guard": 5,
+    "max": 100
+   },
+   "appealAt": 30,
+   "missio": 50
   }
  }
 }

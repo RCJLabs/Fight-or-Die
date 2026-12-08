@@ -407,6 +407,8 @@ const sideState = (c) => ({
   ...(c.minBand != null ? { minBand: c.minBand } : {}),
   // Where shields wear out (the holmgang): how many are left, and the wear.
   ...(c.shields != null ? { shields: c.shields, shieldWear: c.shieldWear } : {}),
+  // The crowd (the munus): its favor, and whether it was last told to be with them.
+  ...(c.favor != null ? { favor: c.favor, crowdWith: c.crowdWith } : {}),
 });
 
 function tracedFight(buildA, buildB, seed, opts) {
@@ -441,6 +443,7 @@ function featuresOf(fx) {
     else if (e.type === 'switch') out.add(`switch:${e.when}`);
     else if (e.type === 'order') out.add(`order:${e.order}`);
     else if (e.type === 'cry') out.add(`cry:${e.kind}`);
+    else if (e.type === 'crowd') out.add(`crowd:${e.with ? 'with' : 'from'}`);
     else if (e.type !== 'tick' && e.type !== 'end') out.add(e.type);
   }
   for (const s of fx.trace) for (const side of ['a', 'b']) out.add(`act:${s[side].act}`);
@@ -460,6 +463,7 @@ const REQUIRED_FEATURES = [
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
   'end:yielded', 'end:first blood', 'death:yielded', 'death:first blood',
   'split', 'split:last',
+  'end:missio', 'end:iugula', 'death:missio', 'death:iugula', 'crowd:with', 'crowd:from',
 ];
 
 /** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping, signature effects. */
@@ -952,6 +956,23 @@ function perkHunterScript() {
 }
 
 /**
+ * The munus (data/customs.js): a loss the crowd spares (method missio)
+ * keeps its life; the others cost one. The op carries the fight's summary.
+ */
+function munusScript() {
+  const warriorId = 'gladiator';
+  const seed = 'golden:run:munus';
+  const run = Run.createRun(warriorId, seed);
+  const initial = structuredClone(run);
+  const steps = [];
+  for (const method of ['missio', 'iugula', 'missio', 'killed', 'missio']) {
+    Run.recordResult(run, 'loss', { method });
+    steps.push({ op: ['recordResult', 'loss', null, { method }], result: null, run: structuredClone(run) });
+  }
+  return { warriorId, seed, initial, steps };
+}
+
+/**
  * Undoing purchases (a logged run): two buys, a tactic, two undos, one too
  * many; buys that replace and upgrade, undone; then a reroll settles a buy.
  */
@@ -1244,7 +1265,7 @@ function runCases() {
     lobbies: lobbyCases(),
     unlocks: unlockCases(),
     achievements: achievementCases(),
-    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), undoScript(), cryScript(), ...relicScripts(), ...championScripts()]),
+    scripts: orderCoverage([...runScriptCases(), perkHunterScript(), orderScript(), supplyScript(), undoScript(), cryScript(), munusScript(), ...relicScripts(), ...championScripts()]),
   };
 }
 

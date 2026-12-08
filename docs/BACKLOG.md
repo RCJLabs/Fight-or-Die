@@ -790,9 +790,27 @@ order we'd take them.
     2 left"; the bars show the shields left. Checked by
     test/customs.test.js, the golden fights (split, split:last), replays
     and dailies, and the UI smoke test.
-  - [ ] Step 2b, the munus (a crowd won by bold, bloody fighting; lose
-    with it behind you and missio spares the life). Needs a crowd meter,
-    not just a new way to end.
+  - [x] Step 2b, the munus: done (8 December 2026). A crowd keeps a
+    favor for each fighter (0 to 100; combat.js `favor`, `cheer`): +1 a
+    point of damage dealt, +6 a blow swung at sword range or in the
+    clinch, −10 a step back, −5 a guard. Brought to 30 blood, a fighter
+    appeals: favor 50 or more spares them (`missio`, out alive), else
+    they die (`iugula`); a 'crowd' event marks each turn of the crowd.
+    The appeal is at the trial's line, so the fights are the trial's
+    (winners and lengths, checked); about a third of appeals are spared
+    (27% hold/patient, 44% press/relentless). A spared loss costs the
+    player no life (run.js recordResult reads the method, so verify.js
+    replays it as is): a smart bot is crowned 8.1% against 5.6% (final
+    19.5% against 13.5%; runs 13.2 rounds against 11.8). In the daily
+    from 22 December, 9 days a round. The stage: a laurel wreath by the
+    bars (the favor, gold once it would spare), "The crowd roars!" and
+    "Jeers", "Missio!" on the knees, "Iugula!" and a fall; the result
+    says a spared loss cost no life. Callouts now keep clear of each
+    other (the other fighter's, the top of a short stage); a rounding
+    error that could hang the stage stacking two callouts is gone.
+    Checked by test/customs.test.js, the golden fights (crowd:with,
+    crowd:from, missio, iugula), runs (a spared loss keeps its life),
+    replays and dailies, and the UI smoke test.
 - [ ] **Era drafts** (S–M): drafts from one age or region, with that age's
   gear only (no plate in the Bronze Age): Bronze and Iron (Egyptian,
   Spartan, Persian, Celt, Legionary, Gladiator), the Americas, the

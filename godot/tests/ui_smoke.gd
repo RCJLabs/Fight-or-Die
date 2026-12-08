@@ -524,6 +524,66 @@ static func _check_customs(main: Main) -> String:
 		break
 	if not split_seen:
 		return "holmgang: no Viking holmgang run's first fight split a shield"
+	# The munus: the crowd's favor on the bars, and a loss the crowd spares
+	# keeps its life, as the result card says.
+	var mun_upper: String = str(GameData.customs()["munus"]["name"]).to_upper()
+	var spared_seen := false
+	for i in 40:
+		main.clear_run()
+		main.run = Run.create_run("gladiator", "ui-smoke:custom:munus:%d" % i, null, 0, "munus", null)
+		main.run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
+		main.show_screen("shop")
+		var lives := int(main.run["lives"])
+		main.start_fight()
+		var result: Dictionary = main.fight["result"]
+		if result.get("custom") != "munus":
+			return "munus: a munus run's fight isn't fought by it: %s" % str(result.get("custom"))
+		if result["method"] != "missio" or result["winner"] != "b":
+			continue
+		spared_seen = true
+		var fs = main.screen
+		var seen := [0, false]
+		var look := func(x: Node, rec: Callable) -> void:
+			if x is Label and x.text.contains(mun_upper):
+				seen[0] += 1
+			if x is Control and x.tooltip_text == fs.custom_rule("munus"):
+				seen[1] = true
+			for c in x.get_children():
+				rec.call(c, rec)
+		look.call(fs, look)
+		if seen[0] < 2 or not seen[1]:
+			return "munus: it isn't on the fight's header and versus card (%s)" % str(seen)
+		var note: Dictionary = fs._note()
+		if note.get("head") != mun_upper or note.get("text", "") == "" or note.get("stake") != fs.custom_rule("munus", false):
+			return "munus: the first fight's card says %s" % str(note)
+		fs.finish()
+		if int(main.run["lives"]) != lives or int(main.run["losses"]) != 1:
+			return "munus: spared, the run has %d lives (from %d) and %d losses" % [int(main.run["lives"]), lives, int(main.run["losses"])]
+		# Kneeling on the stage, Spared on the bars, the crowd's wreath gold with the favor.
+		var body = fs._stage_view._bodies["a"]
+		if fs._hud["a"]["stance"].text != fs.OUT_LABELS["missio"] or body.out != "missio" or body.fall > 0.5:
+			return "munus: spared, but the bars say %s and the stage %s, fall %.2f" % [fs._hud["a"]["stance"].text, body.out, body.fall]
+		var last: Dictionary = result["events"].filter(func(e): return e["type"] == "tick").back()
+		var crowd: Array = fs._hud["a"]["icons"].items.filter(func(it): return it["kind"] == "crowd")
+		if crowd.size() != 1 or int(crowd[0]["n"]) != int(last["a"]["favor"]) or not crowd[0]["with"]:
+			return "munus: the bars show the crowd as %s, not %d" % [str(crowd), int(last["a"]["favor"])]
+		var said: String = Report.format_event({"t": 0, "type": "death", "who": "a", "cause": "missio"}, result["names"])
+		if not fs._log.get_parsed_text().contains(said):
+			return "munus: the log doesn't say \"%s\"" % said
+		var line: String = fs._spared_line(main.fight)
+		var told := [false]
+		var find := func(x: Node, rec: Callable) -> void:
+			if x is Label and x.text.contains(line) or x is RichTextLabel and x.get_parsed_text().contains(line):
+				told[0] = true
+			for c in x.get_children():
+				rec.call(c, rec)
+		find.call(fs, find)
+		if line == "" or not told[0]:
+			return "munus: the result card doesn't say the loss was spared (%s)" % line
+		main.after_fight()
+		break
+	if not spared_seen:
+		return "munus: no Gladiator munus run's first fight was lost and spared"
 	main.clear_run()
 	return ""
 

@@ -489,6 +489,10 @@ func _side_state(c: Combatant) -> Dictionary:
 	if c.shields >= 0:
 		out["shields"] = c.shields
 		out["shieldWear"] = c.shield_wear
+	# The crowd (the munus): its favor, and whether it was last told to be with them.
+	if c.favor >= 0:
+		out["favor"] = c.favor
+		out["crowdWith"] = c.crowd_with
 	return out
 
 
@@ -849,7 +853,8 @@ func _replay_script(c: Dictionary) -> Dictionary:
 			"dropSupply":
 				result = Run.drop_supply(run, op[1])
 			"recordResult":
-				Run.record_result(run, op[1], {}, op[2] if op.size() > 2 else null)
+				# [outcome, the build beaten or null, the fight's summary].
+				Run.record_result(run, op[1], op[3] if op.size() > 3 else {}, op[2] if op.size() > 2 else null)
 			_:
 				push_error("unknown op %s" % op[0])
 		steps.append({"op": op, "result": result, "run": run.duplicate(true)})

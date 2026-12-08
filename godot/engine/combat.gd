@@ -96,6 +96,11 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 		if rules.get("shields") and c.f.shield != null:
 			c.shields = int(rules["shields"])
 			c.shield_wear = 0.0
+		# The crowd (the munus): its favor, and whether it's with them (at
+		# missio or more) as last told.
+		if rules.get("crowd") != null:
+			c.favor = 0
+			c.crowd_with = false
 	return fight
 
 
@@ -272,6 +277,12 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 			me.stun_next = false
 			events.append({"t": t, "type": "stagger", "who": me.side})
 		_pay_cost(me)
+		# The crowd (the munus) jeers a step back and a turn behind the guard.
+		if me.favor >= 0:
+			if type == "retreat":
+				_cheer(me, -int(custom["crowd"]["back"]), custom)
+			elif type == "guard":
+				_cheer(me, -int(custom["crowd"]["guard"]), custom)
 
 	# 2. Attacks at the current range. Initiative: weapon speed, fit for this
 	# range, luck. One draw per attacker, a before b, before ordering.
@@ -317,6 +328,10 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	_end_of_tick(b, t, events, custom)
 	_end_cry(a)
 	_end_cry(b)
+	# The crowd (the munus): who it's with now.
+	if a.favor >= 0:
+		for c: Combatant in [a, b]:
+			_crowd_turns(c, t, events, custom)
 	events.append(_snapshot_tick(t, fight.band, a, b))
 	a.prev_action = a.action["type"]
 	b.prev_action = b.action["type"]
@@ -400,7 +415,7 @@ static func _snapshot_tick(t: int, band: int, a: Combatant, b: Combatant) -> Dic
 
 
 ## Ways out of a fight alive (src/data/customs.js): dead, but not dead.
-const OUT_ALIVE := ["yielded", "first blood"]
+const OUT_ALIVE := ["yielded", "first blood", "missio"]
 
 
 static func _tick_side(c: Combatant) -> Dictionary:
@@ -416,6 +431,9 @@ static func _tick_side(c: Combatant) -> Dictionary:
 	# Shields left, where they wear out (the holmgang).
 	if c.shields >= 0:
 		s["shields"] = c.shields
+	# The crowd's favor (the munus).
+	if c.favor >= 0:
+		s["favor"] = c.favor
 	s["act"] = c.action["type"]
 	return s
 
@@ -446,6 +464,9 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	if w.get("gripOf") != null:
 		ev["grip"] = w["gripOf"]
 	events.append(ev)
+	# The crowd (the munus) cheers a blow swung up close.
+	if att.favor >= 0 and band >= Formulas.CLOSE and not Formulas.is_ranged(w):
+		_cheer(att, int(custom["crowd"]["bold"]), custom)
 
 	if Formulas.is_ranged(w):
 		att.ammo[wid] -= 1
@@ -522,6 +543,9 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 	ws["hits"] += 1
 	s["damage"] += dmg
 	ws["damage"] += dmg
+	# The crowd (the munus) cheers the blood.
+	if att.favor >= 0:
+		_cheer(att, dmg * int(custom["crowd"]["blood"]), custom)
 	if gap:
 		s["gaps"] += 1
 	if covered and dmg < 6:
@@ -594,6 +618,34 @@ static func _wear_shield(def_c: Combatant, w: Dictionary, band: int, mult: float
 	ev["shieldsLeft"] = def_c.shields
 
 
+## JS beaten: a duel custom's way out for the badly hurt (src/data/customs.js):
+## blood at its line or below, they yield ("yielded"), or appeal to the crowd
+## and are spared ("missio") or killed ("iugula"). Null above it, and with no
+## line.
+static func _beaten(c: Combatant, custom: Dictionary) -> Variant:
+	if custom.get("yieldAt") != null and c.blood <= float(custom["yieldAt"]):
+		return "yielded"
+	if custom.get("appealAt") != null and c.blood <= float(custom["appealAt"]):
+		return "missio" if c.favor >= int(custom["missio"]) else "iugula"
+	return null
+
+
+## JS cheer: the crowd's favor (the munus), up or down by n, kept from 0 to
+## its max.
+static func _cheer(c: Combatant, n: int, custom: Dictionary) -> void:
+	c.favor = clampi(c.favor + n, 0, int(custom["crowd"]["max"]))
+
+
+## JS crowdTurns: a fighter still in it whom the crowd has come round to, or
+## turned from (the munus).
+static func _crowd_turns(c: Combatant, t: int, events: Array, custom: Dictionary) -> void:
+	var now: bool = c.favor >= int(custom["missio"])
+	if c.dead or now == c.crowd_with:
+		return
+	c.crowd_with = now
+	events.append({"t": t, "type": "crowd", "who": c.side, "with": now})
+
+
 static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng, custom := {}) -> Dictionary:
 	var sev := Formulas.severity(dmg)
 	def_c.blood -= dmg
@@ -612,13 +664,14 @@ static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng, cus
 		def_c.dead = true
 	elif not custom.is_empty():
 		# A duel custom puts them out alive: a new wound bad enough for first
-		# blood, or blood low enough to yield.
+		# blood, or blood low enough to yield. Or to appeal (the munus): out,
+		# alive or not as the crowd decides.
 		var cause = null
 		var bad := int(custom.get("wound", 0))
 		if bad > 0 and def_c.wounds[loc] > before and def_c.wounds[loc] >= bad:
 			cause = "first blood"
-		elif custom.get("yieldAt") != null and def_c.blood <= float(custom["yieldAt"]):
-			cause = "yielded"
+		else:
+			cause = _beaten(def_c, custom)
 		if cause != null:
 			def_c.dead = true
 			def_c.death_cause = cause
@@ -716,11 +769,12 @@ static func _end_of_tick(c: Combatant, t: int, events: Array, custom := {}) -> v
 			c.death_cause = "bled out"
 			events.append({"t": t, "type": "death", "who": c.side, "cause": "bled out"})
 			return
-		# Trial by combat (src/data/customs.js): bled low enough, they yield.
-		if custom.get("yieldAt") != null and c.blood <= float(custom["yieldAt"]):
+		# Bled low enough, they yield (trial by combat), or appeal (the munus).
+		var cause = null if custom.is_empty() else _beaten(c, custom)
+		if cause != null:
 			c.dead = true
-			c.death_cause = "yielded"
-			events.append({"t": t, "type": "death", "who": c.side, "cause": "yielded"})
+			c.death_cause = cause
+			events.append({"t": t, "type": "death", "who": c.side, "cause": cause})
 			return
 	var type: String = c.action["type"]
 	var regen: float = Formulas.REGEN["base"] + (Formulas.REGEN["guard"] if type == "guard" else (Formulas.REGEN["recover"] if type == "recover" else 0))

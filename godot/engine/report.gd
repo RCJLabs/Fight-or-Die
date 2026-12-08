@@ -8,7 +8,8 @@ extends RefCounted
 ## `result` is Combat.fight_result's Dictionary (or one loaded from JSON).
 
 const SEV_WORDS := ["a glancing blow", "a wound", "a serious wound", "a grievous wound"]
-const METHOD_WORDS := {"killed": "killed", "bled out": "bled out", "yielded": "yielded", "first blood": "first blood", "decision": "on condition", "draw": "draw", "mutual": "both fell"}
+const METHOD_WORDS := {"killed": "killed", "bled out": "bled out", "yielded": "yielded", "first blood": "first blood",
+	"missio": "the loser spared", "iugula": "killed at the crowd’s call", "decision": "on condition", "draw": "draw", "mutual": "both fell"}
 
 
 static func _other(side) -> String:
@@ -53,11 +54,18 @@ static func format_event(e: Dictionary, names: Dictionary) -> Variant:
 			return "%s %s and switches tactics: %s." % [A, how, tactics_words(e["tactics"])]
 		"cry":
 			return "%s %s." % [A, GameData.battle_cries()[e["kind"]]["log"]]
+		"crowd":
+			return ("The crowd is with %s." if e["with"] else "The crowd turns from %s.") % A
 		"death":
 			if e["cause"] == "yielded":
 				return "%s yields." % A
 			if e["cause"] == "first blood":
 				return "%s is badly wounded: first blood." % A
+			# The munus: the beaten appeal, and the crowd decides.
+			if e["cause"] == "missio":
+				return "%s is beaten and appeals for mercy. The crowd cries “Mitte!”, and %s is spared." % [A, A]
+			if e["cause"] == "iugula":
+				return "%s is beaten and appeals for mercy, but the crowd cries “Iugula!”, and %s is killed." % [A, A]
 			return ("%s bleeds out." if e["cause"] == "bled out" else "%s falls.") % A
 		"end":
 			if e["method"] == "decision":

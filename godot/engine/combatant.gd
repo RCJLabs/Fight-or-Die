@@ -54,6 +54,12 @@ var min_band := -1
 var shields := -1
 ## The blows the shield in use has stopped (JS shieldWear).
 var shield_wear := 0.0
+## The crowd's favor (the munus), 0 to its max, or -1 where no crowd watches
+## (JS favor, undefined there).
+var favor := -1
+## Whether the crowd was last told to be with them, at missio or more (JS
+## crowdWith).
+var crowd_with := false
 ## What the opponent's AI has seen: how often this fighter attacked when it could.
 var habits := {"chances": 0, "attacks": 0}
 var dead := false
@@ -130,6 +136,8 @@ func clone() -> Combatant:
 	c.min_band = min_band
 	c.shields = shields
 	c.shield_wear = shield_wear
+	c.favor = favor
+	c.crowd_with = crowd_with
 	c.habits = habits.duplicate(true)
 	c.dead = dead
 	c.death_cause = death_cause

@@ -960,7 +960,8 @@ export function recordResult(run, outcome, summary = {}, beaten = null) {
       if (beaten && run.wins % RULES.spoilsEvery === 0) spoils(run, beaten);
     } else if (outcome === 'loss') {
       run.losses++;
-      run.lives--;
+      // Spared by the crowd (the munus, data/customs.js): the life is kept.
+      if (summary.method !== 'missio') run.lives--;
     } else run.draws++;
   }
 

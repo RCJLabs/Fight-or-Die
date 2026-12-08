@@ -3,7 +3,8 @@ extends Control
 ## A row of small drawn icons for what ails a fighter (FightStatus): a red
 ## drop with the blood lost to bleeding, a gold star for losing the next
 ## action, an arm or a leg crossed out, a spent arrow, an empty stamina
-## bar, a shield with the number left (the holmgang). Hover (or long-press)
+## bar, a shield with the number left (the holmgang), a laurel wreath with
+## the crowd's favor, gold once it would spare them (the munus). Hover (or long-press)
 ## one for what it means. right: lined up from the right edge, for side b.
 
 const S := 14.0
@@ -32,7 +33,7 @@ func _slots() -> Array:
 	var widths: Array = []
 	for it in items:
 		var w := S
-		if it["kind"] == "bleed" or it["kind"] == "shields" and int(it["n"]) > 0:
+		if it["kind"] == "bleed" or it["kind"] == "crowd" or it["kind"] == "shields" and int(it["n"]) > 0:
 			w += 2.0 + font.get_string_size(str(it["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		widths.append(w)
 	var total := 0.0
@@ -88,6 +89,15 @@ func _draw() -> void:
 				else:
 					draw_arc(c, 6.0, 0.0, TAU, 20, Color(0.85, 0.85, 0.85), 1.5, true)
 					_cross(c, red)
+			"crowd":
+				# A laurel wreath: two branches up from the stem, open at the top.
+				var col := Color("#e8c14e") if it.get("with", false) else Color(0.74, 0.72, 0.64)
+				draw_arc(c, 5.2, deg_to_rad(100.0), deg_to_rad(235.0), 10, col, 1.3, true)
+				draw_arc(c, 5.2, deg_to_rad(-55.0), deg_to_rad(80.0), 10, col, 1.3, true)
+				for deg in [118.0, 150.0, 182.0, 214.0, -34.0, -2.0, 30.0, 62.0]:
+					var dir := Vector2.from_angle(deg_to_rad(deg))
+					draw_circle(c + dir * 6.4, 1.5, col, true, -1.0, true)
+				draw_string(font, o + Vector2(S + 2.0, S - 2.0), str(it["n"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col.lightened(0.25))
 			"winded":
 				var r2 := Rect2(o + Vector2(0, 4), Vector2(S - 2, S - 8))
 				draw_rect(r2, Color("#d9a92e"), false, 1.5)

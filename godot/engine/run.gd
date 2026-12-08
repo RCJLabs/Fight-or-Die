@@ -1087,7 +1087,9 @@ static func record_result(run: Dictionary, outcome: String, summary := {}, beate
 				_spoils(run, beaten)
 		elif outcome == "loss":
 			run["losses"] += 1
-			run["lives"] -= 1
+			# Spared by the crowd (the munus, src/data/customs.js): the life is kept.
+			if summary.get("method") != "missio":
+				run["lives"] -= 1
 		else:
 			run["draws"] += 1
 

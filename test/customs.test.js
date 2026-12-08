@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CUSTOMS } from '../src/data/customs.js';
 import { CLOSE, GRAPPLE } from '../src/data/constants.js';
+import { ITEMS } from '../src/data/items/index.js';
 import { DAILY_DECK_FROM, MUTATOR_IDS, MUTATORS } from '../src/data/mutators.js';
 import { WARRIOR_IDS } from '../src/data/warriors.js';
-import { playRound } from '../src/engine/bot.js';
+import { playRound, playRun } from '../src/engine/bot.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { decodeFight, encodeFight } from '../src/engine/replay.js';
 import { logLines } from '../src/engine/report.js';
-import { createRun, dailyMutator, dayNumber, toBuild } from '../src/engine/run.js';
+import { createRun, dailyMutator, dayNumber, recordResult, toBuild } from '../src/engine/run.js';
 import { createRng } from '../src/engine/rng.js';
+import { replayRun } from '../src/engine/verify.js';
 
 const kit = (w) => toBuild(createRun(w, 'customs'));
 const pairs = Array.from({ length: 120 }, (_, i) => [WARRIOR_IDS[i % WARRIOR_IDS.length], WARRIOR_IDS[(i * 7 + 3) % WARRIOR_IDS.length], `c:${i}`]);
@@ -103,6 +105,97 @@ test('holmgang: three shields each, split in turn by the blows they stop', () =>
   }
 });
 
+test('munus: the crowd’s favor, won by blood and bold blows, lost by stepping back and guarding', () => {
+  const { crowd, missio } = CUSTOMS.munus;
+  let turned = 0;
+  for (const [a, b, seed] of pairs) {
+    const r = simulateFight(kit(a), kit(b), seed, { custom: 'munus' });
+    assert.equal(r.custom, 'munus');
+    // The favor again, from the fight's own events, by the rules.
+    const favor = { a: 0, b: 0 };
+    const cheer = (side, n) => (favor[side] = Math.max(0, Math.min(crowd.max, favor[side] + n)));
+    const withIt = { a: false, b: false };
+    const ticks = r.events.filter((e) => e.type === 'tick');
+    for (const tick of ticks) {
+      const at = r.events.filter((e) => e.t === tick.t);
+      for (const side of ['a', 'b']) {
+        if (tick[side].act === 'retreat') cheer(side, -crowd.back);
+        else if (tick[side].act === 'guard') cheer(side, -crowd.guard);
+      }
+      for (const e of at.filter((e) => e.type === 'attack')) {
+        if (e.band >= CLOSE && ITEMS[e.weapon].slot !== 'ranged') cheer(e.who, crowd.bold);
+        if (e.dmg > 0) cheer(e.who, e.dmg * crowd.blood);
+      }
+      for (const e of at.filter((e) => e.type === 'crowd')) {
+        assert.notEqual(e.with, withIt[e.who], `${a} v ${b}: told twice at ${e.t}`);
+        withIt[e.who] = e.with;
+        turned++;
+      }
+      for (const side of ['a', 'b']) {
+        assert.equal(tick[side].favor, favor[side], `${side} of ${a} v ${b} at ${tick.t}`);
+        // Told as it crosses the line: at every tick but the one the fight ended on.
+        if (tick !== ticks.at(-1)) assert.equal(favor[side] >= missio, withIt[side], `${side} of ${a} v ${b} at ${tick.t}`);
+      }
+    }
+  }
+  assert.ok(turned > pairs.length / 2, `the crowd turned ${turned} times`);
+  // No crowd without the custom.
+  for (const [a, b, seed] of pairs.slice(0, 30)) {
+    const r = simulateFight(kit(a), kit(b), seed, { custom: 'trial' });
+    assert.ok(!r.events.some((e) => e.type === 'crowd' || (e.type === 'tick' && e.a.favor != null)));
+  }
+});
+
+test('munus: the beaten appeal, and the crowd spares the ones it favors; the fights go as trials do', () => {
+  const { appealAt, missio } = CUSTOMS.munus;
+  const seen = { missio: 0, iugula: 0 };
+  for (const [a, b, seed] of pairs) {
+    const r = simulateFight(kit(a), kit(b), seed, { custom: 'munus' });
+    // The crowd decides only whether the beaten live: the trial's yield line, the same fight.
+    const trial = simulateFight(kit(a), kit(b), seed, { custom: 'trial' });
+    assert.deepEqual([r.winner, r.ticks], [trial.winner, trial.ticks], `${a} v ${b}`);
+    assert.equal(r.method === 'missio' || r.method === 'iugula', trial.method === 'yielded', `${a} v ${b}: ${r.method}, ${trial.method}`);
+    if (r.method !== 'missio' && r.method !== 'iugula') continue;
+    seen[r.method]++;
+    const loser = r.winner === 'a' ? 'b' : 'a';
+    assert.ok(r.final[loser].blood > 0 && r.final[loser].blood <= appealAt, `${a} v ${b}: appealed at ${r.final[loser].blood}`);
+    const last = r.events.filter((e) => e.type === 'tick').at(-1);
+    if (r.method === 'missio') {
+      assert.ok(last[loser].favor >= missio);
+      assert.deepEqual([last[loser].dead, last[loser].out], [false, 'missio']);
+    } else {
+      assert.ok(last[loser].favor < missio);
+      assert.deepEqual([last[loser].dead, last[loser].out], [true, undefined]);
+    }
+    const word = r.method === 'missio' ? 'is spared.' : 'is killed.';
+    assert.ok(logLines(r).some((l) => l.text?.endsWith(word)), `${a} v ${b}: the log says so`);
+  }
+  assert.ok(seen.missio > 10 && seen.iugula > 10, JSON.stringify(seen));
+});
+
+test('munus: a loss the crowd spares keeps its life', () => {
+  const run = createRun('gladiator', 'missio', null, 0, 'munus');
+  const lives = run.lives;
+  recordResult(run, 'loss', { method: 'missio' });
+  assert.deepEqual([run.lives, run.losses], [lives, 1]);
+  recordResult(run, 'loss', { method: 'iugula' });
+  assert.deepEqual([run.lives, run.losses], [lives - 1, 2]);
+  // Whole runs: a life gone for every loss but the spared, champions' rounds
+  // aside. And logged, each replays to the same run, as the server checks it.
+  let spared = 0;
+  for (let i = 0; i < 12; i++) {
+    const r = playRun(`munus-run:${i}`, 'smart', null, { mutator: 'munus', log: true });
+    const counted = r.history.filter((h) => !h.champion && h.outcome === 'loss');
+    const kept = counted.filter((h) => h.method === 'missio').length;
+    assert.equal(r.lives, lives - (counted.length - kept), `run ${i}`);
+    spared += kept;
+    const check = replayRun({ seed: r.seed, unlocked: null, warriorId: r.warriorId, log: r.log, mutator: 'munus' });
+    assert.ok(check.ok, check.error);
+    assert.deepEqual([check.run.lives, check.run.wins, check.run.losses], [r.lives, r.wins, r.losses], `run ${i}`);
+  }
+  assert.ok(spared > 0, 'someone was spared');
+});
+
 test('customs: the same fight twice, and none changes a fight without one', () => {
   const [a, b] = [kit('knight'), kit('mongol')];
   assert.deepEqual(simulateFight(a, b, 's', { custom: 'trial' }), simulateFight(a, b, 's', { custom: 'trial' }));
@@ -117,6 +210,7 @@ test('customs: fight codes carry them, with battle cries or without', () => {
     { a: { ...a, cry: { t: 3, kind: 'press' } }, b, seed: 'y', arena: null, names: { a: 'A', b: 'B' }, round: null, custom: 'trial' },
     { a, b, seed: 'z', arena: null, names: null, round: 2 },
     { a, b, seed: 'w', arena: 'rain', names: null, round: 7, custom: 'holmgang' },
+    { a, b, seed: 'v', arena: null, names: null, round: 5, custom: 'munus' },
   ]) {
     const d = decodeFight(encodeFight(fight));
     assert.ok(d.ok && d.sameRules);
@@ -128,7 +222,7 @@ test('customs: fight codes carry them, with battle cries or without', () => {
 });
 
 test('customs: a run under one fights every round by it, its opponents too', () => {
-  for (const mutator of ['trial', 'first-blood', 'holmgang']) {
+  for (const mutator of ['trial', 'first-blood', 'holmgang', 'munus']) {
     const run = createRun('viking', `custom-run:${mutator}`, null, 0, mutator);
     const { result } = playRound(run);
     assert.equal(result.custom, MUTATORS[mutator].effect.custom);
@@ -148,6 +242,11 @@ test('the daily: days before the deck keep their draw; then every mutator once a
   assert.deepEqual(
     Array.from({ length: 7 }, (_, k) => dailyMutator(date(dayNumber('2026-12-08') + k))),
     ['unarmored', 'blood-moon', 'trial', 'missiles', 'first-blood', 'veterans', 'plunder'],
+  );
+  // And the week after, as dealt once the holmgang joined, before the munus did.
+  assert.deepEqual(
+    Array.from({ length: 7 }, (_, k) => dailyMutator(date(dayNumber('2026-12-15') + k))),
+    ['blood-moon', 'missiles', 'veterans', 'first-blood', 'plunder', 'holmgang', 'unarmored'],
   );
   // From each day a mutator joins, the deals start over with it in.
   const joins = [...new Set([DAILY_DECK_FROM, ...MUTATOR_IDS.map((id) => MUTATORS[id].dailyFrom).filter((d) => d > DAILY_DECK_FROM)])].sort();
