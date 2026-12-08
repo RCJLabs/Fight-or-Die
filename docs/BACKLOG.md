@@ -837,6 +837,18 @@ order we'd take them.
   the runs.json mutator fixtures and ui_smoke `_check_era`; spreads in
   the README. Not done: an era combined with another twist (a twist is
   one at a time), and a weekly rotation beyond the daily deck.
+- [x] **A better end screen, and watching the lobby play on** (M):
+  the end screen shows your warrior in their final kit, the run's story,
+  highlights (best win, the end, the hardest foe; each to watch) and the
+  rewards in one panel; a nemesis made in the run shows there, not as a
+  toast. Solo runs' rivals fight on after yours ends
+  (`src/engine/playon.js`, `godot/engine/playon.gd`,
+  `godot/ui/screens/lobby.gd`), a round at a time with results hidden
+  until watched or shown. Checked by test/playon.test.js, the runs.json
+  playOn cases and ui_smoke `_check_play_on`.
+- [ ] **Watch a live lobby after you're out** (M): a live run that ends
+  stays in its lobby as a spectator: the remaining players' fights each
+  round, to watch, and the table until a winner.
 - [ ] **Teams of two** (L): live lobbies of 12, six teams of two drafting
   in snake order. Each round two duels side by side: 2–0 wins, 1–1 goes
   to the team with more blood left. A shared purse (gold or an item to

@@ -732,6 +732,35 @@ whole runs by a smart bot:
 Whole runs: 6.3% crowned without a nemesis (5.0% on the same seeds before
 styles), 4.7% with one; the bot beats its nemesis 47% of the time.
 
+### The end of a run, and the lobby playing on
+
+The end screen (Godot, `godot/ui/screens/end.gd`) shows your warrior in
+their final kit with the run's story in a line ("Out of lives in round 7:
+Kit's Spartan beat you (killed)"), and a nemesis made or settled in the
+run. Highlights pick three fights, each with Watch: the best win (the
+crown, a champion beaten, else the closest of the last wins, by blood
+left), the fight that ended the run with its decisive blow, and the foe
+who beat you twice or more. Rewards gathers what the run earned: mastery
+XP on a bar to the next level, the contract, a Heroic level, a new best,
+recruits and achievements. Then every round, each to watch.
+
+**The lobby plays on** (`src/engine/playon.js`): once a solo run is over,
+its five rivals fight on without you. The six seats keep records like a
+run's (five lives, ten wins to the final). Your seat is your run's
+history, and a rival you met takes the mirror of your result. The rest
+meet in the round robin live lobbies use (`server/lobbies.js`), ordered so
+that your pairing is the rival you actually met; a seat whose partner is
+you (a ghost or a champion took the rival's place, or your run is over),
+or is done, meets a field bot. Champions' rounds change nothing. A rival
+with ten wins meets the run's final champion: a win crowns them, and
+either way they're done. A spared loss (the munus) keeps its life. Every
+fight follows from the run's seed, so it's the same anywhere, and nothing
+is sent to the server. Watch the lobby play on (L on the end screen)
+catches up to your exit, then plays a round at a time: its results stay
+hidden, and the table as it was, until you watch its fights or show them,
+or skip to the end. Over 200 bot runs, a rival is crowned in 55 lobbies,
+and a lobby lasts 15.9 rounds.
+
 ### Snapshot
 
 `npm run sim -- drafts --rounds 3,6,9 -n 20000`, seeds `readme` and `readme2` averaged: each warrior's score against the other warriors (mirrors excluded). December 2026.

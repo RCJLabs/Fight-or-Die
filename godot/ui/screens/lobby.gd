@@ -1,0 +1,335 @@
+extends Screen
+## The lobby plays on (PlayOn, Main.play_on): your run is over, and the
+## rivals fight on round by round until one is crowned or none is left.
+## Each round's results wait until you watch its fights or show them; the
+## table shows the lobby as it stood before them until then.
+## Keys: Enter or N plays the next round, R shows results, Esc goes back.
+
+var _busy := false
+var _target := 0
+
+
+func build() -> void:
+	var po: Dictionary = main.play_on
+	if main.run == null or po.is_empty():
+		main.home.call_deferred()
+		return
+	var st: Dictionary = po["state"]
+	var compact: bool = main.compact
+	var outer := Ui.vbox(Ui.margin(self, main.pad() if compact else 24), 8 if compact else 12)
+
+	var head := Ui.hbox(outer, 12)
+	Ui.label(head, "The lobby plays on", "H1" if not compact else "H2", false)
+	var sub := Ui.label(head, "Round %d" % int(st["round"]) if int(st["round"]) > 0 else "", "Muted", false)
+	sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(head)
+
+	# Catching up to the round your run ended in, a round a frame.
+	if not main.play_on_caught_up() or _busy:
+		var msg := "Catching up on the lobby… round %d of %d" % [int(st["round"]), maxi(_target, int(main.run["history"].back()["round"]))]
+		var box := Ui.card(outer, "Card", 6)
+		Ui.label(box, msg, "H3")
+		Ui.label(box, "Your rivals' fights while you were in the run.", "SmallMuted")
+		if not _busy:
+			_busy = true
+			_target = int(main.run["history"].back()["round"])
+			_run_until.call_deferred(_target, true)
+		return
+
+	var done := PlayOn.is_done(st)
+	var revealed: bool = po["revealed"]
+	var seats: Dictionary = st["seats"] if revealed or po["before"] == null else po["before"]
+
+	if done and revealed:
+		_finale(outer, st, compact)
+
+	var body := Ui.hbox(outer, 12 if compact else 16)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := Ui.scroll(Ui.expand(Ui.vbox(body, 0)), 6)
+	var right := Ui.scroll(Ui.expand(Ui.vbox(body, 0), 1.25), 6)
+	_table(left, st, seats, compact)
+	_round(right, st, compact)
+
+	var actions := Ui.hbox(outer, 10)
+	if not done:
+		var next := Ui.button(actions, "Next round  →", _next, "PrimaryButton")
+		next.custom_minimum_size.x = 200
+		next.tooltip_text = "Enter"
+		if not revealed:
+			Ui.button(actions, "Show results", _reveal, "GhostButton").tooltip_text = "R"
+		Ui.button(actions, "Skip to the end", _skip, "GhostButton").tooltip_text = "Play every round left and show the final table"
+	elif not revealed:
+		Ui.button(actions, "Show results", _reveal, "PrimaryButton").tooltip_text = "R"
+	Ui.spacer(actions)
+	Ui.button(actions, "Back to your run", func(): main.show_screen("end"), "GhostButton")
+	Ui.button(actions, "Draft a new run  →", func(): main.start_draft(), "GhostButton" if not done else "PrimaryButton")
+
+
+## Who won the lobby, and where you finished.
+func _finale(outer: VBoxContainer, st: Dictionary, compact: bool) -> void:
+	var places := PlayOn.places(st)
+	var top: String = places[0]
+	var s: Dictionary = st["seats"][top]
+	var banner := Ui.panel()
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("gold"), 12, 1, 14, 10)
+	sb.border_width_left = 6
+	banner.add_theme_stylebox_override("panel", sb)
+	outer.add_child(banner)
+	var row := Ui.hbox(banner, 14)
+	row.add_child(Ui.token(s["warriorId"], 40 if compact else 52))
+	var v := Ui.expand(Ui.vbox(row, 2))
+	var who: String = "You" if top == Lobby.PLAYER else main.seat_fighter(top)
+	var line: String
+	if s["crowned"]:
+		line = "%s %s crowned." % [who, "were" if top == Lobby.PLAYER else "is"]
+	else:
+		line = "%s %s the lobby, with %d wins." % [who, "won" if top == Lobby.PLAYER else "wins", int(s["wins"])]
+	var t := Ui.label(v, line, "H2" if not compact else "H3", false)
+	t.add_theme_color_override("font_color", Ui.c("gold"))
+	var place := places.find(Lobby.PLAYER) + 1
+	Ui.label(v, "You finished %s of %d." % [_ordinal(place), places.size()], "Small")
+
+
+static func _ordinal(n: int) -> String:
+	var suffix := "th"
+	if n % 100 < 11 or n % 100 > 13:
+		suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+	return "%d%s" % [n, suffix]
+
+
+## The standings: place, fighter, record, lives, and how they stand.
+func _table(col: VBoxContainer, st: Dictionary, seats: Dictionary, compact: bool) -> void:
+	var card := Ui.card(col, "Card", 6)
+	Ui.label(card, "Standings", "H3")
+	var places := PlayOn.places({"order": st["order"], "seats": seats})
+	var wins_to_finish := int(Run.RULES["winsToFinish"])
+	for i in places.size():
+		var seat: String = places[i]
+		var s: Dictionary = seats[seat]
+		var row := Ui.hbox(card, 8)
+		var mine := seat == Lobby.PLAYER
+		var out: bool = s["status"] == "out"
+		if out:
+			row.modulate.a = 0.55
+		Ui.label(row, str(i + 1), "H3", false).custom_minimum_size.x = 18
+		row.add_child(Ui.token(s["warriorId"], 26 if compact else 30))
+		var names := Ui.expand(Ui.vbox(row, 0))
+		var n := Ui.label(names, main.seat_label(seat), "Small", false)
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.clip_text = true
+		if mine:
+			n.add_theme_color_override("font_color", Ui.c("accent"))
+		var wname: String = GameData.warrior(s["warriorId"])["name"]
+		Ui.label(names, wname + ("  · nemesis" if s.get("nemesis", false) else ""), "SmallMuted", false)
+		var rec := Ui.label(row, "%d–%d%s" % [int(s["wins"]), int(s["losses"]), ("–%d" % int(s["draws"])) if int(s["draws"]) > 0 else ""], "Small", false)
+		rec.custom_minimum_size.x = 44
+		rec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var state := ""
+		var color := Ui.c("muted")
+		if s["crowned"]:
+			state = "Crowned"
+			color = Ui.c("gold")
+		elif s["status"] == "done":
+			state = "Lost the final"
+		elif out:
+			state = "Out, round %d" % int(s["until"])
+			color = Ui.c("loss")
+		elif int(s["wins"]) >= wins_to_finish:
+			state = "Final next"
+			color = Ui.c("gold")
+		else:
+			state = "♥".repeat(maxi(0, int(s["lives"])))
+			color = Ui.c("loss")
+		var sl := Ui.label(row, state, "Small", false)
+		sl.add_theme_color_override("font_color", color)
+		sl.custom_minimum_size.x = 96 if not compact else 80
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## The round shown: its fights, each to watch, results hidden until shown.
+func _round(col: VBoxContainer, st: Dictionary, compact: bool) -> void:
+	var po: Dictionary = main.play_on
+	var rounds: Array = st["rounds"]
+	if rounds.is_empty():
+		return
+	var view := clampi(int(po.get("view", rounds.size())), 1, rounds.size())
+	var rec: Dictionary = rounds[view - 1]
+	var latest := view == rounds.size()
+	var hidden: bool = latest and not po["revealed"]
+	var card := Ui.card(col, "Card", 6)
+	var nav := Ui.hbox(card, 8)
+	var prev := Ui.button(nav, "◀", func(): _view(view - 1), "SmallButton")
+	prev.disabled = view <= 1
+	prev.tooltip_text = "The round before"
+	var your_end := int(main.run["history"].back()["round"])
+	var title := "Round %d" % int(rec["round"])
+	if int(rec["round"]) <= your_end:
+		title += " · while you were in it"
+	Ui.label(nav, title, "H3", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(nav)
+	var nxt := Ui.button(nav, "▶", func(): _view(view + 1), "SmallButton")
+	nxt.disabled = latest
+	nxt.tooltip_text = "The round after"
+	if rec["loot"]:
+		Ui.label(card, "A champions' round: every seat meets a champion, off stage. The table doesn't change.", "SmallMuted").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var watched: Dictionary = po.get("watched", {})
+	for i in rec["fights"].size():
+		var f: Dictionary = rec["fights"][i]
+		var row := Ui.hbox(card, 8)
+		var a_seat: String = f["a"]
+		row.add_child(Ui.token(st["seats"][a_seat]["warriorId"], 24))
+		var names := Ui.expand(Ui.vbox(row, 0))
+		var b_name := _b_name(f, st, int(rec["round"]))
+		var b_short := b_name.trim_suffix(", for the crown")
+		var t := Ui.label(names, "%s  vs  %s" % [main.seat_fighter(a_seat), b_name], "Small", false)
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t.clip_text = true
+		var show: bool = not hidden or a_seat == Lobby.PLAYER or watched.has(i)
+		var res := ""
+		var color := Ui.c("muted")
+		if show:
+			var how: String = Report.METHOD_WORDS.get(str(f.get("method", "")), "")
+			match str(f["outcome"]):
+				"win":
+					res = "%s won" % ("You" if a_seat == Lobby.PLAYER else main.seat_fighter(a_seat))
+				"loss":
+					res = "%s won" % b_short
+				_:
+					res = "A draw"
+			if how != "" and f["outcome"] != "draw":
+				res += " (%s)" % how
+			color = Ui.c("win") if f["outcome"] == "win" else (Ui.c("loss") if f["outcome"] == "loss" else Ui.c("draw"))
+		else:
+			res = "Result hidden: watch it, or show results"
+		var rl := Ui.label(names, res, "SmallMuted", false)
+		rl.add_theme_color_override("font_color", color)
+		var b_warrior = _b_warrior(f, st, int(rec["round"]))
+		if b_warrior != null:
+			row.add_child(Ui.token(b_warrior, 24))
+		var can_watch: bool = f.get("fight") != null or (a_seat == Lobby.PLAYER and _your_code(int(rec["round"])) != "")
+		if can_watch:
+			var round := int(rec["round"])
+			var w := Ui.button(row, "▶ Watch", func(): _watch(round, i, f), "SmallButton")
+			w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _history(round: int) -> Variant:
+	for h in main.run["history"]:
+		if int(h["round"]) == round:
+			return h
+	return null
+
+
+func _b_name(f: Dictionary, st: Dictionary, round: int) -> String:
+	if f["a"] == Lobby.PLAYER:
+		var h = _history(round)
+		if h != null:
+			var w: String = GameData.warrior(h["opponent"])["name"] if GameData.warriors().has(h.get("opponent")) else "?"
+			if h.get("champion") != null and GameData.champions().has(h["champion"]):
+				return GameData.champions()[h["champion"]]["name"]
+			if h.get("ghost") != null:
+				return "%s’s %s" % [h["ghost"], w]
+			if f.get("b") != null and st["seats"].has(str(f["b"])):
+				return main.seat_fighter(f["b"])
+			return "the %s" % w
+	match str(f["b"]):
+		"champion":
+			return GameData.champions()[Run.champions_for_run(main.run)["final"]]["name"] + ", for the crown"
+		"field":
+			return "a wandering %s" % GameData.warrior(f["bWarrior"])["name"]
+	if st["seats"].has(str(f["b"])):
+		return main.seat_fighter(f["b"])
+	return "?"
+
+
+func _b_warrior(f: Dictionary, st: Dictionary, round: int) -> Variant:
+	if f.get("fight") is Dictionary:
+		return f["fight"]["b"]["warriorId"]
+	if f["a"] == Lobby.PLAYER:
+		var h = _history(round)
+		return h.get("opponent") if h != null and GameData.warriors().has(h.get("opponent")) else null
+	if st["seats"].has(str(f["b"])):
+		return st["seats"][f["b"]]["warriorId"]
+	return null
+
+
+func _your_code(round: int) -> String:
+	for h in main.run["history"]:
+		if int(h["round"]) == round:
+			return str(h.get("code", ""))
+	return ""
+
+
+func _watch(round: int, i: int, f: Dictionary) -> void:
+	var po: Dictionary = main.play_on
+	if round == int(po["state"]["round"]):
+		po["watched"][i] = true
+		# Every fight of the round watched: its results are known.
+		var rec: Dictionary = po["state"]["rounds"].back()
+		var all := true
+		for k in rec["fights"].size():
+			if rec["fights"][k]["a"] != Lobby.PLAYER and not po["watched"].has(k):
+				all = false
+		if all:
+			po["revealed"] = true
+	main.watch_lobby_fight(round, f)
+
+
+func _view(v: int) -> void:
+	main.play_on["view"] = v
+	rebuild()
+
+
+func _next() -> void:
+	if _busy or PlayOn.is_done(main.play_on["state"]):
+		return
+	main.play_on_next()
+	Sfx.play("coin", -8.0, 0.0)
+	rebuild()
+
+
+func _reveal() -> void:
+	main.play_on_reveal()
+	rebuild()
+
+
+func _skip() -> void:
+	if _busy:
+		return
+	_busy = true
+	_target = PlayOn.MAX_ROUNDS
+	rebuild()
+	_run_until(PlayOn.MAX_ROUNDS, false)
+
+
+## Plays rounds a frame at a time up to `last` (or the end), then shows
+## them: the work spread out so the screen keeps moving.
+func _run_until(last: int, catching: bool) -> void:
+	if not is_inside_tree() or not is_instance_valid(main) or main.play_on.is_empty():
+		_busy = false
+		return
+	var st: Dictionary = main.play_on["state"]
+	var tree := get_tree()
+	while int(st["round"]) < last and not PlayOn.is_done(st):
+		await tree.process_frame
+		if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(main) or not (main.play_on.get("state") is Dictionary) or not is_same(main.play_on["state"], st):
+			_busy = false
+			return
+		main.play_on_next(true)
+		if catching and int(st["round"]) % 2 == 0:
+			rebuild()
+	main.play_on["revealed"] = true
+	main.play_on["view"] = int(st["round"])
+	_busy = false
+	rebuild()
+
+
+func on_key(k: Key) -> bool:
+	if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_N:
+		_next()
+		return true
+	if k == KEY_R:
+		_reveal()
+		return true
+	return false

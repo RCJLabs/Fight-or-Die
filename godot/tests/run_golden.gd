@@ -614,6 +614,15 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 					drafted = Lobby.start_run(kd)
 				var kbot := Run.to_build(Bot.draft_run(c["warriorId"], 4, "%s:bot" % c["seed"], "smart", "viking", null, null, "alt"))
 				actual = {"kind": "altKit", "warriorId": c["warriorId"], "seed": c["seed"], "runs": kruns, "drafted": drafted, "bot": kbot}
+			"playOn":
+				var t := PlayOn.play_on(c["run"])
+				for rr in t["rounds"]:
+					for f in rr["fights"]:
+						if f.has("fight"):
+							var fi: Dictionary = f["fight"]
+							f.erase("fight")
+							f.merge({"seed": fi["seed"], "arena": fi["arena"], "custom": fi.get("custom"), "aWarrior": fi["a"]["warriorId"], "bBuild": fi["b"]["warriorId"]})
+				actual = {"kind": "playOn", "run": c["run"], "table": t}
 			"dailyMutators":
 				var days: Array = []
 				for d in c["days"]:

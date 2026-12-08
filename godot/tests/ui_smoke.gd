@@ -762,6 +762,71 @@ static func _check_era(main: Main) -> String:
 	main.mutator_pick = ""
 	main.run = keep
 	main.show_screen("end")
+	if err != "":
+		return err
+	return _check_play_on(main)
+
+
+## The end screen of a lost run (highlights, rewards) and the lobby playing
+## on: it catches up to your exit, a round's results wait to be shown, a
+## lobby fight plays and comes back, and the table at the end is PlayOn's.
+static func _check_play_on(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.mutator_pick = ""
+	main.start_draft("ui-smoke:playon")
+	main.draft_pick(Lobby.pickable(main.draft)[0])
+	main.start_drafted_run()
+	var guard := 0
+	while main.screen_name != "end" and guard < 40:
+		guard += 1
+		main.start_fight()
+		main.screen.finish()
+		main.after_fight()
+	var err := ""
+	var hl: Array = main.screen.highlights(main.run) if main.screen_name == "end" else []
+	if main.screen_name != "end" or hl.is_empty() or not main.can_play_on():
+		err = "a finished run's end screen had no highlights or no lobby to watch"
+	elif main.screen.story_line(main.run) == "":
+		err = "the end screen told no story"
+	if err == "":
+		main.open_play_on()
+		while not main.play_on_caught_up():
+			main.play_on_next(true)
+		var last := int(main.run["history"].back()["round"])
+		if int(main.play_on["state"]["round"]) != last:
+			err = "the lobby didn't catch up to round %d" % last
+	if err == "" and main.run["status"] == "lost":
+		main.play_on_next()
+		var rec: Dictionary = main.play_on["state"]["rounds"].back()
+		if main.play_on["revealed"] or rec["loot"]:
+			err = "a new lobby round showed its results at once, or stopped on a champions' round"
+		else:
+			main.refresh()
+			var f = null
+			for x in rec["fights"]:
+				if x.get("fight") != null:
+					f = x
+			if f != null:
+				main.watch_lobby_fight(int(rec["round"]), f)
+				if main.screen_name != "fight" or not main.fight.get("spectate", false):
+					err = "a lobby fight didn't play as one watched"
+				else:
+					main.screen.finish()
+					main.after_fight()
+					if main.screen_name != "lobby":
+						err = "watching a lobby fight didn't come back to the lobby"
+	if err == "":
+		while not PlayOn.is_done(main.play_on["state"]):
+			main.play_on_next(true)
+		var want := PlayOn.play_on(main.run)
+		if JSON.stringify(main.play_on["state"]["seats"]) != JSON.stringify(want["seats"]):
+			err = "the lobby watched round by round ended unlike PlayOn.play_on"
+		main.refresh()
+	main.clear_run()
+	main.play_on = {}
+	main.run = keep
+	main.show_screen("end")
 	return err
 
 

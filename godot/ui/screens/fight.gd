@@ -868,8 +868,12 @@ func _finish(snap: bool) -> void:
 	_stage_view.set_paused(false)
 	_paused_mark.visible = false
 	var outcome: String = main.fight["outcome"]
-	_stage_view.show_banner({"win": "VICTORY", "loss": "DEFEAT"}.get(outcome, "DRAW"), Report.breakdown(_result)["headline"],
-		Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw")).lightened(0.25))
+	if main.fight.get("spectate", false):
+		# Others' fight: no victory or defeat of yours, only its end.
+		_stage_view.show_banner("DRAW" if outcome == "draw" else "FINISHED", Report.breakdown(_result)["headline"], Ui.c("gold").lightened(0.25))
+	else:
+		_stage_view.show_banner({"win": "VICTORY", "loss": "DEFEAT"}.get(outcome, "DRAW"), Report.breakdown(_result)["headline"],
+			Ui.c({"win": "win", "loss": "loss"}.get(outcome, "draw")).lightened(0.25))
 	_k = _ticks.size()
 	_update_tick_label()
 	_timeline.cur = _k
@@ -976,7 +980,13 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	box.add_child(res)
 	pulse_targets["tip:result"] = res
 	var rb := Ui.vbox(res, 4)
-	var title := Ui.label(rb, {"win": "Victory", "loss": "Defeat"}.get(outcome, "Draw"), "H1")
+	var head_text: String = {"win": "Victory", "loss": "Defeat"}.get(outcome, "Draw")
+	# Watching others (the lobby playing on): the winner by name.
+	if f.get("spectate", false):
+		var winner = _result.get("winner")
+		head_text = ("%s wins" % _result["names"][winner]) if winner is String and _result.get("names") is Dictionary else "Draw"
+		color = Ui.c("gold") if winner is String else Ui.c("draw")
+	var title := Ui.label(rb, head_text, "H1")
 	title.add_theme_color_override("font_color", color)
 	Ui.label(rb, b["headline"], "H3")
 	if _spared_line(f) != "":

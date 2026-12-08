@@ -40,6 +40,7 @@ import { championOpponent, draftBot, draftRun, fightOpponent, opponentFor, oppon
 import { fightRulesForRun } from '../src/engine/arena.js';
 import * as Arena from '../src/engine/arena.js';
 import * as Lobby from '../src/engine/lobby.js';
+import { playOn } from '../src/engine/playon.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
@@ -1418,6 +1419,42 @@ function heroicCases() {
  * kit, plain and under two mutators that touch the kit, through the draft
  * for a few; and a bot draft with one at round 4.
  */
+/**
+ * The lobby plays on (playon.js), for finished runs of all sorts: plain,
+ * under the munus (a spared loss keeps its life) and an era, at Heroic 9
+ * (four lives), one crowned, and one that met ghosts in place of rivals.
+ * The fights' builds are left out (the bot cases cover them).
+ */
+function playOnCases() {
+  const strip = (t) => ({
+    ...t,
+    rounds: t.rounds.map((r) => ({
+      ...r,
+      fights: r.fights.map((f) => {
+        const { fight, ...rest } = f;
+        return fight ? { ...rest, seed: fight.seed, arena: fight.arena, custom: fight.custom ?? null, aWarrior: fight.a.warriorId, bBuild: fight.b.warriorId } : rest;
+      }),
+    })),
+  });
+  const runs = [
+    playRun('playon:0', 'smart'),
+    playRun('playon:1', 'random', null, { mutator: 'munus' }),
+    playRun('playon:2', 'smart', null, { mutator: 'era-ancient' }),
+    playRun('playon:3', 'smart', null, { heroic: 9 }),
+  ];
+  for (let i = 0; i < 200; i++) {
+    const run = playRun(`playon:crown:${i}`, 'smart');
+    if (run.crowned) {
+      runs.push(run);
+      break;
+    }
+  }
+  const ghosted = playRun('playon:4', 'smart');
+  for (const h of ghosted.history) if (!h.champion && h.round % 3 === 0) h.ghost = 'Ada';
+  runs.push(ghosted);
+  return runs.map((run) => ({ kind: 'playOn', run, table: strip(playOn(run)) }));
+}
+
 function kitCases() {
   return WARRIOR_IDS.filter((w) => ALT_KITS[w]).map((w, k) => {
     const seed = `golden:kit:${w}`;
@@ -1679,6 +1716,7 @@ export function exportAll() {
       ...mutatorCases(),
       ...rivalCases(),
       ...kitCases(),
+      ...playOnCases(),
       ...scenarioCases(),
     ]),
     [g('matchups')]: fixtureFile({ about: 'Aggregated matchups and debates (end to end).' }, [...matchupCases(), ...debateCases()]),

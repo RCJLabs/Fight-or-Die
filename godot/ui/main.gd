@@ -18,6 +18,7 @@ const SCREENS := {
 	"shop": preload("res://ui/screens/shop.tscn"),
 	"fight": preload("res://ui/screens/fight.tscn"),
 	"end": preload("res://ui/screens/end.tscn"),
+	"lobby": preload("res://ui/screens/lobby.tscn"),
 	"lab": preload("res://ui/screens/lab.tscn"),
 	"armory": preload("res://ui/screens/armory.tscn"),
 	"achievements": preload("res://ui/screens/achievements.tscn"),
@@ -355,6 +356,11 @@ func show_screen(name: String) -> void:
 		close_tip()
 	if name == "end":
 		_end_unseen = false
+		# The end screen tells its own news (rewards, nemesis): a toast left
+		# from the last fight would only cover it.
+		if _toast_tween != null:
+			_toast_tween.kill()
+		_toast.modulate.a = 0.0
 	if screen != null:
 		_host.remove_child(screen)
 		screen.queue_free()
@@ -378,7 +384,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "warriors", "lab", "armory", "achievements", "scenarios":
+		"title", "warriors", "lab", "armory", "achievements", "scenarios", "lobby":
 			return "menu"
 	return name
 
@@ -812,7 +818,7 @@ func _record_run(r: Dictionary) -> void:
 	var id: String = r["warriorId"]
 	var rec := PlayerStats.record(records.get(id))
 	record_news = {"seed": Rng.seed_string(r["seed"]), "prevBest": int(rec["best"]), "runs": int(rec["runs"]),
-		"mastery": Mastery.level(records, id)}
+		"mastery": Mastery.level(records, id), "xp": Mastery.xp(records, id)}
 	rec["runs"] = int(rec["runs"]) + 1
 	rec["best"] = maxi(int(rec["best"]), int(r["wins"]))
 	if r.get("crowned", false):
@@ -905,6 +911,8 @@ func go_back() -> void:
 				close_scenario()
 			else:
 				home()
+		"lobby":
+			show_screen("end" if run != null else "title")
 		"shop", "lab", "armory", "end", "draft", "achievements", "warriors":
 			home()
 
@@ -1786,7 +1794,9 @@ var _replay_back := "title"
 
 ## Plays the fight a code holds (Replay) on the fight screen, outside any
 ## run: nothing is recorded. Returns "" or why the code can't be played.
-func watch_code(code: String) -> String:
+## spectate: a fight between others (the lobby playing on, a live lobby
+## watched): the fight screen names its winner, not Victory or Defeat.
+func watch_code(code: String, spectate := false) -> String:
 	var d := Replay.decode_fight(code)
 	if not d["ok"]:
 		return d["error"]
@@ -1804,10 +1814,10 @@ func watch_code(code: String) -> String:
 			if GameData.champions()[id]["name"] == f["names"]["b"]:
 				opponent["champion"] = {"id": id, "name": f["names"]["b"], "kind": "replay"}
 	if screen_name != "fight":
-		_replay_back = screen_name if screen_name in ["title", "end", "lab"] else "title"
+		_replay_back = screen_name if screen_name in ["title", "end", "lab", "lobby"] else "title"
 	shop_sel = null
 	fight = {"result": result, "opponent": opponent, "outcome": "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw"),
-		"round": int(f["round"]) if f["round"] != null else 0, "before": null, "revealed": false, "replay": true,
+		"round": int(f["round"]) if f["round"] != null else 0, "before": null, "revealed": false, "replay": true, "spectate": spectate,
 		"code": Replay.encode_fight(f) if d["sameRules"] else str(code).strip_edges()}
 	show_screen("fight")
 	if not d["sameRules"]:
@@ -1884,8 +1894,12 @@ func after_fight() -> void:
 		show_screen("scenarios")
 		return
 	if fight is Dictionary and fight.get("replay", false):
-		show_screen(_replay_back if _replay_back != "end" or run != null else "title")
+		show_screen(_replay_back if not (_replay_back in ["end", "lobby"]) or run != null else "title")
 		return
+	# A run that ended tells of its nemesis on the end screen, not over it.
+	if run["status"] != "shopping" and not nemesis_news.is_empty():
+		end_nemesis = nemesis_news.merged({"seed": Rng.seed_string(run["seed"])})
+		nemesis_news = {}
 	_nemesis_toast()
 	if run["status"] == "shopping":
 		# The shop's full time, from when you get there.
@@ -1903,6 +1917,9 @@ var coach := {}
 ## What the last fight changed about your nemesis (PlayerStats.rival_fight),
 ## told once the fight is over: {event, name, warriorId}, or {}.
 var nemesis_news := {}
+## The nemesis news of a run that just ended, for its end screen: as
+## nemesis_news, with the run's seed.
+var end_nemesis := {}
 
 
 func _nemesis_toast() -> void:
@@ -1910,14 +1927,117 @@ func _nemesis_toast() -> void:
 		return
 	var n := nemesis_news
 	nemesis_news = {}
+	toast(nemesis_text(n), {"new": "error", "settled": "achievement"}.get(n["event"], "info"))
+
+
+# ── The lobby plays on (PlayOn) ────────────────────────────────────────────
+
+## The finished run's lobby playing on: {seed, state (PlayOn), before (the
+## seats before the newest round, shown until its results are), revealed,
+## watched: {fight index: true}, view: the round shown}. Kept for the run in
+## memory; a new run starts it over.
+var play_on := {}
+
+
+## Whether the run is over and has a lobby of rivals to watch play on. Not a
+## live lobby's run: its rivals are players.
+func can_play_on() -> bool:
+	return run != null and run["status"] != "shopping" and run.get("lobby") is Dictionary and not run["lobby"].get("rivals", []).is_empty() and not is_live_lobby_run()
+
+
+func open_play_on() -> void:
+	if not can_play_on():
+		return
+	if play_on.get("seed") != Rng.seed_string(run["seed"]):
+		play_on = {"seed": Rng.seed_string(run["seed"]), "state": PlayOn.start(run), "before": null, "revealed": true, "watched": {}, "view": 0}
+	show_screen("lobby")
+
+
+## The run's last round: the lobby catches up to it before you watch on.
+func play_on_caught_up() -> bool:
+	return int(play_on["state"]["round"]) >= int(run["history"].back()["round"]) if not run["history"].is_empty() else true
+
+
+## Plays the lobby's next round; its results wait until revealed (or, while
+## catching up to your exit, show at once).
+func play_on_next(reveal := false) -> void:
+	var st: Dictionary = play_on["state"]
+	if PlayOn.is_done(st):
+		return
+	var catching := not play_on_caught_up()
+	play_on["before"] = st["seats"].duplicate(true)
+	PlayOn.play_round(st, run)
+	# A champions' round changes nothing in the table: on to the next.
+	while not catching and st["rounds"].back()["loot"] and not PlayOn.is_done(st):
+		PlayOn.play_round(st, run)
+	play_on["revealed"] = catching or reveal
+	play_on["watched"] = {}
+	play_on["view"] = int(st["round"])
+
+
+func play_on_reveal() -> void:
+	play_on["revealed"] = true
+
+
+## A seat's name as the lobby shows it: "You", "Kit (Brawler)".
+func seat_label(seat: String) -> String:
+	if seat == Lobby.PLAYER:
+		return "You"
+	for rv in run["lobby"]["rivals"]:
+		if rv["seat"] == seat:
+			return rival_label(rv)
+	return seat
+
+
+## A seat's fighter by name: "Your Knight", "Kit’s Spartan".
+func seat_fighter(seat: String) -> String:
+	var st: Dictionary = play_on["state"]
+	var w: String = GameData.warrior(st["seats"][seat]["warriorId"])["name"]
+	if seat == Lobby.PLAYER:
+		return "Your %s" % w
+	for rv in run["lobby"]["rivals"]:
+		if rv["seat"] == seat and rv.get("name") is String:
+			return "%s’s %s" % [rv["name"], w]
+	return "Rival %s" % w
+
+
+## Watches one of the lobby's fights (a PlayOn round's fight record).
+func watch_lobby_fight(round: int, f: Dictionary) -> void:
+	if f.get("fight") == null:
+		var h = null
+		for x in run["history"]:
+			if int(x["round"]) == round:
+				h = x
+		if h != null and str(h.get("code", "")) != "":
+			watch_code(h["code"])
+		return
+	var fi: Dictionary = f["fight"]
+	var b_name := ""
+	match str(f["b"]):
+		"champion":
+			b_name = GameData.champions()[Run.champions_for_run(run)["final"]]["name"]
+		"field":
+			b_name = "A wandering %s" % GameData.warrior(fi["b"]["warriorId"])["name"]
+		_:
+			b_name = seat_fighter(f["b"])
+	var fc := {"a": fi["a"], "b": fi["b"], "seed": fi["seed"], "arena": fi["arena"], "round": round,
+		"names": {"a": seat_fighter(f["a"]), "b": b_name}}
+	if fi.get("custom") != null:
+		fc["custom"] = fi["custom"]
+	watch_code(Replay.encode_fight(fc), true)
+
+
+## What happened with your nemesis: {event: new | again | settled, name, warriorId}.
+static func nemesis_text(n: Dictionary) -> String:
 	var w: String = GameData.warrior(n["warriorId"])["name"]
 	match n["event"]:
 		"new":
-			toast("%s’s %s has beaten you twice. %s is your nemesis now, and will be back in your next runs." % [n["name"], w, n["name"]], "error")
+			return "%s’s %s has beaten you twice. %s is your nemesis now, and will be back in your next runs." % [n["name"], w, n["name"]]
 		"again":
-			toast("Your nemesis %s beat you again." % n["name"])
+			return "Your nemesis %s beat you again." % n["name"]
 		"settled":
-			toast("You beat your nemesis %s. Score settled." % n["name"], "achievement")
+			return "You beat your nemesis %s. Score settled." % n["name"]
+	return ""
 
 
 ## The kit your next run as `warrior_id` starts with: "alt" if mastery has
@@ -2836,6 +2956,11 @@ func is_live_run() -> bool:
 	return _online_run() and run.get("live") is Dictionary
 
 
+## Whether the run was drafted in a live lobby (in it still or not).
+func is_live_lobby_run() -> bool:
+	return run != null and (run.get("live") is Dictionary or run.has("liveLobby"))
+
+
 ## Whether the lobby is being waited on: before the run, or a round said ready.
 func live_waiting() -> bool:
 	return live_code != "" and (not is_live_run() or _live_readied == "%s:%d" % [live_code, int(run["round"])])
@@ -3007,6 +3132,8 @@ func _begin_live_run(v: Dictionary) -> void:
 	run["online"] = {"id": v["run"]["id"], "asked": {}, "checked": 0}
 	run["ghosts"] = {}
 	run["live"] = {"code": v["code"]}
+	# Kept after the run leaves the lobby: its rivals were players.
+	run["liveLobby"] = v["code"]
 	run["deadline"] = RunClock.deadline_in(maxf(5.0, float(v.get("left", 60000)) / 1000.0 - LIVE_MARGIN_SEC))
 	draft = null
 	save_draft()
