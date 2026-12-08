@@ -9,7 +9,8 @@
  *   served     the ghost each run was given for each round
  *   daily      each player's checked result in each day's challenge
  *   ghost_fights  each checked fight against a ghost, for its owner's news
- *   challenges    a build a player sent friends to beat, by a short id
+ *   challenges    a build a player sent friends to beat, by a short id,
+ *                 and the duel custom it is fought by, if any
  *   challenge_answers  each friend's answer: one a friend, judged here
  *
  * A live lobby's run (server/lobbies.js) keeps its warrior and rivals in
@@ -133,6 +134,7 @@ export function openStore(path = ':memory:') {
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
   if (!cols('runs').includes('live')) db.exec('ALTER TABLE runs ADD COLUMN live TEXT');
   if (!cols('served').includes('side')) db.exec('ALTER TABLE served ADD COLUMN side TEXT');
+  if (!cols('challenges').includes('custom')) db.exec('ALTER TABLE challenges ADD COLUMN custom TEXT');
   const q = (sql) => db.prepare(sql);
   const st = {
     addPlayer: q('INSERT INTO players (id, token_hash, name, created) VALUES (?, ?, ?, ?)'),
@@ -166,7 +168,7 @@ export function openStore(path = ':memory:') {
     daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
     addDaily: q(`INSERT INTO daily (date, player_id, warrior_id, wins, losses, lives, crowned, rounds, created)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-    addChallenge: q('INSERT INTO challenges (id, owner_id, warrior_id, round, code, created) VALUES (?, ?, ?, ?, ?, ?)'),
+    addChallenge: q('INSERT INTO challenges (id, owner_id, warrior_id, round, code, custom, created) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     challenge: q('SELECT c.*, p.name AS owner_name FROM challenges c JOIN players p ON p.id = c.owner_id WHERE c.id = ?'),
     challengesSince: q('SELECT COUNT(*) AS n FROM challenges WHERE owner_id = ? AND created > ?'),
     challengesOf: q(`SELECT c.*, COUNT(a.id) AS answers, SUM(a.outcome = 'win') AS wins, SUM(a.outcome = 'loss') AS losses
@@ -214,7 +216,7 @@ export function openStore(path = ':memory:') {
     addDaily: (d) => st.addDaily.run(d.date, d.playerId, d.warriorId, d.wins, d.losses, d.lives, d.crowned ? 1 : 0, d.rounds, d.created),
     board: (date) => st.board.all(date).map(plain),
     /** Throws on a taken id (the caller draws another). */
-    addChallenge: (c) => st.addChallenge.run(c.id, c.ownerId, c.warriorId, c.round ?? null, c.code, c.created),
+    addChallenge: (c) => st.addChallenge.run(c.id, c.ownerId, c.warriorId, c.round ?? null, c.code, c.custom ?? null, c.created),
     challenge: (id) => plain(st.challenge.get(id)),
     challengesSince: (ownerId, since) => st.challengesSince.get(ownerId, since).n,
     /** A player's challenges, newest first, with their answers counted. */

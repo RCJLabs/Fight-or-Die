@@ -151,22 +151,28 @@ func _play(server: String, who: String) -> Variant:
 ## The first player sends their build as a challenge; the second answers
 ## it, sees the fight, can't answer twice, and the first hears of it.
 func _challenge(ada: Main, bo: Main) -> String:
-	var sent: Dictionary = await ada.send_challenge()
+	# Fought as a holmgang: the sender names the duel custom.
+	var sent: Dictionary = await ada.send_challenge("holmgang")
 	if not sent["ok"]:
 		return "sending a challenge failed: %s" % sent["error"]
 	var id: String = sent["id"]
+	if sent["custom"] != "holmgang" or not ada.challenge_message(id, sent["custom"]).contains("Holmgang"):
+		return "the challenge didn't keep its rules: %s" % sent
 	if Main.challenge_id(DisplayServer.clipboard_get()) != id and DisplayServer.get_name() != "headless":
 		return "the challenge message copied doesn't carry its code"
 	if Main.challenge_id(ada.challenge_message(id)) != id or Main.challenge_id(id.to_lower()) != id:
 		return "a challenge code didn't parse back"
 	var look: Dictionary = await bo.look_challenge(id)
-	if not look["ok"] or look["from"] != ada.online["name"] or look["warriorId"] != ada.run["warriorId"] or look.has("code"):
+	if not look["ok"] or look["from"] != ada.online["name"] or look["warriorId"] != ada.run["warriorId"] or look.has("code") \
+			or look.get("custom") != "holmgang":
 		return "the challenge looked wrong to a friend: %s" % look
 	if await ada.answer_challenge(id, ada.build_code()) == "":
 		return "answering your own challenge was allowed"
 	var e: String = await bo.answer_challenge(id, bo.build_code())
 	if e != "" or bo.screen_name != "fight" or not bo.fight.get("replay", false):
 		return "answering a challenge failed: %s" % e
+	if bo.fight["result"].get("custom") != "holmgang":
+		return "the challenge's fight wasn't fought by its rules: %s" % bo.fight["result"].get("custom")
 	var first: String = bo.fight["code"]
 	e = await bo.answer_challenge(id, bo.build_code())
 	if e != "" or bo.fight["code"] != first:
@@ -181,7 +187,9 @@ func _challenge(ada: Main, bo: Main) -> String:
 	await ada.fetch_challenge_news()
 	if not ada.challenge_news.is_empty():
 		return "seen answers came back as news"
-	print("PASS     challenge %s: %s" % [id, Main.challenge_line(ada.challenge_answers[0], ada.challenges)])
+	if ada.challenges[0].get("custom") != "holmgang":
+		return "the sender's list lost the challenge's rules"
+	print("PASS     challenge %s (holmgang): %s" % [id, Main.challenge_line(ada.challenge_answers[0], ada.challenges)])
 	return ""
 
 

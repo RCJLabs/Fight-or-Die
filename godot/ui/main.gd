@@ -2551,28 +2551,46 @@ static func challenge_line(a: Dictionary, sent: Array) -> String:
 		{"win": "you won", "loss": "they won"}.get(a["outcome"], "a draw")]
 
 
-## What a friend sends: the code, and how to answer it.
-func challenge_message(id: String) -> String:
-	return "Beat my %s in Fight or Die: open Challenges on the main menu and paste %s%s" % [
-		GameData.warrior(run["warriorId"])["name"] if run != null else "build", CHALLENGE_PREFIX, id]
+## What a friend sends: the code, and how to answer it (and the duel
+## custom it's fought by, if one).
+func challenge_message(id: String, custom := "") -> String:
+	var rules := " (rules: %s)" % GameData.customs()[custom]["name"] if GameData.customs().has(custom) else ""
+	return "Beat my %s in Fight or Die%s: open Challenges on the main menu and paste %s%s" % [
+		GameData.warrior(run["warriorId"])["name"] if run != null else "build", rules, CHALLENGE_PREFIX, id]
 
 
-## Sends your run's build as a challenge and copies the message to send.
-## Returns {ok, id} or {ok: false, error}. Awaitable.
-func send_challenge() -> Dictionary:
+## The duel custom a challenge from this run starts on: the run twist's, if
+## it brings one (src/data/mutators.js), or "".
+func challenge_custom() -> String:
+	var m = run.get("mutator") if run != null else null
+	if m == null or not GameData.mutators().has(m):
+		return ""
+	return String(GameData.mutators()[m]["effect"].get("custom", ""))
+
+
+## Sends your run's build as a challenge, fought by a duel custom if one is
+## named (src/data/customs.js), and copies the message to send.
+## Returns {ok, id, custom} or {ok: false, error}. Awaitable.
+func send_challenge(custom := "") -> Dictionary:
 	if not is_registered():
 		return {"ok": false, "error": "Connect under Online first: challenges go through the server."}
 	var code := build_code()
 	if code == "":
 		return {"ok": false, "error": "Start a run first: a challenge is your run's build."}
-	var r := await net.api(HTTPClient.METHOD_POST, "/v1/challenges", {"build": code})
+	var body := {"build": code}
+	if custom != "":
+		body["custom"] = custom
+	var r := await net.api(HTTPClient.METHOD_POST, "/v1/challenges", body)
 	if not r["ok"]:
 		return {"ok": false, "error": r["error"] if r["status"] != 0 else "Couldn't reach the server."}
 	var id: String = r["data"]["id"]
-	DisplayServer.clipboard_set(challenge_message(id))
+	# The custom the server kept (one from before customs would drop it).
+	var kept = r["data"].get("custom")
+	custom = String(kept) if kept != null else ""
+	DisplayServer.clipboard_set(challenge_message(id, custom))
 	challenges.push_front({"id": id, "warriorId": r["data"]["warriorId"], "round": r["data"].get("round"), "open": true,
-		"answers": 0, "wins": 0, "losses": 0})
-	return {"ok": true, "id": id}
+		"answers": 0, "wins": 0, "losses": 0, "custom": kept})
+	return {"ok": true, "id": id, "custom": custom}
 
 
 ## A challenge as a friend sees it before answering (or an error).

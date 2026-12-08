@@ -752,9 +752,9 @@ order we'd take them.
   both, a median of 4 to 6 runs in. Text only, outside the rules stamp.
   Checked by test/rivalries.test.js, the golden achievement cases and the
   UI smoke test (a real first-round fight with a rival).
-- [ ] **Duel customs** (M–L): real dueling traditions as fight rules,
+- [x] **Duel customs** (M–L): real dueling traditions as fight rules,
   each with a history card. Twists, in the daily and in challenges. Rules
-  changes: JS first, fixtures, port, deploy.
+  changes: JS first, fixtures, port, deploy. Done (8 December 2026).
   - [x] Step 1, trial by combat and to first blood: done (7 December
     2026). src/data/customs.js; combat.js ends a fight by a custom with
     the loser out alive (`dead`, cause `yielded` or `first blood`; the
@@ -811,6 +811,15 @@ order we'd take them.
     Checked by test/customs.test.js, the golden fights (crowd:with,
     crowd:from, missio, iugula), runs (a spared loss keeps its life),
     replays and dailies, and the UI smoke test.
+  - [x] Step 3, customs in friend challenges: done (8 December 2026). The
+    sender picks the rules in the Challenges dialog (as usual, or any
+    custom; it starts on the run twist's), `POST /v1/challenges` takes
+    `custom`, the server keeps it (`challenges.custom`, added to older
+    databases on start) and fights the answer by it, and the friend sees
+    "Rules: Holmgang. …" before answering; the copied message names them.
+    Checked by test/server.test.js (a challenge's custom, a bad one, none;
+    the column added to an old database) and online_e2e.gd (a holmgang
+    challenge, answered and fought by it).
 - [ ] **Era drafts** (S–M): drafts from one age or region, with that age's
   gear only (no plate in the Bronze Age): Bronze and Iron (Egyptian,
   Spartan, Persian, Celt, Legionary, Gladiator), the Americas, the

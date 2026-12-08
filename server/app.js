@@ -37,6 +37,7 @@ import { arenaFor } from '../src/engine/arena.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
 import { CHAMPION_RULES } from '../src/data/champions.js';
+import { CUSTOMS } from '../src/data/customs.js';
 import { RULES, dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
 import { SEATS, createLobbies, lobbyFor } from './lobbies.js';
@@ -175,7 +176,8 @@ export function createApp(store, opts = {}) {
   // answers it with a build of their own, and the server plays the fight.
   // The friend sees the challenge's warrior and gear, not its tactics or
   // code, and only their first answer counts, so they can't try builds
-  // against it until one wins. The fight's code comes back to both.
+  // against it until one wins. The fight's code comes back to both. The
+  // sender may name a duel custom (src/data/customs.js) to fight it by.
 
   function openChallenge(id) {
     const c = CHALLENGE_ID.test(String(id)) ? store.challenge(String(id)) : null;
@@ -198,6 +200,8 @@ export function createApp(store, opts = {}) {
   function newChallenge(req, body) {
     const player = auth(req);
     const entry = buildOf(body.build, true);
+    const custom = body.custom ?? null;
+    if (custom !== null && !(typeof custom === 'string' && Object.hasOwn(CUSTOMS, custom))) throw new HttpError(400, 'Unknown duel custom.');
     if (store.challengesSince(player.id, now() - DAY_MS) >= LIMITS.challengesPerDay) {
       throw new HttpError(429, `That's ${LIMITS.challengesPerDay} challenges today. Send more tomorrow.`);
     }
@@ -206,8 +210,8 @@ export function createApp(store, opts = {}) {
     for (let tries = 0; ; tries++) {
       const id = Array.from(randomBytes(6), (b) => CHALLENGE_ABC[b % CHALLENGE_ABC.length]).join('');
       try {
-        store.addChallenge({ id, ownerId: player.id, warriorId: entry.build.warriorId, round: entry.round, code, created: now() });
-        return { id, warriorId: entry.build.warriorId, round: entry.round };
+        store.addChallenge({ id, ownerId: player.id, warriorId: entry.build.warriorId, round: entry.round, code, custom, created: now() });
+        return { id, warriorId: entry.build.warriorId, round: entry.round, custom };
       } catch (e) {
         if (tries >= 5) throw e;
       }
@@ -222,7 +226,7 @@ export function createApp(store, opts = {}) {
     if (req.headers.authorization) you = auth(req);
     const answered = you ? store.answer(c.id, you.id) : null;
     return {
-      id: c.id, from: c.owner_name, warriorId: c.warrior_id, round: c.round, created: c.created,
+      id: c.id, from: c.owner_name, warriorId: c.warrior_id, round: c.round, created: c.created, custom: c.custom ?? null,
       gear: d.ok ? Object.values(d.entry.build.loadout).filter(Boolean).map((it) => it.id) : [],
       sameRules: d.ok && d.sameRules, yours: you?.id === c.owner_id,
       answered: answered ? { outcome: { win: 'loss', loss: 'win' }[answered.outcome] ?? 'draw', code: answered.code } : null,
@@ -243,10 +247,13 @@ export function createApp(store, opts = {}) {
     const seed = `challenge:${c.id}:${player.id}`;
     const names = { a: `${player.name}’s ${WARRIORS[mine.build.warriorId].name}`, b: theirs.name ?? `${c.owner_name}’s ${WARRIORS[c.warrior_id].name}` };
     const arena = arenaFor(seed, 2);
-    const result = simulateFight(mine.build, theirs.build, seed, { names, arena });
+    // By the custom the challenge names, if one; a custom since dropped from
+    // the game is fought without (the rules stamp would have changed anyway).
+    const custom = c.custom && Object.hasOwn(CUSTOMS, c.custom) ? c.custom : null;
+    const result = simulateFight(mine.build, theirs.build, seed, { names, arena, ...(custom ? { custom } : {}) });
     const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
     const round = Math.max(mine.round ?? 0, theirs.round ?? 0) || null;
-    const code = encodeFight({ a: mine.build, b: theirs.build, seed, arena, names, round });
+    const code = encodeFight({ a: mine.build, b: theirs.build, seed, arena, names, round, ...(custom ? { custom } : {}) });
     store.addAnswer({ challengeId: c.id, ownerId: c.owner_id, challengerId: player.id, challengerName: player.name,
       challengerWarrior: mine.build.warriorId, outcome: { win: 'loss', loss: 'win' }[outcome] ?? 'draw', code, created: now() });
     return { outcome, code, counted: true };
@@ -256,7 +263,7 @@ export function createApp(store, opts = {}) {
   function challengeNews(req) {
     const player = auth(req);
     const challenges = store.challengesOf(player.id, LIMITS.challengeList).map((c) => ({
-      id: c.id, warriorId: c.warrior_id, round: c.round, created: c.created,
+      id: c.id, warriorId: c.warrior_id, round: c.round, created: c.created, custom: c.custom ?? null,
       open: c.created >= now() - LIMITS.challengeDays * DAY_MS,
       answers: c.answers, wins: c.wins ?? 0, losses: c.losses ?? 0,
     }));

@@ -375,7 +375,7 @@ It can be fought on any battlefield, the twists' Missile duel and Blood moon inc
 
 **Real rivalries:** when two warriors whose peoples really fought meet (the Mamluk and the Mongol, the Spartan and the Persian, the Samurai and the Joseon soldier: 26 pairs), the VS card tells the battle, who won it and what a win would make of it, and the result says whether history repeated. Each warrior's chronicle lists their battles. Win one as the side that won that day for the History repeats achievement, or as the side that lost for Rewrite history.
 
-**Friend challenges:** Challenges on the main menu (K). Send your run's build as a six-letter code (FOD-CH-…; the message to send is copied for you); a friend pastes it, sees your warrior and gear but not your tactics, and answers with their own build. The server plays the fight, and only their first answer counts. Answers come to you as news on the main menu, each with Watch. Needs Online (just a name).
+**Friend challenges:** Challenges on the main menu (K). Send your run's build as a six-letter code (FOD-CH-…; the message to send is copied for you); a friend pastes it, sees your warrior and gear but not your tactics, and answers with their own build. You can name the rules it's fought by: as usual or by a duel custom (Trial by combat, To first blood, Holmgang, Munus; at first your run twist's, if it brings one), and the friend sees them before answering. The server plays the fight, and only their first answer counts. Answers come to you as news on the main menu, each with Watch. Needs Online (just a name).
 
 **Your best run, back:** in an online run, now and then (rounds 4 to 9, about one run in three) the ghost you meet is your own best crowned run, as it was in that round: "Your Knight of 12 March". Beat your own best.
 
@@ -551,7 +551,8 @@ it refuses kneels, then falls ("Iugula!"). A spared loss says so on the
 result: "Missio: the crowd spared you. No life lost." The stage's
 callouts keep clear of each other: above the fighter's own while there
 is room, else beside them, out on that fighter's side. `npm run sim -- drafts --custom trial` (or `first-blood`,
-`holmgang`, `munus`) measures one; `--mutator holmgang` drafts the builds under
+`holmgang`, `munus`) measures one, and a friend challenge can be sent
+under any of them (Friend challenges, under Online); `--mutator holmgang` drafts the builds under
 the whole twist as well. `npm run sim -- fight --custom trial` shows one
 fight.
 

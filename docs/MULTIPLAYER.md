@@ -137,7 +137,13 @@ keeps it under a six-letter code (`FOD-CH-K7QX2M`; no 0, O, 1, I or L)
 and the game copies a message with it to send. A friend pastes it under
 Challenges, sees whose it is, the warrior and the gear (never the
 tactics or the build code), and answers with their own build: their
-run's, or a build code they paste. The server plays the fight (side a is
+run's, or a build code they paste. The sender may name a duel custom
+(`src/data/customs.js`: Trial by combat, To first blood, Holmgang, Munus;
+the picker starts on the run twist's, if it brings one): the server keeps
+it with the challenge (`challenges.custom`, a column added to older
+databases on start), the friend sees the rules before answering, and the
+fight is fought by them, its code carrying the custom. Challenges sent
+before customs, or without one, are fought as usual. The server plays the fight (side a is
 the friend; the seed is the challenge's and the friend's), keeps it
 (`challenge_answers`) and returns its fight code, which the game plays.
 Only a friend's first answer counts: answering again shows that fight
@@ -193,8 +199,8 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `PATCH /v1/players/me` | `{ name }` → `{ id, name }` |
 | `GET /v1/players/me/ghosts` | `?since=<id>` → `{ fights, record }` |
 | `GET /v1/players/me/challenges` | `{ challenges, answers }`: yours, newest first, with the answers from your side |
-| `POST /v1/challenges` | `{ build }` (a build code) → `{ id, warriorId, round }` |
-| `GET /v1/challenges/:id` | `{ id, from, warriorId, round, gear, yours, answered }`; no player needed |
+| `POST /v1/challenges` | `{ build, custom? }` (a build code; a duel custom's id, or none) → `{ id, warriorId, round, custom }` |
+| `GET /v1/challenges/:id` | `{ id, from, warriorId, round, custom, gear, yours, answered }`; no player needed |
 | `POST /v1/challenges/:id/answer` | `{ build }` → `{ outcome, code, counted }`: the fight from your side; `counted: false` when you'd answered before |
 | `GET /v1/players/me/save` | → `{ save, updated }`: your save code (`FODS1-…`), or `save: null` |
 | `POST /v1/players/me/save` | `{ save }` → `{ ok, updated }`: replaces it (64 KB at most). The game merges before it sends (`SaveSync`), so devices never lose each other's progress |

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
 import { playRun } from '../src/engine/bot.js';
 import { simulateFight } from '../src/engine/combat.js';
@@ -342,4 +346,51 @@ test('server: a friend challenge is answered once a friend, judged by the server
   assert.deepEqual(news.answers.map((x) => x.opponent), ['Sigrid', 'Astrid']);
   assert.equal(news.answers[1].outcome, { win: 'loss', loss: 'win' }[ans.outcome] ?? 'draw');
   assert.equal((await call('GET', '/v1/players/me/challenges', undefined, b)).challenges.length, 0);
+});
+
+test('server: a challenge may name a duel custom, and the answer is fought by it', async () => {
+  const a = await register('Gunnar');
+  const b = await register('Kjartan');
+  const buildCode = (r) => encodeBuild({ build: toBuild(r), name: null, round: r.round });
+  const runA = botRun('custom-challenge:a');
+  const runB = botRun('custom-challenge:b');
+  assert.equal((await call('POST', '/v1/challenges', { build: buildCode(runA), custom: 'duel' }, a)).http, 400);
+  assert.equal((await call('POST', '/v1/challenges', { build: buildCode(runA), custom: 7 }, a)).http, 400);
+  const sent = await call('POST', '/v1/challenges', { build: buildCode(runA), custom: 'holmgang' }, a);
+  assert.equal(sent.http, 200);
+  assert.equal(sent.custom, 'holmgang');
+  // The friend sees it before answering; the sender, in their news.
+  assert.equal((await call('GET', `/v1/challenges/${sent.id}`, undefined, b)).custom, 'holmgang');
+  assert.equal((await call('GET', '/v1/players/me/challenges', undefined, a)).challenges[0].custom, 'holmgang');
+  // The fight is the custom's, and its code carries it.
+  const ans = await call('POST', `/v1/challenges/${sent.id}/answer`, { build: buildCode(runB) }, b);
+  assert.equal(ans.http, 200);
+  const { fight } = decodeFight(ans.code);
+  assert.equal(fight.custom, 'holmgang');
+  const played = simulateFight(fight.a, fight.b, fight.seed, { arena: fight.arena, custom: 'holmgang' });
+  assert.equal(ans.outcome, played.winner === 'a' ? 'win' : played.winner === 'b' ? 'loss' : 'draw');
+  // Without one, none: the challenges sent before customs could be named.
+  const plain = await call('POST', '/v1/challenges', { build: buildCode(runA) }, a);
+  assert.equal(plain.custom, null);
+  assert.equal((await call('GET', `/v1/challenges/${plain.id}`, undefined, b)).custom, null);
+  const ans2 = await call('POST', `/v1/challenges/${plain.id}/answer`, { build: buildCode(runB) }, b);
+  assert.equal(decodeFight(ans2.code).fight.custom, undefined);
+});
+
+test('store: a database from before challenges had customs gets the column, its challenges none', () => {
+  const path = join(tmpdir(), `fod-store-${process.pid}-${Date.now()}.db`);
+  try {
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE challenges (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, warrior_id TEXT NOT NULL,
+      round INTEGER, code TEXT NOT NULL, created INTEGER NOT NULL)`);
+    old.exec("INSERT INTO challenges VALUES ('OLD234', 'p', 'viking', 3, 'FOD-x', 1)");
+    old.close();
+    const store = openStore(path);
+    store.addChallenge({ id: 'NEW234', ownerId: 'p', warriorId: 'zulu', round: 2, code: 'FOD-y', custom: 'munus', created: 2 });
+    const rows = store.challengesOf('p', 10);
+    assert.deepEqual(rows.map((r) => [r.id, r.custom]), [['NEW234', 'munus'], ['OLD234', null]]);
+    store.close();
+  } finally {
+    for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
+  }
 });

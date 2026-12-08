@@ -723,6 +723,9 @@ func challenges_dialog() -> void:
 			gear.append(GameData.item(g)["name"])
 		var round_s := " (round %d)" % int(c["round"]) if c.get("round") != null else ""
 		var line := "%s’s %s%s: %s." % [c["from"], GameData.warrior(c["warriorId"])["name"], round_s, ", ".join(gear)]
+		var cu = c.get("custom")
+		if cu != null and GameData.customs().has(cu):
+			line += " Rules: %s. %s" % [GameData.customs()[cu]["name"], _custom_rule(cu, false)]
 		if c.get("yours", false):
 			line += " That's yours: send it to a friend."
 			fight.disabled = true
@@ -773,19 +776,33 @@ func challenges_dialog() -> void:
 		status.text = "Start a run: the build you have in it is what you send. Friends see your warrior and gear, never your tactics."
 		v.add_child(status)
 	else:
+		# The rules it's fought by: as usual, or a duel custom (the run
+		# twist's, if it brings one, to begin with).
+		var rules_row := Ui.hbox(v, 8)
+		Ui.label(rules_row, "Rules", "Small", false)
+		var pick := [main.challenge_custom()]
+		var said := "Your build as it is now: friends see your warrior and gear, never your tactics. The code to send is copied for you."
+		var rules_text := func() -> String:
+			return said if pick[0] == "" else "%s %s" % [said, _custom_rule(pick[0])]
+		var items := [["As usual", ""]]
+		for id in GameData.customs():
+			items.append([String(GameData.customs()[id]["name"]), id])
+		Ui.option(rules_row, items, pick[0], func(val):
+			pick[0] = String(val)
+			status.text = rules_text.call())
 		var send := Ui.button(v, "Send my %s as a challenge" % GameData.warrior(main.run["warriorId"])["name"], func(): pass, "SmallButton")
 		send.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		status.text = "Your build as it is now: friends see your warrior and gear, never your tactics. The code to send is copied for you."
+		status.text = rules_text.call()
 		v.add_child(status)
 		send.pressed.connect(func():
 			send.disabled = true
 			status.text = "Sending…"
-			var r: Dictionary = await main.send_challenge()
+			var r: Dictionary = await main.send_challenge(pick[0])
 			if not is_instance_valid(d):
 				return
 			send.disabled = false
 			if r["ok"]:
-				status.text = "Copied, ready to send: %s" % main.challenge_message(r["id"])
+				status.text = "Copied, ready to send: %s" % main.challenge_message(r["id"], r["custom"])
 			else:
 				status.text = r["error"])
 
@@ -827,8 +844,10 @@ func challenges_dialog() -> void:
 		var r := Ui.hbox(list, 8)
 		var n := int(c["answers"])
 		var tally := "no answers yet" if n == 0 else "%d answer%s, you %d–%d" % [n, "" if n == 1 else "s", int(c["wins"]), int(c["losses"])]
-		var l := Ui.label(r, "%s%s · %s%s · %s" % [Main.CHALLENGE_PREFIX, c["id"], GameData.warrior(c["warriorId"])["name"],
-			" round %d" % int(c["round"]) if c.get("round") != null else "", tally if c.get("open", true) else tally + ", closed"], "SmallMuted", true)
+		var cu = c.get("custom")
+		var rules := " · %s" % GameData.customs()[cu]["name"] if cu != null and GameData.customs().has(cu) else ""
+		var l := Ui.label(r, "%s%s · %s%s%s · %s" % [Main.CHALLENGE_PREFIX, c["id"], GameData.warrior(c["warriorId"])["name"],
+			" round %d" % int(c["round"]) if c.get("round") != null else "", rules, tally if c.get("open", true) else tally + ", closed"], "SmallMuted", true)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if c.get("open", true):
 			var id: String = c["id"]
@@ -836,6 +855,11 @@ func challenges_dialog() -> void:
 				DisplayServer.clipboard_set(Main.CHALLENGE_PREFIX + id)
 				main.toast("Challenge code copied."), "SmallButton")
 	main.mark_challenges_seen()
+
+
+## A duel custom's rule, as the fight screen gives it (named, or short).
+static func _custom_rule(id: String, named := true) -> String:
+	return load("res://ui/screens/fight.gd").custom_rule(id, named)
 
 
 func duel_dialog() -> void:
