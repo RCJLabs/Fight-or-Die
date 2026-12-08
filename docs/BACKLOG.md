@@ -501,10 +501,12 @@ come from bots, which is the biggest known gap).
   comeback, a heroic win) by fight code, named and watchable from the stats
   screen. Fight codes are tiny, so this is a list in records.json that save
   sync already carries.
-- [ ] **Continuous integration** (S): a GitHub Actions workflow that runs
+- [x] **Continuous integration** (S): a GitHub Actions workflow that runs
   `npm test`, re-exports the golden fixtures and checks they're unchanged,
   and runs the Godot tests headless. Catches a JS rule change that wasn't
-  ported before it reaches a build.
+  ported before it reaches a build. Done: `.github/workflows/tests.yml`,
+  the JS tests, the Godot suites on Linux and both online end-to-end tests
+  against a local server; about 1.5 minutes a push.
 
 ## Housekeeping and release
 
