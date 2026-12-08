@@ -261,6 +261,9 @@ class Body extends RefCounted:
 	var wounds := {"head": 0, "torso": 0, "arms": 0, "legs": 0}
 	var act := ""
 	var dead := false
+	## Out of the fight alive by a duel custom (Combat.OUT_ALIVE): its cause,
+	## "yielded" or "first blood"; dead is set too. "" otherwise.
+	var out := ""
 	var stunned := 0.0
 	var tired := false
 	var low := false
@@ -605,7 +608,12 @@ func play_tick(snap: Dictionary, events: Array) -> void:
 			"move":
 				_anim_move_event(e, delay)
 			"death":
-				if e["cause"] != "killed":
+				# Out alive by a duel custom: by a blow when it lands
+				# (_anim_attack), by bleeding now.
+				if e["cause"] in Combat.OUT_ALIVE:
+					if not e.has("by"):
+						_after(0.3, func(): _out(_bodies[e["who"]], String(e["cause"])))
+				elif e["cause"] != "killed":
 					_after(0.3, func(): _kill(_bodies[e["who"]], "Bled out"))
 	# Stances for whoever didn't swing this tick.
 	for side in ["a", "b"]:
@@ -707,6 +715,14 @@ func snap_to(final: Dictionary, result: Dictionary, up_to_t := -1) -> void:
 			_apply_pose(b, _dead_pose(), 0.0)
 			if not _pools.any(func(p): return p.get("who") == side):
 				_pools.append({"who": side, "r": 30.0, "grow": 30.0})
+		elif s.get("out") != null:
+			b.dead = true
+			b.out = String(s["out"])
+			if b.out == "yielded":
+				_drop(b, b.weapon if b.weapon != "" else _default_weapon(b, _band), 34.0)
+				b.weapon = ""
+			b.recoil = 18.0
+			_apply_pose(b, _out_pose(b.out), 0.0)
 		else:
 			_apply_pose(b, _pose_for(b), 0.0)
 	queue_redraw()
@@ -814,6 +830,16 @@ func _pose_for(b: Body) -> Dictionary:
 
 func _dead_pose() -> Dictionary:
 	return {"arm": 1.3, "tilt": 0.2, "extend": 0.0, "off_arm": 1.6, "lean": -0.1, "crouch": 0.0,
+		"shield_up": 0.0, "lunge": 0.0}
+
+
+## Out of the fight alive (_out): sunk at the knees, head bowed, arms down;
+## after first blood, the weapon held low and the other hand on the wound.
+func _out_pose(cause: String) -> Dictionary:
+	if cause == "yielded":
+		return {"arm": 1.4, "tilt": 0.3, "extend": -0.4, "off_arm": 1.5, "lean": 0.32, "crouch": 1.6,
+			"shield_up": 0.0, "lunge": 0.0}
+	return {"arm": 1.15, "tilt": 0.55, "extend": -0.3, "off_arm": 0.35, "lean": 0.22, "crouch": 1.0,
 		"shield_up": 0.0, "lunge": 0.0}
 
 
@@ -1044,7 +1070,10 @@ func _impact(att: Body, def: Body, e: Dictionary, death) -> void:
 	if death != null:
 		_slow_motion()
 		_buzz(90)
-		_kill(def, "")
+		if death["cause"] in Combat.OUT_ALIVE:
+			_out(def, String(death["cause"]))
+		else:
+			_kill(def, "")
 
 
 func _react(b: Body, props: Dictionary, t_in: float, t_out: float) -> void:
@@ -1064,6 +1093,33 @@ func _flash(b: Body, c: Color, amount: float) -> void:
 	b.flash = amount
 	var tw := _tween()
 	tw.tween_property(b, "flash", 0.0, 0.28)
+
+
+## Out of the fight alive, by a duel custom (src/data/customs.js): no fall
+## and no pool of blood. A yield throws the weapon down and sinks to the
+## knees; first blood staggers back, hurt, the weapon lowered.
+func _out(b: Body, cause: String) -> void:
+	if b.dead:
+		return
+	b.dead = true
+	b.out = cause
+	b.stunned = 0.0
+	if b.tw != null and b.tw.is_valid():
+		b.tw.kill()
+	if b.rtw != null and b.rtw.is_valid():
+		b.rtw.kill()
+	var yielded := cause == "yielded"
+	_say(b, "Yields" if yielded else "First blood!", Color("#f2d16b") if yielded else Color("#ff8a6a"), 16)
+	var tw := _tween()
+	_parallel(tw, b, {"recoil": 18.0 if yielded else 26.0, "lunge": 0.0, "fall": 0.0}, 0.4, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_parallel(tw.parallel(), b, _out_pose(cause), 0.45)
+	tw.tween_callback(func():
+		_buzz(40)
+		if yielded:
+			# The weapon thrown down before them.
+			_drop(b, b.weapon, 34.0)
+			b.weapon = "")
+	b.tw = tw
 
 
 func _kill(b: Body, label: String) -> void:
@@ -1383,7 +1439,7 @@ func _skeleton(b: Body) -> Dictionary:
 	var cr := b.crouch
 	var sw := sin(b.walk) * b.stride
 	var hip := Vector2(-2, -50 + cr * 12)
-	if not b.dead:
+	if not b.dead or b.out != "":
 		# Breathing at rest, a bob in the stride.
 		hip.y += sin(_time * (3.4 if b.tired else 2.2) + (0.0 if b.side == "a" else 1.7)) * (1.4 if b.tired else 0.7) * (1.0 - b.stride)
 		hip.y -= absf(sin(b.walk)) * 2.5 * b.stride
@@ -1397,7 +1453,7 @@ func _skeleton(b: Body) -> Dictionary:
 	var shield := shoulder + side * 3 + up * -16 + Vector2(15 + b.shield_up * 4, 0) + up * (b.shield_up * 12)
 	var off_hand: Vector2
 	var k := _kind(b.weapon)
-	if b.gear.has("shield") and not b.dead:
+	if b.gear.has("shield") and (not b.dead or b.out != ""):
 		off_hand = shield + Vector2(-4, 4)
 	elif k in LONG or k in ["bow", "crossbow", "gun"]:
 		off_hand = hand + wdir * (22.0 if k in LONG else 14.0)
@@ -1857,7 +1913,7 @@ func _draw_body(b: Body, cam: Transform2D) -> void:
 	_draw_marks(b, skin)
 
 	# Shield in front, cracked by the blows it took.
-	if b.gear.has("shield") and not b.dead:
+	if b.gear.has("shield") and (not b.dead or b.out != ""):
 		_draw_shield(b.gear["shield"], sk["shield"], xf, tunic)
 		if b.shield_hits > 0:
 			_draw_cracks(b, sk["shield"], xf)

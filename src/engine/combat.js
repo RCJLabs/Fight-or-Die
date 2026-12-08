@@ -7,9 +7,14 @@
  *   2. Attacks resolve at the current range, faster weapon first.
  *   3. Movement resolves. Opposite moves become a footwork contest.
  *   4. Bleeding, stamina regeneration, exhaustion.
+ *
+ * A duel custom (data/customs.js, opts.custom) can end a fight with a
+ * fighter out of it alive: they yield, or take first blood. They're out as
+ * the dead are (`dead`), with that cause.
  */
 import { ARENAS } from '../data/arenas.js';
 import { CLOSE, GRAPPLE, REACH } from '../data/constants.js';
+import { CUSTOMS } from '../data/customs.js';
 import { ORDERS } from '../data/orders.js';
 import { BATTLE_CRIES, TACTIC_SWITCHES } from '../data/tactics.js';
 import { decide } from './ai.js';
@@ -151,7 +156,7 @@ const firstStrikeReady = (c, w, band) =>
  * @param {object} buildA
  * @param {object} buildB
  * @param {string|number} seed
- * @param {{maxTicks?: number, startBand?: number, names?: {a: string, b: string}}} [opts]
+ * @param {{maxTicks?: number, startBand?: number, names?: {a: string, b: string}, arena?: string, custom?: string}} [opts]
  */
 export function simulateFight(buildA, buildB, seed, opts = {}) {
   const fight = createFight(buildA, buildB, seed, opts);
@@ -167,6 +172,7 @@ export function createFight(buildA, buildB, seed, opts = {}) {
   const ob = buildB.order ? ORDERS[buildB.order] : null;
   const field = oa?.field ?? ob?.field;
   const arena = opts.arena && field ? field : opts.arena ?? null;
+  const custom = opts.custom && Object.hasOwn(CUSTOMS, opts.custom) ? opts.custom : null;
   const bands = [oa?.band, ob?.band].filter((x) => x != null);
   const fa = deriveFighter(buildA, arena, ob?.foe);
   const fb = deriveFighter(buildB, arena, oa?.foe);
@@ -192,6 +198,7 @@ export function createFight(buildA, buildB, seed, opts = {}) {
     a,
     b,
     arena,
+    ...(custom ? { custom } : {}),
     band: opts.startBand ?? (bands.length ? Math.max(...bands) : arena ? ARENAS[arena].startBand ?? 0 : 0),
     t: 0,
     ticksAt: [0, 0, 0, 0],
@@ -224,6 +231,7 @@ export function cloneFight(fight, seed) {
 export function stepFight(fight, force = {}) {
   if (fight.over) return fight;
   const { rng, a, b, events } = fight;
+  const custom = fight.custom ? CUSTOMS[fight.custom] : null;
   const t = ++fight.t;
 
   // 0. A battle cry called on this tick; tactics switches whose condition has come about.
@@ -277,7 +285,7 @@ export function stepFight(fight, force = {}) {
   for (const { c } of attackers) {
     if (c.dead) continue;
     const opp = c === a ? b : a;
-    resolveAttack(c, opp, c.action.weapon, band, rng, t, events);
+    resolveAttack(c, opp, c.action.weapon, band, rng, t, events, custom);
   }
   for (const c of [a, b]) {
     if (!c.dead && c.action.type === 'reload') doReload(c, t, events);
@@ -293,8 +301,8 @@ export function stepFight(fight, force = {}) {
   fight.ticksAt[fight.band]++;
 
   // 4. Bleeding, regen.
-  endOfTick(a, t, events);
-  endOfTick(b, t, events);
+  endOfTick(a, t, events, custom);
+  endOfTick(b, t, events, custom);
   endCry(a);
   endCry(b);
   events.push(snapshotTick(t, fight.band, a, b));
@@ -352,6 +360,7 @@ export function fightResult(fight) {
   return {
     seed: fight.seed,
     ...(fight.arena ? { arena: fight.arena } : {}),
+    ...(fight.custom ? { custom: fight.custom } : {}),
     winner,
     method,
     ticks: t,
@@ -365,13 +374,21 @@ export function fightResult(fight) {
   };
 }
 
+/** Ways out of a fight alive (data/customs.js): `dead`, but not dead. */
+const OUT_ALIVE = new Set(['yielded', 'first blood']);
+
 function snapshotTick(t, band, a, b) {
-  const s = (c) => ({
-    blood: Math.max(0, Math.round(c.blood)),
-    stamina: Math.round(c.stamina),
-    dead: c.dead,
-    act: c.action.type,
-  });
+  const s = (c) => {
+    const out = c.dead && OUT_ALIVE.has(c.deathCause);
+    return {
+      blood: Math.max(0, Math.round(c.blood)),
+      stamina: Math.round(c.stamina),
+      dead: c.dead && !out,
+      // Out of the fight alive: the cause.
+      ...(out ? { out: c.deathCause } : {}),
+      act: c.action.type,
+    };
+  };
   return { t, type: 'tick', band, a: s(a), b: s(b) };
 }
 
@@ -384,7 +401,7 @@ function payCost(c) {
   c.stamina = Math.max(0, c.stamina - cost);
 }
 
-function resolveAttack(att, def, w, band, rng, t, events) {
+function resolveAttack(att, def, w, band, rng, t, events, custom = null) {
   const s = att.stats;
   const ws = (s.byWeapon[w.id] ??= { attacks: 0, hits: 0, damage: 0, kills: 0 });
   s.attacks++;
@@ -484,7 +501,7 @@ function resolveAttack(att, def, w, band, rng, t, events) {
   if (sundered) ev.sundered = true;
 
   if (dmg > 0) def.struck = true;
-  const res = applyDamage(def, loc, dmg, rng);
+  const res = applyDamage(def, loc, dmg, rng, custom);
   Object.assign(ev, res);
   if (!def.dead && dmg > 0) {
     // A `bleed` wound that got through keeps bleeding.
@@ -509,13 +526,14 @@ function resolveAttack(att, def, w, band, rng, t, events) {
     ev.thrown = true;
   }
   if (def.dead) {
-    def.deathCause = 'killed';
-    ws.kills++;
-    events.push({ t, type: 'death', who: def.side, cause: 'killed', by: w.id });
+    // Killed, or out of the fight alive by a duel custom (applyDamage).
+    def.deathCause ??= 'killed';
+    if (def.deathCause === 'killed') ws.kills++;
+    events.push({ t, type: 'death', who: def.side, cause: def.deathCause, by: w.id });
   }
 }
 
-function applyDamage(def, loc, dmg, rng) {
+function applyDamage(def, loc, dmg, rng, custom = null) {
   const sev = F.severity(dmg);
   def.blood -= dmg;
   def.hurt[loc] += dmg;
@@ -530,6 +548,20 @@ function applyDamage(def, loc, dmg, rng) {
   }
   const lethal = (loc === 'head' || loc === 'torso') && def.wounds[loc] >= 3;
   if (lethal || def.blood <= 0) def.dead = true;
+  else if (custom) {
+    // A duel custom puts them out alive: a new wound bad enough for first
+    // blood, or blood low enough to yield.
+    const cause =
+      custom.wound && def.wounds[loc] > before && def.wounds[loc] >= custom.wound
+        ? 'first blood'
+        : custom.yieldAt && def.blood <= custom.yieldAt
+          ? 'yielded'
+          : null;
+    if (cause) {
+      def.dead = true;
+      def.deathCause = cause;
+    }
+  }
   const res = { sev, woundLevel: def.wounds[loc], woundUp: def.wounds[loc] > before, stunned, lethal };
   if (steadied) res.steadied = true;
   return res;
@@ -597,7 +629,7 @@ function resolveMovement(a, b, band, rng, t, events) {
   return ok ? to : band;
 }
 
-function endOfTick(c, t, events) {
+function endOfTick(c, t, events, custom = null) {
   if (c.dead) return;
   const sev = c.wounds.head + c.wounds.torso + c.wounds.arms + c.wounds.legs;
   if (sev > 0 || c.bleedRate > 0) {
@@ -607,6 +639,13 @@ function endOfTick(c, t, events) {
       c.dead = true;
       c.deathCause = 'bled out';
       events.push({ t, type: 'death', who: c.side, cause: 'bled out' });
+      return;
+    }
+    // Trial by combat (data/customs.js): bled low enough, they yield.
+    if (custom?.yieldAt && c.blood <= custom.yieldAt) {
+      c.dead = true;
+      c.deathCause = 'yielded';
+      events.push({ t, type: 'death', who: c.side, cause: 'yielded' });
       return;
     }
   }

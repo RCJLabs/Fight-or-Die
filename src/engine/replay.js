@@ -46,6 +46,7 @@
 import { ARENAS } from '../data/arenas.js';
 import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
+import { CUSTOMS } from '../data/customs.js';
 import { HEROIC_LEVELS } from '../data/heroic.js';
 import { MUTATORS } from '../data/mutators.js';
 import { ALT_KITS } from '../data/kits.js';
@@ -94,6 +95,7 @@ export function rulesStamp() {
       RIVAL_NAMES,
       NEMESIS_RULES,
       MUTATORS,
+      CUSTOMS,
       HEROIC_LEVELS,
       CHAMPION_RULES,
       ALT_KITS,
@@ -204,8 +206,10 @@ export function encodeFight(fight) {
     buildText(fight.a),
     buildText(fight.b),
     // Battle cries, only when there was one: "a:12:press" (codes from before
-    // cries have none).
-    ...(fight.a.cry || fight.b.cry ? [cryText(fight)] : []),
+    // cries have none); empty before a custom if there was none.
+    ...(fight.a.cry || fight.b.cry || fight.custom ? [fight.a.cry || fight.b.cry ? cryText(fight) : ''] : []),
+    // The duel custom (data/customs.js), only when there was one.
+    ...(fight.custom ? [fight.custom] : []),
   ].join('|');
   return CODE_PREFIX + toBase64Url(new TextEncoder().encode(text));
 }
@@ -222,10 +226,11 @@ export function decodeFight(code) {
   }
   const p = text.split('|');
   if (p[0] !== String(CODE_VERSION)) return { ok: false, error: 'That fight code is from another version of the game.' };
-  if (p.length !== 9 && p.length !== 10) return { ok: false, error: 'That fight code is damaged. Copy the whole code and try again.' };
-  const [, codeStamp, round, seed, arena, nameA, nameB, a, b, cries] = p;
+  if (p.length < 9 || p.length > 11) return { ok: false, error: 'That fight code is damaged. Copy the whole code and try again.' };
+  const [, codeStamp, round, seed, arena, nameA, nameB, a, b, cries, custom] = p;
   try {
     if (arena !== '' && !ARENAS[arena]) throw new Error(`arena ${arena}`);
+    if (custom !== undefined && !Object.hasOwn(CUSTOMS, custom)) throw new Error(`custom ${custom}`);
     const fight = {
       a: buildFrom(a),
       b: buildFrom(b),
@@ -234,6 +239,7 @@ export function decodeFight(code) {
       names: nameA === '' && nameB === '' ? null : { a: unesc(nameA), b: unesc(nameB) },
       round: round === '' ? null : Number(round),
     };
+    if (custom !== undefined) fight.custom = custom;
     for (const c of list(cries ?? '')) {
       const [side, t, kind] = c.split(':');
       if ((side !== 'a' && side !== 'b') || !Object.hasOwn(BATTLE_CRIES, kind)) throw new Error(`cry ${c}`);

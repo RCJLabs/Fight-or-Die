@@ -173,7 +173,7 @@ static func _check_what_if(tree: SceneTree, main: Main, size_name: String) -> Ar
 		out.append("%s: what if: the answer isn't on the screen" % size_name)
 	if size_name == SIZES.keys()[0]:
 		var w: Dictionary = f["whatif"]
-		var again: Dictionary = await WhatIf.play(main, w["build"], f["opponent"], w["arena"], w["seed"],
+		var again: Dictionary = await WhatIf.play(main, w["build"], f["opponent"], w["rules"], w["seed"],
 			{"market": w["market"], "mutator": w["mutator"]}, Callable())
 		if JSON.stringify(again) != JSON.stringify(r):
 			out.append("what if: asked twice, two answers")

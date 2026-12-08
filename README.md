@@ -284,7 +284,7 @@ From `RULES` in `src/engine/run.js`:
   - **The final champion:** your 10th win brings one more shop, then the final champion. Win and you're crowned Champion; lose and the run still ends as a 10-win finish.
   - **Strength:** a champion is a greedy bot draft a round ahead of you (the final one, four), carrying their signature relic, and drilling like any bot. The final champion also carries three more fight relics, drawn from the seed (`finalRelics`), since late builds max out their pools. Drafted builds score 40% against the round-4 champion, 41–42% at round 8 and 35% against the final one. Each final champion carries their own number of relics (`finalRelics` in `src/data/champions.js`, 1 to 6), set so the final is about as hard whoever it is: 33–38% by champion (2 × 60,000 fights, December 2026). With four relics each it ranged from 28% (Te Rauparaha's Māori Toa, Ras Alula's Ethiopian) to 44% (Nawi's Agojie); a relic is worth about 2.6 points. Shaka's Zulu went from 52% to 32% once bots with nothing left to buy looked ahead (see Rival bots), and Tanzong's Shaolin Monk from 46% to 27% once they counted every signature effect. It follows the warriors' own strength late in a run, as before the drill, but the range was 22–53%: Kekūhaupiʻo's Hawaiian went from 50% to 38%. With all six fight relics, as before, the drill would have made the final 29%. Vercingetorix (34%), Gwak Jae-u, Tanzong and Shaka (36%) are the hardest loot champions at round 4.
 
-- **Fight codes and replays** (Godot): after any fight, Copy fight code puts the fight on the clipboard as a code (`FOD-…`, about 350 characters; `src/engine/replay.js`). Watch a fight on the main menu plays a pasted code again, outside any run, and each round on the end screen has a Watch button. The code holds both builds, the seed, the battlefield and the names, so it plays out exactly as it did; a code from other rules (a hash of the data and AI tuning) still plays, with a warning that it may not match. `npm run sim -- replay --code FOD-…` prints the fight's full log, for checking a fight a player reports.
+- **Fight codes and replays** (Godot): after any fight, Copy fight code puts the fight on the clipboard as a code (`FOD-…`, about 350 characters; `src/engine/replay.js`). Watch a fight on the main menu plays a pasted code again, outside any run, and each round on the end screen has a Watch button. The code holds both builds, the seed, the battlefield, the names and any duel custom, so it plays out exactly as it did; a code from other rules (a hash of the data and AI tuning) still plays, with a warning that it may not match. `npm run sim -- replay --code FOD-…` prints the fight's full log, for checking a fight a player reports.
 - **Daily challenge** (Godot): one run a day from the seed `daily:<local date>`, so everyone playing that day gets the same draft, rivals, shops and battlefields. Abandoning it uses the day's try. The title screen keeps a streak, and the end screen copies a shareable result.
 - **Turn timers** (Godot): like other auto-battlers, the run runs on the clock. You have 25 s for your draft pick, the run starts 10 s after the draft, the shop stays open 60–90 s (longer in later rounds), and a fight's result moves on to the shop after 12 s. When time runs out the game moves on with the warrior you were looking at or the build you have. It keeps going when you're on another screen or the game is closed: on return, the rounds you missed are fought (a missed fight counts 30 s) and a note lists them. The clock is UI only (`godot/ui/run_clock.gd`); the fights stay deterministic.
 - **Warrior draft:** a run starts with a draft of 10 warriors drawn from the whole roster. You and five bot rivals pick in a seeded random order, and each warrior goes to one seat, so a rival can take the warrior you wanted (`src/engine/lobby.js`).
@@ -443,26 +443,59 @@ ones (lives, rivals ahead) last. Re-run after balance changes.
 ### Run mutators
 
 Twists on a whole run's rules (`src/data/mutators.js`). The draft screen
-picks one for your own runs; the daily challenge rolls one a day (from 7
-December 2026); live lobbies play without. Rival bots and champions draft
-under the same twist, and online runs meet ghosts from runs with the same
-twist only. A twist acts through the builds and the battlefield, which
-fight codes carry, so replays and ghosts need nothing new.
+picks one for your own runs; the daily challenge has one a day (from 7
+December 2026; from 8 December dealt like a deck, each twist once a week
+and never two days running); live lobbies play without. Rival bots and
+champions draft under the same twist, and online runs meet ghosts from
+runs with the same twist only. A twist acts through the builds, the
+battlefield and the duel custom (below), which fight codes carry, so
+replays and ghosts need nothing new.
 `npm run sim -- mutators -n 3000`, a smart bot playing whole runs on the
 same seeds, December 2026:
 
 | Twist | Rules | Crowned | Final reached | Wins | Fight length (ticks) |
 |---|---|---|---|---|---|
-| none | | 5.0% | 12.4% | 5.0 | 7 |
-| Blood moon | Every fight on a blood moon: wounds bleed 3× as fast | 5.3% | 12.2% | 5.0 | 6 |
-| Veterans | Kit and new gear at ★★ | 5.8% | 13.0% | 5.0 | 7 |
-| Unarmored | No armor in kits or shops (shields stay) | 7.2% | 14.8% | 5.1 | 5 |
-| Missile duel | Start with a ranged weapon; +4 shots, +5% ranged accuracy; ranged 3× as often in the shop | 6.2% | 13.9% | 5.1 | 7 |
-| Plunder | +2 gold a win, no interest | 10.5% | 22.8% | 5.8 | 7 |
+| none | | 5.6% | 13.5% | 5.1 | 7 |
+| Blood moon | Every fight on a blood moon: wounds bleed 3× as fast | 6.4% | 14.6% | 5.2 | 6 |
+| Veterans | Kit and new gear at ★★ | 7.3% | 15.2% | 5.2 | 7 |
+| Unarmored | No armor in kits or shops (shields stay) | 7.2% | 14.7% | 5.1 | 5 |
+| Missile duel | Start with a ranged weapon; +4 shots, +5% ranged accuracy; ranged 3× as often in the shop | 6.2% | 14.8% | 5.2 | 7 |
+| Plunder | +2 gold a win, no interest | 9.7% | 22.7% | 5.9 | 7 |
+| Trial by combat | Brought to 30 blood or less, a fighter yields and loses (Duel customs, below) | 6.0% | 13.9% | 5.1 | 5 |
+| To first blood | An arm or leg put out of use loses the fight (Duel customs) | 5.9% | 13.6% | 5.1 | 5 |
 
 Every twist applies to the rivals too, so the shifts are small; the smart
 bot gains a little from most, as greedy and random rivals use them worse.
 Plunder is the generous one: only the player collects win gold.
+
+### Duel customs
+
+Real dueling traditions as the rules a fight is fought by
+(`src/data/customs.js`), each brought to every fight of a run by the twist
+of the same name. A custom changes how a fight ends: the loser goes out
+alive, not dead (the result's method `yielded` or `first blood`; the tick
+snapshot's `out`).
+
+- **Trial by combat:** a fighter brought to 30 blood or less yields, and
+  loses. Medieval courts let God judge a case by combat; a loser who
+  yielded cried "craven". About 60% of drafted fights end in a yield, a
+  little sooner than usual (5–6 ticks against 6–7), and the warriors'
+  spread is as usual.
+- **To first blood:** a fighter whose arm or leg is put out of use (a
+  level-3 wound) loses; a wound that bad to the head or body still kills.
+  About half of drafted fights end by it, in 4–5 ticks, the spread as
+  usual. A serious wound (level 2) was tried first: the first good hit
+  ended most fights in under 3 ticks, and the unarmored Hawaiian Koa and
+  Agojie fell to 21–37%.
+
+The fight AI needed no change: it weighs blood against the opponent's,
+not against fixed levels, so a yield line shifts nothing for it. The
+fight screen shows the custom as a chip in the header (the rule on hover)
+and under the VS, and the run's first fight opens with its history card.
+On the stage a yield throws the weapon down and sinks to the knees; first
+blood staggers back, hurt, the weapon lowered. `npm run sim -- drafts
+--custom trial` (or `first-blood`) measures one; `npm run sim -- fight
+--custom trial` shows one fight.
 
 ### Historical battles
 

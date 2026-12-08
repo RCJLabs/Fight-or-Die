@@ -1,0 +1,14 @@
+{
+ "customs": {
+  "trial": {
+   "id": "trial",
+   "name": "Trial by combat",
+   "yieldAt": 30
+  },
+  "first-blood": {
+   "id": "first-blood",
+   "name": "To first blood",
+   "wound": 3
+  }
+ }
+}

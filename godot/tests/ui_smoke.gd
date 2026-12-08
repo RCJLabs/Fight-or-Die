@@ -422,6 +422,62 @@ static func _check_rivalry(main: Main) -> String:
 	return ""
 
 
+## Duel customs (src/data/customs.js): a run under the Trial by combat or
+## First blood twist fights by its custom, and the fight screen says so: a
+## chip with the rule, the custom on the versus card, and the loser out
+## alive (on the bars, in the log, on the stage) when the custom ended it.
+static func _check_customs(main: Main) -> String:
+	for mut in ["trial", "first-blood"]:
+		var custom: String = GameData.mutators()[mut]["effect"]["custom"]
+		var cause: String = "yielded" if custom == "trial" else "first blood"
+		var upper: String = str(GameData.customs()[custom]["name"]).to_upper()
+		var found := false
+		for i in 12:
+			main.clear_run()
+			main.run = Run.create_run("viking", "ui-smoke:custom:%s:%d" % [mut, i], null, 0, mut, null)
+			main.run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
+			main.show_screen("shop")
+			main.start_fight()
+			var result: Dictionary = main.fight["result"]
+			if result.get("custom") != custom:
+				return "customs: a %s run's fight isn't fought by %s: %s" % [mut, custom, str(result.get("custom"))]
+			if result["method"] != cause:
+				continue
+			found = true
+			var fs = main.screen
+			var seen := [0, false]
+			var look := func(x: Node, rec: Callable) -> void:
+				if x is Label and x.text.contains(upper):
+					seen[0] += 1
+				if x is Control and x.tooltip_text == fs.custom_rule(custom):
+					seen[1] = true
+				for c in x.get_children():
+					rec.call(c, rec)
+			look.call(fs, look)
+			if seen[0] < 2 or not seen[1]:
+				return "customs: %s isn't on the fight's header and versus card (%s)" % [upper, str(seen)]
+			# The run's first fight: the custom's history and rule on the
+			# card (the Viking has no rivals to take its place).
+			var note: Dictionary = fs._note()
+			if note.get("head") != upper or note.get("text") != fs.custom_history(custom) or note.get("stake") != fs.custom_rule(custom, false) or note.get("text", "") == "":
+				return "customs: the first fight's card says %s" % str(note)
+			fs.finish()
+			var loser: String = "b" if result["winner"] == "a" else "a"
+			var bars: String = fs._hud[loser]["stance"].text
+			var body = fs._stage_view._bodies[loser]
+			var said: String = Report.format_event({"t": 0, "type": "death", "who": loser, "cause": cause}, result["names"])
+			if bars != fs.OUT_LABELS[cause] or body.out != cause or body.fall > 0.5:
+				return "customs: the %s side went out by %s, but the bars say %s and the stage %s, fall %.2f" % [loser, cause, bars, body.out, body.fall]
+			if not fs._log.get_parsed_text().contains(said):
+				return "customs: the log doesn't say \"%s\"" % said
+			main.after_fight()
+			break
+		if not found:
+			return "customs: no %s run's first fight ended by %s" % [mut, cause]
+	main.clear_run()
+	return ""
+
+
 ## Challenge codes are found in what a friend pastes (the server's part
 ## is in online_e2e.gd).
 static func _check_challenge_codes(main: Main) -> String:
@@ -1209,6 +1265,8 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 		err = _check_chronicle(main)
 	if err == "":
 		err = _check_rivalry(main)
+	if err == "":
+		err = _check_customs(main)
 	if err != "":
 		return _done(main, err)
 	main.clear_run()

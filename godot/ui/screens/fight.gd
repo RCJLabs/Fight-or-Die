@@ -16,6 +16,10 @@ const STANCE_LABELS := {
 	"attack": "Attacking", "guard": "Guarding", "recover": "Catching breath", "advance": "Closing in",
 	"retreat": "Backing off", "reload": "Reloading", "stagger": "Staggered",
 }
+## Out of the fight alive by a duel custom (Combat.OUT_ALIVE), on the bars.
+const OUT_LABELS := {"yielded": "Yielded", "first blood": "First blood"}
+## Wound levels (src/engine/formulas.js) in a custom's rule.
+const WOUND_WORDS := {1: "wound", 2: "serious wound", 3: "grievous wound"}
 
 var _result: Dictionary
 var _ticks: Array = []
@@ -113,6 +117,13 @@ func build() -> void:
 		var chip := Ui.chip(head, str(a["name"]).to_upper(), Ui.c("muted"))
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.tooltip_text = a["desc"]
+	# The duel custom the fight is fought by (the run's twist), its rule on hover.
+	var custom = _result.get("custom")
+	if custom != null:
+		var cu := Ui.chip(head, str(GameData.customs()[custom]["name"]).to_upper(), Ui.c("gold"))
+		cu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cu.mouse_filter = Control.MOUSE_FILTER_STOP
+		cu.tooltip_text = custom_rule(custom)
 	# On a phone the result card's button is below the fold: this one shows
 	# in the header once the fight is over.
 	_details_btn = null
@@ -338,6 +349,8 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	var arena_id := str(_result.get("arena", "open-field"))
 	if arena_id != "open-field":
 		under += ("\n" if under != "" else "") + str(GameData.arenas()[arena_id]["name"]).to_upper()
+	if _result.get("custom") != null:
+		under += ("\n" if under != "" else "") + str(GameData.customs()[_result["custom"]]["name"]).to_upper()
 	if under != "":
 		var u := Ui.label(mid, under, "Tag", false)
 		u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -385,10 +398,42 @@ func _vs_card(holder: Control, f: Dictionary) -> void:
 	tw.parallel().tween_property(vs, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## A duel custom's rule (src/data/customs.js), from its numbers: in full
+## after its name ("Trial by combat: a fighter…"), or alone and short
+## enough for the versus card on a phone.
+static func custom_rule(id: String, named := true) -> String:
+	var c: Dictionary = GameData.customs()[id]
+	var w := int(c.get("wound", 2))
+	var rule := ""
+	if c.get("yieldAt") != null:
+		rule = "a fighter brought to %d blood or less yields, and loses." % int(c["yieldAt"])
+	elif w >= 3:
+		# At 3 only a limb's counts: a wound that bad to the head or torso kills.
+		rule = "a fighter whose arm or leg is put out of use loses."
+		if named:
+			rule += " A wound that bad to the head or body still kills."
+	else:
+		rule = "the first %s, anywhere on the body, ends the fight. Whoever takes it loses." % WOUND_WORDS.get(w, "wound")
+	if named:
+		return "%s: %s" % [c["name"], rule]
+	return rule.left(1).to_upper() + rule.substr(1)
+
+
+## A duel custom's history: the note of the twist that brings it
+## (src/data/mutators.js), or "".
+static func custom_history(id: String) -> String:
+	for m in GameData.mutator_ids():
+		if GameData.mutators()[m]["effect"].get("custom") == id:
+			return str(GameData.mutators()[m].get("note", ""))
+	return ""
+
+
 ## What the versus card and the top of the log tell: the battle the two
-## warriors' peoples fought, if they met in history (Rivalry), else a fact
+## warriors' peoples fought, if they met in history (Rivalry); in a run's
+## first fight by a duel custom, the custom's history and rule; else a fact
 ## about the opponent (Chronicle). {head, log, text, hold (more seconds on
-## the card), stake? (what a win would make of it: not in a replay)}, or {}.
+## the card), stake? (in gold after the text: what a win would make of it,
+## not in a replay; or the custom's rule)}, or {}.
 func _note() -> Dictionary:
 	var r := Rivalry.of_result(_result)
 	if not r.is_empty():
@@ -396,6 +441,12 @@ func _note() -> Dictionary:
 		if not _replay:
 			n["stake"] = Rivalry.stake(r, str(_result["builds"]["a"]["warriorId"]))
 		return n
+	var custom = _result.get("custom")
+	if custom != null and not _replay and int(main.fight.get("round", 0)) == 1:
+		var history := custom_history(custom)
+		if history != "":
+			var name := str(GameData.customs()[custom]["name"])
+			return {"head": name.to_upper(), "log": "%s." % name, "text": history, "hold": 2.4, "stake": custom_rule(custom, false)}
 	var fact := _fact()
 	if fact == "":
 		return {}
@@ -624,7 +675,13 @@ func _apply_tick(snap: Dictionary, animate := true) -> void:
 			h["stamina"].value = Ui.pct(s["stamina"], _result["staminaMax"][side])
 		h["num"].text = str(blood)
 		var dead: bool = s.get("dead", false)
-		h["stance"].text = "Down" if dead else STANCE_LABELS.get(s.get("act"), " ")
+		var out := str(s.get("out", ""))
+		if dead:
+			h["stance"].text = "Down"
+		elif out != "":
+			h["stance"].text = OUT_LABELS.get(out, "Out")
+		else:
+			h["stance"].text = STANCE_LABELS.get(s.get("act"), " ")
 		h["icons"].set_items(_status.get(int(snap.get("t", -1)), {}).get(side, []))
 
 
@@ -1091,7 +1148,7 @@ func _run_what_if(sec: VBoxContainer, f: Dictionary, font_size: int) -> void:
 				for c in s.get_children():
 					if c.has_meta("progress"):
 						c.text = "Rematch %d of %d" % [done, total]
-	var r: Dictionary = await WhatIf.play(main, w["build"], f["opponent"], w["arena"], w["seed"],
+	var r: Dictionary = await WhatIf.play(main, w["build"], f["opponent"], w.get("rules", {"arena": w["arena"]}), w["seed"],
 		{"market": w["market"], "mutator": w["mutator"]}, show)
 	f["whatif_result"] = r
 	f.erase("whatif_busy")

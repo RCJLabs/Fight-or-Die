@@ -12,6 +12,7 @@ var builds: Dictionary ## {a, b}: the Build Dictionaries, shared
 var cries := {"a": null, "b": null}
 var names: Dictionary ## {a, b}
 var arena = null ## the battlefield id, or null
+var custom = null ## the duel custom's id (GameData.customs()), or null
 var a: Combatant
 var b: Combatant
 var band: int = 0

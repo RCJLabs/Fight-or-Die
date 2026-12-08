@@ -16,9 +16,17 @@
  *   winGold      gold more for each win
  *   noInterest   the bank pays no interest
  *
+ *   custom       every round is fought by this duel custom (data/customs.js)
+ *
  * Fights stay deterministic: a mutator acts through the builds the run
- * makes and the battlefield it fights on, both of which fight codes carry.
+ * makes, the battlefield it fights on and the custom it fights by, all of
+ * which fight codes carry.
+ *
+ * dailyFrom: the first day the daily challenge can draw it (dailyMutator),
+ * so a mutator added later doesn't change the days before.
  */
+import { CUSTOMS } from './customs.js';
+
 export const MUTATORS = {
   'blood-moon': {
     id: 'blood-moon',
@@ -55,9 +63,32 @@ export const MUTATORS = {
     effect: { winGold: 2, noInterest: true },
     note: 'Soldiers who lived on plunder had every reason to fight and none to save.',
   },
+  trial: {
+    id: 'trial',
+    name: 'Trial by combat',
+    desc: `Every fight is a trial by combat: a fighter brought to ${CUSTOMS.trial.yieldAt} blood or less yields, and loses, instead of fighting on.`,
+    effect: { custom: 'trial' },
+    note: 'Medieval courts let God judge a case by combat. A loser who yielded cried “craven” and was branded infamous. The right was last claimed in England in 1818, and abolished the next year.',
+    dailyFrom: '2026-12-08',
+  },
+  'first-blood': {
+    id: 'first-blood',
+    name: 'To first blood',
+    desc: 'Every fight is fought to first blood: a fighter whose arm or leg is badly enough wounded to be put out of use loses. A wound that bad to the head or body still kills.',
+    effect: { custom: 'first-blood' },
+    note: 'Many duels of honor were fought only to first blood, au premier sang: once one man was wounded too badly to fight on equal terms, the seconds stopped the fight, and honor was satisfied.',
+    dailyFrom: '2026-12-08',
+  },
 };
 
 export const MUTATOR_IDS = Object.keys(MUTATORS);
 
 /** The first day the daily challenge rolls a mutator; days before kept their rules. */
 export const DAILY_MUTATORS_FROM = '2026-12-07';
+
+/**
+ * From this day the daily deals its mutators like a deck: each one once in
+ * every run of as many days as there are, shuffled anew each time
+ * (dailyMutator). The days before drew one at random each day.
+ */
+export const DAILY_DECK_FROM = '2026-12-08';

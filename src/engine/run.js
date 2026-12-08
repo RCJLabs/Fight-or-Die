@@ -24,7 +24,7 @@ import { arenaForRun } from './arena.js';
 import { ARENAS } from '../data/arenas.js';
 import { createRng } from './rng.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../data/heroic.js';
-import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js';
+import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js';
 import { ALT_KITS } from '../data/kits.js';
 
 export const RULES = {
@@ -197,7 +197,7 @@ export function heroicRules(runOrLevel) {
 }
 
 /** No mutator: the usual rules. */
-const NO_MUTATOR = Object.freeze({ arena: null, quality: 1, noSlots: [], startRanged: false, slotWeight: {}, winGold: 0, noInterest: false });
+const NO_MUTATOR = Object.freeze({ arena: null, quality: 1, noSlots: [], startRanged: false, slotWeight: {}, winGold: 0, noInterest: false, custom: null });
 
 /** A mutator id, or null for none or one that doesn't exist. */
 export function mutatorId(id) {
@@ -219,7 +219,37 @@ export function mutatorRules(runOrId) {
  */
 export function dailyMutator(date) {
   if (typeof date !== 'string' || date < DAILY_MUTATORS_FROM) return null;
-  return createRng(`daily:${date}:mutator`).pick(MUTATOR_IDS);
+  // A mutator joins on its dailyFrom: the days before keep theirs.
+  const pool = MUTATOR_IDS.filter((id) => (MUTATORS[id].dailyFrom ?? DAILY_MUTATORS_FROM) <= date);
+  if (date < DAILY_DECK_FROM) return createRng(`daily:${date}:mutator`).pick(pool);
+  // Dealt like a deck: every mutator once in each run of pool.length days,
+  // and never the same two days running where one deal meets the next.
+  const day = dayNumber(date) - dayNumber(DAILY_DECK_FROM);
+  const n = pool.length;
+  const deal = (k) => shuffleWith(createRng(`daily:deck:${k}`), pool);
+  const deck = deal(Math.floor(day / n));
+  if (day >= n && n > 2 && deck[0] === deal(Math.floor(day / n) - 1)[n - 1]) [deck[0], deck[1]] = [deck[1], deck[0]];
+  return deck[day % n];
+}
+
+/** Fisher–Yates with an rng (as lobby.js deals seats). */
+function shuffleWith(rng, arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rng.int(0, i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** A "YYYY-MM-DD" date as a count of days (from 1970-01-01), by arithmetic: no Date in the engine. */
+export function dayNumber(date) {
+  const [Y, m, d] = date.split('-').map(Number);
+  const y = m <= 2 ? Y - 1 : Y;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (m > 2 ? m - 3 : m + 9) + 2) / 5) + d - 1;
+  return era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468;
 }
 
 /**

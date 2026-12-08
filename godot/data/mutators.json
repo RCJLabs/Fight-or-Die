@@ -1,5 +1,6 @@
 {
  "dailyFrom": "2026-12-07",
+ "deckFrom": "2026-12-08",
  "mutators": [
   {
    "id": "blood-moon",
@@ -55,6 +56,26 @@
     "noInterest": true
    },
    "note": "Soldiers who lived on plunder had every reason to fight and none to save."
+  },
+  {
+   "id": "trial",
+   "name": "Trial by combat",
+   "desc": "Every fight is a trial by combat: a fighter brought to 30 blood or less yields, and loses, instead of fighting on.",
+   "effect": {
+    "custom": "trial"
+   },
+   "note": "Medieval courts let God judge a case by combat. A loser who yielded cried “craven” and was branded infamous. The right was last claimed in England in 1818, and abolished the next year.",
+   "dailyFrom": "2026-12-08"
+  },
+  {
+   "id": "first-blood",
+   "name": "To first blood",
+   "desc": "Every fight is fought to first blood: a fighter whose arm or leg is badly enough wounded to be put out of use loses. A wound that bad to the head or body still kills.",
+   "effect": {
+    "custom": "first-blood"
+   },
+   "note": "Many duels of honor were fought only to first blood, au premier sang: once one man was wounded too badly to fight on equal terms, the seconds stopped the fight, and honor was satisfied.",
+   "dailyFrom": "2026-12-08"
   }
  ]
 }

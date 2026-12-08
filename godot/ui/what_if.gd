@@ -61,14 +61,16 @@ static func variants(build: Dictionary, run: Dictionary) -> Array:
 ## Plays it all; returns {base: {wins, draws, n}, tried, better: [{label,
 ## kind, wins, n}] best first (at most SHOW)}. progress(done, total) as it
 ## goes. Awaitable.
-static func play(main: Main, build: Dictionary, opponent: Dictionary, arena, seed_s: String, run: Dictionary, progress: Callable) -> Dictionary:
+## rules: what the fight was fought by, as Combat.simulate_fight's opts
+## (Arena.fight_rules_for_run): its battlefield and any duel custom.
+static func play(main: Main, build: Dictionary, opponent: Dictionary, rules: Dictionary, seed_s: String, run: Dictionary, progress: Callable) -> Dictionary:
 	var vs := variants(build, run)
 	var total := FIGHTS * (vs.size() + 1)
 	var done := [0]
 	var tally := func(b: Dictionary) -> Dictionary:
 		var r := {"wins": 0, "draws": 0, "n": FIGHTS}
 		for i in FIGHTS:
-			var res := Bot.fight_opponent(b, opponent, "%s:whatif:%d" % [seed_s, i], {"arena": arena})
+			var res := Bot.fight_opponent(b, opponent, "%s:whatif:%d" % [seed_s, i], rules)
 			if res["winner"] == "a":
 				r["wins"] += 1
 			elif res["winner"] == null:

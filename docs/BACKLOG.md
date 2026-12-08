@@ -750,12 +750,31 @@ order we'd take them.
   Checked by test/rivalries.test.js, the golden achievement cases and the
   UI smoke test (a real first-round fight with a rival).
 - [ ] **Duel customs** (M–L): real dueling traditions as fight rules,
-  each with a history card: holmgang (three shields each, used up in
-  turn; no giving ground), the munus (a crowd won by bold, bloody
-  fighting; lose with it behind you and missio spares the life), trial by
-  combat (the badly hurt yield instead of dying), first blood (the first
-  serious wound ends it). Twists, in the daily and in challenges. Rules
+  each with a history card. Twists, in the daily and in challenges. Rules
   changes: JS first, fixtures, port, deploy.
+  - [x] Step 1, trial by combat and to first blood: done (7 December
+    2026). src/data/customs.js; combat.js ends a fight by a custom with
+    the loser out alive (`dead`, cause `yielded` or `first blood`; the
+    tick snapshot says `out`), and the run twists of the same names bring
+    one to every fight of a run, rivals' and champions' included
+    (arena.js fightRulesForRun). Fight codes carry it (an eleventh
+    field). Trial by combat: brought to 30 blood or less, a fighter
+    yields; about 60% of fights end so, a little shorter, warrior spread
+    as usual. To first blood: an arm or leg put out of use loses
+    (wound level 3); at level 2 the first good hit ended most fights in
+    under 3 ticks and the Hawaiian Koa and Agojie fell to 21–37%, so 3
+    it is: about half end by it, spread as usual. The daily deals twists
+    like a deck from 8 December (each once a week, never twice running;
+    days before keep their draw). The stage shows a yield (weapon thrown
+    down, on the knees) and first blood (hurt, weapon lowered), the bars
+    say Yielded or First blood, the timeline marks the blow, the header
+    a chip with the rule, and the run's first fight a history card.
+    Checked by test/customs.test.js, golden fights, replays and dailies,
+    and the UI smoke test.
+  - [ ] Step 2: holmgang (three shields each, used up in turn; no giving
+    ground) and the munus (a crowd won by bold, bloody fighting; lose
+    with it behind you and missio spares the life). These need engine
+    pieces (shields used up, a crowd meter), not just a new way to end.
 - [ ] **Era drafts** (S–M): drafts from one age or region, with that age's
   gear only (no plate in the Bronze Age): Bronze and Iron (Egyptian,
   Spartan, Persian, Celt, Legionary, Gladiator), the Americas, the

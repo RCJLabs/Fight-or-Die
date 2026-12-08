@@ -619,7 +619,7 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				var opp := Bot.opponent_for_run(c["run"])
 				var gr: Dictionary = c["run"]
 				var r := Bot.fight_opponent(Run.to_build(gr), opp, "%s:fight:%d" % [gr["seed"], int(gr["round"])],
-					{"arena": Arena.arena_for_run(gr), "names": {"a": "Mine", "b": "Theirs"}})
+					Arena.fight_rules_for_run(gr).merged({"names": {"a": "Mine", "b": "Theirs"}}))
 				var evs: Array = r["events"].filter(func(e): return e["type"] != "tick").slice(0, 12)
 				actual = {"kind": "ghost", "run": c["run"], "opponent": opp, "fight": {"winner": r["winner"], "method": r["method"],
 					"ticks": r["ticks"], "names": r["names"], "final": r["final"], "builds": r["builds"], "events": evs}}
@@ -783,8 +783,11 @@ func _replay_mutator(c: Dictionary) -> Dictionary:
 		opponents.append(o)
 	shopper["round"] = 6
 	var fseed := "%s:fight" % seed
-	var res := Combat.simulate_fight(Run.to_build(shopper), opponents[2]["build"], fseed, {"arena": Arena.arena_for_run(shopper)})
-	var fight := {"seed": fseed, "arena": Arena.arena_for_run(shopper), "winner": res["winner"], "method": res["method"], "ticks": res["ticks"], "final": res["final"]}
+	var rules := Arena.fight_rules_for_run(shopper)
+	var res := Combat.simulate_fight(Run.to_build(shopper), opponents[2]["build"], fseed, rules)
+	var fight := {"seed": fseed}
+	fight.merge(rules)
+	fight.merge({"winner": res["winner"], "method": res["method"], "ticks": res["ticks"], "final": res["final"]})
 	return {"kind": "mutatorRun", "mutator": c["mutator"], "seed": seed, "draft": draft.duplicate(true), "run": created, "econ": econ,
 		"bought": bought, "next": after, "arenas": arenas, "opponents": opponents, "fight": fight}
 

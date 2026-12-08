@@ -12,7 +12,7 @@ import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { NEMESIS_RULES, RIVAL_STYLES } from '../data/rivals.js';
 import { TACTIC_OPTIONS } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
-import { arenaForRun } from './arena.js';
+import { fightRulesForRun } from './arena.js';
 import { kitToLoadout } from './builds.js';
 import { mirrorResult, simulateFight } from './combat.js';
 import { buildSynergies } from './fighter.js';
@@ -481,7 +481,7 @@ export function playRun(seed, personality = 'smart', unlocked = null, hooks = {}
     const opp = opponentForRun(run);
     if (personality === 'smart') orderFor(run, `${seed}:player`, { style: opp.build.loadout.ranged ? 'ranged' : 'melee' });
     hooks.onShop?.(run);
-    const result = simulateFight(Run.toBuild(run), opp.build, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
+    const result = simulateFight(Run.toBuild(run), opp.build, `${run.seed}:fight:${run.round}`, fightRulesForRun(run));
     const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
     Run.recordResult(run, outcome, { opponent: opp.warriorId, method: result.method, ticks: result.ticks }, opp.build);
     hooks.onFight?.(run, { outcome, blood: result.final.a.blood, ticks: result.ticks, opponent: opp.warriorId });
@@ -545,7 +545,7 @@ export function fightOpponent(build, opponent, seed, opts = {}) {
  */
 export function playRound(run) {
   const opponent = opponentForRun(run);
-  const result = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${run.round}`, { arena: arenaForRun(run) });
+  const result = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${run.round}`, fightRulesForRun(run));
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
   Run.recordResult(run, outcome, { opponent: opponent.warriorId, method: result.method, ticks: result.ticks }, opponent.build);
   return { opponent, result, outcome };

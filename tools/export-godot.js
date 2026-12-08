@@ -37,12 +37,13 @@ import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { decide } from '../src/engine/ai.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { championOpponent, draftBot, draftRun, fightOpponent, opponentFor, opponentForRun } from '../src/engine/bot.js';
-import { arenaForRun } from '../src/engine/arena.js';
+import { fightRulesForRun } from '../src/engine/arena.js';
 import * as Arena from '../src/engine/arena.js';
 import * as Lobby from '../src/engine/lobby.js';
 import * as Unlocks from '../src/engine/unlocks.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
-import { DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
+import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
+import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
 import { CONTRACTS } from '../src/data/contracts.js';
@@ -107,7 +108,8 @@ function exportData() {
     'godot/data/chronicles.json': dataFile({ rules: CHRONICLE_RULES, chronicles: CHRONICLES }),
     'godot/data/rivalries.json': dataFile({ rules: RIVALRY_RULES, rivalries: RIVALRIES }),
     'godot/data/scenarios.json': dataFile({ scenarios: SCENARIOS }),
-    'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
+    'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
+    'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
     'godot/data/warriors.json': dataFile(WARRIOR_IDS.map((id) => WARRIORS[id])),
@@ -451,6 +453,7 @@ const REQUIRED_FEATURES = [
   ...ORDER_IDS.map((id) => `order:${id}`),
   ...Object.keys(BATTLE_CRIES).map((id) => `cry:${id}`),
   'act:attack', 'act:guard', 'act:recover', 'act:reload', 'act:advance', 'act:retreat', 'act:stagger',
+  'end:yielded', 'end:first blood', 'death:yielded', 'death:first blood',
 ];
 
 /** Hand-made builds that reach rare rules: misfire and reload, iaijutsu, pilum fouling, obsidian chipping, signature effects. */
@@ -555,6 +558,17 @@ function fightCases(pool) {
   const drilled = ['zulu', 'haudenosaunee', 'comanche'].map((w) => draftBot(w, 14, `golden:drill:${w}`, 'greedy').build);
   if (!drilled.every((b) => b.drill)) throw new Error('drill cases: a late thin-pool draft did not drill');
   drilled.forEach((A, j) => cases.push(tracedFight(A, j === 2 ? drilled[0] : drng.pick(pool), `golden:drill:${j}`, {})));
+  // Duel customs (data/customs.js), their own rng: each on drafted builds,
+  // with a lingering wound, a battle cry and a battlefield among them.
+  const xrng = createRng('golden:customs');
+  for (const custom of CUSTOM_IDS) {
+    for (let j = 0; j < 8; j++) {
+      const A0 = xrng.pick(pool);
+      const B = xrng.pick(pool);
+      const A = j === 3 ? { ...A0, wounds: { arms: 1, torso: 1 } } : j === 4 ? { ...A0, cry: { t: 2, kind: 'press' } } : A0;
+      cases.push(tracedFight(A, B, `golden:custom:${custom}:${j}`, j === 5 ? { custom, arena: 'mud' } : j === 6 ? { custom, maxTicks: 5 } : { custom }));
+    }
+  }
   // Top up until every rule in REQUIRED_FEATURES shows up at least once.
   const seen = new Set();
   for (const c of cases) for (const f of featuresOf(c)) seen.add(f);
@@ -1324,7 +1338,7 @@ function ghostCases() {
       run.round = round;
       const opponent = opponentForRun(run);
       const names = { a: 'Mine', b: 'Theirs' };
-      const r = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${round}`, { arena: arenaForRun(run), names });
+      const r = fightOpponent(Run.toBuild(run), opponent, `${run.seed}:fight:${round}`, { ...fightRulesForRun(run), names });
       const fight = { winner: r.winner, method: r.method, ticks: r.ticks, names: r.names, final: r.final, builds: r.builds,
         events: r.events.filter((e) => e.type !== 'tick').slice(0, 12) };
       out.push({ run: structuredClone(run), opponent, fight });
@@ -1490,12 +1504,14 @@ function mutatorCases() {
     });
     shopper.round = 6;
     const fseed = `${seed}:fight`;
-    const r = simulateFight(Run.toBuild(shopper), opponents[2].build, fseed, { arena: arenaForRun(shopper) });
-    const fight = { seed: fseed, arena: arenaForRun(shopper), winner: r.winner, method: r.method, ticks: r.ticks, final: r.final };
+    const r = simulateFight(Run.toBuild(shopper), opponents[2].build, fseed, fightRulesForRun(shopper));
+    const fight = { seed: fseed, ...fightRulesForRun(shopper), winner: r.winner, method: r.method, ticks: r.ticks, final: r.final };
     return { kind: 'mutatorRun', mutator, seed, draft: structuredClone(draft), run: created, econ, bought, next: after, arenas, opponents, fight };
   });
   const dates = ['2026-12-01', '2026-12-06', '2026-12-07', '2026-12-08', '2027-01-01', '2027-02-14', '2027-07-04', '2028-02-29'];
-  out.push({ kind: 'dailyMutators', days: dates.map((date) => ({ date, mutator: Run.dailyMutator(date) })) });
+  // And two months of days from the deck's first, through its reshuffles.
+  for (let k = 0; k < 60; k++) dates.push(new Date(Date.UTC(2026, 11, 8 + k)).toISOString().slice(0, 10));
+  out.push({ kind: 'dailyMutators', days: [...new Set(dates)].map((date) => ({ date, mutator: Run.dailyMutator(date) })) });
   return out;
 }
 
@@ -1539,6 +1555,15 @@ function replayCases(fights) {
     const fight = { a: cried.builds.a, b: cried.builds.b, seed: cried.seed, arena: null, names: null, round: 5 };
     out.push({ code: encodeFight(fight), fight, sameRules: true });
   }
+  // Fights by a duel custom: an eleventh field, after the cries' (empty, or
+  // a side's), and a code with a custom this version doesn't know.
+  const customs = [fights.find((c) => c.opts.custom && !c.builds.a.cry && !c.builds.b.cry), fights.find((c) => c.opts.custom && c.builds.a.cry)];
+  for (const c of customs) {
+    const fight = { a: c.builds.a, b: c.builds.b, seed: c.seed, arena: c.opts.arena ?? null, names: null, round: 6, custom: c.opts.custom };
+    out.push({ code: encodeFight(fight), fight, sameRules: true });
+  }
+  const unknown = new TextDecoder().decode(Buffer.from(out.at(-1).code.slice(CODE_PREFIX.length), 'base64url')).replace(/\|[a-z-]+$/, '|duel');
+  out.push({ code: CODE_PREFIX + Buffer.from(unknown).toString('base64url'), fight: null, error: decodeFight(CODE_PREFIX + Buffer.from(unknown).toString('base64url')).error });
   for (const c of out) {
     const d = decodeFight(c.code);
     if (c.fight ? !d.ok || d.sameRules !== c.sameRules : d.ok) throw new Error(`replay case ${c.code}`);

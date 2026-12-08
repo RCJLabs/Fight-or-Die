@@ -106,11 +106,18 @@ func build() -> void:
 	_heroic(head, d)
 	_twist(head, d)
 	if not compact:
-		Ui.spacer(head)
 		var hint := "Each warrior goes to one seat."
 		if d.has("locked"):
 			hint += " Beat a warrior you haven't recruited to recruit it."
-		Ui.label(head, hint, "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		# It takes the room that's left, cut short with … (whole in its tooltip).
+		var hl := Ui.label(head, hint, "SmallMuted", false)
+		hl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		hl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		hl.clip_text = true
+		hl.mouse_filter = Control.MOUSE_FILTER_STOP
+		hl.tooltip_text = hint
 
 	# The six seats in pick order.
 	var seats := Ui.hbox(page, 4 if compact else 6)

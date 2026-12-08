@@ -11,7 +11,7 @@ import { ORDER_IDS, ORDERS } from '../data/orders.js';
 import { SYNERGIES } from '../data/synergies.js';
 import { TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../data/warriors.js';
-import { arenaForRun } from '../engine/arena.js';
+import { arenaForRun, fightRulesForRun } from '../engine/arena.js';
 import { opponentForRun } from '../engine/bot.js';
 import { iconicBuild } from '../engine/builds.js';
 import { simulateFight } from '../engine/combat.js';
@@ -784,7 +784,7 @@ function doFight() {
   const them = WARRIORS[opponent.warriorId].name;
   const result = simulateFight(Run.toBuild(r), opponent.build, `${r.seed}:fight:${r.round}`, {
     names: { a: `Your ${you}`, b: opponent.champion ? opponent.champion.name : `Rival ${them}` },
-    arena: arenaForRun(r),
+    ...fightRulesForRun(r),
   });
   const outcome = result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw';
   const round = r.round;

@@ -13,10 +13,12 @@ const PER_FRAME := 5
 
 
 ## Plays the fights; returns {wins, draws, n}. Awaitable.
-static func play(main: Main, build: Dictionary, opponent: Dictionary, arena, seed_s: String) -> Dictionary:
+## rules: what the round is fought by (Arena.fight_rules_for_run): its
+## battlefield and any duel custom.
+static func play(main: Main, build: Dictionary, opponent: Dictionary, rules: Dictionary, seed_s: String) -> Dictionary:
 	var out := {"wins": 0, "draws": 0, "n": FIGHTS}
 	for i in FIGHTS:
-		var r := Bot.fight_opponent(build, opponent, "%s:%d" % [seed_s, i], {"arena": arena})
+		var r := Bot.fight_opponent(build, opponent, "%s:%d" % [seed_s, i], rules)
 		if r["winner"] == "a":
 			out["wins"] += 1
 		elif r["winner"] == null:

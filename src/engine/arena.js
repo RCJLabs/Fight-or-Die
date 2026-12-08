@@ -18,3 +18,17 @@ export function arenaFor(seed, round, mutator = null) {
 
 /** The arena of a run's current round. */
 export const arenaForRun = (run) => arenaFor(run.seed, run.round, run.mutator ?? null);
+
+/** The duel custom (data/customs.js) a mutator's fights are fought by, or null. */
+export function customFor(mutator = null) {
+  return (mutator ? MUTATORS[mutator]?.effect.custom : null) ?? null;
+}
+
+/**
+ * What a run's current round is fought by, as simulateFight's opts: its
+ * battlefield, and its mutator's duel custom if it has one.
+ */
+export function fightRulesForRun(run) {
+  const custom = customFor(run.mutator ?? null);
+  return custom ? { arena: arenaForRun(run), custom } : { arena: arenaForRun(run) };
+}

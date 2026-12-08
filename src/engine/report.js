@@ -33,6 +33,8 @@ export function formatEvent(e, names) {
     case 'cry':
       return `${A} ${BATTLE_CRIES[e.kind].log}.`;
     case 'death':
+      if (e.cause === 'yielded') return `${A} yields.`;
+      if (e.cause === 'first blood') return `${A} is badly wounded: first blood.`;
       return e.cause === 'bled out' ? `${A} bleeds out.` : `${A} falls.`;
     case 'end':
       if (e.method === 'decision') return `Time is called. ${names[e.winner]} wins on condition.`;
@@ -139,7 +141,7 @@ export function formatLog(result) {
   return logLines(result).map((l) => `[${String(l.t).padStart(2, '0')}] ${l.text}`);
 }
 
-const METHOD_WORDS = { killed: 'killed', 'bled out': 'bled out', decision: 'on condition', draw: 'draw', mutual: 'both fell' };
+const METHOD_WORDS = { killed: 'killed', 'bled out': 'bled out', yielded: 'yielded', 'first blood': 'first blood', decision: 'on condition', draw: 'draw', mutual: 'both fell' };
 
 export function breakdown(result) {
   const { names, final } = result;

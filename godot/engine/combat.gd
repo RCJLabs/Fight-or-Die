@@ -60,6 +60,9 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	var fb := Fighter.derive(build_b, arena, oa.get("foe") if oa != null else null)
 	var fight := Fight.new()
 	fight.arena = arena
+	# A duel custom (src/data/customs.js): one this version knows, or none.
+	var custom = opts.get("custom")
+	fight.custom = custom if custom is String and GameData.customs().has(custom) else null
 	fight.seed = Rng.seed_string(seed_value)
 	fight.rng = Rng.new(seed_value)
 	var max_ticks = opts.get("maxTicks")
@@ -188,6 +191,7 @@ static func clone_fight(fight: Fight, seed_value) -> Fight:
 	copy.cries = {"a": null, "b": null}
 	copy.names = fight.names
 	copy.arena = fight.arena
+	copy.custom = fight.custom
 	copy.a = fight.a.clone()
 	copy.b = fight.b.clone()
 	copy.band = fight.band
@@ -207,6 +211,7 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	var a := fight.a
 	var b := fight.b
 	var events := fight.events
+	var custom: Dictionary = GameData.customs()[fight.custom] if fight.custom != null else {}
 	fight.t += 1
 	var t := fight.t
 
@@ -278,7 +283,7 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 		if c.dead:
 			continue
 		var opp := b if c == a else a
-		_resolve_attack(c, opp, c.action["weapon"], band, rng, t, events)
+		_resolve_attack(c, opp, c.action["weapon"], band, rng, t, events, custom)
 	for c in sides:
 		if not c.dead and c.action["type"] == "reload":
 			_do_reload(c, t, events)
@@ -292,8 +297,8 @@ static func step_fight(fight: Fight, force := {}) -> Fight:
 	fight.ticks_at[fight.band] += 1
 
 	# 4. Bleeding, regen.
-	_end_of_tick(a, t, events)
-	_end_of_tick(b, t, events)
+	_end_of_tick(a, t, events, custom)
+	_end_of_tick(b, t, events, custom)
 	_end_cry(a)
 	_end_cry(b)
 	events.append(_snapshot_tick(t, fight.band, a, b))
@@ -369,6 +374,8 @@ static func fight_result(fight: Fight) -> Dictionary:
 	}
 	if fight.arena != null:
 		result["arena"] = fight.arena
+	if fight.custom != null:
+		result["custom"] = fight.custom
 	return result
 
 
@@ -376,13 +383,22 @@ static func _snapshot_tick(t: int, band: int, a: Combatant, b: Combatant) -> Dic
 	return {"t": t, "type": "tick", "band": band, "a": _tick_side(a), "b": _tick_side(b)}
 
 
+## Ways out of a fight alive (src/data/customs.js): dead, but not dead.
+const OUT_ALIVE := ["yielded", "first blood"]
+
+
 static func _tick_side(c: Combatant) -> Dictionary:
-	return {
+	var out: bool = c.dead and c.death_cause in OUT_ALIVE
+	var s := {
 		"blood": maxi(0, roundi(c.blood)),
 		"stamina": roundi(c.stamina),
-		"dead": c.dead,
-		"act": c.action["type"],
+		"dead": c.dead and not out,
 	}
+	# Out of the fight alive: the cause.
+	if out:
+		s["out"] = c.death_cause
+	s["act"] = c.action["type"]
+	return s
 
 
 static func _pay_cost(c: Combatant) -> void:
@@ -397,7 +413,7 @@ static func _pay_cost(c: Combatant) -> void:
 	c.stamina = maxf(0, c.stamina - cost)
 
 
-static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, band: int, rng: Rng, t: int, events: Array) -> void:
+static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, band: int, rng: Rng, t: int, events: Array, custom := {}) -> void:
 	var s := att.stats
 	var wid: String = w["id"]
 	if not s["byWeapon"].has(wid):
@@ -506,7 +522,7 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 
 	if dmg > 0:
 		def_c.struck = true
-	var res := _apply_damage(def_c, loc, dmg, rng)
+	var res := _apply_damage(def_c, loc, dmg, rng, custom)
 	ev.merge(res, true)
 	if not def_c.dead and dmg > 0:
 		# A `bleed` wound that got through keeps bleeding.
@@ -528,12 +544,15 @@ static func _resolve_attack(att: Combatant, def_c: Combatant, w: Dictionary, ban
 		def_c.stun_next = true
 		ev["thrown"] = true
 	if def_c.dead:
-		def_c.death_cause = "killed"
-		ws["kills"] += 1
-		events.append({"t": t, "type": "death", "who": def_c.side, "cause": "killed", "by": wid})
+		# Killed, or out of the fight alive by a duel custom (_apply_damage).
+		if def_c.death_cause == null:
+			def_c.death_cause = "killed"
+		if def_c.death_cause == "killed":
+			ws["kills"] += 1
+		events.append({"t": t, "type": "death", "who": def_c.side, "cause": def_c.death_cause, "by": wid})
 
 
-static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng) -> Dictionary:
+static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng, custom := {}) -> Dictionary:
 	var sev := Formulas.severity(dmg)
 	def_c.blood -= dmg
 	def_c.hurt[loc] += dmg
@@ -549,6 +568,18 @@ static func _apply_damage(def_c: Combatant, loc: String, dmg: int, rng: Rng) -> 
 	var lethal: bool = (loc == "head" or loc == "torso") and def_c.wounds[loc] >= 3
 	if lethal or def_c.blood <= 0:
 		def_c.dead = true
+	elif not custom.is_empty():
+		# A duel custom puts them out alive: a new wound bad enough for first
+		# blood, or blood low enough to yield.
+		var cause = null
+		var bad := int(custom.get("wound", 0))
+		if bad > 0 and def_c.wounds[loc] > before and def_c.wounds[loc] >= bad:
+			cause = "first blood"
+		elif custom.get("yieldAt") != null and def_c.blood <= float(custom["yieldAt"]):
+			cause = "yielded"
+		if cause != null:
+			def_c.dead = true
+			def_c.death_cause = cause
 	var res := {"sev": sev, "woundLevel": def_c.wounds[loc], "woundUp": def_c.wounds[loc] > before, "stunned": stunned, "lethal": lethal}
 	if steadied:
 		res["steadied"] = true
@@ -629,7 +660,7 @@ static func _resolve_movement(a: Combatant, b: Combatant, band: int, rng: Rng, t
 	return to if ok else band
 
 
-static func _end_of_tick(c: Combatant, t: int, events: Array) -> void:
+static func _end_of_tick(c: Combatant, t: int, events: Array, custom := {}) -> void:
 	if c.dead:
 		return
 	var sev: int = c.wounds["head"] + c.wounds["torso"] + c.wounds["arms"] + c.wounds["legs"]
@@ -640,6 +671,12 @@ static func _end_of_tick(c: Combatant, t: int, events: Array) -> void:
 			c.dead = true
 			c.death_cause = "bled out"
 			events.append({"t": t, "type": "death", "who": c.side, "cause": "bled out"})
+			return
+		# Trial by combat (src/data/customs.js): bled low enough, they yield.
+		if custom.get("yieldAt") != null and c.blood <= float(custom["yieldAt"]):
+			c.dead = true
+			c.death_cause = "yielded"
+			events.append({"t": t, "type": "death", "who": c.side, "cause": "yielded"})
 			return
 	var type: String = c.action["type"]
 	var regen: float = Formulas.REGEN["base"] + (Formulas.REGEN["guard"] if type == "guard" else (Formulas.REGEN["recover"] if type == "recover" else 0))

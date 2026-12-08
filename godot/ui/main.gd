@@ -1675,20 +1675,24 @@ func _prepare_round() -> Dictionary:
 	var seed := "%s:fight:%d" % [r["seed"], int(r["round"])]
 	var names := {"a": "Your %s" % you, "b": opponent_name(opponent)}
 	var arena = Arena.arena_for_run(r)
+	# The battlefield, and the duel custom of the run's twist if it has one.
+	var rules := Arena.fight_rules_for_run(r)
 	# A live opponent may have you fight as side b: the result is mirrored,
 	# so you're still a here (Bot.fight_opponent).
-	var result := Bot.fight_opponent(mine, opponent, seed, {"names": names, "arena": arena})
+	var result := Bot.fight_opponent(mine, opponent, seed, rules.merged({"names": names}))
 	# The fight as a code to share or watch again (Replay); the round's tile
 	# on the end screen keeps it. It's the fight as simulated, sides and all.
 	var fc := {"a": mine, "b": opponent["build"], "seed": seed, "arena": arena, "names": names, "round": int(r["round"])}
 	if opponent.get("side") == "b":
 		fc = {"a": opponent["build"], "b": mine, "seed": seed, "arena": arena, "names": {"a": names["b"], "b": names["a"]}, "round": int(r["round"])}
+	if rules.has("custom"):
+		fc["custom"] = rules["custom"]
 	var code := Replay.encode_fight(fc)
 	var outcome := "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw")
 	var round := int(r["round"])
 	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
 	# For "What would have won" (WhatIf): the fight as it was set up.
-	var what_if := {"build": mine, "arena": arena, "seed": seed, "market": int(r.get("market", 1)), "mutator": r.get("mutator")}
+	var what_if := {"build": mine, "arena": arena, "rules": rules, "seed": seed, "market": int(r.get("market", 1)), "mutator": r.get("mutator")}
 	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
@@ -1765,6 +1769,8 @@ func watch_code(code: String) -> String:
 		return d["error"]
 	var f: Dictionary = d["fight"]
 	var opts := {"arena": f["arena"]}
+	if f.get("custom") != null:
+		opts["custom"] = f["custom"]
 	if f["names"] is Dictionary:
 		opts["names"] = f["names"]
 	var result := Combat.simulate_fight(f["a"], f["b"], f["seed"], opts)
@@ -2214,7 +2220,7 @@ func council_build(i := -1) -> Dictionary:
 
 
 func _council_key(build: Dictionary) -> String:
-	return JSON.stringify([build, scout()["build"], Arena.arena_for_run(run)])
+	return JSON.stringify([build, scout()["build"], Arena.fight_rules_for_run(run)])
 
 
 ## A result for this build against this opponent, this round, or null.
@@ -2252,7 +2258,7 @@ func ask_council(i := -1) -> void:
 			continue
 		council["busy"] = key
 		refresh()
-		var r: Dictionary = await Council.play(self, b, scout(), Arena.arena_for_run(run), "council:" + rk)
+		var r: Dictionary = await Council.play(self, b, scout(), Arena.fight_rules_for_run(run), "council:" + rk)
 		if council["round_key"] != rk:
 			return
 		council["results"][key] = r

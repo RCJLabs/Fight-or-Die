@@ -210,7 +210,7 @@ static func heroic_rules(run_or_level) -> Dictionary:
 
 
 ## No mutator: the usual rules.
-const NO_MUTATOR := {"arena": null, "quality": 1, "noSlots": [], "startRanged": false, "slotWeight": {}, "winGold": 0, "noInterest": false}
+const NO_MUTATOR := {"arena": null, "quality": 1, "noSlots": [], "startRanged": false, "slotWeight": {}, "winGold": 0, "noInterest": false, "custom": null}
 
 
 ## A mutator id, or null for none or one that doesn't exist (JS mutatorId).
@@ -237,7 +237,45 @@ static func mutator_rules(run_or_id) -> Dictionary:
 static func daily_mutator(date) -> Variant:
 	if not (date is String) or date < GameData.daily_mutators_from():
 		return null
-	return Rng.new("daily:%s:mutator" % date).pick(GameData.mutator_ids())
+	# A mutator joins on its dailyFrom: the days before keep theirs.
+	var pool: Array = GameData.mutator_ids().filter(func(id): return str(GameData.mutators()[id].get("dailyFrom", GameData.daily_mutators_from())) <= date)
+	if date < GameData.daily_deck_from():
+		return Rng.new("daily:%s:mutator" % date).pick(pool)
+	# Dealt like a deck: every mutator once in each run of pool.size() days,
+	# and never the same two days running where one deal meets the next.
+	var day := day_number(date) - day_number(GameData.daily_deck_from())
+	var n := pool.size()
+	var k := floori(float(day) / n)
+	var deck := _shuffled(Rng.new("daily:deck:%d" % k), pool)
+	if day >= n and n > 2 and deck[0] == _shuffled(Rng.new("daily:deck:%d" % (k - 1)), pool)[n - 1]:
+		var first = deck[0]
+		deck[0] = deck[1]
+		deck[1] = first
+	return deck[day % n]
+
+
+## Fisher–Yates with an rng (JS shuffleWith, as Lobby deals seats).
+static func _shuffled(rng: Rng, arr: Array) -> Array:
+	var a := arr.duplicate()
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.int_range(0, i + 1)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+	return a
+
+
+## A "YYYY-MM-DD" date as a count of days from 1970-01-01, by arithmetic
+## (JS dayNumber).
+static func day_number(date: String) -> int:
+	var p := date.split("-")
+	var m := int(p[1])
+	var d := int(p[2])
+	var y := int(p[0]) - (1 if m <= 2 else 0)
+	var era := floori(y / 400.0)
+	var yoe := y - era * 400
+	var doy := floori((153 * (m - 3 if m > 2 else m + 9) + 2) / 5.0) + d - 1
+	return era * 146097 + yoe * 365 + floori(yoe / 4.0) - floori(yoe / 100.0) + doy - 719468
 
 
 ## The starting loadout under a mutator: its stars, empty slots and ranged weapon.

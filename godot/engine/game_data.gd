@@ -58,6 +58,8 @@ static var _heroic: Dictionary = {}
 static var _mutators: Dictionary = {}
 static var _mutator_ids: Array[String] = []
 static var _daily_mutators_from := ""
+static var _daily_deck_from := ""
+static var _customs: Dictionary = {}
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
 static var _materials: Dictionary = {}
@@ -186,9 +188,12 @@ static func ensure_loaded() -> void:
 	_mutator_ids.clear()
 	if md is Dictionary:
 		_daily_mutators_from = str(md["dailyFrom"])
+		_daily_deck_from = str(md.get("deckFrom", ""))
 		for m in md["mutators"]:
 			_mutators[m["id"]] = m
 			_mutator_ids.append(m["id"])
+	var cud = load_json("customs.json")
+	_customs = cud["customs"] if cud is Dictionary else {}
 	var ad = load_json("achievements.json")
 	_achievement_data = ad if ad is Dictionary else {"rules": {}, "groups": [], "achievements": []}
 
@@ -377,6 +382,18 @@ static func mutator_ids() -> Array[String]:
 static func daily_mutators_from() -> String:
 	ensure_loaded()
 	return _daily_mutators_from
+
+
+## The first day the daily deals its mutators like a deck (JS DAILY_DECK_FROM).
+static func daily_deck_from() -> String:
+	ensure_loaded()
+	return _daily_deck_from
+
+
+## Duel customs (src/data/customs.js) by id: {id, name, yieldAt?, wound?}.
+static func customs() -> Dictionary:
+	ensure_loaded()
+	return _customs
 
 
 ## ACHIEVEMENTS (src/data/achievements.js), in list order: {id, group, name, desc}.

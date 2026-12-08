@@ -2,11 +2,11 @@
 /**
  * Balance and debug harness. Runs the same engine as the browser.
  *
- *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S]
+ *   node tools/sim.js fight    [--a samurai] [--b knight] [--round R] [--seed S] [--arena rain] [--custom first-blood]
  *   node tools/sim.js replay   --code FOD-…    a fight code (Copy fight code in the game), with its full log
  *   node tools/sim.js matchup  [--a samurai] [--b knight] [--round R] [-n 1000] [--seed S]
  *   node tools/sim.js debate   --code DEBATE-…  a debate code (Settle the debate in the game), and its result
- *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain]
+ *   node tools/sim.js drafts   [--rounds 2,5,8] [-n 2000] [--seed S] [--min 40] [--arena rain] [--custom trial]
  *   node tools/sim.js champions [--rounds 4,8,15] [-n 2000] [--seed S] [--tune '{"lootLead":1}']
  *   node tools/sim.js orders   [--rounds 3,6,9] [-n 2000] [--k 4] [--seed S]
  *   node tools/sim.js bots     [--a smart] [--b greedy] [--rounds 3,6,9,12] [-n 2000] [--seed S]
@@ -62,6 +62,9 @@ import { createRng } from '../src/engine/rng.js';
 import { RULES, toBuild } from '../src/engine/run.js';
 import { createProfile, recordFight } from '../src/engine/unlocks.js';
 
+/** simulateFight's opts from --arena and --custom (a duel custom, data/customs.js). */
+const fightOpts = (o) => ({ ...(o.arena ? { arena: o.arena } : {}), ...(o.custom ? { custom: o.custom } : {}) });
+
 function parseArgs(argv) {
   const [cmd = 'help', ...rest] = argv;
   const opts = {};
@@ -114,7 +117,7 @@ function cmdFight(o) {
   console.log(describeBuild(A));
   console.log(describeBuild(B));
   console.log('');
-  const r = simulateFight(A, B, seed, o.arena ? { arena: o.arena } : {});
+  const r = simulateFight(A, B, seed, fightOpts(o));
   for (const line of formatLog(r)) console.log(line);
   console.log('');
   for (const line of breakdownLines(r)) console.log(line);
@@ -219,7 +222,7 @@ function cmdDrafts(o) {
       const pa = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
       const pb = rng.chance(BOT_RULES.smartShare) ? 'smart' : 'random';
       const [A, B] = draftPair([wa, `${seed}:${round}:${i}:A`, pa], [wb, `${seed}:${round}:${i}:B`, pb], round).map(toBuild);
-      const r = simulateFight(A, B, `${seed}:${round}:${i}`, o.arena ? { arena: o.arena } : {});
+      const r = simulateFight(A, B, `${seed}:${round}:${i}`, fightOpts(o));
       ticks += r.ticks;
       methods[r.method] = (methods[r.method] ?? 0) + 1;
 
