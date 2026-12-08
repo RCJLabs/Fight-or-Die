@@ -111,6 +111,14 @@ Up to six players draft together and play their runs on one clock
 - **Leaving:** a player not ready by the deadline drops out of the lobby, and
   one who leaves hands their seat to a bot. Either way their run plays on as
   an ordinary online run against ghosts. A run that ends leaves the lobby.
+- **Watching after you're out:** a run that ends leaves the lobby's play,
+  but its player can still look: the lobby view lists every round's fights
+  (`fights`: round, seat labels, names, result from side a, method), kept
+  on the lobby as each run is checked (two players who met share one
+  entry, side a's). `GET /v1/lobbies/:code/fights/:round` gives that
+  round's with fight codes, which the client plays as a spectator (the
+  winner named, not Victory or Defeat). The end screen of a live run says
+  Watch your lobby; the client polls the lobby while that screen is open.
 - Lobbies live in the server's memory: a restart ends them, and their runs
   play on as ordinary online runs. The client polls the lobby each second or
   two (no sockets), which also keeps Fly's machine awake.
@@ -217,6 +225,7 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/lobbies/:code/pick` | `{ warriorId }` → lobby |
 | `POST /v1/lobbies/:code/ready` | `{ round, log, ghosts }` → lobby |
 | `POST /v1/lobbies/:code/leave` | `{ left }` |
+| `GET /v1/lobbies/:code/fights/:round` | the round's fights, each with its fight code, for watching |
 
 - **Who you are:** registering returns a secret token, sent as
   `Authorization: Bearer …`; the server keeps only its hash. No accounts or

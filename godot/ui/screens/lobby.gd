@@ -10,6 +10,9 @@ var _target := 0
 
 
 func build() -> void:
+	if main.lobby_live:
+		_build_live()
+		return
 	var po: Dictionary = main.play_on
 	if main.run == null or po.is_empty():
 		main.home.call_deferred()
@@ -325,7 +328,158 @@ func _run_until(last: int, catching: bool) -> void:
 	rebuild()
 
 
+# ── A live lobby, watched after your run (Main.open_live_watch) ───────────
+
+var _live_view_round := 0
+
+
+func _build_live() -> void:
+	if main.run == null:
+		main.home.call_deferred()
+		return
+	var compact: bool = main.compact
+	var v = main.live_watch_view
+	var outer := Ui.vbox(Ui.margin(self, main.pad() if compact else 24), 8 if compact else 12)
+	var head := Ui.hbox(outer, 12)
+	Ui.label(head, "Your lobby plays on", "H1" if not compact else "H2", false)
+	if v is Dictionary:
+		var done: bool = str(v.get("status")) == "done"
+		var sub := Ui.label(head, "Finished" if done else "Round %d · %ds left" % [int(v.get("round", 0)), int(float(v.get("left", 0)) / 1000.0)], "Muted", false)
+		sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(head)
+	if not (v is Dictionary):
+		var box := Ui.card(outer, "Card", 6)
+		Ui.label(box, main.live_watch_error if main.live_watch_error != "" else "Looking for your lobby…", "H3")
+	else:
+		if main.live_watch_error != "":
+			Ui.label(outer, main.live_watch_error, "SmallMuted")
+		if str(v.get("status")) == "done":
+			_live_finale(outer, v, compact)
+		var body := Ui.hbox(outer, 12 if compact else 16)
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_live_table(Ui.scroll(Ui.expand(Ui.vbox(body, 0)), 6), v, compact)
+		_live_round(Ui.scroll(Ui.expand(Ui.vbox(body, 0), 1.25), 6), v, compact)
+	var actions := Ui.hbox(outer, 10)
+	Ui.spacer(actions)
+	Ui.button(actions, "Back to your run", func(): main.show_screen("end"), "GhostButton")
+	Ui.button(actions, "Draft a new run  →", func(): main.start_draft(), "PrimaryButton")
+
+
+## The players in the table: best record first, bots after them.
+static func live_order(seats: Array) -> Array:
+	var rows := seats.filter(func(s): return s.get("name") != null)
+	rows.sort_custom(func(x, y):
+		if int(x["wins"]) != int(y["wins"]):
+			return int(x["wins"]) > int(y["wins"])
+		return int(x["losses"]) < int(y["losses"]))
+	return rows + seats.filter(func(s): return s.get("name") == null)
+
+
+func _live_finale(outer: VBoxContainer, v: Dictionary, compact: bool) -> void:
+	var rows := live_order(v["seats"])
+	if rows.is_empty() or rows[0].get("name") == null:
+		return
+	var top: Dictionary = rows[0]
+	var banner := Ui.panel()
+	var sb := UiTheme.box(Ui.c("card"), Ui.c("gold"), 12, 1, 14, 10)
+	sb.border_width_left = 6
+	banner.add_theme_stylebox_override("panel", sb)
+	outer.add_child(banner)
+	var row := Ui.hbox(banner, 14)
+	if top.get("warriorId") != null:
+		row.add_child(Ui.token(top["warriorId"], 40 if compact else 52))
+	var col := Ui.expand(Ui.vbox(row, 2))
+	var who: String = "You" if top["you"] else str(top["name"])
+	var t := Ui.label(col, "%s finished on top, with %d wins." % [who, int(top["wins"])], "H2" if not compact else "H3", false)
+	t.add_theme_color_override("font_color", Ui.c("gold"))
+	var players := rows.filter(func(s): return s.get("name") != null)
+	for i in players.size():
+		if players[i]["you"]:
+			Ui.label(col, "You finished %s of %d players." % [_ordinal(i + 1), players.size()], "Small")
+
+
+func _live_table(col: VBoxContainer, v: Dictionary, compact: bool) -> void:
+	var card := Ui.card(col, "Card", 6)
+	Ui.label(card, "Standings", "H3")
+	var rows := live_order(v["seats"])
+	var place := 0
+	for s in rows:
+		var row := Ui.hbox(card, 8)
+		var bot: bool = s.get("name") == null
+		if not bot:
+			place += 1
+		var gone: bool = str(s["state"]) in ["out", "left", "dropped"]
+		if gone or bot:
+			row.modulate.a = 0.55
+		Ui.label(row, "" if bot else str(place), "H3", false).custom_minimum_size.x = 18
+		if s.get("warriorId") != null:
+			row.add_child(Ui.token(s["warriorId"], 26 if compact else 30))
+		var names := Ui.expand(Ui.vbox(row, 0))
+		var n := Ui.label(names, "You" if s["you"] else ("Bot" if bot else str(s["name"])), "Small", false)
+		if s["you"]:
+			n.add_theme_color_override("font_color", Ui.c("accent"))
+		if s.get("warriorId") != null:
+			Ui.label(names, GameData.warrior(s["warriorId"])["name"], "SmallMuted", false)
+		var rec := Ui.label(row, "" if bot else "%d–%d" % [int(s["wins"]), int(s["losses"])], "Small", false)
+		rec.custom_minimum_size.x = 44
+		rec.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var state: String = {"out": "Out", "left": "Left", "dropped": "Dropped out", "ready": "Ready", "playing": "Shopping", "bot": "Rival bot"}.get(str(s["state"]), str(s["state"]))
+		var sl := Ui.label(row, state, "Small", false)
+		sl.add_theme_color_override("font_color", Ui.c("loss") if str(s["state"]) == "out" else Ui.c("muted"))
+		sl.custom_minimum_size.x = 90
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _live_round(col: VBoxContainer, v: Dictionary, compact: bool) -> void:
+	var fights: Array = v.get("fights", [])
+	var last := 0
+	for f in fights:
+		last = maxi(last, int(f["round"]))
+	var card := Ui.card(col, "Card", 6)
+	if last == 0:
+		Ui.label(card, "No fights checked yet. They show here as the players finish them.", "SmallMuted").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		return
+	var view := _live_view_round if _live_view_round > 0 else last
+	view = clampi(view, 1, last)
+	var nav := Ui.hbox(card, 8)
+	var prev := Ui.button(nav, "◀", func(): _live_view(view - 1), "SmallButton")
+	prev.disabled = view <= 1
+	Ui.label(nav, "Round %d" % view, "H3", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(nav)
+	var nxt := Ui.button(nav, "▶", func(): _live_view(view + 1 if view + 1 < last else 0), "SmallButton")
+	nxt.disabled = view >= last
+	var any := false
+	for f in fights:
+		if int(f["round"]) != view:
+			continue
+		any = true
+		var row := Ui.hbox(card, 8)
+		var names := Ui.expand(Ui.vbox(row, 0))
+		var t := Ui.label(names, "%s  vs  %s" % [f["names"]["a"], f["names"]["b"]], "Small", false)
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t.clip_text = true
+		var how: String = Report.METHOD_WORDS.get(str(f.get("method", "")), "")
+		var res: String = "A draw" if f["outcome"] == "draw" else "%s won" % f["names"]["a" if f["outcome"] == "win" else "b"]
+		if how != "" and f["outcome"] != "draw":
+			res += " (%s)" % how
+		var rl := Ui.label(names, res, "SmallMuted", false)
+		rl.add_theme_color_override("font_color", Ui.c("gold") if f["outcome"] != "draw" else Ui.c("draw"))
+		var round := int(f["round"])
+		var w := Ui.button(row, "▶ Watch", func(): main.watch_live_fight(round, f), "SmallButton")
+		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not any:
+		Ui.label(card, "No fights checked in this round.", "SmallMuted")
+
+
+func _live_view(r: int) -> void:
+	_live_view_round = r
+	rebuild()
+
+
 func on_key(k: Key) -> bool:
+	if main.lobby_live:
+		return false
 	if k == KEY_ENTER or k == KEY_KP_ENTER or k == KEY_N:
 		_next()
 		return true

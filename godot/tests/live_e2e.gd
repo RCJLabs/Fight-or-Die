@@ -134,6 +134,36 @@ func _play(server: String) -> String:
 		if r["online"].get("off", false):
 			return "%s's run failed its check: %s" % [m.online["name"], r["online"].get("why", "")]
 	print("PASS     %d live meetings, every round checked; %s" % [met, host.live_standings()])
+	# A player whose run is over watches the lobby: every round's fights
+	# are listed, and one plays as it went.
+	var watcher: Main = mains[1]
+	watcher.run["status"] = "lost"
+	if not watcher.can_watch_live():
+		return "a finished live run couldn't watch its lobby"
+	watcher.open_live_watch()
+	var rounds_seen := func() -> int:
+		var v = watcher.live_watch_view
+		if not (v is Dictionary):
+			return 0
+		var top := 0
+		for f in v.get("fights", []):
+			top = maxi(top, int(f["round"]))
+		return top
+	if not await _until(func(): return rounds_seen.call() >= ROUNDS, 20.0):
+		return "the watched lobby listed fights to round %d, not %d" % [rounds_seen.call(), ROUNDS]
+	var pick: Dictionary = watcher.live_watch_view["fights"].back()
+	watcher.watch_live_fight(int(pick["round"]), pick)
+	if not await _until(func(): return watcher.screen_name == "fight", 20.0):
+		return "a watched lobby fight never played"
+	var wf: Dictionary = watcher.fight
+	if not wf.get("spectate", false) or wf["outcome"] != pick["outcome"]:
+		return "the watched fight went %s, listed as %s" % [wf["outcome"], pick["outcome"]]
+	watcher.screen.finish()
+	watcher.after_fight()
+	if watcher.screen_name != "lobby":
+		return "watching a lobby fight came back to %s" % watcher.screen_name
+	print("PASS     watching the lobby: %d fights over %d rounds; %s vs %s played as listed (%s)" % [
+		watcher.live_watch_view["fights"].size(), ROUNDS, pick["names"]["a"], pick["names"]["b"], pick["outcome"]])
 	# Leaving hands the seat to a bot.
 	var last: Main = mains[2]
 	last.live_leave()

@@ -112,9 +112,11 @@ export function replayRun(claim) {
       const before = { round: run.round, build: Run.toBuild(run), wins: run.wins, losses: run.losses };
       const champion = Run.championRound(run)?.id ?? null;
       const nemesis = !champion && !!run.lobby && !!rivalFor(run.lobby, run.round).nemesis;
-      const { outcome, opponent } = playRound(run);
+      const { outcome, opponent, result } = playRound(run);
       if (outcome !== op[1]) return fail(`Round ${before.round} was a ${outcome}, not a ${op[1]}.`, i);
-      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis });
+      // foe and side: the fight as it was simulated, for a live lobby's
+      // spectators (server/app.js).
+      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis, foe: opponent.build, side: opponent.side ?? 'a', method: result.method });
       continue;
     }
     // Both players in a live lobby must see one fight: no cries there.

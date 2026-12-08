@@ -477,6 +477,7 @@ func _place_toast(serial: int) -> void:
 
 func _process(delta: float) -> void:
 	_live_tick()
+	_live_watch_tick()
 	_clock_acc += delta
 	if _clock_acc >= 0.25:
 		_clock_acc = 0.0
@@ -1950,6 +1951,7 @@ func open_play_on() -> void:
 		return
 	if play_on.get("seed") != Rng.seed_string(run["seed"]):
 		play_on = {"seed": Rng.seed_string(run["seed"]), "state": PlayOn.start(run), "before": null, "revealed": true, "watched": {}, "view": 0}
+	lobby_live = false
 	show_screen("lobby")
 
 
@@ -2959,6 +2961,81 @@ func is_live_run() -> bool:
 ## Whether the run was drafted in a live lobby (in it still or not).
 func is_live_lobby_run() -> bool:
 	return run != null and (run.get("live") is Dictionary or run.has("liveLobby"))
+
+
+# ── Watching a live lobby after your run (the lobby screen's live mode) ───
+
+## The live lobby you watch after your run ended in it (its code), its last
+## view from the server, and fight codes fetched by round.
+var live_watch := ""
+## True when the lobby screen shows the live lobby, false for the solo
+## lobby playing on (PlayOn).
+var lobby_live := false
+var live_watch_view = null
+var live_watch_error := ""
+var live_watch_codes := {}
+var _live_watch_busy := false
+var _live_watch_next := 0
+
+
+## Whether the finished run was a live lobby's that can still be watched.
+func can_watch_live() -> bool:
+	return run != null and run["status"] != "shopping" and str(run.get("liveLobby", "")) != "" and plays_online()
+
+
+func open_live_watch() -> void:
+	if not can_watch_live():
+		return
+	if live_watch != str(run["liveLobby"]):
+		live_watch = str(run["liveLobby"])
+		live_watch_view = null
+		live_watch_error = ""
+		live_watch_codes = {}
+	_live_watch_next = 0
+	lobby_live = true
+	show_screen("lobby")
+
+
+## Polls the watched lobby while its screen is open, until it's done.
+func _live_watch_tick() -> void:
+	if live_watch == "" or screen_name != "lobby" or _live_watch_busy or Time.get_ticks_msec() < _live_watch_next:
+		return
+	if live_watch_view is Dictionary and str(live_watch_view.get("status")) == "done":
+		return
+	_live_watch_busy = true
+	var code := live_watch
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/lobbies/%s" % code)
+	_live_watch_busy = false
+	_live_watch_next = Time.get_ticks_msec() + 2500
+	if code != live_watch:
+		return
+	var before := JSON.stringify(live_watch_view)
+	if r["ok"]:
+		live_watch_view = r["data"]
+		live_watch_error = ""
+	elif r["status"] in [401, 404, 409]:
+		live_watch_error = "The lobby is gone: the server keeps a lobby only while it plays."
+		live_watch = ""
+	else:
+		live_watch_error = r["error"]
+	if screen_name == "lobby" and JSON.stringify(live_watch_view) + live_watch_error != before + live_watch_error:
+		refresh()
+
+
+## Watches a fight of the watched lobby: the round's codes are fetched once.
+func watch_live_fight(round: int, f: Dictionary) -> void:
+	var code := str(run.get("liveLobby", ""))
+	if not live_watch_codes.has(round):
+		var r := await net.api(HTTPClient.METHOD_GET, "/v1/lobbies/%s/fights/%d" % [code, round])
+		if not r["ok"]:
+			toast(r["error"], "error")
+			return
+		live_watch_codes[round] = r["data"]["fights"]
+	for x in live_watch_codes[round]:
+		if x["a"] == f["a"] and x["b"] == f["b"] and x.get("champion") == f.get("champion"):
+			watch_code(str(x["code"]), true)
+			return
+	toast("That fight isn't on the server any more.", "error")
 
 
 ## Whether the lobby is being waited on: before the run, or a round said ready.

@@ -761,6 +761,11 @@ hidden, and the table as it was, until you watch its fights or show them,
 or skip to the end. Over 200 bot runs, a rival is crowned in 55 lobbies,
 and a lobby lasts 15.9 rounds.
 
+A live lobby's run (`docs/MULTIPLAYER.md`) has real players for rivals:
+its end screen says **Watch your lobby** instead, with the players'
+table and every round's fights as the server checked them, each to watch,
+until the lobby is done.
+
 ### Snapshot
 
 `npm run sim -- drafts --rounds 3,6,9 -n 20000`, seeds `readme` and `readme2` averaged: each warrior's score against the other warriors (mirrors excluded). December 2026.

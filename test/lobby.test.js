@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { playRound } from '../src/engine/bot.js';
 import { rivalFor } from '../src/engine/lobby.js';
-import { rulesStamp } from '../src/engine/replay.js';
+import { simulateFight } from '../src/engine/combat.js';
+import { decodeFight, rulesStamp } from '../src/engine/replay.js';
 import * as Run from '../src/engine/run.js';
 import { createApp } from '../server/app.js';
 import { LOBBY_RULES, SEATS, lobbyFor, pairings } from '../server/lobbies.js';
@@ -146,6 +147,29 @@ test('lobbies: players draft together, are paired each round, and see the same f
   const end = await call('GET', `/v1/lobbies/${code}`, undefined, ada.token);
   assert.equal(end.seats.filter((s) => s.name).length, 3);
   assert.ok(end.seats.some((s) => s.wins > 0));
+
+  // The lobby's fights, for a player whose run is over to watch: each
+  // player's fight once a round (two who met share one), each code playing
+  // out as it went, the result from side a.
+  assert.ok(end.fights.length > 0 && end.fights.every((f) => !f.code));
+  for (let round = 1; round <= 5; round++) {
+    const rf = await call('GET', `/v1/lobbies/${code}/fights/${round}`, undefined, ada.token);
+    assert.equal(rf.http, 200, rf.error);
+    assert.deepEqual(rf.fights.map((f) => [f.a, f.b]), end.fights.filter((f) => f.round === round).map((f) => [f.a, f.b]));
+    for (const p of players) {
+      if (p.run.history.length < round) continue;
+      const mine = rf.fights.filter((f) => f.names.a.startsWith(`${p.name}’s`) || f.names.b.startsWith(`${p.name}’s`));
+      assert.equal(mine.length, 1, `${p.name} in round ${round}`);
+    }
+    for (const f of rf.fights) {
+      const d = decodeFight(f.code);
+      assert.ok(d.ok, d.error);
+      const res = simulateFight(d.fight.a, d.fight.b, d.fight.seed, { arena: d.fight.arena });
+      assert.equal(res.winner === 'a' ? 'win' : res.winner === 'b' ? 'loss' : 'draw', f.outcome);
+      assert.ok(f.a === 'you' || /^r[1-5]$/.test(f.a));
+    }
+  }
+  assert.equal((await call('GET', `/v1/lobbies/${code}/fights/0`, undefined, ada.token)).http, 400);
 });
 
 test('lobbies: a quick match fills, starts on its own, and drops a player who runs out of time', async () => {

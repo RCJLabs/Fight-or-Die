@@ -109,8 +109,16 @@ func _hero(page: VBoxContainer, r: Dictionary, compact: bool) -> void:
 	if not compact:
 		var gear := Ui.rich(text, Ui.gear_list(Run.to_build(r)), 13)
 		gear.add_theme_color_override("default_color", Ui.c("muted"))
+	# A live lobby's players fight on: watch them (Main.open_live_watch).
+	if main.can_watch_live():
+		var watch := Ui.hbox(text, 10)
+		var b := Ui.button(watch, "▶  Watch your lobby", main.open_live_watch, "PrimaryButton" if not won else "SmallButton")
+		b.tooltip_text = "The other players fight on: their fights round by round, and the table until a winner (L)"
+		if not compact:
+			var t := Ui.label(watch, "The other players fight on. Watch them to the end.", "SmallMuted", false)
+			t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# The rest of the lobby fights on (PlayOn): yours to watch.
-	if main.can_play_on():
+	elif main.can_play_on():
 		var watch := Ui.hbox(text, 10)
 		var b := Ui.button(watch, "▶  Watch the lobby play on", main.open_play_on, "PrimaryButton" if not won else "SmallButton")
 		b.tooltip_text = "Your five rivals fight on without you, round by round, until one is crowned or the last one standing (L)"
@@ -443,6 +451,9 @@ func share_card() -> void:
 func on_key(k: Key) -> bool:
 	if k == KEY_ENTER or k == KEY_KP_ENTER:
 		main.start_draft()
+		return true
+	if k == KEY_L and main.can_watch_live():
+		main.open_live_watch()
 		return true
 	if k == KEY_L and main.can_play_on():
 		main.open_play_on()

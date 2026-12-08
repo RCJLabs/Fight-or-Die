@@ -26,6 +26,7 @@
  *   POST  /v1/lobbies/:code/pick     { warriorId }
  *   POST  /v1/lobbies/:code/ready    { round, log, ghosts }: done shopping
  *   POST  /v1/lobbies/:code/leave
+ *   GET   /v1/lobbies/:code/fights/:round   the round's fights, with codes to watch
  *
  * Players send `Authorization: Bearer <token>`. Errors are { error } with a
  * 4xx status; 409 with { error, stamp } means the client's game rules
@@ -36,11 +37,12 @@ import { WARRIORS } from '../src/data/warriors.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { decodeBuild, encodeBuild, encodeFight, rulesStamp } from '../src/engine/replay.js';
-import { CHAMPION_RULES } from '../src/data/champions.js';
+import { CHAMPION_RULES, CHAMPIONS } from '../src/data/champions.js';
 import { CUSTOMS } from '../src/data/customs.js';
 import { RULES, dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
-import { SEATS, createLobbies, lobbyFor } from './lobbies.js';
+import { rivalFights } from '../src/engine/lobby.js';
+import { SEATS, createLobbies, lobbyFor, pairings } from './lobbies.js';
 
 export const LIMITS = {
   /** Largest request body, in bytes. */
@@ -448,6 +450,7 @@ export function createApp(store, opts = {}) {
     }
     const key = poolKey(r.run.mutator);
     for (const f of r.fights) pin(player, run, f.round, f.build, f.wins, f.losses, spoil, key);
+    if (run.live) recordLobbyFights(player, run, r, served);
     // Fights against ghosts, for their owners' news, with a code to watch.
     // Not a lobby's: both players were there.
     for (const f of r.fights) {
@@ -486,6 +489,67 @@ export function createApp(store, opts = {}) {
   }
 
   // ── Live lobbies ──
+
+  /**
+   * A live run's fights, kept on its lobby (in memory, as lobbies are) for
+   * the players watching it: one entry a seat a round, with a fight code.
+   * Two players who met both record their fight; the view keeps side a's.
+   */
+  function recordLobbyFights(player, run, r, served) {
+    const lobby = lobbies.get(run.live.code);
+    if (!lobby?.order) return;
+    const seat = lobbies.seatOf(lobby, run.player_id);
+    if (!seat || lobby.seats[seat].runId !== run.id) return;
+    lobby.fightLog ??= {};
+    const name = (b) => WARRIORS[b.warriorId].name;
+    for (const f of r.fights) {
+      const key = `${f.round}:${seat}`;
+      if (lobby.fightLog[key]) continue;
+      const s = served.find((x) => x.round === f.round);
+      const loot = CHAMPION_RULES.lootRounds.includes(f.round);
+      const against = f.champion || loot ? null : (s?.seat ?? pairings(lobby.order, rivalFights(f.round) % (lobby.order.length - 1))[seat]);
+      const mine = `${player.name}’s ${name(f.build)}`;
+      const theirs = f.champion ? CHAMPIONS[f.champion].name : s ? `${s.name}’s ${name(f.foe)}` : `Rival ${name(f.foe)}`;
+      const b = f.side === 'b';
+      const code = encodeFight({ a: b ? f.foe : f.build, b: b ? f.build : f.foe, seed: `${run.seed}:fight:${f.round}`, arena: arenaFor(run.seed, f.round, null),
+        names: b ? { a: theirs, b: mine } : { a: mine, b: theirs }, round: f.round });
+      lobby.fightLog[key] = { round: f.round, seat, against, champion: f.champion ?? null, side: f.side ?? 'a', outcome: f.outcome, method: f.method ?? null,
+        names: b ? { a: theirs, b: mine } : { a: mine, b: theirs }, code };
+    }
+  }
+
+  /** The seats' labels as one seat sees them: 'you', then r1–r5 in draft order. */
+  function labelsFor(lobby, you) {
+    const label = {};
+    let r = 0;
+    if (lobby.order) for (const s of lobby.order) label[s] = s === you ? 'you' : `r${++r}`;
+    return label;
+  }
+
+  /**
+   * The lobby's fights (recordLobbyFights), one each, from side a: { round,
+   * a, b (seat labels; b null for a champion), names, outcome (a's), method,
+   * code? }, by round. withCodes: only that round's, with their codes.
+   */
+  function lobbyFights(lobby, you, withCodes = null) {
+    const label = labelsFor(lobby, you);
+    const log = lobby.fightLog ?? {};
+    const out = [];
+    for (const f of Object.values(log)) {
+      if (withCodes != null && f.round !== withCodes) continue;
+      // A fight two players both recorded: side a's stands for both.
+      if (f.side === 'b' && f.against && log[`${f.round}:${f.against}`]?.side === 'a') continue;
+      const flip = f.side === 'b';
+      const outcome = flip ? ({ win: 'loss', loss: 'win' }[f.outcome] ?? 'draw') : f.outcome;
+      const a = flip ? f.against : f.seat;
+      const b = flip ? f.seat : f.against;
+      const e = { round: f.round, a: a ? (label[a] ?? null) : null, b: b ? (label[b] ?? null) : null, champion: f.champion, names: f.names, outcome, method: f.method };
+      if (withCodes != null) e.code = f.code;
+      out.push(e);
+    }
+    const at = (x) => (x == null ? 9 : x === 'you' ? 0 : Number(x.slice(1)));
+    return out.sort((x, y) => x.round - y.round || at(x.a) - at(y.a));
+  }
 
   /** The draft is done: each player's run starts, on the lobby's seed. */
   function startLobbyRuns(lobby) {
@@ -531,6 +595,9 @@ export function createApp(store, opts = {}) {
       view.round = lobby.round;
       view.resolved = lobby.resolved ?? 0;
       view.left = lobby.status === 'play' ? Math.max(0, lobby.deadline - t) : 0;
+      // The fights so far, for a player whose run is over to watch (no codes:
+      // GET …/fights/:round has them).
+      view.fights = lobbyFights(lobby, you);
     }
     if (me?.runId) {
       const run = store.run(me.runId);
@@ -675,6 +742,13 @@ export function createApp(store, opts = {}) {
       if (m === 'GET' && p.length === 3) {
         const player = auth(req);
         return lobbyView(lobbyOf(player, p[2]), player);
+      }
+      if (m === 'GET' && p.length === 5 && p[3] === 'fights') {
+        const player = auth(req);
+        const lobby = lobbyOf(player, p[2]);
+        const round = Number(p[4]);
+        if (!Number.isInteger(round) || round < 1) throw new HttpError(400, 'Bad round.');
+        return { round, fights: lobbyFights(lobby, lobbies.seatOf(lobby, player.id), round) };
       }
       if (m === 'POST' && p.length === 4 && p[3] === 'join') return joinLobby(req, p[2], body);
       if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);

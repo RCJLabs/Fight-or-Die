@@ -846,9 +846,14 @@ order we'd take them.
   `godot/ui/screens/lobby.gd`), a round at a time with results hidden
   until watched or shown. Checked by test/playon.test.js, the runs.json
   playOn cases and ui_smoke `_check_play_on`.
-- [ ] **Watch a live lobby after you're out** (M): a live run that ends
+- [x] **Watch a live lobby after you're out** (M): a live run that ends
   stays in its lobby as a spectator: the remaining players' fights each
-  round, to watch, and the table until a winner.
+  round, to watch, and the table until a winner. The server keeps each
+  checked fight on the lobby (`recordLobbyFights`; verify.js fights carry
+  the opponent's build and side), lists them in the lobby view and gives a
+  round's codes (`GET /v1/lobbies/:code/fights/:round`). The lobby screen
+  has a live mode (Main.open_live_watch). Checked by test/lobby.test.js
+  and live_e2e.gd (a finished player watches, a fight plays as listed).
 - [ ] **Teams of two** (L): live lobbies of 12, six teams of two drafting
   in snake order. Each round two duels side by side: 2–0 wins, 1–1 goes
   to the team with more blood left. A shared purse (gold or an item to
