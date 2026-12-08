@@ -205,7 +205,16 @@ points) in one `POST`; the server scores them, once a player a day, and
 answers with each result, its fight code to watch, your score, your days
 in a row and the day's callers (best first: most right, then most hows,
 then who called first). The calls also count in your stats' calls record
-(`godot/ui/calls.gd`), the same one lobby calls use.
+(`godot/ui/calls.gd`), the same one lobby calls use. The callers' board
+has two tabs: today, and **All time** (`GET /v1/picks/alltime`): every
+day's calls together, ranked by calls right, then hows, then fewer days.
+
+In a live lobby, the round robin says who meets whom before a round is
+paired, so the lobby view lists the round's other fights as `next`
+(seat labels and names; a fight with at least one player in it, none on a
+loot round or for a seat at the final). While you wait in the shop for
+the others to be ready, you can call them. Each call is scored when its
+fight shows up in the lobby's `fights`, and counts in your calls record.
 
 ## The server
 
@@ -248,6 +257,7 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `GET /v1/picks/:date` | `{ date, count, hows, matchups, you }` (`you` once you've called) |
 | `POST /v1/picks/:date` | `{ calls: [{ w, how }] }` → `{ right, hows, verdicts, results, streak, board }` |
 | `GET /v1/picks/:date/board` | `{ date, players, top, you }` |
+| `GET /v1/picks/alltime` | `{ players, top, you }`, each with `right`, `hows` and `days` |
 
 - **Who you are:** registering returns a secret token, sent as
   `Authorization: Bearer …`; the server keeps only its hash. No accounts or

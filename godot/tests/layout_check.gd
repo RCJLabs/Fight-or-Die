@@ -71,6 +71,13 @@ static func fake_picks_result(p: Dictionary) -> Dictionary:
 		"board": {"date": p["date"], "players": 31, "top": top.slice(0, 10), "you": top[4]}}
 
 
+static func fake_picks_alltime() -> Dictionary:
+	var top: Array = []
+	for i in 10:
+		top.append({"rank": i + 1, "name": "Caller %d" % (i + 1), "right": 140 - i * 9, "hows": 30 - i, "days": 40 - i, "you": false})
+	return {"players": 212, "top": top, "you": {"rank": 37, "name": "You", "right": 21, "hows": 3, "days": 6, "you": true}}
+
+
 static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array:
 	for k in PATHS:
 		var f: String = P + k + ".json"
@@ -114,6 +121,10 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	main.picks["view"]["you"] = fake_picks_result(main.picks)
 	main.refresh()
 	await look.call("picks called")
+	main.picks["board"] = "all"
+	main.picks["alltime"] = fake_picks_alltime()
+	main.refresh()
+	await look.call("picks all time")
 	# A nemesis brings their warrior: eleven to draft (Lobby.create_draft).
 	var field: Array = Lobby.create_draft("layout:11")["offered"]
 	var extra: String = GameData.warrior_ids().filter(func(w): return not field.has(w))[0]

@@ -108,6 +108,7 @@ test('lobbies: players draft together, are paired each round, and see the same f
   assert.equal(new Set(players.map((p) => p.run.warriorId)).size, 3);
 
   let met = 0;
+  const nextByRound = {};
   for (let round = 1; round <= 5; round++) {
     // A fight before the lobby pairs the round is refused.
     if (round === 1) {
@@ -116,6 +117,10 @@ test('lobbies: players draft together, are paired each round, and see the same f
       const r = await call('POST', `/v1/runs/${ada.runId}/check`, { log: early.log, ghosts: {} }, ada.token);
       assert.equal(r.http, 400);
     }
+    // The round's fights between the others, known before it's paired.
+    const ahead = (await call('GET', `/v1/lobbies/${code}`, undefined, ada.token)).next;
+    for (const f of ahead) assert.ok(f.a !== 'you' && f.b !== 'you' && f.names.a && f.names.b);
+    nextByRound[round] = ahead;
     for (const p of players) {
       if (p.run.status !== 'shopping') continue;
       for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
@@ -146,6 +151,17 @@ test('lobbies: players draft together, are paired each round, and see the same f
   assert.ok(met >= 2, `players met each other ${met} times`);
   const end = await call('GET', `/v1/lobbies/${code}`, undefined, ada.token);
   assert.equal(end.seats.filter((s) => s.name).length, 3);
+  // Each fight called ahead was the fight played, the same two seats.
+  const pair = (f) => [f.a, f.b].sort().join('|');
+  let ahead = 0;
+  for (const [round, fs] of Object.entries(nextByRound)) {
+    const played = new Set(end.fights.filter((f) => f.round === Number(round)).map(pair));
+    for (const f of fs) {
+      assert.ok(played.has(pair(f)), `round ${round}: ${pair(f)} was called ahead but not played`);
+      ahead++;
+    }
+  }
+  assert.ok(ahead > 0, 'some fights were known ahead');
   assert.ok(end.seats.some((s) => s.wins > 0));
 
   // The lobby's fights, for a player whose run is over to watch: each

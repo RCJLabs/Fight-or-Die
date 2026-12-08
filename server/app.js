@@ -32,6 +32,7 @@
  *   GET   /v1/picks/:date          the matchups (and your calls and results, once made)
  *   POST  /v1/picks/:date          { calls: [{ w, how }] } → results, your rank and streak
  *   GET   /v1/picks/:date/board    the day's callers, best first
+ *   GET   /v1/picks/alltime        every day's calls together, best first
  *
  * Players send `Authorization: Bearer <token>`. Errors are { error } with a
  * 4xx status; 409 with { error, stamp } means the client's game rules
@@ -576,6 +577,32 @@ export function createApp(store, opts = {}) {
     }
   }
 
+  /**
+   * The round being played's fights between the others, known before it's
+   * paired (the round robin), for calls while you wait: [{ a, b (labels),
+   * names }]. A player's fight, not two bots'; none on a loot round, and
+   * none for a seat that's at the final.
+   */
+  function nextFights(lobby, you, seats) {
+    if (lobby.status !== 'play' || CHAMPION_RULES.lootRounds.includes(lobby.round) || !lobby.order) return [];
+    const bySeat = Object.fromEntries(seats.map((x) => [x.seat, x]));
+    const who = (seat) => {
+      const x = bySeat[seat];
+      const w = WARRIORS[x.warriorId]?.name ?? 'Rival';
+      return x.name && lobbies.active(lobby, seat) ? `${x.name}’s ${w}` : `Rival ${w}`;
+    };
+    const pairs = pairings(lobby.order, rivalFights(lobby.round) % (lobby.order.length - 1));
+    const out = [];
+    for (const s of lobby.order) {
+      const t = pairs[s];
+      if (lobby.order.indexOf(s) > lobby.order.indexOf(t) || s === you || t === you) continue;
+      if (!lobbies.active(lobby, s) && !lobbies.active(lobby, t)) continue;
+      if (bySeat[s].wins >= RULES.winsToFinish || bySeat[t].wins >= RULES.winsToFinish) continue;
+      out.push({ a: bySeat[s].label, b: bySeat[t].label, names: { a: who(s), b: who(t) } });
+    }
+    return out;
+  }
+
   function lobbyView(lobby, player) {
     const you = lobbies.seatOf(lobby, player.id);
     const t = now();
@@ -604,6 +631,7 @@ export function createApp(store, opts = {}) {
       // The fights so far, for a player whose run is over to watch (no codes:
       // GET …/fights/:round has them).
       view.fights = lobbyFights(lobby, you);
+      view.next = nextFights(lobby, you, seats);
     }
     if (me?.runId) {
       const run = store.run(me.runId);
@@ -744,6 +772,14 @@ export function createApp(store, opts = {}) {
     return { date, players: rows.length, top: rows.slice(0, 10).map(entry), you: mine >= 0 ? entry(rows[mine], mine) : null };
   }
 
+  /** Every caller's days together: { players, top (10), you }. */
+  function picksAllTime(player) {
+    const rows = store.picksAllTime();
+    const entry = (k, i) => ({ rank: i + 1, name: k.name, right: k.right, hows: k.hows, days: k.days, you: !!player && k.player_id === player.id });
+    const mine = player ? rows.findIndex((k) => k.player_id === player.id) : -1;
+    return { players: rows.length, top: rows.slice(0, 10).map(entry), you: mine >= 0 ? entry(rows[mine], mine) : null };
+  }
+
   /** Your calls on a day and how they went, with the fights to watch. */
   function picksResult(date, player, mine) {
     const results = picksDay(date).map((m) => m.result);
@@ -827,6 +863,7 @@ export function createApp(store, opts = {}) {
       if (m === 'POST' && p.length === 4 && p[3] === 'answer') return answerChallenge(req, p[2].toUpperCase(), body);
     }
     if (p[1] === 'picks') {
+      if (m === 'GET' && p.length === 3 && p[2] === 'alltime') return picksAllTime(req.headers.authorization ? auth(req) : null);
       if (m === 'GET' && p.length === 3) return picksView(req, p[2]);
       if (m === 'POST' && p.length === 3) return callPicks(req, p[2], body);
       if (m === 'GET' && p.length === 4 && p[3] === 'board') {

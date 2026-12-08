@@ -119,4 +119,10 @@ test('server: the daily picks are the same for everyone, hide their results unti
   const next = await call('POST', '/v1/picks/2026-12-09', { calls: Array(5).fill({ w: 'a' }) }, a);
   assert.equal(next.streak, 2);
   assert.equal((await call('GET', '/v1/picks/2026-11-01', undefined, a)).http, 400, 'old days are closed');
+  // All time: A's two days together.
+  const all = await call('GET', '/v1/picks/alltime', undefined, a);
+  assert.equal(all.players, 2);
+  assert.equal(all.you.days, 2);
+  assert.equal(all.you.right, ra.right + next.right);
+  assert.deepEqual(all.top.map((e) => e.right), [...all.top.map((e) => e.right)].sort((x, y) => y - x));
 });

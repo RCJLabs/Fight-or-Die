@@ -48,7 +48,7 @@ func build() -> void:
 		_matchup(list, i, matchups[i], view, you, compact)
 	if you is Dictionary:
 		var board := Ui.scroll(Ui.expand(Ui.vbox(body, 0)), 6)
-		_board(board, you.get("board", {}))
+		_board(board, you)
 	_actions(outer, you)
 
 
@@ -135,14 +135,35 @@ func _matchup(list: VBoxContainer, i: int, m: Dictionary, view: Dictionary, you,
 		func(w: String, how: String): main.call_pick(i, w, how); rebuild())
 
 
-## The day's callers, best first.
-func _board(v: VBoxContainer, b: Dictionary) -> void:
+## The day's callers, best first, or every day's together.
+func _board(v: VBoxContainer, you: Dictionary) -> void:
 	var card := Ui.card(v, "Card", 4)
-	Ui.label(card, "Today's callers", "H3")
+	var all: bool = main.picks.get("board", "today") == "all"
+	var tabs := Ui.hbox(card, 6)
+	Ui.label(tabs, "Callers", "H3", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.spacer(tabs)
+	for t in [["today", "Today"], ["all", "All time"]]:
+		var b := Ui.button(tabs, t[1], func():
+			main.picks["board"] = t[0]
+			if t[0] == "all":
+				main.picks.erase("alltime")
+				main.load_picks_alltime()
+			rebuild(), "SmallButton")
+		b.disabled = main.picks.get("board", "today") == t[0]
+	var b: Dictionary = you.get("board", {})
+	if all:
+		var at = main.picks.get("alltime")
+		if not (at is Dictionary):
+			Ui.label(card, "Loading…", "SmallMuted")
+			return
+		if at.has("error"):
+			Ui.label(card, str(at["error"]), "SmallMuted")
+			return
+		b = at
 	var rows: Array = b.get("top", []).duplicate()
-	var you = b.get("you")
-	if you is Dictionary and not rows.any(func(e): return e.get("you", false)):
-		rows.append(you)
+	var mine = b.get("you")
+	if mine is Dictionary and not rows.any(func(e): return e.get("you", false)):
+		rows.append(mine)
 	for e in rows:
 		var row := Ui.hbox(card, 8)
 		Ui.label(row, "#%d" % int(e["rank"]), "Small" if e.get("you", false) else "SmallMuted", false).custom_minimum_size.x = 36
@@ -150,9 +171,11 @@ func _board(v: VBoxContainer, b: Dictionary) -> void:
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.clip_text = true
-		Ui.label(row, "%d/%d" % [int(e["right"]), main.picks["calls"].size()] + (" · %d how" % int(e["hows"]) if int(e.get("hows", 0)) > 0 else ""), "Small", false)
+		var score: String = ("%d right in %d day%s" % [int(e["right"]), int(e["days"]), "" if int(e["days"]) == 1 else "s"]) if all else "%d/%d" % [int(e["right"]), main.picks["calls"].size()]
+		var hows := int(e.get("hows", 0))
+		Ui.label(row, score + ((" · %d how%s" % [hows, "" if hows == 1 else "s"]) if hows > 0 else ""), "Small", false)
 	if int(b.get("players", 0)) > rows.size():
-		Ui.label(card, "%d called today." % int(b["players"]), "SmallMuted")
+		Ui.label(card, ("%d have called." if all else "%d called today.") % int(b["players"]), "SmallMuted")
 
 
 func _actions(outer: VBoxContainer, you) -> void:

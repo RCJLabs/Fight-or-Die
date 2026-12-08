@@ -100,7 +100,7 @@ static func call_box(box: VBoxContainer, call, a_name: String, b_name: String, h
 		b.tooltip_text = "Call %s to win" % side[1]
 		if picked:
 			b.add_theme_color_override("font_color", Ui.c("accent"))
-	if call == null:
+	if call == null or hows.is_empty():
 		return
 	var hl := Ui.hbox(box, 6)
 	Ui.label(hl, "How?", "SmallMuted", false).size_flags_vertical = Control.SIZE_SHRINK_CENTER

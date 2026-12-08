@@ -208,6 +208,9 @@ export function openStore(path = ':memory:') {
     picksBoard: q(`SELECT k.*, p.name FROM picks k JOIN players p ON p.id = k.player_id WHERE k.date = ?
       ORDER BY k.right DESC, k.hows DESC, k.created ASC`),
     pickDates: q('SELECT date FROM picks WHERE player_id = ? ORDER BY date DESC LIMIT 400'),
+    picksAllTime: q(`SELECT k.player_id, p.name, SUM(k.right) AS right, SUM(k.hows) AS hows, COUNT(*) AS days
+      FROM picks k JOIN players p ON p.id = k.player_id GROUP BY k.player_id
+      ORDER BY right DESC, hows DESC, days ASC, MIN(k.created) ASC`),
   };
   return {
     db,
@@ -270,6 +273,8 @@ export function openStore(path = ':memory:') {
     addPick: (k) => st.addPick.run(k.date, k.playerId, JSON.stringify(k.calls), k.right, k.hows, k.created).changes > 0,
     picksBoard: (date) => st.picksBoard.all(date).map(plain),
     pickDates: (playerId) => st.pickDates.all(playerId).map((r) => r.date),
+    /** Every caller's days together, best first: most right, then hows, then fewer days. */
+    picksAllTime: () => st.picksAllTime.all().map(plain),
     close: () => db.close(),
   };
 }

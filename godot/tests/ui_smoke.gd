@@ -827,6 +827,21 @@ static func _check_play_on(main: Main) -> String:
 			elif PlayerStats.from(main.stats).get("calls") != after:
 				err = "calls didn't survive the stats file"
 			main.play_on["revealed"] = false
+			# Calls while you wait in a live lobby: a fight called by its seats,
+			# listed later from either side, is scored once.
+			if err == "":
+				var made: int = Calls.of(main.stats)["made"]
+				main.live_code = "SMOKE"
+				main.live = {"round": 3, "next": [{"a": "r1", "b": "r2", "names": {"a": "A", "b": "B"}}]}
+				main.call_live_round(main.live["next"][0], "b")
+				var lv := {"fights": [{"round": 3, "a": "r2", "b": "r1", "names": {"a": "B", "b": "A"}, "outcome": "win", "method": "killed"}]}
+				main._score_live_round(lv)
+				main._score_live_round(lv)
+				var cs := Calls.of(main.stats)
+				if cs["made"] != made + 1 or cs["streak"] < 1:
+					err = "a call made while waiting wasn't scored once, right: %s" % cs
+				main.live_code = ""
+				main.live = null
 			if err == "" and f != null:
 				main.watch_lobby_fight(int(rec["round"]), f)
 				if main.screen_name != "fight" or not main.fight.get("spectate", false):

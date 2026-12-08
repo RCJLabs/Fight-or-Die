@@ -862,16 +862,16 @@ order we'd take them.
   quick pings ("going heavy"). A solo version with an AI partner plays
   offline. Later, a relay: the winner stays in with their wounds (the
   engine piece Last stand needs too).
-- [ ] **Pick the winner** (S–M): a daily mini-game: two real builds from
+- [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players
   who are out or waiting call the other fights.
   Done: calls while watching a lobby (the solo lobby playing on, a live
   lobby after your run), scored when results show, kept in stats
   (`godot/ui/calls.gd`); the daily of five ghost-pool fights with a
-  callers' board (`server/picks.js`, `godot/ui/screens/picks.gd`). Still
-  to do: calls by live players waiting between rounds, and an all-time
-  callers' board.
+  callers' board, today's and all time (`server/picks.js`,
+  `godot/ui/screens/picks.gd`); calls by live players waiting for a round
+  (the live view's `next`).
 - [ ] **Heraldry** (M): your own shield device and banner from each
   culture's tradition (coats of arms, mon, painted Viking shields, legion
   emblems), shown on your fighter, your ghosts, in lobbies and on

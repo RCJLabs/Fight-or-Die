@@ -1072,6 +1072,24 @@ func _live_line(parent: Control) -> void:
 		return
 	var l := Ui.label(parent, "Lobby %s: %s" % [main.live_code, text], "SmallMuted")
 	l.tooltip_text = "Everyone in your live lobby; ✓ is ready to fight. When everyone's ready, or time's up, the round is paired."
+	_live_calls(parent)
+
+
+## While you wait for the lobby: call the others' fights of the round
+## (Main.call_live_round), scored as they come in.
+func _live_calls(parent: Control) -> void:
+	var v = main.live
+	if not main.live_waiting() or not (v is Dictionary) or int(v.get("round", 0)) != int(_r["round"]) or v.get("next", []).is_empty():
+		return
+	var box := Ui.vbox(parent, 2)
+	Ui.label(box, "While you wait, call the others' fights:", "SmallMuted", false)
+	for f in v["next"]:
+		var names: Dictionary = f["names"]
+		var short := func(n: String) -> String: return n.split("’s ")[0] if n.contains("’s ") else n
+		Calls.call_box(box, main.live_round_call(f), short.call(str(names["a"])), short.call(str(names["b"])), [],
+			func(side: String, _how: String): main.call_live_round(f, side); main.refresh())
+		var line: HBoxContainer = box.get_child(box.get_child_count() - 1)
+		line.get_child(0).text = "%s vs %s:" % [names["a"], names["b"]] if not main.compact else "Who wins?"
 
 
 func _fight_label() -> String:

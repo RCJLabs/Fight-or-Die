@@ -2744,6 +2744,20 @@ func send_picks() -> void:
 		refresh()
 
 
+## Every day's callers together (GET /v1/picks/alltime), into picks["alltime"].
+func load_picks_alltime() -> void:
+	if picks.is_empty() or picks.get("alltime_busy", false):
+		return
+	picks["alltime_busy"] = true
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/picks/alltime")
+	if picks.is_empty():
+		return
+	picks["alltime_busy"] = false
+	picks["alltime"] = r["data"] if r["ok"] else {"error": r["error"]}
+	if screen_name == "picks":
+		refresh()
+
+
 ## Plays matchup i's fight, once you've called.
 func watch_pick(i: int) -> void:
 	var you = picks.get("view", {}).get("you") if picks.get("view") is Dictionary else null
@@ -3234,6 +3248,64 @@ func watch_live_fight(round: int, f: Dictionary) -> void:
 	toast("That fight isn't on the server any more.", "error")
 
 
+# ── Calls while you wait (Calls) ──
+
+## Your calls on the others' fights of the live round you're playing
+## (view.next, known before the round is paired), by live_pair_key: {w: the
+## seat label you called, how: ""}. Scored as each fight comes in.
+var live_round_calls := {}
+var live_round_scored := {}
+
+
+## A fight of a live lobby by its two seats, either way round.
+func live_pair_key(round: int, a, b) -> String:
+	var p := [str(a), str(b)]
+	p.sort()
+	return "%s|%d|%s|%s" % [live_code, round, p[0], p[1]]
+
+
+## Your call on fight f of view.next: side "a" or "b" wins.
+func call_live_round(f: Dictionary, side: String) -> void:
+	if not (live is Dictionary):
+		return
+	var key := live_pair_key(int(live.get("round", 0)), f["a"], f["b"])
+	if not live_round_scored.has(key):
+		live_round_calls[key] = {"w": str(f[side]), "how": ""}
+
+
+## Your call on fight f of view.next as Calls.call_box shows it, or null.
+func live_round_call(f: Dictionary) -> Variant:
+	var c = live_round_calls.get(live_pair_key(int(live.get("round", 0)), f["a"], f["b"])) if live is Dictionary else null
+	if c == null:
+		return null
+	return {"w": "a" if c["w"] == str(f["a"]) else "b", "how": ""}
+
+
+## Scores the calls whose fights the lobby now lists.
+func _score_live_round(v: Dictionary) -> void:
+	var n := 0
+	var right := 0
+	var rounds := {}
+	for f in v.get("fights", []):
+		if f.get("a") == null or f.get("b") == null:
+			continue
+		var key := live_pair_key(int(f["round"]), f["a"], f["b"])
+		var c = live_round_calls.get(key)
+		if c == null or live_round_scored.has(key):
+			continue
+		var verdict := Calls.judge({"w": "a" if c["w"] == str(f["a"]) else "b", "how": ""}, str(f["outcome"]), f.get("method"))
+		live_round_scored[key] = verdict
+		Calls.count(stats, verdict)
+		n += 1
+		right += 1 if verdict["right"] else 0
+		rounds[int(f["round"])] = true
+	if n == 0:
+		return
+	save_records()
+	var r: int = rounds.keys().max()
+	toast("Your call on round %d: %s." % [r, "right" if right == 1 else "wrong"] if n == 1 else "Your calls on round %d: %d of %d right." % [r, right, n])
+
+
 ## Whether the lobby is being waited on: before the run, or a round said ready.
 func live_waiting() -> bool:
 	return live_code != "" and (not is_live_run() or _live_readied == "%s:%d" % [live_code, int(run["round"])])
@@ -3350,6 +3422,7 @@ func _live_ready() -> void:
 func _on_live_view(v: Dictionary) -> void:
 	live = v
 	live_error = ""
+	_score_live_round(v)
 	match str(v["status"]):
 		"draft":
 			_live_draft(v)

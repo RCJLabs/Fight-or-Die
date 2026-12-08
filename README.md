@@ -775,8 +775,12 @@ fights between real players' builds from the ghost pool, the same for
 everyone that day. You see each side's warrior, round and gear, call all
 five and send them; the server fights them, scores your calls once, and
 shows the results to watch, your days in a row and the day's callers
-(`docs/MULTIPLAYER.md`). Leaderboards moved to the title screen's footer
-row to make room.
+(`docs/MULTIPLAYER.md`). Its board has a Today tab and an All time tab.
+Leaderboards moved to the title screen's footer row to make room.
+
+In a live lobby, once you're ready and waiting for the others, the shop
+lists the round's other fights (who meets whom is known before the round
+is paired) for you to call. Each is scored when its fight comes in.
 
 A live lobby's run (`docs/MULTIPLAYER.md`) has real players for rivals:
 its end screen says **Watch your lobby** instead, with the players'
