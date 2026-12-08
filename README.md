@@ -515,6 +515,21 @@ No era is more lopsided than the full roster; the Americas are the most
 even. The knight's late plate is what stretches the Middle Ages, as it
 does the full roster.
 
+Whole runs (`npm run sim -- mutators -n 3000`, the same smart bot and
+seeds as the twists table above):
+
+| Era | Crowned | Final reached | Wins | Fight length (ticks) |
+|---|---|---|---|---|
+| none | 5.6% | 13.5% | 5.1 | 7 |
+| Bronze and Iron | 3.5% | 10.7% | 4.8 | 8 |
+| The Middle Ages | 6.1% | 13.7% | 5.1 | 7 |
+| The Americas | 4.0% | 11.5% | 5.1 | 7 |
+| The Gunpowder Age | 6.8% | 15.8% | 5.3 | 6 |
+| The Pacific | 5.6% | 13.6% | 5.2 | 6 |
+
+Bronze and Iron and the Americas are the hard eras: the bot reaches the
+final less often there.
+
 ### Duel customs
 
 Real dueling traditions as the rules a fight is fought by
