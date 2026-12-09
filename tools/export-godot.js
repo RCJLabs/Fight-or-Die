@@ -1503,7 +1503,53 @@ function duoCases() {
     }
     return { you, partner, seed, start, rounds, end: run };
   });
-  return [{ kind: 'duoOffers', offers }, ...runs.map((r) => ({ kind: 'duoRun', ...r }))];
+  return [{ kind: 'duoOffers', offers }, ...runs.map((r) => ({ kind: 'duoRun', ...r })), ...duoLobbyCases()];
+}
+
+/**
+ * Duo lobbies (duo.js): the meetings and duels of rounds 1-14 for each
+ * pair and choice; then four player runs of one lobby played together,
+ * each served the others' builds and the matchup each round as the server
+ * would (the ghosts given, then the round played); and a pair at its final.
+ */
+function duoLobbyCases() {
+  const seed = 'golden:duo:lobby';
+  const order = ['s5', 's2', 's8', 's1', 's4', 's7', 's3', 's6'];
+  const teams = [['s1', 's2'], ['s3', 's4'], ['s5', 's6'], ['s7', 's8']];
+  const seats = order.slice().sort();
+  const picks = Object.fromEntries(seats.map((x, i) => [x, WARRIOR_IDS[(i * 5 + 3) % WARRIOR_IDS.length]]));
+  const lobby = { order, teams, picks };
+  const meetings = [];
+  for (let round = 1; round <= 14; round++) {
+    const duels = [];
+    for (let t = 0; t < 4; t++) for (const face of [0, 1]) duels.push(Duo.lobbyDuels({ ...lobby, seat: 's1' }, seed, round, t, face));
+    meetings.push({ round, meetings: Duo.teamMeetings(lobby, round), duels });
+  }
+  const players = ['s1', 's3', 's4', 's6'];
+  const runs = Object.fromEntries(players.map((x) => [x, Duo.createLobbyRun(picks[x], seed, { ...lobby, seat: x })]));
+  const rounds = [];
+  for (let round = 1; round <= 7; round++) {
+    const live = players.filter((x) => runs[x].status === 'shopping');
+    for (const x of live) for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(runs[x], i);
+    const builds = Object.fromEntries(live.map((x) => [x, { id: `${x}:${round}`, name: x, code: encodeBuild({ build: Run.toBuild(runs[x]), name: x, round }) }]));
+    const per = {};
+    for (const x of live) {
+      const ghost = { face: (round + x.charCodeAt(1)) % 2, builds: Object.fromEntries(Object.entries(builds).filter(([y]) => y !== x)) };
+      runs[x].ghosts = { ...(runs[x].ghosts ?? {}), [round]: ghost };
+      const bought = Run.toBuild(runs[x]);
+      const { fights, team } = Duo.playLobbyRound(runs[x]);
+      per[x] = { ghost, bought, team, fights: fights.map((f) => ({ who: f.who, seat: f.seat, against: f.opponent.seat ?? null, side: f.opponent.side, seed: f.seed,
+        winner: f.result.winner, ticks: f.result.ticks, final: f.result.final })), after: { lives: runs[x].lives, wins: runs[x].wins, gold: runs[x].gold, status: runs[x].status } };
+    }
+    rounds.push({ round, runs: per });
+  }
+  const fin = Duo.createLobbyRun(picks.s3, `${seed}:final`, { ...lobby, seat: 's3' });
+  fin.round = 12;
+  fin.wins = Run.RULES.winsToFinish;
+  const finStart = structuredClone(fin);
+  const finPlayed = Duo.playLobbyRound(fin);
+  return [{ kind: 'duoLobby', seed, lobby, players, meetings, rounds,
+    final: { start: finStart, team: finPlayed.team, opponents: finPlayed.fights.map((f) => f.opponent.warriorId), end: fin } }];
 }
 
 function kitCases() {

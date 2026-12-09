@@ -126,6 +126,40 @@ Up to six players draft together and play their runs on one clock
   players see one fight, quick match, timeouts, lies), and
   `godot/tests/live_e2e.gd`, three Godot clients against a running server.
 
+### Duo lobbies (teams of two)
+
+A live lobby with **Teams of two** chosen (`{ duo: true }` on create or
+quick match; quick matches only join their own kind): eight seats, s1–s8, as
+four pairs (s1+s2, s3+s4, …). It plays as the offline Duo run does, two
+duels a round (README, Duo run), against the other pairs
+(`src/engine/duo.js`, the lobby half).
+
+- **Seats:** players fill s1, s3, s5, s7 first, so each has a pair of their
+  own; before the draft **Sit here** (`POST …/sit { seat }`) moves you to an
+  empty seat, beside a friend. Empty seats are bots: a bot partner, or a bot
+  pair. The draft offers twelve warriors to the eight seats.
+- **Meetings:** the four pairs meet in a round robin (`teamMeetings`, the
+  rival rounds in turn: three rounds meet everyone, then again with home and
+  away swapped). The home pair chooses the matchup (`POST …/face { round,
+  face }`, either partner, the last choice standing): their first seat
+  faces the other pair's first or second. The view's `meeting` says whom
+  yours meets, whether you choose and the choice so far. Champion rounds:
+  each player faces the champion.
+- **Builds:** a seat's build in a round is the one its player readied, or its
+  bot's (each seat's bot drafts from its own seed, so every run sees the
+  same one). Duel seeds are keyed by round and the earlier seat in draft
+  order, so all four runs of a meeting replay the same two duels, sides and
+  all. When the round is paired the server serves each run its partner's
+  and the meeting's ready builds with the matchup (`duo_served`); the lobby
+  view gives them as `ghosts` (`{ round: { face, builds: { seat: …} } }`).
+- **One result for both:** partners' runs record the same team result
+  (`playLobbyRound`). The server checks a Duo run from its own record of
+  what it served, not from ghosts the client sends.
+- Tests: `test/duo.test.js` (meetings, duels, four runs of one lobby
+  agreeing, the final), `test/lobby.test.js` (a Duo lobby played through)
+  and `godot/tests/duo_e2e.gd`: three Godot clients, two of them partners,
+  matchups chosen, every round checked.
+
 ## Your ghosts
 
 When someone's checked run fights your ghost, the server keeps the result
@@ -253,6 +287,8 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/lobbies/:code/pick` | `{ warriorId }` → lobby |
 | `POST /v1/lobbies/:code/ready` | `{ round, log, ghosts }` → lobby |
 | `POST /v1/lobbies/:code/leave` | `{ left }` |
+| `POST /v1/lobbies/:code/sit` | Duo lobby, before the draft: `{ seat }` → lobby |
+| `POST /v1/lobbies/:code/face` | Duo lobby, the home pair: `{ round, face }` → lobby |
 | `GET /v1/lobbies/:code/fights/:round` | the round's fights, each with its fight code, for watching |
 | `GET /v1/picks/:date` | `{ date, count, hows, matchups, you }` (`you` once you've called) |
 | `POST /v1/picks/:date` | `{ calls: [{ w, how }] }` → `{ right, hows, verdicts, results, streak, board }` |

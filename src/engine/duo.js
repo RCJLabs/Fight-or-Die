@@ -234,8 +234,10 @@ export function teamMeetings(lobby, round) {
  * A round's two duels for the pair `team` (a team index), its seat first:
  * [{ seats: [ours, theirs], seed, side }], side being ours ('a' or 'b');
  * theirs null in a champion's round. face: the home pair's choice (0, 1).
+ * champion: the pair meets a champion anyway (the final, once the pair
+ * has its wins: the other pair's runs meet theirs as usual).
  */
-export function lobbyDuels(lobby, seed, round, team, face = 0) {
+export function lobbyDuels(lobby, seed, round, team, face = 0, champion = false) {
   const ours = lobby.teams[team];
   const m = teamMeetings(lobby, round);
   const duel = (u, v) => {
@@ -243,7 +245,7 @@ export function lobbyDuels(lobby, seed, round, team, face = 0) {
     const a = lobby.order.indexOf(u) < lobby.order.indexOf(v) ? u : v;
     return { seats: [u, v], seed: `${seed}:fight:${round}:${a}`, side: a === u ? 'a' : 'b' };
   };
-  if (!m) return ours.map((u) => duel(u, null));
+  if (!m || champion) return ours.map((u) => duel(u, null));
   const theirs = lobby.teams[m.pairs[team]];
   const f = face === 1 ? 1 : 0;
   // The home pair's first faces the away pair's face-th; the seconds meet.
@@ -289,7 +291,7 @@ export function lobbyFights(run) {
   const team = teamOf(lobby, lobby.seat);
   const champ = Run.championRound(run);
   const champion = champ ? championOpponent(run.seed, round, champ) : null;
-  const duels = lobbyDuels(lobby, run.seed, round, team, lobbyFace(run));
+  const duels = lobbyDuels(lobby, run.seed, round, team, lobbyFace(run), !!champ);
   const mine = duels.findIndex((d) => d.seats[0] === lobby.seat);
   return [duels[mine], duels[1 - mine]].map((d, i) => {
     const [u, v] = d.seats;

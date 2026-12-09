@@ -10,6 +10,8 @@ var _box: VBoxContainer
 var _code: LineEdit
 var _status: Label
 var _busy := false
+## Teams of two (a Duo lobby) for quick match and a new lobby.
+var _duo := false
 
 
 static func open(m: Main) -> LiveDialog:
@@ -53,12 +55,17 @@ func _fill() -> void:
 
 
 func _outside(keep: String) -> void:
-	Ui.label(_box, "Play a run with up to five other people: draft together, shop on one clock and fight each other. Bots fill the empty seats.", "Small")
+	Ui.label(_box, "Play a run with up to five other people: draft together, shop on one clock and fight each other. Bots fill the empty seats." if not _duo else \
+		"Teams of two: eight seats as four pairs. Each round your pair meets another, two duels: 2–0 wins, a split goes on blood left. Sit beside a friend, or play with a bot partner.", "Small")
+	var mode := Ui.segmented(_box, [["Alone", false, "Six seats, one each"], ["Teams of two", true, "Eight seats as four pairs"]], _duo, func(v):
+		_duo = bool(v)
+		_fill())
+	mode.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var row := Ui.hbox(_box, 8)
-	var quick := Ui.button(row, "Quick match", func(): _go(main.live_create.bind(true)), "PrimaryButton")
+	var quick := Ui.button(row, "Quick match", func(): _go(main.live_create.bind(true, _duo)), "PrimaryButton")
 	quick.tooltip_text = "Join whoever is waiting, or wait for someone. It starts 30 seconds after a second player joins."
 	quick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var mine := Ui.button(row, "New lobby", func(): _go(main.live_create.bind(false)))
+	var mine := Ui.button(row, "New lobby", func(): _go(main.live_create.bind(false, _duo)))
 	mine.tooltip_text = "A lobby of your own, with a code to send to friends. You start it."
 	mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Ui.label(_box, "Or join a friend's lobby with its code:", "SmallMuted")
@@ -92,15 +99,36 @@ func _inside(live: Dictionary) -> void:
 	else:
 		wait = "Waiting for the host to start the draft."
 	Ui.label(_box, wait, "Small")
-	for s in live["seats"]:
-		var row := Ui.hbox(_box, 8)
-		var name = s["name"]
-		var l := Ui.label(row, ("%s (you)" % name if s["you"] else str(name)) if name != null else "Open seat: a bot, if nobody takes it",
-			"Small" if name != null else "SmallMuted", false)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bots: int = live["seats"].size() - n
+	if live.get("duo", false):
+		# Four pairs: a seat beside a friend is yours to take.
+		var by := {}
+		for s in live["seats"]:
+			by[s["seat"]] = s
+		var i := 0
+		for t in live.get("teams", []):
+			i += 1
+			var pair := Ui.card(_box, "Card", 4)
+			Ui.label(pair, "Pair %d" % i, "Tag")
+			for seat in t:
+				var s: Dictionary = by.get(seat, {})
+				var row := Ui.hbox(pair, 8)
+				var name = s.get("name")
+				var l := Ui.label(row, ("%s (you)" % name if s.get("you", false) else str(name)) if name != null else "Open seat: a bot partner, if nobody sits here",
+					"Small" if name != null else "SmallMuted", false)
+				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				if name == null:
+					Ui.button(row, "Sit here", func(): _go(main.live_sit.bind(seat)), "SmallButton")
+	else:
+		for s in live["seats"]:
+			var row := Ui.hbox(_box, 8)
+			var name = s["name"]
+			var l := Ui.label(row, ("%s (you)" % name if s["you"] else str(name)) if name != null else "Open seat: a bot, if nobody takes it",
+				"Small" if name != null else "SmallMuted", false)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := Ui.hbox(_box, 8)
 	if live.get("host", false):
-		var start := Ui.button(row, "Start the draft (%d player%s, %d bot%s)" % [n, "" if n == 1 else "s", 6 - n, "" if 6 - n == 1 else "s"],
+		var start := Ui.button(row, "Start the draft (%d player%s, %d bot%s)" % [n, "" if n == 1 else "s", bots, "" if bots == 1 else "s"],
 			func(): _go(main.live_start), "PrimaryButton")
 		start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Ui.button(row, "Leave", func():

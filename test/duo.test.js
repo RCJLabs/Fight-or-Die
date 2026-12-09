@@ -174,3 +174,17 @@ test('duo lobbies: the runs of a lobby agree on every duel, and the server can r
     assert.equal(out.run.lives, r.lives);
   }
 });
+
+test('duo lobbies: a pair that has its wins faces the final champion, both of them', () => {
+  const base = duoLobby('final');
+  const run = Duo.createLobbyRun(base.picks.s3, 'duo:final', { ...base, seat: 's3' });
+  run.round = 12;
+  run.wins = Run.RULES.winsToFinish;
+  const fights = Duo.lobbyFights(run);
+  assert.equal(Run.championRound(run).kind, 'final');
+  for (const f of fights) assert.ok(f.opponent.champion, 'the champion');
+  assert.deepEqual(fights.map((f) => f.seat), ['s3', 's4']);
+  const { team } = Duo.playLobbyRound(run);
+  assert.equal(run.status, 'won');
+  assert.equal(run.crowned, team.outcome === 'win');
+});

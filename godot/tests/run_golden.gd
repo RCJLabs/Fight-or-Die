@@ -644,6 +644,62 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 							"status": drun["status"], "history": drun["history"][drun["history"].size() - 1]}})
 					di += 1
 				actual = {"kind": "duoRun", "you": c["you"], "partner": c["partner"], "seed": c["seed"], "start": dstart, "rounds": drounds, "end": drun}
+			"duoLobby":
+				var lb: Dictionary = c["lobby"]
+				var lmeet: Array = []
+				for round in range(1, 15):
+					var lduels: Array = []
+					for tm in 4:
+						for face in [0, 1]:
+							var l1 := lb.duplicate(true)
+							l1["seat"] = "s1"
+							lduels.append(Duo.lobby_duels(l1, c["seed"], round, tm, face))
+					var mt = Duo.team_meetings(lb, round)
+					if mt != null:
+						# JSON keys are strings, as in the fixture.
+						var sp := {}
+						var sh := {}
+						for k in mt["pairs"]:
+							sp[str(k)] = mt["pairs"][k]
+							sh[str(k)] = mt["home"][k]
+						mt = {"pairs": sp, "home": sh}
+					lmeet.append({"round": round, "meetings": mt, "duels": lduels})
+				var lruns := {}
+				for x in c["players"]:
+					var lx := lb.duplicate(true)
+					lx["seat"] = x
+					lruns[x] = Duo.create_lobby_run(lb["picks"][x], c["seed"], lx)
+				var lrounds: Array = []
+				for rc in c["rounds"]:
+					var round := int(rc["round"])
+					var per := {}
+					for x in rc["runs"]:
+						for bi in int(Run.RULES["shopSize"]):
+							Run.buy(lruns[x], bi)
+					for x in rc["runs"]:
+						var lr: Dictionary = lruns[x]
+						var ghost: Dictionary = rc["runs"][x]["ghost"]
+						var gs: Dictionary = lr.get("ghosts", {})
+						gs[str(round)] = ghost
+						lr["ghosts"] = gs
+						var bought := Run.to_build(lr)
+						var lp := Duo.play_lobby_round(lr)
+						var lf: Array = []
+						for f in lp["fights"]:
+							lf.append({"who": f["who"], "seat": f["seat"], "against": f["opponent"].get("seat"), "side": f["opponent"]["side"], "seed": f["seed"],
+								"winner": f["result"]["winner"], "ticks": f["result"]["ticks"], "final": f["result"]["final"]})
+						per[x] = {"ghost": ghost, "bought": bought, "team": lp["team"], "fights": lf,
+							"after": {"lives": lr["lives"], "wins": lr["wins"], "gold": lr["gold"], "status": lr["status"]}}
+					lrounds.append({"round": round, "runs": per})
+				var l3 := lb.duplicate(true)
+				l3["seat"] = "s3"
+				var fin := Duo.create_lobby_run(lb["picks"]["s3"], "%s:final" % c["seed"], l3)
+				fin["round"] = 12
+				fin["wins"] = int(Run.RULES["winsToFinish"])
+				var fstart: Dictionary = fin.duplicate(true)
+				var fp := Duo.play_lobby_round(fin)
+				actual = {"kind": "duoLobby", "seed": c["seed"], "lobby": lb, "players": c["players"], "meetings": lmeet, "rounds": lrounds,
+					"final": {"start": fstart, "team": fp["team"], "opponents": fp["fights"].map(func(f): return f["opponent"]["warriorId"]), "end": fin}}
 			"playOn":
 				var t := PlayOn.play_on(c["run"])
 				for rr in t["rounds"]:

@@ -694,6 +694,7 @@ You and an AI partner against a pair of bots each round, offline (`src/engine/du
 - **The pair:** the round's opponent (a champion in their rounds) and a second bot of another warrior. Before the fight you choose which of them you face, in the shop's Next opponent panel; your partner takes the other. A champion is always yours.
 - **Two duels a round,** shown one after the other: yours, then your partner's, whose result card has the round's result. 2–0 wins, 0–2 loses, and a draw counts half. A split goes to the pair with more blood left: the four fighters' blood at the end, with none for a fighter killed. Equal blood is a draw.
 - **One run:** the round's result is recorded as a solo run's is, so lives, wins, gold, spoils and the champions' relics are the team's. A Duo crown doesn't unlock Heroic levels.
+- **Online:** a Duo lobby is a live lobby of four pairs, with friends beside you or bot partners (docs/MULTIPLAYER.md, Duo lobbies). The pairs take turns choosing the matchup.
 - **The choice matters:** with the foe picked blind, a pair of smart drafts wins about 53% of rounds against round opponents; with the better of the two picks, about 78% (`npm run sim -- duo`, 1,500 rounds at rounds 3, 6 and 9). About half of rounds split 1–1 and go to blood left.
 
 ### Battle damage

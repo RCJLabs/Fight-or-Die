@@ -1318,22 +1318,94 @@ var _duo := {}
 
 
 ## This round's pair and partner (Duo), worked out once a round:
-## {pair: [first, second], partner}.
+## {pair: [first, second], partner, face (the one you face), choose (you
+## may change it now), fights (a Duo lobby's: Duo.lobby_fights), home
+## (a Duo lobby: your pair chooses), served (paired: builds are theirs)}.
 func duo_round() -> Dictionary:
+	if is_duo_lobby():
+		return _lobby_duo_round()
 	var key := "%s:%d:%d" % [Rng.seed_string(run["seed"]), int(run["round"]), run["history"].size()]
 	if key != _duo_key:
 		_duo = {"pair": Duo.pair_for(run), "partner": Duo.partner_of(run)}
 		_duo_key = key
+	_duo["face"] = int(run["duo"].get("face", 0)) if Duo.can_choose(run) else 0
+	_duo["choose"] = Duo.can_choose(run)
+	return _duo
+
+
+## A run in a Duo lobby (Duo.create_lobby_run).
+func is_duo_lobby() -> bool:
+	return is_duo() and run["duo"].get("lobby") is Dictionary
+
+
+## A Duo lobby's round: once paired, the builds and matchup served; before,
+## the matchup the home pair has chosen so far (the lobby's view) and bots'
+## builds standing in for players'.
+func _lobby_duo_round() -> Dictionary:
+	var round := int(run["round"])
+	var served: bool = run.get("ghosts", {}).has(str(round))
+	var meeting = live.get("meeting") if live is Dictionary and int(live.get("round", 0)) == round else null
+	var m_face := Duo.lobby_face(run) if served else (int(meeting.get("face", 0)) if meeting is Dictionary else 0)
+	var key := "%s:%d:%d:%s:%d:%s" % [Rng.seed_string(run["seed"]), round, run["history"].size(), served, m_face, JSON.stringify(Run.to_build(run)).md5_text()]
+	if key == _duo_key:
+		return _duo
+	var r: Dictionary = run
+	if not served:
+		r = run.duplicate(true)
+		var g: Dictionary = r.get("ghosts", {})
+		g[str(round)] = {"face": m_face, "builds": {}}
+		r["ghosts"] = g
+	var fights := Duo.lobby_fights(r)
+	var lobby: Dictionary = run["duo"]["lobby"]
+	var names: Dictionary = lobby.get("names", {})
+	for f in fights:
+		var o: Dictionary = f["opponent"]
+		var seat = o.get("seat")
+		# A player not yet paired: their name, and no build to show yet.
+		if seat != null and names.has(seat) and not o.has("ghost") and not served:
+			o["player"] = str(names[seat])
+	var pair: Array = [fights[0]["opponent"], fights[1]["opponent"]]
+	var face := 0
+	var champ := Run.champion_round(run) != null
+	if not champ:
+		# Their pair in seat order, the one you face marked.
+		var theirs: Array = lobby["teams"][Duo.team_of(lobby, str(fights[0]["opponent"]["seat"]))]
+		pair = [fights[0]["opponent"], fights[1]["opponent"]]
+		if fights[0]["opponent"]["seat"] != theirs[0]:
+			pair = [fights[1]["opponent"], fights[0]["opponent"]]
+		face = 0 if pair[0] == fights[0]["opponent"] else 1
+	var mate = Duo.mate_of(lobby, lobby["seat"])
+	var partner := {"warriorId": lobby["picks"][mate], "build": fights[1]["build"]}
+	if names.has(mate):
+		partner["player"] = str(names[mate])
+	var home: bool = meeting is Dictionary and meeting.get("home", false)
+	_duo = {"pair": pair, "partner": partner, "face": face, "fights": fights, "served": served, "home": home,
+		"choose": not served and not champ and home and _live_readied != "%s:%d" % [live_code, round], "m": m_face}
+	_duo_key = key
 	return _duo
 
 
 ## Which of the pair you face (0 or 1); a champion is always yours.
 func duo_face() -> int:
-	return int(run["duo"].get("face", 0)) if Duo.can_choose(run) else 0
+	return int(duo_round()["face"])
 
 
 func set_duo_face(i: int) -> void:
-	if not is_duo() or not Duo.can_choose(run) or run["status"] != "shopping" or run.get("fighting", false):
+	if not is_duo() or run["status"] != "shopping" or run.get("fighting", false) or not duo_round()["choose"]:
+		return
+	if is_duo_lobby():
+		# The matchup: your pair's first faces theirs face-th (Duo.lobby_duels).
+		var lobby: Dictionary = run["duo"]["lobby"]
+		var ours: Array = lobby["teams"][Duo.team_of(lobby, lobby["seat"])]
+		var m := i if ours[0] == lobby["seat"] else 1 - i
+		if live is Dictionary and live.get("meeting") is Dictionary:
+			live["meeting"]["face"] = m
+		_duo_key = ""
+		_scout_key = ""
+		refresh()
+		var e := await _live_post("face", {"round": int(run["round"]), "face": m})
+		if e != "":
+			toast(e, "error")
 		return
 	run["duo"]["face"] = clampi(i, 0, 1)
 	save_run()
@@ -1668,7 +1740,7 @@ func scout() -> Dictionary:
 	var key := "%s:%s:%d:%d:%d:%s" % [run["warriorId"], Rng.seed_string(run["seed"]), int(run["round"]), int(run["wins"]), run["history"].size(),
 		run.get("ghosts", {}).has(str(int(run["round"])))]
 	if is_duo():
-		key += ":duo%d" % duo_face()
+		key += ":duo%d:%s" % [duo_face(), _duo_key]
 	if key != _scout_key:
 		_scout = duo_round()["pair"][duo_face()] if is_duo() else Bot.opponent_for_run(run)
 		_scout_key = key
@@ -1773,6 +1845,11 @@ func _prepare_round() -> Dictionary:
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var mine := Run.to_build(r)
 	var seed := "%s:fight:%d" % [r["seed"], int(r["round"])]
+	if is_duo_lobby():
+		# A Duo lobby: the duel as the lobby has it, seed and side.
+		var lf: Dictionary = Duo.lobby_fights(r)[0]
+		opponent = lf["opponent"]
+		seed = lf["seed"]
 	var names := {"a": "Your %s" % you, "b": opponent_name(opponent)}
 	var arena = Arena.arena_for_run(r)
 	# The battlefield, and the duel custom of the run's twist if it has one.
@@ -1808,11 +1885,16 @@ func _prepare_round() -> Dictionary:
 func _prepare_duo(f: Dictionary, rules: Dictionary, arena) -> void:
 	var r: Dictionary = run
 	var d := duo_round()
-	var fights := Duo.duo_fights(r, duo_face(), d["pair"], d["partner"])
+	var fights := Duo.lobby_fights(r) if is_duo_lobby() else Duo.duo_fights(r, duo_face(), d["pair"], d["partner"])
 	var pf: Dictionary = fights[1]
-	var names := {"a": "Your %s" % GameData.warrior(pf["build"]["warriorId"])["name"], "b": opponent_name(pf["opponent"])}
-	var presult := Combat.simulate_fight(pf["build"], pf["opponent"]["build"], pf["seed"], rules.merged({"names": names}))
+	var mate_name = d["partner"].get("player")
+	var pw: String = GameData.warrior(pf["build"]["warriorId"])["name"]
+	var names := {"a": ("%s’s %s" % [mate_name, pw]) if mate_name != null else "Your %s" % pw, "b": opponent_name(pf["opponent"])}
+	# A Duo lobby's duel may be fought as side b: mirrored, your pair is a.
+	var presult := Bot.fight_opponent(pf["build"], pf["opponent"], pf["seed"], rules.merged({"names": names}))
 	var fc := {"a": pf["build"], "b": pf["opponent"]["build"], "seed": pf["seed"], "arena": arena, "names": names, "round": int(r["round"])}
+	if pf["opponent"].get("side") == "b":
+		fc = {"a": pf["opponent"]["build"], "b": pf["build"], "seed": pf["seed"], "arena": arena, "names": {"a": names["b"], "b": names["a"]}, "round": int(r["round"])}
 	if rules.has("custom"):
 		fc["custom"] = rules["custom"]
 	var team := Duo.team_outcome([f["result"], presult])
@@ -3435,8 +3517,13 @@ func _live_tick() -> void:
 
 
 ## Quick match or a new lobby. Returns "" or what went wrong.
-func live_create(quick: bool) -> String:
-	return await _live_enter(await net.api(HTTPClient.METHOD_POST, "/v1/lobbies", {"stamp": Replay.rules_stamp(), "quick": quick}))
+func live_create(quick: bool, duo := false) -> String:
+	return await _live_enter(await net.api(HTTPClient.METHOD_POST, "/v1/lobbies", {"stamp": Replay.rules_stamp(), "quick": quick, "duo": duo}))
+
+
+## A Duo lobby, before the draft: sit in an empty seat (beside a friend).
+func live_sit(seat: String) -> String:
+	return await _live_post("sit", {"seat": seat})
 
 
 func live_join(code: String) -> String:
@@ -3562,6 +3649,13 @@ func _live_draft(v: Dictionary) -> void:
 	draft = {"version": 1, "seed": "live", "order": v["draft"]["order"].map(func(x): return label[x]),
 		"offered": v["draft"]["offered"], "prefs": {}, "picks": picks, "turn": int(v["draft"]["turn"]),
 		"live": v["code"], "names": names}
+	# A Duo lobby: your partner's seat, by its label.
+	if v.get("duo", false) and v.get("you") != null:
+		for t in v.get("teams", []):
+			if t.has(v["you"]):
+				for x in t:
+					if x != v["you"]:
+						draft["mate"] = label[x]
 	draft["deadline"] = RunClock.deadline_in(float(v["draft"]["left"]) / 1000.0)
 	draft_seen = int(draft["turn"])
 	if fresh:
@@ -3569,14 +3663,17 @@ func _live_draft(v: Dictionary) -> void:
 		run = null
 		save_run()
 		show_screen("draft")
-		toast("The draft is on: six seats, one pick each.")
+		toast("The draft is on: %d seats, one pick each%s." % [v["seats"].size(), ", in pairs" if v.get("duo", false) else ""])
 	elif screen_name == "draft":
 		refresh()
 
 
 func _begin_live_run(v: Dictionary) -> void:
 	_drop_daily()
-	run = Run.create_run(v["run"]["warriorId"], v["run"]["seed"], v["run"]["lobby"])
+	if v["run"].get("duo") is Dictionary:
+		run = Duo.create_lobby_run(v["run"]["warriorId"], v["run"]["seed"], v["run"]["duo"])
+	else:
+		run = Run.create_run(v["run"]["warriorId"], v["run"]["seed"], v["run"]["lobby"])
 	run["roster"] = null
 	run["log"] = []
 	run["online"] = {"id": v["run"]["id"], "asked": {}, "checked": 0}
@@ -3594,7 +3691,11 @@ func _begin_live_run(v: Dictionary) -> void:
 	_live_readied = ""
 	save_run()
 	show_screen("shop")
-	toast("You drafted the %s. Everyone shops on one clock: Fight says you're ready." % GameData.warrior(run["warriorId"])["name"])
+	if run.get("duo") is Dictionary:
+		toast("You drafted the %s, your partner the %s. Everyone shops on one clock: Fight says you're ready." % [
+			GameData.warrior(run["warriorId"])["name"], GameData.warrior(run["duo"]["partner"])["name"]])
+	else:
+		toast("You drafted the %s. Everyone shops on one clock: Fight says you're ready." % GameData.warrior(run["warriorId"])["name"])
 
 
 ## A live run catches up with its lobby: dropped or not, this round's
@@ -3621,7 +3722,7 @@ func _live_sync(v: Dictionary) -> void:
 		# The run's own clock runs a little ahead of the lobby's.
 		run["deadline"] = RunClock.deadline_in(maxf(0.0, float(v["left"]) / 1000.0 - LIVE_MARGIN_SEC))
 	save_run()
-	var key := JSON.stringify(v["seats"]) + str(v.get("resolved"))
+	var key := JSON.stringify(v["seats"]) + str(v.get("resolved")) + JSON.stringify(v.get("meeting"))
 	if key != _live_key:
 		_live_key = key
 		changed = true

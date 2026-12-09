@@ -880,7 +880,15 @@ order we'd take them.
   shop; your duel, then your partner's, then the round's result; one run
   for both (lives, wins, spoils). Ported with golden runs and a smoke
   test that plays one to its end. Choosing well is worth about 25 points
-  (53% blind, 78% with the better pick). Next: the 8-seat live lobby.
+  (53% blind, 78% with the better pick).
+  Shipped 8 December 2026 too: **Duo lobbies**, live (docs/MULTIPLAYER.md,
+  Duo lobbies): eight seats as four pairs, Sit here beside a friend, bots
+  in empty seats; the pairs meet in a round robin and take turns choosing
+  the matchup; everyone shops on one clock and all four runs of a meeting
+  replay the same two duels. Server replays each run from what it served.
+  Tests: test/duo.test.js, test/lobby.test.js, golden Duo lobby runs, and
+  godot/tests/duo_e2e.gd (three clients, partners, choices, checks).
+  Waits: gifts between partners, team synergies, quick pings, the relay.
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players

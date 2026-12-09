@@ -144,3 +144,161 @@ static func duo_summary(fights: Array, team: Dictionary) -> Dictionary:
 			"blood": team["blood"],
 		},
 	}
+
+
+# ── Duo lobbies (server/lobbies.js): four pairs, live ───────────────────────
+# JS src/engine/duo.js. A run in a Duo lobby keeps the lobby as dealt in
+# run.duo.lobby: {seat, order, teams, picks, names?}. The pairs meet in a
+# round robin; the home pair chooses the matchup; a seat's build is the one
+# served for it this round or its bot's; run.ghosts[round] is what the
+# server served: {face, builds: {seat: {id, name, code}}}.
+
+## A run in a Duo lobby: your seat's warrior, the lobby as dealt.
+static func create_lobby_run(warrior_id: String, seed_value, lobby: Dictionary) -> Dictionary:
+	var run := Run.create_run(warrior_id, seed_value)
+	run["duo"] = {"partner": lobby["picks"][mate_of(lobby, lobby["seat"])], "lobby": lobby.duplicate(true)}
+	return run
+
+
+## The pair a seat is in, by index in lobby.teams, or -1.
+static func team_of(lobby: Dictionary, seat: String) -> int:
+	var teams: Array = lobby["teams"]
+	for i in teams.size():
+		if teams[i].has(seat):
+			return i
+	return -1
+
+
+## A seat's partner.
+static func mate_of(lobby: Dictionary, seat: String) -> Variant:
+	var t := team_of(lobby, seat)
+	if t < 0:
+		return null
+	for s in lobby["teams"][t]:
+		if s != seat:
+			return s
+	return null
+
+
+## Which pairs meet in round: {pairs: {team: other}, home: {team: bool}}, or
+## null in a champion's round (JS teamMeetings).
+static func team_meetings(lobby: Dictionary, round: int) -> Variant:
+	for r in GameData.champion_rules()["lootRounds"]:
+		if int(r) == round:
+			return null
+	var n: int = lobby["teams"].size()
+	var k := Lobby.rival_fights(round)
+	var ids: Array = []
+	for i in n:
+		ids.append(str(i))
+	var raw := PlayOn.pairings(ids, k % (n - 1))
+	var flip := int(floor(float(k) / (n - 1))) % 2 == 1
+	var pairs := {}
+	var home := {}
+	for a in raw:
+		pairs[int(a)] = int(raw[a])
+	for a in pairs:
+		home[a] = (a < pairs[a]) != flip
+	return {"pairs": pairs, "home": home}
+
+
+## A round's two duels for the pair team (JS lobbyDuels): [{seats: [ours,
+## theirs], seed, side}].
+static func lobby_duels(lobby: Dictionary, seed_value, round: int, team: int, face := 0, champion := false) -> Array:
+	var ours: Array = lobby["teams"][team]
+	var seed := Rng.seed_string(seed_value)
+	var order: Array = lobby["order"]
+	var duel := func(u: String, v) -> Dictionary:
+		if v == null:
+			return {"seats": [u, null], "seed": "%s:fight:%d:%s" % [seed, round, u], "side": "a"}
+		var a: String = u if order.find(u) < order.find(v) else v
+		return {"seats": [u, v], "seed": "%s:fight:%d:%s" % [seed, round, a], "side": "a" if a == u else "b"}
+	var m = team_meetings(lobby, round)
+	var out: Array = []
+	if m == null or champion:
+		for u in ours:
+			out.append(duel.call(u, null))
+		return out
+	var theirs: Array = lobby["teams"][m["pairs"][team]]
+	var f := 1 if face == 1 else 0
+	var home: Array = ours if m["home"][team] else theirs
+	var away: Array = theirs if m["home"][team] else ours
+	var foe := {home[0]: away[f], away[f]: home[0], home[1]: away[1 - f], away[1 - f]: home[1]}
+	for u in ours:
+		out.append(duel.call(u, foe[u]))
+	return out
+
+
+## A seat's bot: its warrior, drafted round after round from the seat's seed.
+static func seat_bot(lobby: Dictionary, seed_value, seat: String, round: int) -> Dictionary:
+	return Bot.draft_bot(lobby["picks"][seat], round, "%s:seat:%s" % [Rng.seed_string(seed_value), seat], "smart")
+
+
+## A seat's build in a round: {build, served} (JS seatBuild).
+static func seat_build(run: Dictionary, seat: String, round := -1) -> Dictionary:
+	if round < 0:
+		round = int(run["round"])
+	var lobby: Dictionary = run["duo"]["lobby"]
+	if seat == lobby["seat"]:
+		return {"build": Run.to_build(run), "served": null}
+	var ghosts = run.get("ghosts")
+	var g = ghosts.get(str(round), {}).get("builds", {}).get(seat) if ghosts is Dictionary else null
+	if g is Dictionary and str(g.get("code", "")) != "":
+		var d := Replay.decode_build(g["code"])
+		if d["ok"] and d["entry"]["build"]["warriorId"] == lobby["picks"][seat]:
+			return {"build": d["entry"]["build"], "served": g}
+	return {"build": seat_bot(lobby, run["seed"], seat, round)["build"], "served": null}
+
+
+## The home pair's choice this round, as served (0 if none).
+static func lobby_face(run: Dictionary, round := -1) -> int:
+	if round < 0:
+		round = int(run["round"])
+	var ghosts = run.get("ghosts")
+	if not ghosts is Dictionary:
+		return 0
+	var g = ghosts.get(str(round))
+	return 1 if g is Dictionary and int(g.get("face", 0)) == 1 else 0
+
+
+## The run's round in its Duo lobby, set up: [yours, your partner's] (JS
+## lobbyFights).
+static func lobby_fights(run: Dictionary) -> Array:
+	var lobby: Dictionary = run["duo"]["lobby"]
+	var round := int(run["round"])
+	var team := team_of(lobby, lobby["seat"])
+	var champ = Run.champion_round(run)
+	var champion = Bot.champion_opponent(run["seed"], round, champ) if champ != null else null
+	var duels := lobby_duels(lobby, run["seed"], round, team, lobby_face(run), champ != null)
+	var mine := 0 if duels[0]["seats"][0] == lobby["seat"] else 1
+	var out: Array = []
+	for i in 2:
+		var d: Dictionary = duels[mine if i == 0 else 1 - mine]
+		var u: String = d["seats"][0]
+		var v = d["seats"][1]
+		var opponent: Dictionary
+		if v == null:
+			opponent = champion.duplicate()
+			opponent["side"] = "a"
+		else:
+			var b := seat_build(run, v, round)
+			opponent = {"warriorId": lobby["picks"][v], "personality": "ghost" if b["served"] != null else "bot", "build": b["build"], "seat": v, "side": d["side"]}
+			if b["served"] != null:
+				opponent["ghost"] = {"id": b["served"].get("id"), "name": b["served"].get("name")}
+		out.append({"who": "you" if i == 0 else "partner", "seat": u, "build": seat_build(run, u, round)["build"], "opponent": opponent, "seed": d["seed"]})
+	return out
+
+
+## Fights the run's round in its Duo lobby and records the pair's result
+## (JS playLobbyRound). Returns {fights, team}.
+static func play_lobby_round(run: Dictionary) -> Dictionary:
+	var rules_now := Arena.fight_rules_for_run(run)
+	var fights: Array = []
+	for f in lobby_fights(run):
+		var result := Bot.fight_opponent(f["build"], f["opponent"], f["seed"], rules_now)
+		f["result"] = result
+		f["outcome"] = outcome_of(result)
+		fights.append(f)
+	var team := team_outcome(fights.map(func(f): return f["result"]))
+	Run.record_result(run, team["outcome"], duo_summary(fights, team), fights[0]["opponent"]["build"])
+	return {"fights": fights, "team": team}

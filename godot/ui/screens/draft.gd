@@ -214,8 +214,12 @@ func _seat_name(seat: String) -> String:
 		return "You"
 	# A live draft names the players in it.
 	var names = main.draft.get("names", {}) if main.draft != null else {}
+	# A Duo lobby: your partner's seat.
+	var partner: bool = main.draft != null and main.draft.get("mate") == seat
 	if names is Dictionary and names.has(seat):
-		return str(names[seat])
+		return ("Partner · %s" % names[seat]) if partner else str(names[seat])
+	if partner:
+		return "Your partner"
 	# Rival bots have names of their own (src/data/rivals.js).
 	var rival = _rival(seat)
 	return str(rival["name"]) if rival != null else "Rival %s" % seat.substr(1)

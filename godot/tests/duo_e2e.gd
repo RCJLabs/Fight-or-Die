@@ -1,0 +1,191 @@
+extends SceneTree
+## Duo lobby end to end against a running server (npm run server): three
+## players in one Duo lobby, two of them sat as partners, draft eight seats
+## and play rounds on one clock. Partners must see the same two duels; a
+## pair met must see them mirrored, one side b; the home pair's choice of
+## matchup must reach both pairs; and every round must pass the server's
+## check. Not part of run_golden.gd, as it needs the server:
+##
+##   npm run server  (another terminal; DB_PATH=:memory: for a clean one)
+##   FOD_SERVER=http://localhost:8787 godot --headless --path godot -s res://tests/duo_e2e.gd
+
+const PREFIX := "user://duo_e2e_"
+const ROUNDS := 5
+
+
+func _initialize() -> void:
+	_main.call_deferred()
+
+
+func _main() -> void:
+	var server := OS.get_environment("FOD_SERVER")
+	if server == "":
+		print("Set FOD_SERVER to the server's address (npm run server).")
+		quit(2)
+		return
+	var err: String = await _play(server)
+	for f in DirAccess.get_files_at("user://"):
+		if f.begins_with("duo_e2e_"):
+			DirAccess.remove_absolute("user://" + f)
+	print("PASS     duo lobby" if err == "" else "FAIL     " + err)
+	quit(0 if err == "" else 1)
+
+
+func _new_main(who: String) -> Main:
+	var main: Main = load("res://ui/main.tscn").instantiate()
+	for k in ["save", "draft", "profile", "tips", "records", "online", "daily", "settings", "scenario"]:
+		main.set("%s_path" % k, "%s%s_%s.json" % [PREFIX, who, k])
+	main.tips_on = false
+	root.add_child(main)
+	return main
+
+
+func _until(cond: Callable, sec := 20.0) -> bool:
+	var end := Time.get_ticks_msec() + int(sec * 1000)
+	while not cond.call():
+		if Time.get_ticks_msec() > end:
+			return false
+		await process_frame
+	return true
+
+
+static func _seat(m: Main) -> String:
+	return str(m.run["duo"]["lobby"]["seat"])
+
+
+func _play(server: String) -> String:
+	var tag := str(Time.get_unix_time_from_system()).right(5).replace(".", "")
+	var names := ["Ada%s" % tag, "Bo%s" % tag, "Cy%s" % tag]
+	var mains: Array = []
+	for n in names:
+		var m := _new_main(n)
+		var e: String = await m.connect_online(server, n, true)
+		if e != "":
+			return "%s couldn't connect: %s" % [n, e]
+		mains.append(m)
+	var host: Main = mains[0]
+	var e: String = await host.live_create(false, true)
+	if e != "":
+		return "no lobby: %s" % e
+	var code := host.live_code
+	if not host.live.get("duo", false) or host.live["seats"].size() != 8:
+		return "not a Duo lobby: %s" % host.live
+	for m in mains.slice(1):
+		e = await m.live_join(code)
+		if e != "":
+			return "couldn't join %s: %s" % [code, e]
+	# Bo sits beside Ada; Cy stays where the lobby put them.
+	if await mains[1].live_sit("s1") == "":
+		return "sat in a taken seat"
+	e = await mains[1].live_sit("s2")
+	if e != "":
+		return "couldn't sit beside a friend: %s" % e
+	await _until(func(): return int(host.live["players"]) == 3, 10.0)
+	e = await host.live_start()
+	if e != "":
+		return "couldn't start: %s" % e
+	print("PASS     Duo lobby %s: 3 players, Bo beside Ada; draft started" % code)
+	var drafted := func():
+		for m in mains:
+			if m.draft != null and m.draft.has("live") and Lobby.on_the_clock(m.draft) == Lobby.PLAYER and m.screen_name == "draft":
+				var free := Lobby.pickable(m.draft)
+				if not free.is_empty() and not m.get_meta("picking", false):
+					m.set_meta("picking", true)
+					m.draft_pick(free[0])
+					m.set_meta("picking", false)
+		return mains.all(func(m): return m.run != null and m.is_live_run())
+	if not await _until(drafted, 90.0):
+		return "the draft never finished: %s" % [mains.map(func(m): return m.draft)]
+	if not mains.all(func(m): return m.is_duo_lobby()):
+		return "a drafted run isn't a Duo lobby run"
+	var ada: Main = mains[0]
+	var bo: Main = mains[1]
+	if _seat(ada) != "s1" or _seat(bo) != "s2" or ada.run["duo"]["partner"] != bo.run["warriorId"]:
+		return "Ada and Bo aren't partners: %s / %s" % [ada.run["duo"], bo.run["duo"]]
+	print("PASS     drafted: %s" % ", ".join(mains.map(func(m): return "%s %s" % [_seat(m), GameData.warrior(m.run["warriorId"])["name"]])))
+	var met := 0
+	var chose := 0
+	for round in range(1, ROUNDS + 1):
+		var playing: Array = mains.filter(func(m): return m.run["status"] == "shopping" and m.is_live_run())
+		if playing.is_empty():
+			break
+		# Everyone's view of the round, then the home pair's first player
+		# picks the other matchup.
+		await _until(func(): return playing.all(func(m): return m.live is Dictionary and int(m.live.get("round", 0)) == round), 10.0)
+		var wanted := {}
+		for m in playing:
+			var d: Dictionary = m.duo_round()
+			if d["choose"] and not wanted.has(Duo.team_of(m.run["duo"]["lobby"], _seat(m))):
+				var lobby: Dictionary = m.run["duo"]["lobby"]
+				wanted[Duo.team_of(lobby, _seat(m))] = 1 - int(d["face"])
+				await m.set_duo_face(1 - int(d["face"]))
+				chose += 1
+		for m in playing:
+			for i in Run.RULES["shopSize"]:
+				var p = Run.preview_buy(m.run, i)
+				if p != null and p["cost"] <= m.run["gold"] and p["action"] in ["equip", "upgrade"]:
+					m.buy(i)
+			m.start_fight()
+		if not await _until(func(): return playing.all(func(m): return m.screen_name == "fight"), 30.0):
+			return "round %d's fights never started: %s" % [round, playing.map(func(m): return [m.screen_name, m.live_standings()])]
+		# Each player's two duels by their seats: {"s1|s5": {seat: outcome}}.
+		var duels := {}
+		var teams := {}
+		for m in playing:
+			var f: Dictionary = m.fight
+			if not f.has("duo_next") or not f.has("team"):
+				return "round %d: %s's fight has no partner duel" % [round, m.online["name"]]
+			var me := _seat(m)
+			var mate = Duo.mate_of(m.run["duo"]["lobby"], me)
+			teams[me] = f["team"]["outcome"]
+			for x in [[me, f], [mate, f["duo_next"]]]:
+				var opp: Dictionary = x[1]["opponent"]
+				var foe: String = str(opp.get("seat", "champion"))
+				var key := "%s|%s" % [x[0], foe]
+				var seen := {"outcome": x[1]["outcome"], "ticks": int(x[1]["result"]["ticks"])}
+				if duels.has(key) and duels[key] != seen:
+					return "round %d: %s's duel %s differs between runs: %s / %s" % [round, m.online["name"], key, duels[key], seen]
+				duels[key] = seen
+			m.screen.on_key(KEY_SPACE)
+			m.screen.finish()
+			m.after_fight()
+			if not m.fight.get("partner_duel", false):
+				return "round %d: %s got no partner's duel" % [round, m.online["name"]]
+			m.screen.finish()
+			m.after_fight()
+		if teams.has("s1") and teams.has("s2") and teams["s1"] != teams["s2"]:
+			return "round %d: partners got different results: %s" % [round, teams]
+		var flip := {"win": "loss", "loss": "win", "draw": "draw"}
+		for key in duels:
+			var p: PackedStringArray = key.split("|")
+			var back := "%s|%s" % [p[1], p[0]]
+			if duels.has(back):
+				met += 1
+				if duels[back]["ticks"] != duels[key]["ticks"] or duels[back]["outcome"] != flip[duels[key]["outcome"]]:
+					return "round %d: %s and %s saw their duel differently: %s / %s" % [round, key, back, duels[key], duels[back]]
+		# The choice made reached the runs: the matchup served is the one wanted.
+		for m in playing:
+			var lobby: Dictionary = m.run["duo"]["lobby"]
+			var t := Duo.team_of(lobby, _seat(m))
+			var mt = Duo.team_meetings(lobby, round)
+			if mt == null:
+				continue
+			var home: int = t if mt["home"][t] else int(mt["pairs"][t])
+			if wanted.has(home) and Duo.lobby_face(m.run, round) != wanted[home]:
+				return "round %d: %s's run was served matchup %d, not the %d chosen" % [round, m.online["name"], Duo.lobby_face(m.run, round), wanted[home]]
+		print("PASS     round %d: %s" % [round, teams])
+	if met == 0:
+		return "no pair met another"
+	if chose == 0:
+		return "no matchup was ever chosen"
+	for m in mains:
+		var r: Dictionary = m.run
+		if not await _until(func(): return int(r["online"].get("checked", 0)) == r["history"].size() or r["online"].get("off", false), 20.0):
+			return "%s's checks never came back" % m.online["name"]
+		if r["online"].get("off", false):
+			return "%s's run failed its check: %s" % [m.online["name"], r["online"].get("why", "")]
+	print("PASS     %d duels seen from both sides, %d matchups chosen, every round checked" % [met, chose])
+	for m in mains:
+		m.live_leave()
+		m.queue_free()
+	return ""
