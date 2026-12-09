@@ -147,6 +147,14 @@ duels a round (README, Duo run), against the other pairs
   each player faces a champion, drawn for their own warrior (a run's
   champions leave its warrior out), so both partners' runs see the same
   two duels.
+- **Gifts** (README, Duo run): a run logs its gift (`giftGold`,
+  `giftSlot`); ready replays the run, so the server reads the gift from
+  the checked run and keeps it on the seat. When the round is paired, a
+  ready player's gift is served to their ready partner with the round
+  (`duo_served.gift`, the view's `ghosts[round].gift`), and the partner's
+  run takes it after that round's fights (`receiveServedGift`), so its
+  check replays it from the server's record. A gift whose sender wasn't
+  ready is lost with their round; a bot partner takes none.
 - **Team synergies** (README, Duo run) ride on the builds: each run works
   out both pairs' from the four builds it has, and fight codes carry them.
 - **Builds:** a seat's build in a round is the one its player readied, or its

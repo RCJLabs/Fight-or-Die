@@ -42,7 +42,8 @@ static func create_duo_run(warrior_id: String, partner: String, seed_value, kit 
 
 ## Your partner this round: {warriorId, personality, build}.
 static func partner_of(run: Dictionary) -> Dictionary:
-	return Bot.draft_bot(run["duo"]["partner"], int(run["round"]), "%s:partner" % Rng.seed_string(run["seed"]), rules()["partner"])
+	# Your gifts reach the AI partner's draft at its next round's shop.
+	return Bot.draft_bot(run["duo"]["partner"], int(run["round"]), "%s:partner" % Rng.seed_string(run["seed"]), rules()["partner"], null, null, null, null, run.get("gifts"))
 
 
 ## This round's pair: [first, second]; a champion first in their rounds.
@@ -388,5 +389,16 @@ static func play_lobby_round(run: Dictionary) -> Dictionary:
 		f["outcome"] = outcome_of(result)
 		fights.append(f)
 	var team := team_outcome(fights.map(func(f): return f["result"]))
+	var round := int(run["round"])
 	Run.record_result(run, team["outcome"], duo_summary(fights, team), fights[0]["opponent"]["build"])
+	receive_served_gift(run, round)
 	return {"fights": fights, "team": team}
+
+
+## Your partner's gift sent in round (served with it in a Duo lobby)
+## arrives after its fights (JS receiveServedGift).
+static func receive_served_gift(run: Dictionary, round: int) -> void:
+	var gh = run.get("ghosts")
+	var g = gh.get(str(round), {}).get("gift") if gh is Dictionary and gh.get(str(round)) is Dictionary else null
+	if g != null and run["status"] == "shopping":
+		Run.receive_gift(run, g, run["duo"]["partner"])

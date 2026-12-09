@@ -501,7 +501,7 @@ export function createApp(store, opts = {}) {
         const snap = store.snapshot(id);
         if (snap) builds[seat] = { id: snap.id, name: snap.name, code: snap.code };
       }
-      out[round] = { face: d.face, builds };
+      out[round] = { face: d.face, builds, ...(d.gift ? { gift: d.gift } : {}) };
     }
     return out;
   }
@@ -600,7 +600,7 @@ export function createApp(store, opts = {}) {
         // The builds pinned when each said ready.
         const builds = {};
         for (const [seat, runId] of Object.entries(s.duo.builds)) if (store.snapshot(`${runId}:${round}`)) builds[seat] = `${runId}:${round}`;
-        store.duoServe(s.runId, round, s.duo.face, builds);
+        store.duoServe(s.runId, round, s.duo.face, builds, s.duo.gift ?? null);
         continue;
       }
       const snapId = `${s.theirRunId}:${round}`;
@@ -762,6 +762,9 @@ export function createApp(store, opts = {}) {
       return new HttpError(422, why);
     });
     lobby.seats[seat].state = 'ready';
+    // A Duo partner's gift this round, as the checked run sent it: served to
+    // the partner with the round (lobbies.js resolve).
+    if (lobby.duo) lobby.seats[seat].gift = r.run.gifts?.[round] ? { round, gift: r.run.gifts[round] } : null;
     lobbies.advance(lobby);
   }
 

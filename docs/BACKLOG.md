@@ -892,7 +892,12 @@ order we'd take them.
   anvil, Old allies, sized by `npm run sim -- teams`; both pairs earn
   theirs. Their e2e run caught a client duel without them and partners
   drawing different champions in a Duo lobby; both fixed and tested.
-  Waits: gifts between partners, quick pings, the relay.
+  Gifts shipped too: one a round, up to 10 gold or a slot's gear, reaching
+  the partner's next shop (gear as a free pick keeping its stars); the AI
+  partner's draft takes them; in Duo lobbies served by the server from the
+  sender's checked run (docs/MULTIPLAYER.md). Not yet simmed: whether
+  feeding one partner pays.
+  Waits: quick pings, the relay.
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players

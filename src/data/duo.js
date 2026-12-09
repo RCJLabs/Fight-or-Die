@@ -16,4 +16,9 @@ export const DUO_RULES = {
   partner: 'smart',
   // Tries for a second foe of a different warrior from the first.
   pairTries: 8,
+  // Gifts to your partner: one a round, gold (up to maxGold) or the gear
+  // in one of your slots. A gift reaches your partner at their next shop.
+  // In a Duo lobby only a player partner takes gifts (a bot's build is
+  // the same in every run, so it can't take one run's gift).
+  gift: { maxGold: 10 },
 };

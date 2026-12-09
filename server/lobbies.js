@@ -348,7 +348,10 @@ export function createLobbies({ now, random }) {
         const others = [mateOf(lobby, s), ...(m ? lobby.teams[m.pairs[team]] : [])];
         const builds = {};
         for (const o of others) if (ready.includes(o)) builds[o] = lobby.seats[o].runId;
-        serve.push({ seat: s, runId: lobby.seats[s].runId, duo: { face: faceFor(lobby, round, team), builds } });
+        // The partner's gift, if they were ready with one this round.
+        const mate = mateOf(lobby, s);
+        const g = ready.includes(mate) && lobby.seats[mate].gift?.round === round ? lobby.seats[mate].gift.gift : null;
+        serve.push({ seat: s, runId: lobby.seats[s].runId, duo: { face: faceFor(lobby, round, team), builds, ...(g ? { gift: g } : {}) } });
       }
     } else if (!isLoot(round)) {
       const pairs = pairings(lobby.order, rivalFights(round) % (lobby.order.length - 1));

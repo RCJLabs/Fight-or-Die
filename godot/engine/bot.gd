@@ -378,15 +378,17 @@ static func _issue_order(run: Dictionary, rng: Rng, personality: String, foe: St
 ## the last round, or null. Smart bots issue a battle order only for that
 ## fight, the one played out, and pick it for the matchup (style_of); see
 ## draftBot in bot.js. Returns {warriorId, personality, build}.
-static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null, kit = null) -> Dictionary:
+static func draft_bot(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null, kit = null, gifts = null) -> Dictionary:
 	return {"warriorId": warrior_id, "personality": personality,
-		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator, style, kit))}
+		"build": Run.to_build(draft_run(warrior_id, rounds, seed_value, personality, foe, mutator, style, kit, gifts))}
 
 
 ## The run behind draft_bot, as it stands after its last round's shopping.
 ## mutator: the rules of the run it's met in. style: a rival's style
 ## (src/data/rivals.js), or null for BOT_RULES as they are.
-static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null, kit = null) -> Dictionary:
+## gifts: a Duo partner's gifts by the round they were sent, each arriving
+## at the next round's shop, equipped (JS draftRun).
+static func draft_run(warrior_id: String, rounds: int, seed_value, personality := "greedy", foe = null, mutator = null, style = null, kit = null, gifts = null) -> Dictionary:
 	var seed_s := Rng.seed_string(seed_value)
 	var rng := Rng.new("%s:brain" % seed_s)
 	var run := Run.create_run(warrior_id, "%s:bot" % seed_s, null, 0, mutator, kit)
@@ -401,6 +403,9 @@ static func draft_run(warrior_id: String, rounds: int, seed_value, personality :
 			if rules["lootRounds"].any(func(x): return int(x) == r - 1) and rng.chance(rules["botWinChance"]):
 				Run.champion_reward(run, null)
 			Run.next_round(run)
+			var g = gifts.get(str(r - 1)) if gifts is Dictionary else null
+			if g != null:
+				Run.receive_gift(run, g, null, true)
 		_shop_round(run, rng, personality)
 		if personality != "smart":
 			_issue_order(run, Rng.new("%s:order:%d" % [seed_s, r]), personality, "")

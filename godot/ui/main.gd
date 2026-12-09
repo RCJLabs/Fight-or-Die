@@ -1620,6 +1620,30 @@ func pick_discovery(i: int) -> void:
 		_fly(it, 1, from, key)
 
 
+## Duo: your partner's name, if a player's (a Duo lobby), else "your partner".
+func partner_name() -> String:
+	if is_duo_lobby():
+		var lobby: Dictionary = run["duo"]["lobby"]
+		var n = lobby.get("names", {}).get(Duo.mate_of(lobby, lobby["seat"]))
+		if n != null:
+			return str(n)
+	return "your partner"
+
+
+## Duo: gold to your partner, arriving at their next shop (Run.gift_gold).
+func gift_gold(n: int) -> void:
+	_after(Run.gift_gold(run, n), "Sent %s %dg: it reaches them at their next shop." % [partner_name(), n])
+
+
+## Duo: the gear in a slot to your partner, stars and all (Run.gift_slot).
+func gift_slot(slot: String) -> void:
+	var e = run["loadout"].get(slot)
+	if shop_sel is Dictionary and shop_sel.get("kind") == "slot" and shop_sel.get("slot") == slot:
+		shop_sel = null
+	var text := "" if e == null else "Sent %s your %s %s: it reaches them at their next shop." % [partner_name(), GameData.item(e["id"])["name"], Describe.stars(int(e["q"]))]
+	_after(Run.gift_slot(run, slot), text, "click")
+
+
 func skip_discovery() -> void:
 	if shop_sel is Dictionary and shop_sel["kind"] == "discover":
 		shop_sel = null
@@ -1927,6 +1951,14 @@ func _record_round(f: Dictionary) -> Dictionary:
 	Run.record_result(r, f["team"]["outcome"] if f.has("team") else outcome, summary, opponent["build"])
 	if r.get("duo") is Dictionary:
 		r["duo"].erase("face")
+	# A Duo lobby: your partner's gift, served with the round, arrives now.
+	if is_duo_lobby() and r["status"] == "shopping":
+		var gh = r.get("ghosts", {}).get(str(round))
+		var g = gh.get("gift") if gh is Dictionary else null
+		Duo.receive_served_gift(r, round)
+		if Run.valid_gift(g):
+			toast("%s sent you %s." % [partner_name(), ("%dg" % int(g["gold"])) if g.has("gold") else
+				"their %s %s: take it in the shop" % [GameData.item(g["item"]["id"])["name"], Describe.stars(int(g["item"]["q"]))]])
 	if r.get("crowned", false):
 		codex_new += Codex.mark(stats, r, Codex.CROWNED).size()
 	var codex_done := Codex.settle(records, stats)

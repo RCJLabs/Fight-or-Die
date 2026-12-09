@@ -629,6 +629,15 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 				var di := 0
 				while drun["status"] == "shopping" and di < 30:
 					var face := (di + int(c["seed"].substr(c["seed"].length() - 1))) % 2
+					var gslot := ""
+					for y in ["dagger", "ranged", "main", "shield"]:
+						if gslot == "" and drun["loadout"].get(y) != null:
+							gslot = y
+					var gift = null
+					if di % 3 == 0:
+						gift = Run.gift_gold(drun, mini(2, int(drun["gold"])))["ok"]
+					elif di % 3 == 1:
+						gift = Run.gift_slot(drun, gslot)["ok"]
 					var dpair := Duo.pair_for(drun)
 					var dpartner := Duo.partner_of(drun)
 					var choose := Duo.can_choose(drun)
@@ -639,7 +648,7 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 						dfights.append({"who": f["who"], "seed": f["seed"], "opponent": f["opponent"]["warriorId"], "outcome": f["outcome"],
 							"winner": fr["winner"], "method": fr["method"], "ticks": fr["ticks"], "final": fr["final"],
 							"blood": [Duo.blood_left(fr, "a"), Duo.blood_left(fr, "b")]})
-					drounds.append({"face": face, "canChoose": choose, "pair": dpair, "partner": dpartner, "team": played["team"], "fights": dfights,
+					drounds.append({"face": face, "gift": gift, "canChoose": choose, "pair": dpair, "partner": dpartner, "team": played["team"], "fights": dfights,
 						"after": {"round": drun["round"], "lives": drun["lives"], "wins": drun["wins"], "losses": drun["losses"], "gold": drun["gold"],
 							"status": drun["status"], "history": drun["history"][drun["history"].size() - 1]}})
 					di += 1
@@ -674,8 +683,19 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 					var round := int(rc["round"])
 					var per := {}
 					for x in rc["runs"]:
+						if not lruns[x]["discoveries"].is_empty() and lruns[x]["discoveries"][0].get("reason") == "gift":
+							Run.pick_discovery(lruns[x], 0)
 						for bi in int(Run.RULES["shopSize"]):
 							Run.buy(lruns[x], bi)
+						if x == "s4":
+							if round % 2 == 1:
+								Run.gift_gold(lruns["s4"], mini(2, int(lruns["s4"]["gold"])))
+							else:
+								var gs4 := ""
+								for y in ["dagger", "ranged", "main", "shield"]:
+									if gs4 == "" and lruns["s4"]["loadout"].get(y) != null:
+										gs4 = y
+								Run.gift_slot(lruns["s4"], gs4)
 					for x in rc["runs"]:
 						var lr: Dictionary = lruns[x]
 						var ghost: Dictionary = rc["runs"][x]["ghost"]
@@ -689,7 +709,7 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 							lf.append({"who": f["who"], "seat": f["seat"], "against": f["opponent"].get("seat"), "side": f["opponent"]["side"], "seed": f["seed"],
 								"winner": f["result"]["winner"], "ticks": f["result"]["ticks"], "final": f["result"]["final"]})
 						per[x] = {"ghost": ghost, "bought": bought, "team": lp["team"], "fights": lf,
-							"after": {"lives": lr["lives"], "wins": lr["wins"], "gold": lr["gold"], "status": lr["status"]}}
+							"after": {"lives": lr["lives"], "wins": lr["wins"], "gold": lr["gold"], "status": lr["status"], "discoveries": lr["discoveries"], "gifts": lr.get("gifts")}}
 					lrounds.append({"round": round, "runs": per})
 				var l3 := lb.duplicate(true)
 				l3["seat"] = "s3"

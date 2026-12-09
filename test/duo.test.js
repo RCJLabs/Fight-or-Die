@@ -7,6 +7,7 @@ import { test } from 'node:test';
 
 import { DUO_RULES } from '../src/data/duo.js';
 import { WARRIOR_IDS } from '../src/data/warriors.js';
+import * as Bot from '../src/engine/bot.js';
 import * as Duo from '../src/engine/duo.js';
 import * as Run from '../src/engine/run.js';
 
@@ -254,4 +255,58 @@ test("duo lobbies: in a champion's round each duel's champion is its fighter's, 
     assert.equal(g.seed, f.seed);
   }
   assert.notEqual(f3[0].opponent.champion.id, f3[1].opponent.champion.id);
+});
+
+test('gifts: one a round to the AI partner, gold or gear, reaching its next shop', () => {
+  const run = Duo.createDuoRun('viking', 'samurai', 'duo:gifts');
+  run.log = [];
+  for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(run, i);
+  assert.equal(Run.giftGold(run, 0).ok, false);
+  assert.equal(Run.giftGold(run, DUO_RULES.gift.maxGold + 1).ok, false);
+  const gold = run.gold;
+  const before = Duo.partnerOf(run).build;
+  assert.equal(Run.giftGold(run, 1).ok, true);
+  assert.equal(run.gold, gold - 1);
+  assert.equal(Run.giftGold(run, 1).ok, false, 'one gift a round');
+  // This round's partner is as it was: the gift reaches its next shop.
+  assert.deepEqual(Duo.partnerOf(run).build, before);
+  Duo.playDuoRound(run, 0);
+  // Gear: the slot empties, the partner wears it (stars kept) next round.
+  const slot = ['main', 'dagger', 'ranged', 'shield'].find((x) => run.loadout[x]);
+  const given = { ...run.loadout[slot] };
+  assert.equal(Run.giftSlot(run, slot).ok, true);
+  assert.equal(run.loadout[slot], null);
+  assert.deepEqual(run.gifts[run.round], { item: given });
+  Duo.playDuoRound(run, 0);
+  if (run.status === 'shopping') {
+    const p = Duo.partnerOf(run).build;
+    const plain = Bot.draftBot('samurai', run.round, `${run.seed}:partner`, DUO_RULES.partner).build;
+    assert.notDeepEqual(p, plain, 'the gifts change the partner');
+  }
+  // A Duo lobby's bot partner takes no gifts; a run not in a pair, none.
+  const base = duoLobby('gift');
+  const lr = Duo.createLobbyRun(base.picks.s1, 'duo:gift', { ...base, seat: 's1' });
+  assert.match(Run.giftRefusal(lr), /bot/);
+  const lp = Duo.createLobbyRun(base.picks.s1, 'duo:gift', { ...base, seat: 's1', names: { s1: 'Ada', s2: 'Bo' } });
+  assert.equal(Run.giftRefusal(lp), null);
+  assert.match(Run.giftRefusal(Run.createRun('viking', 'solo')), /partners/);
+  // The log replays the gifts' gold (verify.js ACTIONS).
+  assert.ok(run.log.some((op) => op[0] === 'giftGold') && run.log.some((op) => op[0] === 'giftSlot'));
+});
+
+test('gifts: a served gift arrives after the round, gear as a free pick that keeps its stars', () => {
+  const base = duoLobby('recv');
+  const lobby = { ...base, seat: 's1', names: { s1: 'Ada', s2: 'Bo' } };
+  const run = Duo.createLobbyRun(base.picks.s1, 'duo:recv', lobby);
+  const id = Object.values(ITEMS).find((it) => it.slot === 'main' && it.culture === 'knight').id;
+  run.ghosts = { 1: { face: 0, builds: {}, gift: { item: { id, q: 2 } } } };
+  Duo.playLobbyRound(run);
+  if (run.status !== 'shopping') return;
+  const d = run.discoveries.find((x) => x.reason === 'gift');
+  assert.deepEqual(d.options, [id]);
+  while (run.discoveries[0] !== d) Run.skipDiscovery(run);
+  assert.equal(Run.pickDiscovery(run, 0).ok, true);
+  assert.deepEqual(run.loadout.main, { id, q: 2 });
+  assert.equal(Run.validGift({ gold: 99 }), false);
+  assert.equal(Run.validGift({ item: { id: 'nope', q: 1 } }), false);
 });

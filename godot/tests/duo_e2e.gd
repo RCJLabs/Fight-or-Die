@@ -105,6 +105,11 @@ func _play(server: String) -> String:
 	print("PASS     drafted: %s" % ", ".join(mains.map(func(m): return "%s %s" % [_seat(m), GameData.warrior(m.run["warriorId"])["name"]])))
 	var met := 0
 	var chose := 0
+	# Gifts: what Ada sent by round, Bo's gold at Fight, gifts that arrived.
+	var sent := {}
+	var bo_gold := {}
+	var gear := 0
+	var gold_in := 0
 	for round in range(1, ROUNDS + 1):
 		var playing: Array = mains.filter(func(m): return m.run["status"] == "shopping" and m.is_live_run())
 		if playing.is_empty():
@@ -121,10 +126,33 @@ func _play(server: String) -> String:
 				await m.set_duo_face(1 - int(d["face"]))
 				chose += 1
 		for m in playing:
+			# A partner's gear waits as a free pick: Bo takes it.
+			# (other picks ahead of it, spoils or a champion's relic, let go)
+			while m.run["discoveries"].any(func(x): return x.get("reason") == "gift") and m.run["discoveries"][0].get("reason") != "gift":
+				m.skip_discovery()
+			if not m.run["discoveries"].is_empty() and m.run["discoveries"][0].get("reason") == "gift":
+				var gid: String = m.run["discoveries"][0]["options"][0]
+				m.pick_discovery(0)
+				if m.run["loadout"][GameData.item(gid)["slot"]] == null or m.run["loadout"][GameData.item(gid)["slot"]]["id"] != gid:
+					return "round %d: %s couldn't take their partner's gift" % [round, m.online["name"]]
+				gear += 1
 			for i in Run.RULES["shopSize"]:
 				var p = Run.preview_buy(m.run, i)
 				if p != null and p["cost"] <= m.run["gold"] and p["action"] in ["equip", "upgrade"]:
 					m.buy(i)
+			# Ada sends Bo a gift each round: gold, then gear, by turns.
+			if m == ada and m.run["status"] == "shopping":
+				if round % 2 == 1 and int(m.run["gold"]) >= 1:
+					m.gift_gold(1)
+				elif round % 2 == 0:
+					for slot in ["dagger", "ranged", "shield", "main"]:
+						if m.run["loadout"].get(slot) != null and not m.run.get("gifts", {}).has(str(round)):
+							m.gift_slot(slot)
+				if m.run.get("gifts", {}).has(str(round)):
+					sent[round] = m.run["gifts"][str(round)]
+			if m == mains[2] and Run.gift_refusal(m.run) == null:
+				return "Cy, with a bot partner, could send a gift"
+			bo_gold[m] = int(m.run["gold"])
 			m.start_fight()
 		if not await _until(func(): return playing.all(func(m): return m.screen_name == "fight"), 30.0):
 			return "round %d's fights never started: %s" % [round, playing.map(func(m): return [m.screen_name, m.live_standings()])]
@@ -153,6 +181,19 @@ func _play(server: String) -> String:
 				return "round %d: %s got no partner's duel" % [round, m.online["name"]]
 			m.screen.finish()
 			m.after_fight()
+			# Bo's run was served Ada's gift with the round; gold is his now.
+			if m == bo:
+				var gift = m.run["ghosts"].get(str(round), {}).get("gift")
+				# Through JSON both ways: numbers served come back as floats.
+				if JSON.stringify(JSON.parse_string(JSON.stringify(gift))) != JSON.stringify(JSON.parse_string(JSON.stringify(sent.get(round)))):
+					return "round %d: Bo was served %s, Ada sent %s" % [round, gift, sent.get(round)]
+				if gift is Dictionary and gift.has("gold") and m.run["status"] == "shopping":
+					# The round's income, events included, plus the gift.
+					var inc: Dictionary = m.run["lastIncome"]
+					var least: int = bo_gold[m] + int(inc["base"]) + int(inc["interest"]) + int(inc["streak"]) + int(inc["plunder"]) + int(gift["gold"])
+					if int(m.run["gold"]) < least:
+						return "round %d: Bo has %dg, under the %d his income and Ada's gift make" % [round, int(m.run["gold"]), least]
+					gold_in += 1
 		if teams.has("s1") and teams.has("s2") and teams["s1"] != teams["s2"]:
 			return "round %d: partners got different results: %s" % [round, teams]
 		var flip := {"win": "loss", "loss": "win", "draw": "draw"}
@@ -178,13 +219,15 @@ func _play(server: String) -> String:
 		return "no pair met another"
 	if chose == 0:
 		return "no matchup was ever chosen"
+	if gold_in == 0 or gear == 0:
+		return "gifts didn't arrive: %d of gold, %d of gear" % [gold_in, gear]
 	for m in mains:
 		var r: Dictionary = m.run
 		if not await _until(func(): return int(r["online"].get("checked", 0)) == r["history"].size() or r["online"].get("off", false), 20.0):
 			return "%s's checks never came back" % m.online["name"]
 		if r["online"].get("off", false):
 			return "%s's run failed its check: %s" % [m.online["name"], r["online"].get("why", "")]
-	print("PASS     %d duels seen from both sides, %d matchups chosen, every round checked" % [met, chose])
+	print("PASS     %d duels seen from both sides, %d matchups chosen, gifts arrived (%d gold, %d gear), every round checked" % [met, chose, gold_in, gear])
 	for m in mains:
 		m.live_leave()
 		m.queue_free()

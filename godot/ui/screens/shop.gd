@@ -373,6 +373,9 @@ func _discovery(col: Control, columns: int) -> void:
 		why = "[b]Spoils of war![/b] You beat the %s: take a piece of their gear at half price." % Ui.esc(GameData.warrior(d["from"])["name"])
 	elif d["reason"] == "champion":
 		why = "[b]You beat %s:[/b] their spoils include a relic. Take one, free." % Ui.esc(GameData.champions()[d["from"]]["name"])
+	elif d["reason"] == "gift":
+		var gq: int = int(d["qs"][0]) if d.has("qs") else 1
+		why = "[b]A gift from %s![/b] Their %s %s, free: take it, or leave it." % [Ui.esc(main.partner_name()), Ui.esc(GameData.item(d["options"][0])["name"]), Describe.stars(gq)]
 	else:
 		why = "[b]Masterwork![/b] Your %s %s earns a relic. Take one, free." % [Ui.esc(GameData.item(d["from"])["name"]), Describe.stars(3)]
 	var t := Ui.rich(head, why, 14)
@@ -893,6 +896,65 @@ func _duo_panel(box: Control, compact: bool) -> void:
 	else:
 		Ui.rich(pv, Ui.gear_list(partner["build"]), 12)
 	_team_lines(card, d, compact)
+	_gift_row(card)
+
+
+## Duo: a gift to your partner (Run.gift_gold, Run.gift_slot), one a round.
+func _gift_row(card: Control) -> void:
+	var sent = _r.get("gifts", {}).get(str(int(_r["round"])))
+	var why = Run.gift_refusal(_r)
+	if sent is Dictionary:
+		var what: String = ("%dg" % int(sent["gold"])) if sent.has("gold") else "your %s %s" % [GameData.item(sent["item"]["id"])["name"], Describe.stars(int(sent["item"]["q"]))]
+		Ui.label(card, "You sent %s %s this round: it reaches them at their next shop." % [main.partner_name(), what], "SmallMuted")
+	elif why != null:
+		if str(why).contains("bot"):
+			Ui.label(card, why, "SmallMuted")
+	else:
+		var row := Ui.hbox(card, 8)
+		var b := Ui.button(row, "Send a gift…", _gift_dialog, "SmallButton")
+		b.tooltip_text = "Gold (up to %dg) or a piece of your gear for %s, one gift a round. It reaches them at their next shop." % [int(GameData.duo_rules()["gift"]["maxGold"]), main.partner_name()]
+		Ui.label(row, "One a round: gold or gear.", "SmallMuted")
+
+
+func _gift_dialog() -> void:
+	var d := AcceptDialog.new()
+	d.title = "A gift for %s" % main.partner_name()
+	d.ok_button_text = "Cancel"
+	var v := Ui.dialog_body(d, 8)
+	var intro := Ui.label(v, "One gift a round. It reaches %s at their next shop: gold at once, gear as a free pick that keeps its stars." % main.partner_name(), "Small")
+	intro.custom_minimum_size.x = 300
+	var send := func(c: Callable) -> void:
+		d.queue_free()
+		c.call()
+	Ui.label(v, "Gold", "H3", false)
+	var gold := HFlowContainer.new()
+	gold.add_theme_constant_override("h_separation", 6)
+	v.add_child(gold)
+	for n in [1, 2, 3, 5, int(GameData.duo_rules()["gift"]["maxGold"])]:
+		if n <= int(_r["gold"]):
+			var b := Ui.button(gold, "%dg" % n, send.bind(main.gift_gold.bind(n)), "SmallButton")
+			b.tooltip_text = "Leaves you %dg" % (int(_r["gold"]) - n)
+	if int(_r["gold"]) < 1:
+		Ui.label(gold, "No gold to give.", "SmallMuted")
+	Ui.label(v, "Gear (it leaves your loadout now)", "H3", false)
+	var gear := HFlowContainer.new()
+	gear.add_theme_constant_override("h_separation", 6)
+	gear.add_theme_constant_override("v_separation", 6)
+	v.add_child(gear)
+	var any := false
+	for slot in GameData.const_value("GEAR_SLOTS"):
+		var e = _r["loadout"].get(slot)
+		if e == null:
+			continue
+		any = true
+		var b := Ui.button(gear, "%s %s" % [GameData.item(e["id"])["name"], Describe.stars(int(e["q"]))], send.bind(main.gift_slot.bind(slot)), "SmallButton")
+		b.tooltip_text = Ui.item_tooltip(GameData.item(e["id"]))
+	if not any:
+		Ui.label(gear, "No gear to give.", "SmallMuted")
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	main.add_child(d)
+	d.popup_centered()
 
 
 ## Your pair's team synergies (Duo.team_status): earned, or what earns them;

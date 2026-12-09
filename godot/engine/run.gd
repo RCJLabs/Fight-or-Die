@@ -687,11 +687,109 @@ static func pick_discovery(run: Dictionary, i: int) -> Dictionary:
 		return refusal
 	if p["action"] == "upgrade" and int(run["loadout"][p["item"]["slot"]]["q"]) >= int(GameData.const_value("MAX_QUALITY")):
 		return _err("It can’t be improved further.")
-	run["discoveries"].pop_front()
+	var d: Dictionary = run["discoveries"].pop_front()
 	run["gold"] -= cost
 	_acquire(run, p)
+	# A partner's gift keeps its stars (an upgrade still adds one).
+	if d.has("qs") and p["action"] in ["equip", "replace"]:
+		run["loadout"][p["item"]["slot"]]["q"] = int(d["qs"][i])
 	_note(run, ["pickDiscovery", i])
 	return _ok()
+
+
+# ── Gifts between Duo partners (data/duo.js gift; JS run.js) ──
+
+## Whether the run may send its partner a gift now: null, or why not.
+static func gift_refusal(run: Dictionary) -> Variant:
+	if not run.get("duo") is Dictionary:
+		return "Only partners send gifts."
+	if run["status"] != "shopping":
+		return "The run is over."
+	var lobby = run["duo"].get("lobby")
+	if lobby is Dictionary:
+		var mate = null
+		for t in lobby["teams"]:
+			if t.has(lobby["seat"]):
+				for x in t:
+					if x != lobby["seat"]:
+						mate = x
+		if mate == null or not (lobby.get("names", {}) is Dictionary) or lobby.get("names", {}).get(mate) == null:
+			return "Your partner is a bot: gifts go to players."
+	if run.get("gifts", {}).has(str(int(run["round"]))):
+		return "One gift a round: you’ve sent this round’s."
+	return null
+
+
+static func _gift_max() -> int:
+	return int(GameData.duo_rules()["gift"]["maxGold"])
+
+
+## Sends your partner gold: it reaches them at their next shop.
+static func gift_gold(run: Dictionary, n: int) -> Dictionary:
+	var why = gift_refusal(run)
+	if why != null:
+		return _err(why)
+	if n < 1 or n > _gift_max():
+		return _err("From 1 to %d gold." % _gift_max())
+	if n > int(run["gold"]):
+		return _err("Not enough gold.")
+	run["gold"] -= n
+	var g: Dictionary = run.get("gifts", {}).duplicate()
+	g[str(int(run["round"]))] = {"gold": n}
+	run["gifts"] = g
+	_note(run, ["giftGold", n])
+	return _ok()
+
+
+## Sends your partner the gear in a slot, stars and all: it leaves your loadout now.
+static func gift_slot(run: Dictionary, slot: String) -> Dictionary:
+	var why = gift_refusal(run)
+	if why != null:
+		return _err(why)
+	var cur = run["loadout"].get(slot) if GameData.const_value("GEAR_SLOTS").has(slot) else null
+	if cur == null:
+		return _err("Empty slot.")
+	run["loadout"][slot] = null
+	var g: Dictionary = run.get("gifts", {}).duplicate()
+	g[str(int(run["round"]))] = {"item": {"id": cur["id"], "q": int(cur.get("q", 1))}}
+	run["gifts"] = g
+	_note(run, ["giftSlot", slot])
+	return _ok()
+
+
+## Whether g is a gift as gift_gold or gift_slot leave it.
+static func valid_gift(g) -> bool:
+	if not g is Dictionary:
+		return false
+	if g.has("gold"):
+		var n = g["gold"]
+		return (n is int or n is float) and float(n) == floor(float(n)) and int(n) >= 1 and int(n) <= _gift_max()
+	var it = g.get("item")
+	if not it is Dictionary or not it.get("id") is String or not GameData.items().has(it["id"]):
+		return false
+	if not GameData.const_value("GEAR_SLOTS").has(GameData.item(it["id"]).get("slot")):
+		return false
+	var q = it.get("q")
+	return (q is int or q is float) and float(q) == floor(float(q)) and int(q) >= 1 and int(q) <= int(GameData.const_value("MAX_QUALITY"))
+
+
+## A partner's gift arrives (JS receiveGift): gold at once; gear as a free
+## choice keeping its stars, or for a bot's draft (take) equipped at once.
+static func receive_gift(run: Dictionary, g, from = null, take := false) -> void:
+	if not valid_gift(g):
+		return
+	if g.has("gold"):
+		run["gold"] += int(g["gold"])
+		return
+	var id: String = g["item"]["id"]
+	var slot: String = GameData.item(id)["slot"]
+	if take:
+		var cur = run["loadout"].get(slot)
+		if cur != null:
+			run["gold"] += refund_for(cur)
+		run["loadout"][slot] = {"id": id, "q": int(g["item"]["q"])}
+		return
+	run["discoveries"].append({"reason": "gift", "from": from, "options": [id], "qs": [int(g["item"]["q"])]})
 
 
 ## Lets the oldest pending discovery go.

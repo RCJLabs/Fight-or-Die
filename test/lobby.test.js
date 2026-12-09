@@ -6,6 +6,7 @@ import { rivalFor } from '../src/engine/lobby.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { decodeFight, rulesStamp } from '../src/engine/replay.js';
 import * as Run from '../src/engine/run.js';
+import { ITEMS } from '../src/data/items/index.js';
 import { createApp } from '../server/app.js';
 import { LOBBY_RULES, SEATS, lobbyFor, pairings } from '../server/lobbies.js';
 import { openStore } from '../server/store.js';
@@ -264,6 +265,8 @@ test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agre
   assert.equal(Duo.mateOf(ada.run.duo.lobby, 's1'), 's2');
   let chose = 0;
   let metPlayers = 0;
+  let gotGold = 0;
+  let gotGear = 0;
   for (let round = 1; round <= 5; round++) {
     // The home pair chooses the matchup; the other can't.
     for (const p of players) {
@@ -279,7 +282,24 @@ test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agre
     }
     for (const p of players) {
       if (p.run.status !== 'shopping') continue;
+      // A partner's gear arrives as a free pick: taken, stars kept.
+      // (other picks ahead of it, spoils or a champion's relic, let go)
+      while (p.run.discoveries.some((x) => x.reason === 'gift') && p.run.discoveries[0].reason !== 'gift') Run.skipDiscovery(p.run);
+      if (p.run.discoveries[0]?.reason === 'gift') {
+        const d = p.run.discoveries[0];
+        assert.equal(Run.pickDiscovery(p.run, 0).ok, true);
+        assert.equal(p.run.loadout[ITEMS[d.options[0]].slot].id, d.options[0]);
+        gotGear++;
+      }
       for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
+      // Gifts: Ada sends Bo gold, then gear, by turns; Cy's partner is a bot.
+      if (p === ada) {
+        const slot = ['main', 'dagger', 'ranged', 'shield'].find((x) => p.run.loadout[x]);
+        const res = round % 2 ? Run.giftGold(p.run, Math.min(3, p.run.gold)) : Run.giftSlot(p.run, slot);
+        if (p.run.gold > 0 || round % 2 === 0) assert.equal(res.ok, true, res.error);
+        assert.equal(Run.giftGold(p.run, 1).ok, false, 'one gift a round');
+      }
+      if (p === cy) assert.match(Run.giftRefusal(p.run), /bot/);
       const r = await call('POST', `/v1/lobbies/${code}/ready`, { round, log: p.run.log, ghosts: p.run.ghosts }, p.token);
       assert.equal(r.http, 200, r.error);
     }
@@ -289,7 +309,17 @@ test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agre
       const pv = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
       assert.equal(pv.resolved, round);
       p.run.ghosts = pv.ghosts;
+      // Bo is served Ada's gift with the round, as her checked run sent it.
+      if (p === bo) assert.deepEqual(pv.ghosts[round].gift ?? null, ada.run.gifts?.[round] ?? null);
+      // The same round without the gift: Bo ends it that much poorer.
+      const bare = structuredClone(p.run);
+      if (bare.ghosts[round]) delete bare.ghosts[round].gift;
+      Duo.playLobbyRound(bare);
       const played = Duo.playLobbyRound(p.run);
+      if (p === bo && pv.ghosts[round].gift?.gold && p.run.status === 'shopping') {
+        assert.equal(p.run.gold - bare.gold, pv.ghosts[round].gift.gold);
+        gotGold++;
+      }
       out[p.seat] = played;
       if (played.fights[0].opponent.ghost) metPlayers++;
       const c = await call('POST', `/v1/runs/${p.runId}/check`, { log: p.run.log, ghosts: p.run.ghosts }, p.token);
@@ -305,6 +335,7 @@ test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agre
     }
   }
   assert.ok(chose > 0, 'a home pair chose a matchup');
+  assert.ok(gotGold > 0 && gotGear > 0, `gifts arrived: ${gotGold} of gold, ${gotGear} of gear`);
   assert.ok(metPlayers > 0, 'players met each other');
   const end = await call('GET', `/v1/lobbies/${code}/fights/1`, undefined, ada.token);
   assert.equal(end.http, 200, end.error);

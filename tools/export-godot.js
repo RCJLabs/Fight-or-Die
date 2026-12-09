@@ -1499,12 +1499,16 @@ function duoCases() {
     const rounds = [];
     for (let i = 0; run.status === 'shopping' && i < 30; i++) {
       const face = (i + k) % 2;
+      // Gifts to the AI partner, by turns: gold, gear, none (the next
+      // round's partner has them).
+      const giftSlot = ['dagger', 'ranged', 'main', 'shield'].find((x) => run.loadout[x]);
+      const gift = i % 3 === 0 ? Run.giftGold(run, Math.min(2, run.gold)).ok : i % 3 === 1 ? Run.giftSlot(run, giftSlot).ok : null;
       const pair = Duo.pairFor(run);
       const partnerNow = Duo.partnerOf(run);
       const canChoose = Duo.canChoose(run);
       const { fights, team } = Duo.playDuoRound(run, face);
       rounds.push({
-        face, canChoose, pair, partner: partnerNow, team,
+        face, gift, canChoose, pair, partner: partnerNow, team,
         fights: fights.map((f) => ({ who: f.who, seed: f.seed, opponent: f.opponent.warriorId, outcome: f.outcome, winner: f.result.winner,
           method: f.result.method, ticks: f.result.ticks, final: f.result.final,
           blood: [Duo.bloodLeft(f.result, 'a'), Duo.bloodLeft(f.result, 'b')] })),
@@ -1528,7 +1532,9 @@ function duoLobbyCases() {
   const teams = [['s1', 's2'], ['s3', 's4'], ['s5', 's6'], ['s7', 's8']];
   const seats = order.slice().sort();
   const picks = Object.fromEntries(seats.map((x, i) => [x, WARRIOR_IDS[(i * 5 + 3) % WARRIOR_IDS.length]]));
-  const lobby = { order, teams, picks };
+  // Names for the players' seats: s3 and s4 are partners, and s4 sends s3
+  // gifts (gold, then gear, by turns), served with each round.
+  const lobby = { order, teams, picks, names: { s1: 'P1', s3: 'P3', s4: 'P4', s6: 'P6' } };
   const meetings = [];
   for (let round = 1; round <= 14; round++) {
     const duels = [];
@@ -1540,16 +1546,25 @@ function duoLobbyCases() {
   const rounds = [];
   for (let round = 1; round <= 7; round++) {
     const live = players.filter((x) => runs[x].status === 'shopping');
-    for (const x of live) for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(runs[x], i);
+    for (const x of live) {
+      if (runs[x].discoveries[0]?.reason === 'gift') Run.pickDiscovery(runs[x], 0);
+      for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(runs[x], i);
+      if (x === 's4') {
+        if (round % 2) Run.giftGold(runs.s4, Math.min(2, runs.s4.gold));
+        else Run.giftSlot(runs.s4, ['dagger', 'ranged', 'main', 'shield'].find((y) => runs.s4.loadout[y]));
+      }
+    }
     const builds = Object.fromEntries(live.map((x) => [x, { id: `${x}:${round}`, name: x, code: encodeBuild({ build: Run.toBuild(runs[x]), name: x, round }) }]));
     const per = {};
     for (const x of live) {
       const ghost = { face: (round + x.charCodeAt(1)) % 2, builds: Object.fromEntries(Object.entries(builds).filter(([y]) => y !== x)) };
+      const gift = x === 's3' && live.includes('s4') ? runs.s4.gifts?.[round] : null;
+      if (gift) ghost.gift = gift;
       runs[x].ghosts = { ...(runs[x].ghosts ?? {}), [round]: ghost };
       const bought = Run.toBuild(runs[x]);
       const { fights, team } = Duo.playLobbyRound(runs[x]);
       per[x] = { ghost, bought, team, fights: fights.map((f) => ({ who: f.who, seat: f.seat, against: f.opponent.seat ?? null, side: f.opponent.side, seed: f.seed,
-        winner: f.result.winner, ticks: f.result.ticks, final: f.result.final })), after: { lives: runs[x].lives, wins: runs[x].wins, gold: runs[x].gold, status: runs[x].status } };
+        winner: f.result.winner, ticks: f.result.ticks, final: f.result.final })), after: { lives: runs[x].lives, wins: runs[x].wins, gold: runs[x].gold, status: runs[x].status, discoveries: runs[x].discoveries, gifts: runs[x].gifts ?? null } };
     }
     rounds.push({ round, runs: per });
   }

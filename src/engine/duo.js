@@ -65,7 +65,8 @@ export function createDuoRun(warriorId, partner, seed, kit = null) {
 
 /** Your partner this round: { warriorId, personality, build }. */
 export function partnerOf(run) {
-  return draftBot(run.duo.partner, run.round, `${run.seed}:partner`, DUO_RULES.partner);
+  // Your gifts reach the AI partner's draft at its next round's shop.
+  return draftBot(run.duo.partner, run.round, `${run.seed}:partner`, DUO_RULES.partner, null, null, null, null, run.gifts ?? null);
 }
 
 /**
@@ -188,6 +189,16 @@ export function playDuoRound(run, face = 0) {
   const team = teamOutcome(fights.map((f) => f.result));
   Run.recordResult(run, team.outcome, duoSummary(fights, team), fights[0].opponent.build);
   return { fights, team };
+}
+
+/**
+ * Your partner's gift sent in `round` (served with it in a Duo lobby)
+ * arrives after its fights, at your next shop. Call after recording the
+ * round; nothing if the run is over or no gift came.
+ */
+export function receiveServedGift(run, round) {
+  const g = run.ghosts?.[String(round)]?.gift;
+  if (g && run.status === 'shopping') Run.receiveGift(run, g, run.duo.partner);
 }
 
 /**
@@ -361,6 +372,8 @@ export function playLobbyRound(run) {
     return { ...f, result, outcome: outcomeOf(result) };
   });
   const team = teamOutcome(fights.map((f) => f.result));
+  const round = run.round;
   Run.recordResult(run, team.outcome, duoSummary(fights, team), fights[0].opponent.build);
+  receiveServedGift(run, round);
   return { fights, team };
 }

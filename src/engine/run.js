@@ -27,6 +27,7 @@ import { createRng } from './rng.js';
 import { HEROIC_LEVELS, MAX_HEROIC } from '../data/heroic.js';
 import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../data/mutators.js';
 import { ALT_KITS } from '../data/kits.js';
+import { DUO_RULES } from '../data/duo.js';
 
 export const RULES = {
   /** A battle cry's tick (battleCry): 1 to this (the fight's tick limit). */
@@ -598,6 +599,78 @@ export function spoilsCost(id) {
   return Math.ceil(ITEMS[id].cost * RULES.spoilsPrice);
 }
 
+// ── Gifts between Duo partners (data/duo.js gift) ──
+
+/**
+ * Whether the run may send its partner a gift now, or why not: a Duo
+ * run, shopping, none sent this round; in a Duo lobby, a player partner.
+ */
+export function giftRefusal(run) {
+  if (!run.duo) return 'Only partners send gifts.';
+  if (run.status !== 'shopping') return 'The run is over.';
+  const lobby = run.duo.lobby;
+  if (lobby) {
+    const mate = lobby.teams.find((t) => t.includes(lobby.seat))?.find((s) => s !== lobby.seat);
+    if (!mate || !lobby.names?.[mate]) return 'Your partner is a bot: gifts go to players.';
+  }
+  if (run.gifts?.[run.round]) return 'One gift a round: you’ve sent this round’s.';
+  return null;
+}
+
+/** Sends your partner gold: it reaches them at their next shop. */
+export function giftGold(run, n) {
+  const why = giftRefusal(run);
+  if (why) return { ok: false, error: why };
+  if (!Number.isInteger(n) || n < 1 || n > DUO_RULES.gift.maxGold) return { ok: false, error: `From 1 to ${DUO_RULES.gift.maxGold} gold.` };
+  if (n > run.gold) return { ok: false, error: 'Not enough gold.' };
+  run.gold -= n;
+  run.gifts = { ...(run.gifts ?? {}), [run.round]: { gold: n } };
+  note(run, 'giftGold', n);
+  return { ok: true };
+}
+
+/** Sends your partner the gear in a slot, stars and all: it leaves your loadout now. */
+export function giftSlot(run, slot) {
+  const why = giftRefusal(run);
+  if (why) return { ok: false, error: why };
+  const cur = GEAR_SLOTS.includes(slot) ? run.loadout[slot] : null;
+  if (!cur) return { ok: false, error: 'Empty slot.' };
+  run.loadout[slot] = null;
+  run.gifts = { ...(run.gifts ?? {}), [run.round]: { item: { id: cur.id, q: cur.q ?? 1 } } };
+  note(run, 'giftSlot', slot);
+  return { ok: true };
+}
+
+/** Whether g is a gift as giftGold or giftSlot leave it. */
+export function validGift(g) {
+  if (!g || typeof g !== 'object') return false;
+  if ('gold' in g) return Number.isInteger(g.gold) && g.gold >= 1 && g.gold <= DUO_RULES.gift.maxGold;
+  const it = g.item;
+  return !!it && typeof it.id === 'string' && Object.hasOwn(ITEMS, it.id) && GEAR_SLOTS.includes(ITEMS[it.id].slot) &&
+    Number.isInteger(it.q) && it.q >= 1 && it.q <= MAX_QUALITY;
+}
+
+/**
+ * A partner's gift arrives (at the shop after the round it was sent):
+ * gold at once; gear as a free choice to take or leave, keeping its stars
+ * (a bot's draft, `take`, equips it at once, refunding what it replaces).
+ * from: the partner's warrior.
+ */
+export function receiveGift(run, g, from = null, take = false) {
+  if (!validGift(g)) return;
+  if ('gold' in g) {
+    run.gold += g.gold;
+    return;
+  }
+  if (take) {
+    const cur = run.loadout[ITEMS[g.item.id].slot];
+    if (cur) run.gold += refundFor(cur);
+    run.loadout[ITEMS[g.item.id].slot] = { id: g.item.id, q: g.item.q };
+    return;
+  }
+  run.discoveries.push({ reason: 'gift', from, options: [g.item.id], qs: [g.item.q] });
+}
+
 /** Takes option `i` of the oldest pending discovery: free, or at its price (spoils). */
 export function pickDiscovery(run, i) {
   const d = run.discoveries[0];
@@ -613,6 +686,8 @@ export function pickDiscovery(run, i) {
   run.discoveries.shift();
   run.gold -= cost;
   acquire(run, p);
+  // A partner's gift keeps its stars (an upgrade still adds one).
+  if (d.qs && (p.action === 'equip' || p.action === 'replace')) run.loadout[p.item.slot].q = d.qs[i];
   note(run, 'pickDiscovery', i);
   return { ok: true };
 }

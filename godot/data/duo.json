@@ -3,6 +3,9 @@
  "minOpen": 3,
  "partner": "smart",
  "pairTries": 8,
+ "gift": {
+  "maxGold": 10
+ },
  "teams": [
   {
    "id": "shield-and-bow",

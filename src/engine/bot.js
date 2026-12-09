@@ -350,8 +350,8 @@ function issueOrder(run, rng, personality, foe) {
  *   the fight, so a rival met again has still grown from the build you
  *   saw before.
  */
-export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null, kit = null) {
-  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator, style, kit)) };
+export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null, kit = null, gifts = null) {
+  return { warriorId, personality, build: Run.toBuild(draftRun(warriorId, rounds, seed, personality, foe, mutator, style, kit, gifts)) };
 }
 
 /**
@@ -359,8 +359,10 @@ export function draftBot(warriorId, rounds, seed, personality = 'greedy', foe = 
  * mutator: the rules of the run it's met in (src/data/mutators.js).
  * style: a rival's style (src/data/rivals.js), or null for BOT_RULES as they are.
  * kit: 'alt' for the warrior's alternate starting kit (src/data/kits.js).
+ * gifts: a Duo partner's gifts by the round they were sent ({ gold } or
+ * { item: { id, q } }), each arriving at the next round's shop, equipped.
  */
-export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null, kit = null) {
+export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = null, mutator = null, style = null, kit = null, gifts = null) {
   const rng = createRng(`${seed}:brain`);
   const run = Run.createRun(warriorId, `${seed}:bot`, null, 0, mutator, kit);
   run.tactics = randomTactics(rng);
@@ -373,6 +375,8 @@ export function draftRun(warriorId, rounds, seed, personality = 'greedy', foe = 
       // Rival bots meet the loot champions too, and sometimes win a relic.
       if (CHAMPION_RULES.lootRounds.includes(r - 1) && rng.chance(CHAMPION_RULES.botWinChance)) Run.championReward(run, null);
       Run.nextRound(run);
+      const g = gifts?.[r - 1];
+      if (g) Run.receiveGift(run, g, null, true);
     }
     shopRound(run, rng, personality);
     if (personality !== 'smart') issueOrder(run, createRng(`${seed}:order:${r}`), personality, null);

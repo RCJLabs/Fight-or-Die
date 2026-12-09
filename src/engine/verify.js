@@ -68,6 +68,8 @@ const ACTIONS = {
   setSwitch: [Run.setSwitch, 2],
   setOrder: [Run.setOrder, 1],
   takeEvent: [Run.takeEvent, 0],
+  giftGold: [Run.giftGold, 1],
+  giftSlot: [Run.giftSlot, 1],
 };
 
 /** The most log entries a run may have: far more than any real run. */
