@@ -6,6 +6,9 @@
  "gift": {
   "maxGold": 10
  },
+ "relay": {
+  "heal": 0
+ },
  "pings": {
   "kept": 6,
   "everyMs": 1500

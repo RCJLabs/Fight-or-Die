@@ -21,6 +21,17 @@ export const DUO_RULES = {
   // In a Duo lobby only a player partner takes gifts (a bot's build is
   // the same in every run, so it can't take one run's gift).
   gift: { maxGold: 10 },
+  // The relay (a Duo run's other format, chosen at its start): the pairs
+  // send their fighters out one at a time, and a duel's winner stays in,
+  // blood and wounds as the duel left them, against the other pair's next.
+  // A draw takes both out. The pair with a fighter standing wins the round.
+  // You choose who of you leads; the pair you meet leads with its first (a
+  // champion in their rounds, with a second foe behind). Against two duels
+  // a round, for the same pairs (npm run sim -- relay): the relay wins
+  // 1-3 points more often at rounds 3-12, champions' rounds within noise;
+  // about 2.7 duels a relay.
+  // Between their duels, a fighter who stays in gets this much blood back.
+  relay: { heal: 0 },
   // Quick pings between partners in a Duo lobby (server/lobbies.js ping):
   // the last `kept` a pair has sent, one a seat every `everyMs`.
   pings: { kept: 6, everyMs: 1500 },

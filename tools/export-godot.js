@@ -1523,7 +1523,26 @@ function duoCases() {
     }
     return { you, partner, seed, start, rounds, end: run };
   });
-  return [{ kind: 'duoOffers', offers }, ...runs.map((r) => ({ kind: 'duoRun', ...r })), ...duoLobbyCases()];
+  // Relay runs (DUO_RULES.relay): who leads by turns, every duel as fought.
+  const relays = [['viking', 'samurai'], ['knight', 'zulu']].map(([you, partner], k) => {
+    const seed = `golden:duo:relay:${k}`;
+    const run = Duo.createDuoRun(you, partner, seed, null, true);
+    const rounds = [];
+    for (let i = 0; run.status === 'shopping' && i < 30; i++) {
+      const face = (i + k) % 2;
+      const canChoose = Duo.canChoose(run);
+      const { fights, team } = Duo.playRelayRound(run, face);
+      rounds.push({
+        face, canChoose, team,
+        fights: fights.map((f) => ({ who: f.who, seed: f.seed, opponent: f.opponent.warriorId, outcome: f.outcome, winner: f.result.winner,
+          method: f.result.method, ticks: f.result.ticks, final: f.result.final,
+          carried: [{ blood: f.build.blood ?? null, wounds: f.build.wounds ?? null }, { blood: f.opponent.build.blood ?? null, wounds: f.opponent.build.wounds ?? null }] })),
+        after: { round: run.round, lives: run.lives, wins: run.wins, gold: run.gold, status: run.status, history: run.history.at(-1) },
+      });
+    }
+    return { kind: 'duoRelay', you, partner, seed, rounds, end: run };
+  });
+  return [{ kind: 'duoOffers', offers }, ...runs.map((r) => ({ kind: 'duoRun', ...r })), ...relays, ...duoLobbyCases()];
 }
 
 /**

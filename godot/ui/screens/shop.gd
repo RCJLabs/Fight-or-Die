@@ -842,6 +842,9 @@ func _duo_panel(box: Control, compact: bool) -> void:
 	var choose: bool = d["choose"]
 	var lobby: bool = main.is_duo_lobby()
 	var champ := Run.champion_round(_r) != null
+	if Duo.is_relay(_r):
+		_relay_panel(box, d, compact, champ)
+		return
 	var card := Ui.card(box, "Card", 4 if compact else 6)
 	var tag_text: String
 	if champ:
@@ -902,6 +905,48 @@ func _duo_panel(box: Control, compact: bool) -> void:
 		Ui.label(pv, "A player: their gear shows when the round is paired.", "SmallMuted")
 	else:
 		Ui.rich(pv, Ui.gear_list(partner["build"]), 12)
+	_team_lines(card, d, compact)
+	_gift_row(card)
+
+
+## A relay round (Duo.relay_lineups): their pair in the order they come
+## (a champion first), and your choice of who of you goes first.
+func _relay_panel(box: Control, d: Dictionary, compact: bool, champ: bool) -> void:
+	var face: int = d["face"]
+	var card := Ui.card(box, "Card", 4 if compact else 6)
+	var head := Ui.hbox(card, 6)
+	var tag := Ui.label(head, ("RELAY · THE CHAMPION LEADS" if champ else "RELAY · THEIR PAIR, IN ORDER") if not compact else "RELAY", "Tag", false)
+	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tag.clip_text = true
+	_gift_button(head)
+	tag.tooltip_text = "One duel at a time: the winner stays in, with the blood and wounds the duel left, against the other pair's next fighter. A draw takes both out. The pair with someone standing wins the round."
+	var row := Ui.hbox(card, 6)
+	for i in 2:
+		var opp: Dictionary = d["pair"][i]
+		var tile := PanelContainer.new()
+		tile.theme_type_variation = "Card"
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(tile)
+		var h := Ui.hbox(tile, 6)
+		h.add_child(Ui.token(opp["warriorId"], 24 if compact else 28))
+		var v := Ui.expand(Ui.vbox(h, 0))
+		var c = opp.get("champion")
+		Ui.label(v, Ui.champion_who(c["id"]) if c is Dictionary else GameData.warrior(opp["warriorId"])["name"], "Small", false).clip_text = true
+		Ui.label(v, "First" if i == 0 else "Second", "Tag", false)
+		tile.tooltip_text = "%s: %s" % [GameData.warrior(opp["warriorId"])["name"], Ui.gear_list(opp["build"]).replace("[b]", "").replace("[/b]", "")]
+	var lead := Ui.hbox(card, 8)
+	var ll := Ui.label(lead, "Who goes first", "SmallMuted", false)
+	ll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var partner: Dictionary = d["partner"]
+	var pw: String = GameData.warrior(partner["warriorId"])["name"]
+	Ui.segmented(lead, [["You", 0, "You take on their first; your partner comes in if you fall"],
+		["Your partner" if compact else "The %s" % pw, 1, "Your partner takes on their first; you come in if they fall"]], face,
+		func(v): main.set_duo_face(v), true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pr := Ui.hbox(card, 8)
+	pr.add_child(Ui.token(partner["warriorId"], 24 if compact else 28))
+	var pv := Ui.expand(Ui.vbox(pr, 0))
+	Ui.label(pv, "Your partner, the %s, goes %s" % [pw, "second" if face == 0 else "first"], "Small")
+	Ui.rich(pv, Ui.gear_list(partner["build"]), 12)
 	_team_lines(card, d, compact)
 	_gift_row(card)
 

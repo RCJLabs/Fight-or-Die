@@ -899,7 +899,10 @@ order we'd take them.
   feeding one partner pays.
   Quick pings shipped too: ten fixed lines between partners in a Duo
   lobby (no free text), Say… in the shop, toasts and the pair's last two.
-  Waits: the relay.
+  The relay shipped 8 December 2026 for the offline Duo run (README, Duo
+  run): one duel at a time, the winner staying in with its wounds; you
+  choose who leads; a champion leads its pair. Waits: the relay in Duo
+  lobbies (a lobby-wide format, the server serving each pair's order).
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players
@@ -958,9 +961,8 @@ order we'd take them.
   everyone (warriors average 2.7 to 7.2 foes, so a free pick would rank
   warriors rather than players), a round-10 draft, foes ramping from round 1;
   fights can start short of blood (`build.blood`, in fight codes too);
-  the board is `/v1/stand/:date`. Waits: a relay for Duo, on the same
-  carried blood and wounds; maybe a stand-only shop of healing between
-  fights.
+  the board is `/v1/stand/:date`. Waits: maybe a stand-only shop of
+  healing between fights.
 - [x] **Your run as a chronicle** (S–M): at a run's end, a short account of
   it in the style of the warrior's culture (a Norse saga, Roman annals, a
   Japanese war tale), from the run's real moments (first blood, the

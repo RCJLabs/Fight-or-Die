@@ -310,3 +310,65 @@ test('gifts: a served gift arrives after the round, gear as a free pick that kee
   assert.equal(Run.validGift({ gold: 99 }), false);
   assert.equal(Run.validGift({ item: { id: 'nope', q: 1 } }), false);
 });
+
+test('relay: the winner stays in with the blood and wounds the duel left, until a pair has no one left', () => {
+  for (let k = 0; k < 12; k++) {
+    const run = Duo.createDuoRun('viking', 'samurai', `relay:t:${k}`, null, true);
+    assert.equal(Duo.isRelay(run), true);
+    for (let r = 0; r < 4 + (k % 5); r++) Duo.playRelayRound(run, r % 2);
+    if (run.status !== 'shopping') continue;
+    assert.equal(Duo.canChoose(run), true, 'a relay chooses who leads every round');
+    for (const face of [0, 1]) {
+      const { ours, theirs } = Duo.relayLineups(run, face);
+      assert.deepEqual(ours.map((x) => x.who), face ? ['partner', 'you'] : ['you', 'partner']);
+      assert.equal(theirs.length, 2);
+      const { fights, team } = Duo.relayFights(run, face);
+      assert.deepEqual(Duo.relayFights(run, face), { fights, team }, 'deterministic');
+      assert.ok(fights.length >= 2 && fights.length <= 3);
+      assert.equal(fights[0].who, ours[0].who);
+      assert.equal(fights[0].build.blood, undefined, 'the first duel starts fresh');
+      for (let n = 1; n < fights.length; n++) {
+        const [prev, f] = [fights[n - 1], fights[n]];
+        if (prev.outcome === 'win') {
+          assert.equal(f.who, prev.who, 'the winner stays in');
+          const left = Duo.bloodLeft(prev.result, 'a');
+          assert.equal(f.build.blood ?? 100, left);
+          for (const [loc, l] of Object.entries(prev.result.final.a.wounds)) assert.equal(f.build.wounds?.[loc] ?? 0, l);
+        } else if (prev.outcome === 'loss') {
+          assert.notEqual(f.who, prev.who);
+          assert.equal(f.opponent.build.blood ?? 100, Duo.bloodLeft(prev.result, 'b'), 'their winner stays in too');
+        }
+      }
+      const wins = fights.filter((f) => f.outcome === 'win').length;
+      const losses = fights.filter((f) => f.outcome === 'loss').length;
+      const draws = fights.length - wins - losses;
+      assert.deepEqual(team.score, [2 - losses - draws, 2 - wins - draws]);
+      assert.equal(team.outcome, team.score[0] > 0 ? 'win' : team.score[1] > 0 ? 'loss' : 'draw');
+    }
+  }
+});
+
+test("relay: a champion leads its pair, and a relay round goes in the run's history", () => {
+  let champs = 0;
+  for (let k = 0; k < 30 && champs < 2; k++) {
+    const run = Duo.createDuoRun('knight', 'mongol', `relay:c:${k}`, null, true);
+    while (run.status === 'shopping') {
+      const champ = Run.championRound(run);
+      const before = run.history.length;
+      const played = Duo.playRelayRound(run, run.round % 2);
+      const h = run.history[before];
+      assert.equal(h.outcome, played.team.outcome);
+      assert.equal(h.duo.partner, 'mongol');
+      assert.deepEqual(h.duo.relay, played.fights.map((f) => ({ who: f.who, foe: f.opponent.warriorId, outcome: f.outcome })));
+      assert.deepEqual(h.duo.left, played.team.score);
+      if (champ) {
+        champs++;
+        assert.ok(played.fights[0].opponent.champion, 'the champion leads');
+        assert.equal(h.champion, champ.id);
+      }
+    }
+  }
+  assert.ok(champs > 0, 'met a champion');
+  // Two duels a round is the default.
+  assert.equal(Duo.isRelay(Duo.createDuoRun('knight', 'mongol', 'x')), false);
+});

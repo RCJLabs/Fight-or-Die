@@ -1296,11 +1296,11 @@ func new_run(warrior_id: String, seed_value = null) -> void:
 
 ## A Duo run (Duo): you as warrior_id with an AI partner, offline. seed: the
 ## one its offer was drawn from (Title's duo dialog).
-func new_duo_run(warrior_id: String, partner: String, seed_value) -> void:
+func new_duo_run(warrior_id: String, partner: String, seed_value, relay_format := false) -> void:
 	_drop_daily()
 	draft = null
 	save_draft()
-	run = Duo.create_duo_run(warrior_id, partner, seed_value, kit_for(warrior_id))
+	run = Duo.create_duo_run(warrior_id, partner, seed_value, kit_for(warrior_id), relay_format)
 	run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
 	title_pick = warrior_id
 	shop_sel = null
@@ -1308,17 +1308,18 @@ func new_duo_run(warrior_id: String, partner: String, seed_value) -> void:
 	shop_pane = "market"
 	save_run()
 	show_screen("shop")
-	toast("Duo run: your %s and their partner, the %s, against a pair each round. Two duels: 2–0 wins, a split goes on blood left." % [
+	toast(("Duo relay: your %s and their partner, the %s, against a pair each round. The winner of each duel stays in, wounds and all; the pair left standing wins."
+		if relay_format else "Duo run: your %s and their partner, the %s, against a pair each round. Two duels: 2–0 wins, a split goes on blood left.") % [
 		GameData.warrior(warrior_id)["name"], GameData.warrior(partner)["name"]])
 
 
 ## Asks first if a run is going (as request_new_run does).
-func request_duo_run(warrior_id: String, partner: String, seed_value) -> void:
+func request_duo_run(warrior_id: String, partner: String, seed_value, relay_format := false) -> void:
 	if run != null and run["status"] == "shopping":
 		Ui.confirm(self, "Abandon your current run (%s, round %d) and start a Duo run?" % [
-			GameData.warrior(run["warriorId"])["name"], int(run["round"])], func(): new_duo_run(warrior_id, partner, seed_value))
+			GameData.warrior(run["warriorId"])["name"], int(run["round"])], func(): new_duo_run(warrior_id, partner, seed_value, relay_format))
 	else:
-		new_duo_run(warrior_id, partner, seed_value)
+		new_duo_run(warrior_id, partner, seed_value, relay_format)
 
 
 func is_duo() -> bool:
@@ -1876,6 +1877,8 @@ func _resolve_round() -> Dictionary:
 ## The round's fight, simulated, with what the fight screen plays: the
 ## run isn't touched (_record_round does that).
 func _prepare_round() -> Dictionary:
+	if Duo.is_relay(run):
+		return _prepare_relay()
 	var r: Dictionary = run
 	var opponent := scout()
 	var you: String = GameData.warrior(r["warriorId"])["name"]
@@ -1919,6 +1922,49 @@ func _prepare_round() -> Dictionary:
 	return out
 
 
+## A relay round (Duo.relay_fights): its duels in order, chained for the
+## fight screen ("duo_next"), the last showing the round's result
+## ("relay_last"); "relay" says whose duel each is and how the relay went.
+## "mine" is your own last duel ({outcome, result, opponent}), or null if
+## your partner held without you: recruiting, achievements and the coach go
+## by it.
+func _prepare_relay() -> Dictionary:
+	var r: Dictionary = run
+	var d := duo_round()
+	var arena = Arena.arena_for_run(r)
+	var rules := Arena.fight_rules_for_run(r)
+	var played := Duo.relay_fights(r, duo_face(), d["pair"], d["partner"], rules)
+	var team: Dictionary = played["team"]
+	var round := int(r["round"])
+	var before := {"warriorId": r["warriorId"], "round": r["round"], "wins": r["wins"], "lives": r["lives"], "gold": r["gold"]}
+	var seq: Array = played["fights"].map(func(x): return {"who": x["who"], "foe": x["opponent"]["warriorId"], "outcome": x["outcome"], "name": opponent_name(x["opponent"]) if x["opponent"].has("champion") else null})
+	var shown: Array = []
+	var mine = null
+	var n: int = played["fights"].size()
+	for k in n:
+		var f: Dictionary = played["fights"][k]
+		var w: String = GameData.warrior(f["build"]["warriorId"])["name"]
+		var names := {"a": "Your %s" % w, "b": opponent_name(f["opponent"])}
+		var result: Dictionary = f["result"]
+		result["names"] = names
+		var fc := {"a": f["build"], "b": f["opponent"]["build"], "seed": f["seed"], "arena": arena, "names": names, "round": round}
+		if rules.has("custom"):
+			fc["custom"] = rules["custom"]
+		if f["who"] == "you":
+			mine = {"outcome": f["outcome"], "result": result, "opponent": f["opponent"]}
+		shown.append({"result": result, "opponent": f["opponent"], "outcome": f["outcome"], "round": round, "before": before, "revealed": false,
+			"code": Replay.encode_fight(fc), "team": team, "relay_last": k == n - 1, "partner_duel": false,
+			"relay": {"k": k, "n": n, "who": f["who"], "seq": seq, "champion": played["fights"][0]["opponent"].get("champion")},
+			"title": "Round %d · relay, duel %d" % [round, k + 1]})
+	for k in range(n - 1, 0, -1):
+		shown[k - 1]["duo_next"] = shown[k]
+	var out: Dictionary = shown[0]
+	out["summary"] = Duo.relay_summary(played["fights"], team, r["duo"]["partner"])
+	out["summary"]["code"] = out["code"]
+	out["mine"] = mine
+	return out
+
+
 ## A Duo round (Duo): your partner's duel, played after yours on the fight
 ## screen ("duo_next"), and the team's result ("team"), what the run records.
 func _prepare_duo(f: Dictionary, rules: Dictionary, arena) -> void:
@@ -1957,10 +2003,20 @@ func _record_round(f: Dictionary) -> Dictionary:
 	var result: Dictionary = f["result"]
 	var round := int(f["round"])
 	var summary: Dictionary = f["summary"]
+	# A relay: records go by your own last duel, and by none if you didn't
+	# fight (the round, for the codex).
+	var relay_round: bool = f.has("relay")
+	var own = f.get("mine") if relay_round else null
+	if relay_round and own is Dictionary:
+		outcome = own["outcome"]
+		result = own["result"]
+	var fought: bool = not relay_round or own is Dictionary
 	# The collection codex (Codex): the items you fought with, as you fought.
-	var codex_new := Codex.mark_fight(stats, r, outcome).size()
+	var codex_new := Codex.mark_fight(stats, r, outcome if fought else f["team"]["outcome"]).size()
 	# A Duo round: the run records the team's result.
 	Run.record_result(r, f["team"]["outcome"] if f.has("team") else outcome, summary, opponent["build"])
+	if relay_round and own is Dictionary:
+		opponent = own["opponent"]
 	if r.get("duo") is Dictionary:
 		r["duo"].erase("face")
 	# A Duo lobby: your partner's gift, served with the round, arrives now.
@@ -1978,7 +2034,7 @@ func _record_round(f: Dictionary) -> Dictionary:
 		_write_records()
 	# What beat you, for the shop to mark offers that answer it.
 	coach = {}
-	if outcome != "win":
+	if fought and outcome != "win":
 		var ins := FightInsight.for_player(result)
 		if not ins.is_empty() and not ins["wants"].is_empty():
 			coach = {"seed": r["seed"], "round": round, "wants": ins["wants"], "text": ins["text"]}
@@ -2005,14 +2061,14 @@ func _record_round(f: Dictionary) -> Dictionary:
 	# A win over a warrior you haven't recruited counts towards recruiting it.
 	var recruit := {}
 	var them_id: String = opponent["warriorId"]
-	if not Unlocks.is_unlocked(profile, them_id):
+	if fought and not Unlocks.is_unlocked(profile, them_id):
 		var got = Unlocks.record_fight(profile, them_id, outcome, r["seed"])
 		if outcome == "win":
 			save_profile()
 		var prog := Unlocks.recruit_progress(profile, them_id)
 		recruit = {"id": them_id, "recruited": got != null, "wins": prog["wins"], "need": prog["need"]}
 	# What the fight earned, the run's end and a recruit included.
-	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]})
+	var earned := check_achievements({"outcome": outcome, "blood": result["final"]["a"]["blood"], "ticks": result["ticks"]} if fought else null)
 	return {"recruit": recruit, "earned": earned, "codex": codex_done}
 
 

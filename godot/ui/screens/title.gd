@@ -887,7 +887,7 @@ static func _custom_rule(id: String, named := true) -> String:
 func duo_dialog() -> void:
 	var seed := Main.new_seed()
 	var offer := Duo.duo_offer(seed, main.profile["unlocked"])
-	var picks := {"you": "", "partner": ""}
+	var picks := {"you": "", "partner": "", "relay": false}
 	var d := ConfirmationDialog.new()
 	d.title = "Duo run"
 	d.ok_button_text = "Start"
@@ -895,10 +895,30 @@ func duo_dialog() -> void:
 	d.min_size = Vector2i(620 if not main.compact else 360, 0)
 	var v := Ui.dialog_body(d, 8)
 	var about := Label.new()
-	about.text = "You and an AI partner against a pair each round: 2–0 wins, a split goes on blood left." if main.compact else "You and an AI partner against a pair each round. Before each fight you choose which of them you face; your partner takes the other. Two duels: 2–0 wins the round, a split goes to the pair with more blood left. Lives and gold are the team's."
+	about.text = "You and an AI partner against a pair each round." if main.compact else "You and an AI partner against a pair each round. Lives and gold are the team's."
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size.x = 300
 	v.add_child(about)
+	# The format: two duels a round, or the relay (DUO_RULES.relay).
+	var fmt := Ui.hbox(v, 8)
+	var fl := Ui.label(fmt, "Each round", "SmallMuted", false)
+	fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fmt_about := Label.new()
+	fmt_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fmt_about.custom_minimum_size.x = 300
+	fmt_about.theme_type_variation = "SmallMuted"
+	var say_fmt := func() -> void:
+		fmt_about.text = ("Relay: one duel at a time, and the winner stays in, with the blood and wounds it left, against the other pair's next. The pair with someone standing wins. You choose who of you goes first."
+			if picks["relay"] else "Two duels side by side: you choose which of the pair you face, your partner takes the other. 2–0 wins the round; a split goes to the pair with more blood left.")
+	# Nothing selected to start (so either choice always fires; the dialog
+	# isn't rebuilt), then "Two duels" pressed by hand.
+	var seg := Ui.segmented(fmt, [["Two duels", false, "Two duels side by side: 2–0 wins, a split goes on blood left"],
+		["Relay", true, "The winner stays in, wounds and all, against the other pair's next fighter"]], null, func(val):
+			picks["relay"] = val
+			say_fmt.call())
+	(seg.get_child(0) as Button).set_pressed_no_signal(true)
+	say_fmt.call()
+	v.add_child(fmt_about)
 	var grids := {}
 	for who in ["you", "partner"]:
 		Ui.label(v, "You" if who == "you" else "Your partner (any of them: the AI plays them)", "H3", false)
@@ -955,7 +975,7 @@ func duo_dialog() -> void:
 	d.confirmed.connect(func():
 		if picks["you"] != "" and picks["partner"] != "":
 			d.queue_free()
-			main.request_duo_run(picks["you"], picks["partner"], seed))
+			main.request_duo_run(picks["you"], picks["partner"], seed, picks["relay"]))
 	d.canceled.connect(d.queue_free)
 	add_child(d)
 	d.popup_centered()

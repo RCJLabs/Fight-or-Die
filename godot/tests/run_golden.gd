@@ -683,6 +683,27 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 							"status": drun["status"], "history": drun["history"][drun["history"].size() - 1]}})
 					di += 1
 				actual = {"kind": "duoRun", "you": c["you"], "partner": c["partner"], "seed": c["seed"], "start": dstart, "rounds": drounds, "end": drun}
+			"duoRelay":
+				var rrun := Duo.create_duo_run(c["you"], c["partner"], c["seed"], null, true)
+				var rrounds: Array = []
+				var ri := 0
+				var rk := int(c["seed"].substr(c["seed"].length() - 1))
+				while rrun["status"] == "shopping" and ri < 30:
+					var rface := (ri + rk) % 2
+					var rchoose := Duo.can_choose(rrun)
+					var rplayed := Duo.play_relay_round(rrun, rface)
+					var rfights: Array = []
+					for f in rplayed["fights"]:
+						var fr: Dictionary = f["result"]
+						rfights.append({"who": f["who"], "seed": f["seed"], "opponent": f["opponent"]["warriorId"], "outcome": f["outcome"],
+							"winner": fr["winner"], "method": fr["method"], "ticks": fr["ticks"], "final": fr["final"],
+							"carried": [{"blood": f["build"].get("blood"), "wounds": f["build"].get("wounds")},
+								{"blood": f["opponent"]["build"].get("blood"), "wounds": f["opponent"]["build"].get("wounds")}]})
+					rrounds.append({"face": rface, "canChoose": rchoose, "team": rplayed["team"], "fights": rfights,
+						"after": {"round": rrun["round"], "lives": rrun["lives"], "wins": rrun["wins"], "gold": rrun["gold"],
+							"status": rrun["status"], "history": rrun["history"][rrun["history"].size() - 1]}})
+					ri += 1
+				actual = {"kind": "duoRelay", "you": c["you"], "partner": c["partner"], "seed": c["seed"], "rounds": rrounds, "end": rrun}
 			"duoLobby":
 				var lb: Dictionary = c["lobby"]
 				var lmeet: Array = []

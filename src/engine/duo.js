@@ -55,13 +55,19 @@ export function duoOffer(seed, unlocked = null) {
   return WARRIOR_IDS.filter((w) => drawn.has(w));
 }
 
-/** A Duo run: you as `warriorId`, with `partner` (another warrior). */
-export function createDuoRun(warriorId, partner, seed, kit = null) {
+/**
+ * A Duo run: you as `warriorId`, with `partner` (another warrior). relay:
+ * the relay format (DUO_RULES.relay) instead of two duels a round.
+ */
+export function createDuoRun(warriorId, partner, seed, kit = null, relay = false) {
   if (partner === warriorId || !WARRIOR_IDS.includes(partner)) throw new Error(`bad partner ${partner}`);
   const run = Run.createRun(warriorId, seed, null, 0, null, kit);
-  run.duo = { partner };
+  run.duo = relay ? { partner, relay: true } : { partner };
   return run;
 }
+
+/** Whether a run is a relay Duo run. */
+export const isRelay = (run) => !!run.duo?.relay && !run.duo?.lobby;
 
 /** Your partner this round: { warriorId, personality, build }. */
 export function partnerOf(run) {
@@ -85,9 +91,12 @@ export function pairFor(run) {
   return [first, second];
 }
 
-/** Whether you choose your foe this round: not against a champion. */
+/**
+ * Whether you choose this round: your foe, though not against a champion;
+ * in a relay, who of you leads, every round.
+ */
 export function canChoose(run) {
-  return !Run.championRound(run);
+  return isRelay(run) || !Run.championRound(run);
 }
 
 /**
@@ -96,7 +105,7 @@ export function canChoose(run) {
  * or 1; a champion is always yours).
  */
 export function duoFights(run, face = 0, pair = pairFor(run), partner = partnerOf(run)) {
-  const f = canChoose(run) && face === 1 ? 1 : 0;
+  const f = !Run.championRound(run) && face === 1 ? 1 : 0;
   return teamUp([
     { who: 'you', build: Run.toBuild(run), opponent: pair[f], seed: `${run.seed}:fight:${run.round}` },
     { who: 'partner', build: partner.build, opponent: pair[1 - f], seed: `${run.seed}:fight:${run.round}:partner` },
@@ -189,6 +198,113 @@ export function playDuoRound(run, face = 0) {
   const team = teamOutcome(fights.map((f) => f.result));
   Run.recordResult(run, team.outcome, duoSummary(fights, team), fights[0].opponent.build);
   return { fights, team };
+}
+
+// ── The relay (DUO_RULES.relay) ─────────────────────────────────────────────
+
+/**
+ * What a relay duel's winner takes into the next: the blood and wounds the
+ * duel left side `s` (healed by DUO_RULES.relay.heal), on its build.
+ */
+export function carryOn(build, result, s) {
+  const blood = Math.min(100, bloodLeft(result, s) + DUO_RULES.relay.heal);
+  const wounds = Object.fromEntries(Object.entries(result.final[s].wounds).filter(([, l]) => l > 0));
+  const out = { ...build };
+  delete out.blood;
+  delete out.wounds;
+  if (blood < 100) out.blood = blood;
+  if (Object.keys(wounds).length) out.wounds = wounds;
+  return out;
+}
+
+/**
+ * The relay's line-ups: { ours: [{ who, build }] in the order they go out,
+ * theirs: [opponent] }. face 0: you lead; 1: your partner. Builds carry
+ * the pairs' team synergies (teamUp). The pair you meet leads with its
+ * first: in a champion's round, the champion, with a second foe behind
+ * (alone, a champion lost about 80% of relays: npm run sim -- relay).
+ */
+export function relayLineups(run, face = 0, pair = pairFor(run), partner = partnerOf(run)) {
+  const [x, y] = teamUp([
+    { who: 'you', build: Run.toBuild(run), opponent: pair[0] },
+    { who: 'partner', build: partner.build, opponent: pair[1] },
+  ]);
+  const ours = face === 1 ? [y, x] : [x, y];
+  const theirs = [x.opponent, y.opponent];
+  return { ours: ours.map((f) => ({ who: f.who, build: f.build })), theirs };
+}
+
+/**
+ * A relay between two line-ups (ours: [{ who, build }], theirs: [opponent
+ * { warriorId, build, … }]), in order: duel after duel, the winner staying
+ * in, until a side has no one left. Duel k's seed is `${seed}:${k}`.
+ * Returns { fights: [{ who, build, opponent, seed, result, outcome }],
+ * team: { outcome, score: [standing: us, them], blood: [the blood of those
+ * standing: us, them] } }; each fight's builds as it was fought (carried
+ * blood and wounds on them).
+ */
+export function relay(ours, theirs, seed, rules = {}) {
+  const fights = [];
+  let i = 0;
+  let j = 0;
+  let a = ours[0]?.build;
+  let b = theirs[0]?.build;
+  while (i < ours.length && j < theirs.length) {
+    const fseed = `${seed}:${fights.length}`;
+    const result = simulateFight(a, b, fseed, rules);
+    const outcome = outcomeOf(result);
+    fights.push({ who: ours[i].who, build: a, opponent: { ...theirs[j], build: b }, seed: fseed, result, outcome });
+    if (outcome !== 'loss') {
+      j++;
+      b = theirs[j]?.build;
+    }
+    if (outcome !== 'win') {
+      i++;
+      a = ours[i]?.build;
+    }
+    if (outcome === 'win') a = carryOn(a, result, 'a');
+    if (outcome === 'loss') b = carryOn(b, result, 'b');
+  }
+  const standing = (line, k, cur) => line.slice(k).map((x, n) => (n === 0 ? cur : x.build));
+  const left = [standing(ours, i, a), standing(theirs, j, b)];
+  const blood = left.map((l) => l.reduce((sum, x) => sum + (x.blood ?? 100), 0));
+  const outcome = i < ours.length ? 'win' : j < theirs.length ? 'loss' : 'draw';
+  return { fights, team: { outcome, score: [left[0].length, left[1].length], blood } };
+}
+
+/** A relay Duo run's round, fought (relay): its line-ups, `face` choosing who of you leads. */
+export function relayFights(run, face = 0, pair = pairFor(run), partner = partnerOf(run), rules = fightRulesForRun(run)) {
+  const { ours, theirs } = relayLineups(run, face, pair, partner);
+  return relay(ours, theirs, `${run.seed}:fight:${run.round}:relay`, rules);
+}
+
+/** Fights a relay round and records the team's result. Returns relayFights'. */
+export function playRelayRound(run, face = 0) {
+  const played = relayFights(run, face);
+  Run.recordResult(run, played.team.outcome, relaySummary(played.fights, played.team, run.duo.partner), played.fights[0].opponent.build);
+  return played;
+}
+
+/**
+ * What a relay round adds to the run's history: the first duel's opponent,
+ * method and ticks, as a solo round has, and `duo`: your partner, the
+ * duels in order ({ who, foe, outcome }), and who was left standing.
+ */
+export function relaySummary(fights, team, partner) {
+  const first = fights[0];
+  const mine = first.build.team ?? fights.find((f) => f.who === 'you')?.build.team;
+  return {
+    opponent: first.opponent.warriorId,
+    method: first.result.method,
+    ticks: first.result.ticks,
+    duo: {
+      partner,
+      relay: fights.map((f) => ({ who: f.who, foe: f.opponent.warriorId, outcome: f.outcome })),
+      left: team.score,
+      blood: team.blood,
+      ...(mine ? { team: [...mine] } : {}),
+    },
+  };
 }
 
 /**

@@ -771,6 +771,9 @@ static func _check_era(main: Main) -> String:
 	var duo_err := _check_duo(main)
 	if duo_err != "":
 		return duo_err
+	var relay_err := _check_relay(main)
+	if relay_err != "":
+		return relay_err
 	var tale_err := _check_tale()
 	return tale_err if tale_err != "" else _check_commentary()
 
@@ -916,6 +919,59 @@ static func _check_duo(main: Main) -> String:
 			err = "round %d: the partner's duel wasn't the Mongol's" % round
 	if err == "" and main.screen_name != "end":
 		err = "a Duo run didn't reach its end"
+	main.run = keep
+	return err
+
+
+## A relay Duo run: each round's duels shown in turn as the engine plays
+## them (Duo.play_relay_round), the last with the round's result, recorded
+## once; who leads chosen in the shop; the shop's relay panel builds.
+static func _check_relay(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.new_duo_run("knight", "zulu", "ui-smoke:relay", true)
+	var err := ""
+	var guard := 0
+	while main.screen_name != "end" and guard < 40 and err == "":
+		guard += 1
+		var before: int = main.run["history"].size()
+		var round := int(main.run["round"])
+		main.show_screen("shop")
+		main.set_duo_face(guard % 2)
+		if main.duo_face() != guard % 2:
+			err = "round %d: choosing who leads didn't take" % round
+			break
+		var copy: Dictionary = main.run.duplicate(true)
+		var want := Duo.play_relay_round(copy, main.duo_face())
+		main.start_fight()
+		var got: Array = []
+		var k := 0
+		while main.screen_name == "fight" and k < 5:
+			var f: Dictionary = main.fight
+			if not f.get("relay") is Dictionary or f["relay"]["k"] != k:
+				err = "round %d: duel %d isn't the relay's" % [round, k]
+				break
+			if f.has("duo_next") == f["relay_last"]:
+				err = "round %d: duel %d chains wrong" % [round, k]
+				break
+			got.append([f["relay"]["who"], f["result"]["ticks"], f["outcome"]])
+			var last: bool = f["relay_last"]
+			main.screen.finish()
+			main.after_fight()
+			k += 1
+			if last:
+				break
+		if err != "":
+			break
+		var wanted: Array = want["fights"].map(func(x): return [x["who"], x["result"]["ticks"], x["outcome"]])
+		if JSON.stringify(got) != JSON.stringify(wanted):
+			err = "round %d: the client's relay %s isn't the engine's %s" % [round, got, wanted]
+			break
+		var h: Dictionary = main.run["history"].back()
+		if main.run["history"].size() != before + 1 or h.get("outcome") != want["team"]["outcome"] or not (h.get("duo", {}).get("relay") is Array):
+			err = "round %d: the run didn't record the relay once" % round
+	if err == "" and main.screen_name != "end":
+		err = "a relay run didn't reach its end"
 	main.run = keep
 	return err
 

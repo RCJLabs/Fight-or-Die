@@ -567,7 +567,7 @@ func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.label(n, GameData.warrior(f["opponent"]["warriorId"])["name"], "H3")
 	Ui.rich(card, Ui.gear_list(f["opponent"]["build"]), 13)
 	var you := Ui.card(box, "Card", 6)
-	Ui.label(you, "Your partner" if f.get("partner_duel", false) else "You", "Tag")
+	Ui.label(you, "Your partner" if f.get("partner_duel", false) or f.get("relay", {}).get("who") == "partner" else "You", "Tag")
 	# The build that fought: the run has since spent its battle order.
 	Ui.rich(you, Ui.gear_list(f["result"]["builds"]["a"]), 13)
 
@@ -1048,14 +1048,14 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		var winner = _result.get("winner")
 		head_text = ("%s wins" % _result["names"][winner]) if winner is String and _result.get("names") is Dictionary else "Draw"
 		color = Ui.c("gold") if winner is String else Ui.c("draw")
-	if f.has("team") and f.get("partner_duel", false):
+	if _team_shown(f):
 		var team: String = f["team"]["outcome"]
 		head_text = {"win": "Round won", "loss": "Round lost"}.get(team, "Round drawn")
 		color = Ui.c({"win": "win", "loss": "loss"}.get(team, "draw"))
 		sb.border_color = color
 	var title := Ui.label(rb, head_text, "H1")
 	title.add_theme_color_override("font_color", color)
-	if f.has("team") and f.get("partner_duel", false):
+	if _team_shown(f):
 		Ui.rich(rb, _team_line(f), 15)
 	Ui.label(rb, b["headline"], "H3")
 	if _spared_line(f) != "":
@@ -1122,7 +1122,7 @@ func _after_run(rb: VBoxContainer) -> void:
 	var run: Dictionary = main.run
 	# A Duo round: your partner's duel before the round's result.
 	if main.fight.has("duo_next"):
-		var next := Ui.button(_way_on(), "Your partner's duel  →", main.after_fight, "PrimaryButton")
+		var next := Ui.button(_way_on(), "Next duel  →" if main.fight.has("relay") else "Your partner's duel  →", main.after_fight, "PrimaryButton")
 		next.tooltip_text = "Enter"
 		_cont_after = next
 		return
@@ -1153,7 +1153,7 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 	sc.add_child(res)
 	pulse_targets["tip:result"] = res
 	var rb := Ui.vbox(res, 3)
-	if f.has("team") and f.get("partner_duel", false):
+	if _team_shown(f):
 		var team: String = f["team"]["outcome"]
 		sb.border_color = Ui.c({"win": "win", "loss": "loss"}.get(team, "draw"))
 		Ui.rich(rb, "[color=%s][b]%s.[/b][/color] %s" % [Ui.hex({"win": "win", "loss": "loss"}.get(team, "draw")),
@@ -1204,10 +1204,20 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
 
 
+## Whether the fight shows its Duo round's result: your partner's duel in
+## two duels, a relay's last.
+func _team_shown(f: Dictionary) -> bool:
+	return f.has("team") and (f.get("partner_duel", false) or f.get("relay_last", false))
+
+
 ## A Duo round's two duels and how the round went: "Your duel: won · your
-## partner's: lost · 1–1, 60 blood left to 40." (Duo)
+## partner's: lost · 1–1, 60 blood left to 40." (Duo) A relay's: "You beat
+## the Zulu, lost to the Knight; your partner beat the Knight · 1 left
+## standing (34 blood)."
 func _team_line(f: Dictionary) -> String:
 	var t: Dictionary = f["team"]
+	if f.get("relay") is Dictionary:
+		return relay_line(f["relay"]["seq"], t)
 	var word := {"win": "won", "loss": "lost", "draw": "drawn"}
 	var mine: Dictionary = f.get("mine", {})
 	var score := "%s–%s" % [_half(t["score"][0]), _half(t["score"][1])]
@@ -1215,6 +1225,24 @@ func _team_line(f: Dictionary) -> String:
 	if float(t["score"][0]) == float(t["score"][1]):
 		how += ", %d blood left to %d" % [int(t["blood"][0]), int(t["blood"][1])]
 	return "Your duel: %s · your partner's: %s · %s." % [word.get(mine.get("outcome", ""), "?"), word.get(f["outcome"], "?"), how]
+
+
+static func relay_line(seq: Array, t: Dictionary) -> String:
+	var verbs := {"win": "beat", "loss": "lost to", "draw": "drew with"}
+	var parts: Array = []
+	var last_who := ""
+	for e in seq:
+		var who: String = "you" if e["who"] == "you" else "your partner"
+		var bit: String = "%s %s" % [verbs.get(e["outcome"], "met"), e["name"] if e.get("name") is String else "the " + GameData.warrior(e["foe"])["name"]]
+		parts.append(bit if who == last_who else "%s %s" % [who, bit])
+		last_who = who
+	var line: String = ", ".join(parts)
+	line = line.substr(0, 1).to_upper() + line.substr(1)
+	var left := int(t["score"][0]) if t["outcome"] != "loss" else int(t["score"][1])
+	var side := "of yours" if t["outcome"] == "win" else ("of theirs" if t["outcome"] == "loss" else "")
+	if t["outcome"] == "draw":
+		return "%s · no one left standing." % line
+	return "%s · %d %s left standing (%d blood)." % [line, left, side, int(t["blood"][0] if t["outcome"] == "win" else t["blood"][1])]
 
 
 static func _half(x) -> String:
@@ -1228,6 +1256,8 @@ static func _half(x) -> String:
 func _champion_of(f: Dictionary) -> Variant:
 	if f.has("duo_next"):
 		return null
+	if f.get("relay") is Dictionary:
+		return f["relay"].get("champion")
 	if f.get("partner_duel", false):
 		return f.get("mine", {}).get("champion")
 	return f["opponent"].get("champion")

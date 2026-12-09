@@ -32,12 +32,18 @@ static func duo_offer(seed_value, unlocked = null) -> Array:
 	return ids.filter(func(w): return field.has(w))
 
 
-## A Duo run: you as warrior_id, with partner (another warrior).
-static func create_duo_run(warrior_id: String, partner: String, seed_value, kit = null) -> Dictionary:
+## A Duo run: you as warrior_id, with partner (another warrior); relay:
+## the relay format (DUO_RULES.relay) instead of two duels a round.
+static func create_duo_run(warrior_id: String, partner: String, seed_value, kit = null, relay_format := false) -> Dictionary:
 	assert(partner != warrior_id and GameData.warrior_ids().has(partner), "bad partner %s" % partner)
 	var run := Run.create_run(warrior_id, seed_value, null, 0, null, kit)
-	run["duo"] = {"partner": partner}
+	run["duo"] = {"partner": partner, "relay": true} if relay_format else {"partner": partner}
 	return run
+
+
+## Whether a run is a relay Duo run.
+static func is_relay(run: Dictionary) -> bool:
+	return run.get("duo") is Dictionary and run["duo"].get("relay", false) == true and not run["duo"].has("lobby")
 
 
 ## Your partner this round: {warriorId, personality, build}.
@@ -60,9 +66,10 @@ static func pair_for(run: Dictionary) -> Array:
 	return [first, second]
 
 
-## Whether you choose your foe this round: not against a champion.
+## Whether you choose this round: your foe, though not against a
+## champion; in a relay, who of you leads, every round.
 static func can_choose(run: Dictionary) -> bool:
-	return Run.champion_round(run) == null
+	return is_relay(run) or Run.champion_round(run) == null
 
 
 ## The round's two duels, set up: [yours, your partner's], each {who,
@@ -72,7 +79,7 @@ static func duo_fights(run: Dictionary, face := 0, pair = null, partner = null) 
 		pair = pair_for(run)
 	if partner == null:
 		partner = partner_of(run)
-	var f := 1 if can_choose(run) and face == 1 else 0
+	var f := 1 if Run.champion_round(run) == null and face == 1 else 0
 	var seed := "%s:fight:%d" % [Rng.seed_string(run["seed"]), int(run["round"])]
 	return team_up([
 		{"who": "you", "build": Run.to_build(run), "opponent": pair[f], "seed": seed},
@@ -231,6 +238,115 @@ static func duo_summary(fights: Array, team: Dictionary) -> Dictionary:
 	if mine["build"].has("team"):
 		duo["team"] = mine["build"]["team"].duplicate()
 	return {"opponent": mine["opponent"]["warriorId"], "method": mine["result"]["method"], "ticks": mine["result"]["ticks"], "duo": duo}
+
+
+# ── The relay (DUO_RULES.relay; JS duo.js) ──────────────────────────────────
+
+## What a relay duel's winner takes into the next (JS carryOn): the blood
+## and wounds the duel left side s, healed by DUO_RULES.relay.heal.
+static func carry_on(build: Dictionary, result: Dictionary, s: String) -> Dictionary:
+	var blood := mini(100, blood_left(result, s) + int(rules()["relay"]["heal"]))
+	var wounds := {}
+	var fw: Dictionary = result["final"][s]["wounds"]
+	for loc in fw:
+		if int(fw[loc]) > 0:
+			wounds[loc] = int(fw[loc])
+	var out := build.duplicate()
+	out.erase("blood")
+	out.erase("wounds")
+	if blood < 100:
+		out["blood"] = blood
+	if not wounds.is_empty():
+		out["wounds"] = wounds
+	return out
+
+
+## The relay's line-ups (JS relayLineups): {ours: [{who, build}] in order,
+## theirs: [opponent]}. face 0: you lead; 1: your partner. The pair you
+## meet leads with its first (a champion in their rounds).
+static func relay_lineups(run: Dictionary, face := 0, pair = null, partner = null) -> Dictionary:
+	if pair == null:
+		pair = pair_for(run)
+	if partner == null:
+		partner = partner_of(run)
+	var t := team_up([
+		{"who": "you", "build": Run.to_build(run), "opponent": pair[0]},
+		{"who": "partner", "build": partner["build"], "opponent": pair[1]},
+	])
+	var ours: Array = [t[1], t[0]] if face == 1 else [t[0], t[1]]
+	return {"ours": ours.map(func(x): return {"who": x["who"], "build": x["build"]}), "theirs": [t[0]["opponent"], t[1]["opponent"]]}
+
+
+## A relay between two line-ups (JS relay): duel after duel, the winner
+## staying in, until a side has no one left. {fights: [{who, build,
+## opponent, seed, result, outcome}], team: {outcome, score, blood}}.
+static func relay(ours: Array, theirs: Array, seed: String, rules_now := {}) -> Dictionary:
+	var fights: Array = []
+	var i := 0
+	var j := 0
+	var a = ours[0]["build"] if not ours.is_empty() else null
+	var b = theirs[0]["build"] if not theirs.is_empty() else null
+	while i < ours.size() and j < theirs.size():
+		var fseed := "%s:%d" % [seed, fights.size()]
+		var result := Combat.simulate_fight(a, b, fseed, rules_now)
+		var outcome := outcome_of(result)
+		var opp: Dictionary = theirs[j].duplicate()
+		opp["build"] = b
+		fights.append({"who": ours[i]["who"], "build": a, "opponent": opp, "seed": fseed, "result": result, "outcome": outcome})
+		if outcome != "loss":
+			j += 1
+			b = theirs[j]["build"] if j < theirs.size() else null
+		if outcome != "win":
+			i += 1
+			a = ours[i]["build"] if i < ours.size() else null
+		if outcome == "win":
+			a = carry_on(a, result, "a")
+		if outcome == "loss":
+			b = carry_on(b, result, "b")
+	var left_ours: Array = []
+	for k in range(i, ours.size()):
+		left_ours.append(a if k == i else ours[k]["build"])
+	var left_theirs: Array = []
+	for k in range(j, theirs.size()):
+		left_theirs.append(b if k == j else theirs[k]["build"])
+	var blood := [0, 0]
+	for x in left_ours:
+		blood[0] += int(x.get("blood", 100))
+	for x in left_theirs:
+		blood[1] += int(x.get("blood", 100))
+	var team_result := "win" if i < ours.size() else ("loss" if j < theirs.size() else "draw")
+	return {"fights": fights, "team": {"outcome": team_result, "score": [left_ours.size(), left_theirs.size()], "blood": blood}}
+
+
+## A relay Duo run's round, fought (JS relayFights).
+static func relay_fights(run: Dictionary, face := 0, pair = null, partner = null, rules_now = null) -> Dictionary:
+	var l := relay_lineups(run, face, pair, partner)
+	return relay(l["ours"], l["theirs"], "%s:fight:%d:relay" % [Rng.seed_string(run["seed"]), int(run["round"])],
+		Arena.fight_rules_for_run(run) if rules_now == null else rules_now)
+
+
+## Fights a relay round and records the team's result (JS playRelayRound).
+static func play_relay_round(run: Dictionary, face := 0) -> Dictionary:
+	var played := relay_fights(run, face)
+	Run.record_result(run, played["team"]["outcome"], relay_summary(played["fights"], played["team"], run["duo"]["partner"]),
+		played["fights"][0]["opponent"]["build"])
+	return played
+
+
+## What a relay round adds to the run's history (JS relaySummary).
+static func relay_summary(fights: Array, team: Dictionary, partner: String) -> Dictionary:
+	var first: Dictionary = fights[0]
+	var mine = first["build"].get("team")
+	if mine == null:
+		for f in fights:
+			if f["who"] == "you":
+				mine = f["build"].get("team")
+				break
+	var duo := {"partner": partner, "relay": fights.map(func(f): return {"who": f["who"], "foe": f["opponent"]["warriorId"], "outcome": f["outcome"]}),
+		"left": team["score"], "blood": team["blood"]}
+	if mine != null:
+		duo["team"] = mine.duplicate()
+	return {"opponent": first["opponent"]["warriorId"], "method": first["result"]["method"], "ticks": first["result"]["ticks"], "duo": duo}
 
 
 # ── Duo lobbies (server/lobbies.js): four pairs, live ───────────────────────

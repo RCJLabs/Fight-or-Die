@@ -25,6 +25,8 @@
  *       each historical scenario fight (src/data/scenarios.js): your win
  *       rate with the default choices, and with the best picks and tactics
  *       (every pick, range and tempo; then the best of those with each target)
+ *   node tools/sim.js relay    [-n 2000] [--rounds 3,6,9,12] [--heal 0]
+ *       the Duo relay against two duels a round, champions' rounds too
  *   node tools/sim.js stand    [-n 40]
  *       Last stand (src/data/laststand.js): stands by every warrior over n
  *       days, the dearest spoils taken: foes beaten, overall and by warrior
@@ -54,7 +56,8 @@ import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { checkAchievements } from '../src/engine/achievements.js';
 import { championOpponent, draftBot, draftRun, opponentFor, orderFor, playRun } from '../src/engine/bot.js';
-import { teamOutcome, teamSynergies } from '../src/engine/duo.js';
+import { relay, teamOutcome, teamSynergies } from '../src/engine/duo.js';
+import { DUO_RULES } from '../src/data/duo.js';
 import * as Stand from '../src/engine/laststand.js';
 import { ALLIES, TEAM_SYNERGIES } from '../src/data/teams.js';
 import { arenaFor } from '../src/engine/arena.js';
@@ -944,6 +947,48 @@ function cmdDuo(o) {
 }
 
 /**
+ * The relay (DUO_RULES.relay) against two duels a round, for the same
+ * pairs, builds and foes: the pair's win rate either way, with you leading
+ * or your partner (the relay's choice) and with the better of those, how
+ * many duels a relay takes, and a champion's round (the champion alone
+ * against both of you in turn, against you facing it while your partner
+ * faces a second foe).
+ *   npm run sim -- relay [-n 2000] [--rounds 3,6,9,12] [--heal 0]
+ */
+function cmdRelay(o) {
+  const seed = o.seed ?? 'relay';
+  const n = Number(o.n ?? 2000);
+  const rounds = String(o.rounds ?? '3,6,9,12').split(',').map(Number);
+  if (o.heal != null) DUO_RULES.relay.heal = Number(o.heal);
+  const pct = (x) => `${((100 * x) / n).toFixed(1)}%`.padStart(7);
+  const pts = (t) => (t.outcome === 'win' ? 1 : t.outcome === 'draw' ? 0.5 : 0);
+  console.log(`Relay against two duels: ${n} pairs a round (smart drafts against round opponents), heal ${DUO_RULES.relay.heal}`);
+  console.log(`  round   2 duels   relay: you lead  partner  better   duels   | champion: 2 duels  relay`);
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${round}`);
+    const c = { duels: 0, lead: 0, second: 0, better: 0, len: 0, champDuels: 0, champRelay: 0 };
+    for (let i = 0; i < n; i++) {
+      const key = `${seed}:${round}:${i}`;
+      const [you, partner] = [rng.pick(WARRIOR_IDS), rng.pick(WARRIOR_IDS)];
+      const us = [draftBot(you, round, `${key}:you`, 'smart').build, draftBot(partner, round, `${key}:partner`, 'smart').build];
+      const pair = [opponentFor(`${key}:p`, round), opponentFor(`${key}:q`, round)];
+      c.duels += pts(teamOutcome([simulateFight(us[0], pair[0].build, `${key}:f:0`), simulateFight(us[1], pair[1].build, `${key}:f:1`)]));
+      const ours = [{ who: 'you', build: us[0] }, { who: 'partner', build: us[1] }];
+      const lead = relay(ours, pair, `${key}:r0`);
+      const second = relay([ours[1], ours[0]], pair, `${key}:r1`);
+      c.lead += pts(lead.team);
+      c.second += pts(second.team);
+      c.better += Math.max(pts(lead.team), pts(second.team));
+      c.len += lead.fights.length;
+      const champ = championOpponent(key, round, { id: CHAMPION_IDS[i % CHAMPION_IDS.length], kind: 'loot' });
+      c.champDuels += pts(teamOutcome([simulateFight(us[0], champ.build, `${key}:c:0`), simulateFight(us[1], pair[1].build, `${key}:c:1`)]));
+      c.champRelay += pts(relay(ours, [champ, pair[1]], `${key}:cr`).team);
+    }
+    console.log(`  ${String(round).padStart(5)} ${pct(c.duels)}    ${pct(c.lead)}       ${pct(c.second)} ${pct(c.better)}   ${(c.len / n).toFixed(2)}   |        ${pct(c.champDuels)} ${pct(c.champRelay)}`);
+  }
+}
+
+/**
  * Team synergies (data/teams.js): for pairs of smart drafts that earn one,
  * the pair's round win rate against a round pair with it and without it
  * (same builds, same seeds, the foe faced picked blind), and how often
@@ -1104,6 +1149,7 @@ const commands = {
   horses: cmdHorses,
   duo: cmdDuo,
   teams: cmdTeams,
+  relay: cmdRelay,
   stand: cmdStand,
   bots: cmdBots,
   achievements: cmdAchievements,
