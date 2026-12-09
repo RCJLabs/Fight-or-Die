@@ -46,6 +46,8 @@ import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
 import { CHARGE, MOUNT_IDS, MOUNTS } from '../src/data/mounts.js';
+import { DUO_RULES } from '../src/data/duo.js';
+import * as Duo from '../src/engine/duo.js';
 import { ERAS } from '../src/data/eras.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
@@ -114,6 +116,7 @@ function exportData() {
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
     'godot/data/mounts.json': dataFile({ charge: CHARGE, mounts: MOUNTS }),
+    'godot/data/duo.json': dataFile(DUO_RULES),
     'godot/data/eras.json': dataFile({ eras: ERAS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
@@ -1471,6 +1474,38 @@ function playOnCases() {
   return runs.map((run) => ({ kind: 'playOn', run, table: strip(playOn(run)) }));
 }
 
+/**
+ * Duo runs (src/engine/duo.js): offers, with and without warriors locked;
+ * then runs played to their end, the foe chosen in turn, each round's pair,
+ * partner, two duels (in brief) and the team's result, and the run after.
+ */
+function duoCases() {
+  const offers = [null, WARRIOR_IDS.slice(0, 4), WARRIOR_IDS.slice(10, 12)].flatMap((unlocked, k) =>
+    [0, 1, 2].map((i) => ({ seed: `golden:duo:offer:${k}:${i}`, unlocked, offer: Duo.duoOffer(`golden:duo:offer:${k}:${i}`, unlocked) })));
+  const runs = [['viking', 'samurai'], ['mongol', 'knight'], ['spartan', 'comanche']].map(([you, partner], k) => {
+    const seed = `golden:duo:run:${k}`;
+    const run = Duo.createDuoRun(you, partner, seed);
+    const start = structuredClone(run);
+    const rounds = [];
+    for (let i = 0; run.status === 'shopping' && i < 30; i++) {
+      const face = (i + k) % 2;
+      const pair = Duo.pairFor(run);
+      const partnerNow = Duo.partnerOf(run);
+      const canChoose = Duo.canChoose(run);
+      const { fights, team } = Duo.playDuoRound(run, face);
+      rounds.push({
+        face, canChoose, pair, partner: partnerNow, team,
+        fights: fights.map((f) => ({ who: f.who, seed: f.seed, opponent: f.opponent.warriorId, outcome: f.outcome, winner: f.result.winner,
+          method: f.result.method, ticks: f.result.ticks, final: f.result.final,
+          blood: [Duo.bloodLeft(f.result, 'a'), Duo.bloodLeft(f.result, 'b')] })),
+        after: { round: run.round, lives: run.lives, wins: run.wins, losses: run.losses, gold: run.gold, status: run.status, history: run.history.at(-1) },
+      });
+    }
+    return { you, partner, seed, start, rounds, end: run };
+  });
+  return [{ kind: 'duoOffers', offers }, ...runs.map((r) => ({ kind: 'duoRun', ...r }))];
+}
+
 function kitCases() {
   return WARRIOR_IDS.filter((w) => ALT_KITS[w]).map((w, k) => {
     const seed = `golden:kit:${w}`;
@@ -1732,6 +1767,7 @@ export function exportAll() {
       ...mutatorCases(),
       ...rivalCases(),
       ...kitCases(),
+      ...duoCases(),
       ...playOnCases(),
       ...scenarioCases(),
     ]),

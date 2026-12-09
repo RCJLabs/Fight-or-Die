@@ -617,6 +617,33 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 					drafted = Lobby.start_run(kd)
 				var kbot := Run.to_build(Bot.draft_run(c["warriorId"], 4, "%s:bot" % c["seed"], "smart", "viking", null, null, "alt"))
 				actual = {"kind": "altKit", "warriorId": c["warriorId"], "seed": c["seed"], "runs": kruns, "drafted": drafted, "bot": kbot}
+			"duoOffers":
+				var offers: Array = []
+				for o in c["offers"]:
+					offers.append({"seed": o["seed"], "unlocked": o["unlocked"], "offer": Duo.duo_offer(o["seed"], o["unlocked"])})
+				actual = {"kind": "duoOffers", "offers": offers}
+			"duoRun":
+				var drun := Duo.create_duo_run(c["you"], c["partner"], c["seed"])
+				var dstart: Dictionary = drun.duplicate(true)
+				var drounds: Array = []
+				var di := 0
+				while drun["status"] == "shopping" and di < 30:
+					var face := (di + int(c["seed"].substr(c["seed"].length() - 1))) % 2
+					var dpair := Duo.pair_for(drun)
+					var dpartner := Duo.partner_of(drun)
+					var choose := Duo.can_choose(drun)
+					var played := Duo.play_duo_round(drun, face)
+					var dfights: Array = []
+					for f in played["fights"]:
+						var fr: Dictionary = f["result"]
+						dfights.append({"who": f["who"], "seed": f["seed"], "opponent": f["opponent"]["warriorId"], "outcome": f["outcome"],
+							"winner": fr["winner"], "method": fr["method"], "ticks": fr["ticks"], "final": fr["final"],
+							"blood": [Duo.blood_left(fr, "a"), Duo.blood_left(fr, "b")]})
+					drounds.append({"face": face, "canChoose": choose, "pair": dpair, "partner": dpartner, "team": played["team"], "fights": dfights,
+						"after": {"round": drun["round"], "lives": drun["lives"], "wins": drun["wins"], "losses": drun["losses"], "gold": drun["gold"],
+							"status": drun["status"], "history": drun["history"][drun["history"].size() - 1]}})
+					di += 1
+				actual = {"kind": "duoRun", "you": c["you"], "partner": c["partner"], "seed": c["seed"], "start": dstart, "rounds": drounds, "end": drun}
 			"playOn":
 				var t := PlayOn.play_on(c["run"])
 				for rr in t["rounds"]:

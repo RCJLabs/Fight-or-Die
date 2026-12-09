@@ -566,7 +566,7 @@ func _rival_card(box: VBoxContainer, f: Dictionary) -> void:
 		Ui.label(n, GameData.warrior(f["opponent"]["warriorId"])["name"], "H3")
 	Ui.rich(card, Ui.gear_list(f["opponent"]["build"]), 13)
 	var you := Ui.card(box, "Card", 6)
-	Ui.label(you, "You", "Tag")
+	Ui.label(you, "Your partner" if f.get("partner_duel", false) else "You", "Tag")
 	# The build that fought: the run has since spent its battle order.
 	Ui.rich(you, Ui.gear_list(f["result"]["builds"]["a"]), 13)
 
@@ -964,7 +964,8 @@ func _finish(snap: bool) -> void:
 	var f: Dictionary = main.fight
 	var first_look: bool = not f["revealed"]
 	f["revealed"] = true
-	main.update_bar()
+	# A Duo round: the run's result waits for your partner's duel.
+	main.update_bar(f["before"] if f.has("duo_next") else null)
 	if _replay:
 		main.show_tips()
 		return
@@ -980,7 +981,7 @@ func _finish(snap: bool) -> void:
 		if not news.is_empty():
 			main.toast("  ".join(news), "achievement" if not earned.is_empty() else "info")
 	# Like the shop, the result doesn't wait: back to the shop by itself.
-	if main.run["status"] == "shopping":
+	if main.run["status"] == "shopping" or f.has("duo_next"):
 		_auto_at = RunClock.now() + RunClock.RESULT_SEC
 		_conts = [_head_continue]
 		if _cont_after != null:
@@ -1046,8 +1047,15 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 		var winner = _result.get("winner")
 		head_text = ("%s wins" % _result["names"][winner]) if winner is String and _result.get("names") is Dictionary else "Draw"
 		color = Ui.c("gold") if winner is String else Ui.c("draw")
+	if f.has("team") and f.get("partner_duel", false):
+		var team: String = f["team"]["outcome"]
+		head_text = {"win": "Round won", "loss": "Round lost"}.get(team, "Round drawn")
+		color = Ui.c({"win": "win", "loss": "loss"}.get(team, "draw"))
+		sb.border_color = color
 	var title := Ui.label(rb, head_text, "H1")
 	title.add_theme_color_override("font_color", color)
+	if f.has("team") and f.get("partner_duel", false):
+		Ui.rich(rb, _team_line(f), 15)
 	Ui.label(rb, b["headline"], "H3")
 	if _spared_line(f) != "":
 		Ui.label(rb, _spared_line(f), "H3").add_theme_color_override("font_color", Ui.c("gold"))
@@ -1063,8 +1071,9 @@ func _build_after(box: VBoxContainer, f: Dictionary) -> void:
 	var why := _insight_line(14)
 	if why != null:
 		rb.add_child(why)
-	if f["opponent"].get("champion") is Dictionary and not _replay:
-		var note := Ui.label(rb, Ui.champion_outcome(f["opponent"]["champion"], outcome), "H3")
+	var champ_now = _champion_of(f)
+	if champ_now is Dictionary and not _replay:
+		var note := Ui.label(rb, Ui.champion_outcome(champ_now, f["team"]["outcome"] if f.has("team") else outcome), "H3")
 		note.add_theme_color_override("font_color", Ui.c("gold"))
 	if _self_line(f) != "":
 		Ui.label(rb, _self_line(f), "H3").add_theme_color_override("font_color", Ui.c("gold"))
@@ -1110,6 +1119,12 @@ func _way_on() -> VBoxContainer:
 ## The run's part of the result card: next round's income and the way on.
 func _after_run(rb: VBoxContainer) -> void:
 	var run: Dictionary = main.run
+	# A Duo round: your partner's duel before the round's result.
+	if main.fight.has("duo_next"):
+		var next := Ui.button(_way_on(), "Your partner's duel  →", main.after_fight, "PrimaryButton")
+		next.tooltip_text = "Enter"
+		_cont_after = next
+		return
 	if run["status"] == "shopping" and run.has("lastIncome"):
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
@@ -1137,6 +1152,11 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 	sc.add_child(res)
 	pulse_targets["tip:result"] = res
 	var rb := Ui.vbox(res, 3)
+	if f.has("team") and f.get("partner_duel", false):
+		var team: String = f["team"]["outcome"]
+		sb.border_color = Ui.c({"win": "win", "loss": "loss"}.get(team, "draw"))
+		Ui.rich(rb, "[color=%s][b]%s.[/b][/color] %s" % [Ui.hex({"win": "win", "loss": "loss"}.get(team, "draw")),
+			{"win": "Round won", "loss": "Round lost"}.get(team, "Round drawn"), _team_line(f)], 14)
 	# Two warriors who met in history (Rivalry): first, as on a computer.
 	var rv := Rivalry.of_result(_result)
 	var side = _result.get("winner")
@@ -1157,8 +1177,9 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 			Ui.muted("%d of %d blows landed · %d damage · %d blood left" % [fi["hits"], fi["attacks"], fi["damage"], fi["blood"]])], 13)
 	# Champion, recruiting and achievements: one line, in gold.
 	var news: Array[String] = []
-	if f["opponent"].get("champion") is Dictionary and not _replay:
-		news.append(Ui.esc(Ui.champion_outcome(f["opponent"]["champion"], outcome)))
+	var champ_now = _champion_of(f)
+	if champ_now is Dictionary and not _replay:
+		news.append(Ui.esc(Ui.champion_outcome(champ_now, f["team"]["outcome"] if f.has("team") else outcome)))
 	if _self_line(f) != "":
 		news.append(Ui.esc(_self_line(f)))
 	var rec: Dictionary = f.get("recruit", {})
@@ -1176,10 +1197,39 @@ func _build_summary(box: VBoxContainer, f: Dictionary) -> void:
 		pulse_targets["tip:achievement"] = nl
 	var run = main.run
 	# The shop shows next round's income too; what decided the fight comes first.
-	if not _replay and run["status"] == "shopping" and run.has("lastIncome") and why == null:
+	if not _replay and run["status"] == "shopping" and run.has("lastIncome") and why == null and not f.has("duo_next"):
 		var inc: Dictionary = run["lastIncome"]
 		var streak := int(inc.get("streak", 0))
 		Ui.label(rb, "Next round: +%dg income, +%dg interest%s." % [inc["base"], inc["interest"], ", +%dg streak" % streak if streak > 0 else ""], "SmallMuted")
+
+
+## A Duo round's two duels and how the round went: "Your duel: won · your
+## partner's: lost · 1–1, 60 blood left to 40." (Duo)
+func _team_line(f: Dictionary) -> String:
+	var t: Dictionary = f["team"]
+	var word := {"win": "won", "loss": "lost", "draw": "drawn"}
+	var mine: Dictionary = f.get("mine", {})
+	var score := "%s–%s" % [_half(t["score"][0]), _half(t["score"][1])]
+	var how := score
+	if float(t["score"][0]) == float(t["score"][1]):
+		how += ", %d blood left to %d" % [int(t["blood"][0]), int(t["blood"][1])]
+	return "Your duel: %s · your partner's: %s · %s." % [word.get(mine.get("outcome", ""), "?"), word.get(f["outcome"], "?"), how]
+
+
+static func _half(x) -> String:
+	var v := float(x)
+	return str(int(v)) if v == floorf(v) else "%d½" % int(v)
+
+
+## The champion of the fight's round, whose relic the round's result
+## decides: yours in a solo round; in a Duo round, said on the partner's
+## duel, after the team's result is known.
+func _champion_of(f: Dictionary) -> Variant:
+	if f.has("duo_next"):
+		return null
+	if f.get("partner_duel", false):
+		return f.get("mine", {}).get("champion")
+	return f["opponent"].get("champion")
 
 
 ## A loss the crowd spared (the munus): no life lost. Not in a champion's
@@ -1277,7 +1327,7 @@ func _insight_line(font_size: int) -> RichTextLabel:
 	var col := Ui.hex("win" if _result["winner"] == "a" else "loss")
 	var text: String = Ui.esc(ins["text"])
 	# After a loss in a run: the shop marks offers that would have helped.
-	if not _replay and not main.coach.is_empty() and main.run != null and main.run["status"] == "shopping" 			and main.coach.get("seed") == main.run["seed"]:
+	if not _replay and not main.fight.get("partner_duel", false) and not main.coach.is_empty() and main.run != null and main.run["status"] == "shopping" 			and main.coach.get("seed") == main.run["seed"]:
 		text += " " + Ui.muted("The market marks offers that help with ★.")
 	var r := Ui.rich(self, "[color=%s][b]%s[/b][/color] %s" % [col, ins["label"], text], font_size)
 	remove_child(r)

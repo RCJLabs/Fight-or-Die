@@ -50,7 +50,8 @@ import { SYNERGIES } from '../src/data/synergies.js';
 import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { checkAchievements } from '../src/engine/achievements.js';
-import { championOpponent, draftBot, draftRun, orderFor, playRun } from '../src/engine/bot.js';
+import { championOpponent, draftBot, draftRun, opponentFor, orderFor, playRun } from '../src/engine/bot.js';
+import { teamOutcome } from '../src/engine/duo.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
@@ -895,6 +896,48 @@ function cmdHorses(o) {
   }
 }
 
+/**
+ * The Duo run (src/engine/duo.js): you and a partner, both smart drafts,
+ * against a pair of round opponents. How often a pair wins with each choice
+ * of foe and with the better one (what a choice can be worth at most), how
+ * often a round splits 1-1 and goes to blood left.
+ *   npm run sim -- duo [-n 2000] [--rounds 3,6,9]
+ */
+function cmdDuo(o) {
+  const seed = o.seed ?? 'duo';
+  const n = Number(o.n ?? 2000);
+  const rounds = String(o.rounds ?? '3,6,9').split(',').map(Number);
+  const pct = (x) => `${((100 * x) / n).toFixed(1)}%`.padStart(7);
+  console.log(`Duo rounds: ${n} pairs against pairs per round (smart drafts against round opponents)`);
+  console.log(`  round   first   second   better   split   split on blood   2-0 either way`);
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${round}`);
+    const c = { first: 0, second: 0, better: 0, split: 0, blood: 0, sweep: 0 };
+    for (let i = 0; i < n; i++) {
+      const key = `${seed}:${round}:${i}`;
+      const [you, partner] = [rng.pick(WARRIOR_IDS), rng.pick(WARRIOR_IDS)];
+      const us = [draftBot(you, round, `${key}:you`, 'smart').build, draftBot(partner, round, `${key}:partner`, 'smart').build];
+      const pair = [opponentFor(`${key}:p`, round).build, opponentFor(`${key}:q`, round).build];
+      const pts = [];
+      for (const face of [0, 1]) {
+        const results = [simulateFight(us[0], pair[face], `${key}:f:${face}:0`), simulateFight(us[1], pair[1 - face], `${key}:f:${face}:1`)];
+        const t = teamOutcome(results);
+        pts.push(t.outcome === 'win' ? 1 : t.outcome === 'draw' ? 0.5 : 0);
+        if (face === 0) {
+          if (t.score[0] === t.score[1]) {
+            c.split++;
+            if (t.outcome !== 'draw') c.blood++;
+          } else if (t.score[0] !== 1 && t.score[1] !== 1) c.sweep++;
+        }
+      }
+      c.first += pts[0];
+      c.second += pts[1];
+      c.better += Math.max(...pts);
+    }
+    console.log(`  ${String(round).padStart(5)} ${pct(c.first)}  ${pct(c.second)}  ${pct(c.better)} ${pct(c.split)}  ${pct(c.blood)}          ${pct(c.sweep)}`);
+  }
+}
+
 function cmdScenarios(o) {
   const n = Number(o.n ?? 60);
   const rate = (scn, i, picks, tactics) => {
@@ -956,6 +999,7 @@ const commands = {
   champions: cmdChampions,
   orders: cmdOrders,
   horses: cmdHorses,
+  duo: cmdDuo,
   bots: cmdBots,
   achievements: cmdAchievements,
   items: cmdItems,

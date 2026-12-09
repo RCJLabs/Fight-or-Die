@@ -62,6 +62,7 @@ static var _daily_deck_from := ""
 static var _customs: Dictionary = {}
 static var _charge: Dictionary = {}
 static var _mounts: Dictionary = {}
+static var _duo: Dictionary = {}
 static var _eras: Dictionary = {}
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
@@ -200,6 +201,8 @@ static func ensure_loaded() -> void:
 	var mod = load_json("mounts.json")
 	_charge = mod["charge"] if mod is Dictionary else {}
 	_mounts = mod["mounts"] if mod is Dictionary else {}
+	var duo = load_json("duo.json")
+	_duo = duo if duo is Dictionary else {}
 	var erd = load_json("eras.json")
 	_eras = erd["eras"] if erd is Dictionary else {}
 	var ad = load_json("achievements.json")
@@ -408,6 +411,12 @@ static func customs() -> Dictionary:
 static func charge() -> Dictionary:
 	ensure_loaded()
 	return _charge
+
+
+## The Duo run's rules (src/data/duo.js DUO_RULES).
+static func duo_rules() -> Dictionary:
+	ensure_loaded()
+	return _duo
 
 
 ## Horses (src/data/mounts.js) by id: {id, name, warrior, ticks?, power?, ...}.

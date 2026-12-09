@@ -767,6 +767,9 @@ static func _check_era(main: Main) -> String:
 	var po_err := _check_play_on(main)
 	if po_err != "":
 		return po_err
+	var duo_err := _check_duo(main)
+	if duo_err != "":
+		return duo_err
 	var tale_err := _check_tale()
 	return tale_err if tale_err != "" else _check_commentary()
 
@@ -871,6 +874,43 @@ static func _check_tale() -> String:
 ## The end screen of a lost run (highlights, rewards) and the lobby playing
 ## on: it catches up to your exit, a round's results wait to be shown, a
 ## lobby fight plays and comes back, and the table at the end is PlayOn's.
+## A Duo run played to its end on screen: each round your duel, then your
+## partner's (the run recorded once, the team's result), the foe chosen in
+## turn, and the end screen.
+static func _check_duo(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.new_duo_run("spartan", "mongol", "ui-smoke:duo")
+	var err := ""
+	var guard := 0
+	while main.screen_name != "end" and guard < 40 and err == "":
+		guard += 1
+		var before: int = main.run["history"].size()
+		var round := int(main.run["round"])
+		main.set_duo_face(guard % 2)
+		main.start_fight()
+		if not main.fight.has("duo_next") or not main.fight.has("team"):
+			err = "round %d: a Duo fight without the partner's duel or the team's result" % round
+			break
+		main.screen.finish()
+		var team: Dictionary = main.fight["team"]
+		main.after_fight()
+		if main.screen_name != "fight" or not main.fight.get("partner_duel", false):
+			err = "round %d: no partner's duel after yours" % round
+			break
+		main.screen.finish()
+		main.after_fight()
+		var h: Dictionary = main.run["history"].back()
+		if main.run["history"].size() != before + 1 or h.get("outcome") != team["outcome"] or not h.get("duo") is Dictionary:
+			err = "round %d: the run didn't record the team's result once" % round
+		elif h["duo"]["partner"] != "mongol":
+			err = "round %d: the partner's duel wasn't the Mongol's" % round
+	if err == "" and main.screen_name != "end":
+		err = "a Duo run didn't reach its end"
+	main.run = keep
+	return err
+
+
 static func _check_play_on(main: Main) -> String:
 	var keep = main.run
 	main.run = null

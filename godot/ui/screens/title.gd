@@ -131,7 +131,8 @@ func _menu(body: VBoxContainer) -> void:
 	if going and not main.compact:
 		var info := Ui.hbox(body, 8)
 		info.add_child(Ui.token(r["warriorId"], 24 if main.compact else 28))
-		var l := Ui.label(info, "%s · round %d%s" % [GameData.warrior(r["warriorId"])["name"], int(r["round"]),
+		var l := Ui.label(info, "%s%s · round %d%s" % [GameData.warrior(r["warriorId"])["name"],
+			(" with the %s" % GameData.warrior(r["duo"]["partner"])["name"]) if r.get("duo") is Dictionary else "", int(r["round"]),
 			((" · Heroic %d" % int(r["heroic"])) if int(r.get("heroic", 0)) > 0 else "")
 			+ ((" · " + GameData.mutators()[r["mutator"]]["name"]) if Run.mutator_id(r.get("mutator")) != null else "")], "Small", false)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -150,6 +151,8 @@ func _menu(body: VBoxContainer) -> void:
 			stars += int(main.scenario_stars(scn["id"]).get(k, false))
 	_item(play, "Battles", main.open_scenarios, "", "T", "%d/%d ★" % [stars, GameData.scenarios().size() * 3]).tooltip_text = \
 		"Thermopylae, Hastings and more: three fights each, with the gear that fought them (T)"
+	_item(_pair(body), "Duo run" if not _short() else "Duo", duo_dialog, "", "U").tooltip_text = \
+		"You and an AI partner against a pair each round: two duels, 2–0 wins, a split goes on blood left (U)"
 
 	# With others.
 	_rule(body)
@@ -867,6 +870,72 @@ static func _custom_rule(id: String, named := true) -> String:
 	return load("res://ui/screens/fight.gd").custom_rule(id, named)
 
 
+## A Duo run (Duo): pick your warrior, then your partner, from the offer.
+## Your partner may be one you haven't recruited: the AI plays them.
+func duo_dialog() -> void:
+	var seed := Main.new_seed()
+	var offer := Duo.duo_offer(seed, main.profile["unlocked"])
+	var picks := {"you": "", "partner": ""}
+	var d := ConfirmationDialog.new()
+	d.title = "Duo run"
+	d.ok_button_text = "Start"
+	d.dialog_hide_on_ok = false
+	d.min_size = Vector2i(620 if not main.compact else 360, 0)
+	var v := Ui.dialog_body(d, 8)
+	var about := Label.new()
+	about.text = "You and an AI partner against a pair each round: 2–0 wins, a split goes on blood left." if main.compact else "You and an AI partner against a pair each round. Before each fight you choose which of them you face; your partner takes the other. Two duels: 2–0 wins the round, a split goes to the pair with more blood left. Lives and gold are the team's."
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = 300
+	v.add_child(about)
+	var grids := {}
+	for who in ["you", "partner"]:
+		Ui.label(v, "You" if who == "you" else "Your partner (any of them: the AI plays them)", "H3", false)
+		var g := GridContainer.new()
+		g.columns = 6 if not main.compact else 3
+		g.add_theme_constant_override("h_separation", 6)
+		g.add_theme_constant_override("v_separation", 6)
+		v.add_child(g)
+		grids[who] = g
+	var ok := d.get_ok_button()
+	var fill := func(self_ref: Callable) -> void:
+		for who in grids:
+			for c in grids[who].get_children():
+				c.queue_free()
+			for id in offer:
+				var locked: bool = who == "you" and not Unlocks.is_unlocked(main.profile, id)
+				var other: String = picks["partner" if who == "you" else "you"]
+				var tile := ClickCard.new()
+				tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				tile.selected = picks[who] == id
+				tile.dimmed = locked or id == other
+				tile.set_padding(4, 4)
+				grids[who].add_child(tile)
+				var tv := Ui.vbox(tile, 2)
+				tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var cc := CenterContainer.new()
+				cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				tv.add_child(cc)
+				cc.add_child(Ui.token(id, 30 if not main.compact else 24))
+				var n := Ui.label(tv, GameData.warrior(id)["name"], "Small", false)
+				n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				n.clip_text = true
+				n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				tile.tooltip_text = GameData.warrior(id)["name"] + (": not recruited" if locked else "")
+				if not locked and id != other:
+					tile.pressed.connect(func():
+						picks[who] = "" if picks[who] == id else id
+						self_ref.call(self_ref))
+		ok.disabled = picks["you"] == "" or picks["partner"] == ""
+	fill.call(fill)
+	d.confirmed.connect(func():
+		if picks["you"] != "" and picks["partner"] != "":
+			d.queue_free()
+			main.request_duo_run(picks["you"], picks["partner"], seed))
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+
+
 func duel_dialog() -> void:
 	var d := ConfirmationDialog.new()
 	d.title = "Duel a friend"
@@ -939,6 +1008,8 @@ func on_key(k: Key) -> bool:
 				return false
 		KEY_D:
 			main.request_daily()
+		KEY_U:
+			duo_dialog()
 		KEY_W:
 			main.open_warriors()
 		KEY_L:

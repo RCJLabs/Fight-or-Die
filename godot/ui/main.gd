@@ -1282,6 +1282,65 @@ func new_run(warrior_id: String, seed_value = null) -> void:
 	toast("New run as the %s. Buy gear, set tactics, then fight." % GameData.warrior(warrior_id)["name"])
 
 
+## A Duo run (Duo): you as warrior_id with an AI partner, offline. seed: the
+## one its offer was drawn from (Title's duo dialog).
+func new_duo_run(warrior_id: String, partner: String, seed_value) -> void:
+	_drop_daily()
+	draft = null
+	save_draft()
+	run = Duo.create_duo_run(warrior_id, partner, seed_value, kit_for(warrior_id))
+	run["deadline"] = RunClock.deadline_in(RunClock.shop_sec(1))
+	title_pick = warrior_id
+	shop_sel = null
+	shop_tab = "item"
+	shop_pane = "market"
+	save_run()
+	show_screen("shop")
+	toast("Duo run: your %s and their partner, the %s, against a pair each round. Two duels: 2–0 wins, a split goes on blood left." % [
+		GameData.warrior(warrior_id)["name"], GameData.warrior(partner)["name"]])
+
+
+## Asks first if a run is going (as request_new_run does).
+func request_duo_run(warrior_id: String, partner: String, seed_value) -> void:
+	if run != null and run["status"] == "shopping":
+		Ui.confirm(self, "Abandon your current run (%s, round %d) and start a Duo run?" % [
+			GameData.warrior(run["warriorId"])["name"], int(run["round"])], func(): new_duo_run(warrior_id, partner, seed_value))
+	else:
+		new_duo_run(warrior_id, partner, seed_value)
+
+
+func is_duo() -> bool:
+	return run is Dictionary and run.get("duo") is Dictionary
+
+
+var _duo_key := ""
+var _duo := {}
+
+
+## This round's pair and partner (Duo), worked out once a round:
+## {pair: [first, second], partner}.
+func duo_round() -> Dictionary:
+	var key := "%s:%d:%d" % [Rng.seed_string(run["seed"]), int(run["round"]), run["history"].size()]
+	if key != _duo_key:
+		_duo = {"pair": Duo.pair_for(run), "partner": Duo.partner_of(run)}
+		_duo_key = key
+	return _duo
+
+
+## Which of the pair you face (0 or 1); a champion is always yours.
+func duo_face() -> int:
+	return int(run["duo"].get("face", 0)) if Duo.can_choose(run) else 0
+
+
+func set_duo_face(i: int) -> void:
+	if not is_duo() or not Duo.can_choose(run) or run["status"] != "shopping" or run.get("fighting", false):
+		return
+	run["duo"]["face"] = clampi(i, 0, 1)
+	save_run()
+	Sfx.play("click", -8.0, 0.0)
+	refresh()
+
+
 func continue_run() -> void:
 	show_screen("shop")
 
@@ -1403,10 +1462,15 @@ func _fly(it: Dictionary, q: int, from: Rect2, key: String) -> void:
 		ghost.modulate.a = 1.0 if into_slot else 1.0 - t * 0.6
 	var tw := ghost.create_tween()
 	tw.tween_method(step, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Weak: a refresh while it flies (a tactic set at once) frees the slot,
+	# and a lambda can't be called with a freed node in its captures.
+	var land_ref: WeakRef = weakref(land)
+	var tile_ref = weakref(tile) if tile is Object else null
 	tw.tween_callback(func():
 		ghost.queue_free()
-		if is_instance_valid(land):
-			_land(land, tile, q))
+		var l = land_ref.get_ref()
+		if l != null:
+			_land(l, tile_ref.get_ref() if tile_ref != null else null, q))
 
 
 ## The slot the picture landed in: a pop, a flash, and for a ★★★ a ring of
@@ -1603,8 +1667,10 @@ var _scout := {}
 func scout() -> Dictionary:
 	var key := "%s:%s:%d:%d:%d:%s" % [run["warriorId"], Rng.seed_string(run["seed"]), int(run["round"]), int(run["wins"]), run["history"].size(),
 		run.get("ghosts", {}).has(str(int(run["round"])))]
+	if is_duo():
+		key += ":duo%d" % duo_face()
 	if key != _scout_key:
-		_scout = Bot.opponent_for_run(run)
+		_scout = duo_round()["pair"][duo_face()] if is_duo() else Bot.opponent_for_run(run)
 		_scout_key = key
 		# Your own best run as this round's ghost: named as it is.
 		if _scout.get("ghost") is Dictionary and run.get("ghosts", {}).get(str(int(run["round"])), {}).get("self", false):
@@ -1686,7 +1752,8 @@ func _settle_left_fight() -> void:
 	fight = _prepare_round()
 	fight["pending"] = true
 	settle_fight()
-	toast("Your last fight was decided while you were away: %s." % {"win": "a win", "loss": "a loss"}.get(fight["outcome"], "a draw"))
+	var left: String = fight["team"]["outcome"] if fight.has("team") else fight["outcome"]
+	toast("Your last %s was decided while you were away: %s." % ["round" if fight.has("team") else "fight", {"win": "a win", "loss": "a loss"}.get(left, "a draw")])
 	fight = null
 
 
@@ -1729,8 +1796,35 @@ func _prepare_round() -> Dictionary:
 	var summary := {"opponent": opponent["warriorId"], "method": result["method"], "ticks": result["ticks"], "code": code}
 	if opponent.get("ghost") is Dictionary and opponent["ghost"].get("name") != null:
 		summary["ghost"] = opponent["ghost"]["name"]
-	return {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
+	var out := {"result": result, "opponent": opponent, "outcome": outcome, "round": round, "before": before, "revealed": false,
 		"code": code, "whatif": what_if, "summary": summary}
+	if is_duo():
+		_prepare_duo(out, rules, arena)
+	return out
+
+
+## A Duo round (Duo): your partner's duel, played after yours on the fight
+## screen ("duo_next"), and the team's result ("team"), what the run records.
+func _prepare_duo(f: Dictionary, rules: Dictionary, arena) -> void:
+	var r: Dictionary = run
+	var d := duo_round()
+	var fights := Duo.duo_fights(r, duo_face(), d["pair"], d["partner"])
+	var pf: Dictionary = fights[1]
+	var names := {"a": "Your %s" % GameData.warrior(pf["build"]["warriorId"])["name"], "b": opponent_name(pf["opponent"])}
+	var presult := Combat.simulate_fight(pf["build"], pf["opponent"]["build"], pf["seed"], rules.merged({"names": names}))
+	var fc := {"a": pf["build"], "b": pf["opponent"]["build"], "seed": pf["seed"], "arena": arena, "names": names, "round": int(r["round"])}
+	if rules.has("custom"):
+		fc["custom"] = rules["custom"]
+	var team := Duo.team_outcome([f["result"], presult])
+	var mine := {"result": f["result"], "outcome": f["outcome"], "opponent": f["opponent"], "build": fights[0]["build"]}
+	var theirs := {"result": presult, "outcome": Duo.outcome_of(presult), "opponent": pf["opponent"], "build": pf["build"]}
+	f["team"] = team
+	f["duel"] = f["outcome"]
+	f["summary"].merge(Duo.duo_summary([mine, theirs], team), true)
+	f["duo_next"] = {"result": presult, "opponent": pf["opponent"], "outcome": theirs["outcome"], "round": f["round"], "before": f["before"],
+		"revealed": false, "code": Replay.encode_fight(fc), "team": team, "partner_duel": true,
+		"title": "Round %d · your partner's duel" % int(r["round"]),
+		"mine": {"outcome": f["outcome"], "opponent": f["opponent"]["warriorId"], "champion": f["opponent"].get("champion")}}
 
 
 ## Records the prepared fight (_prepare_round) in the run, the records and
@@ -1744,7 +1838,10 @@ func _record_round(f: Dictionary) -> Dictionary:
 	var summary: Dictionary = f["summary"]
 	# The collection codex (Codex): the items you fought with, as you fought.
 	var codex_new := Codex.mark_fight(stats, r, outcome).size()
-	Run.record_result(r, outcome, summary, opponent["build"])
+	# A Duo round: the run records the team's result.
+	Run.record_result(r, f["team"]["outcome"] if f.has("team") else outcome, summary, opponent["build"])
+	if r.get("duo") is Dictionary:
+		r["duo"].erase("face")
 	if r.get("crowned", false):
 		codex_new += Codex.mark(stats, r, Codex.CROWNED).size()
 	var codex_done := Codex.settle(records, stats)
@@ -1768,8 +1865,8 @@ func _record_round(f: Dictionary) -> Dictionary:
 		send_daily(r)
 	if r["status"] != "shopping":
 		_record_run(r)
-		# A crown unlocks the next Heroic level.
-		var up = Unlocks.record_crown(profile, r)
+		# A crown unlocks the next Heroic level (not a Duo run's: it isn't Heroic).
+		var up = Unlocks.record_crown(profile, r) if not r.has("duo") else null
 		if up != null:
 			heroic_news = {"seed": Rng.seed_string(r["seed"]), "level": up}
 			save_profile()
@@ -1891,6 +1988,13 @@ func achievements_text(ids: Array) -> String:
 
 func after_fight() -> void:
 	settle_fight()
+	# A Duo round: your partner's duel next, then the team's result.
+	if fight is Dictionary and fight.get("duo_next") is Dictionary:
+		var next: Dictionary = fight["duo_next"]
+		fight.erase("duo_next")
+		fight = next
+		show_screen("fight")
+		return
 	if fight is Dictionary and fight.get("scenario", false):
 		scenario_open = true
 		show_screen("scenarios")

@@ -20,6 +20,7 @@ npm run sim -- bots --a smart --b greedy           # bot personalities head to h
 npm run sim -- achievements                        # how often bot players earn each achievement
 npm run sim -- items --warrior maori               # what each item is worth: the same fights, one slot swapped
 npm run sim -- horses                              # each mounted warrior's drafted builds with and without their horse
+npm run sim -- duo                                 # Duo rounds: a pair's win rate with each choice of foe, and splits
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -683,6 +684,17 @@ Six warriors who fought mounted can learn a horse as training (`src/data/mounts.
 - **Worth** (`npm run sim -- items`, 1,500 drafted builds, points of win rate at rounds 3/6/9): destrier +11.7/+5.9/+7.4, Arabian +8.6/+6.7/+11.0, jennet +12.1/+4.3/+6.3, steppe pony +6.4/+3.2/+4.0, Kiso horse +9.2/+7.4/+7.1; the war pony, made surer and harder to hit after the first pass, +4.4 at round 6 and +7.2 at round 9. About what each rider's other training is worth.
 
 On the stage the horse is drawn under its rider: the destrier in a caparison of the rider's color, the war pony a paint. A charge gallops in before its blow; a braced charge throws the rider; a rider who gets down sees the horse trot off.
+
+### Duo run
+
+You and an AI partner against a pair of bots each round, offline (`src/engine/duo.js`, `src/data/duo.js`; Duo run on the main menu).
+
+- **The start:** six warriors are offered. You pick yours from those you've recruited, then your partner from the rest, recruited or not, since the AI plays them.
+- **Your partner** is a smart bot drafting round after round from a seed of its own, like a lobby rival, so it grows from the build you saw. The shop shows its gear.
+- **The pair:** the round's opponent (a champion in their rounds) and a second bot of another warrior. Before the fight you choose which of them you face, in the shop's Next opponent panel; your partner takes the other. A champion is always yours.
+- **Two duels a round,** shown one after the other: yours, then your partner's, whose result card has the round's result. 2–0 wins, 0–2 loses, and a draw counts half. A split goes to the pair with more blood left: the four fighters' blood at the end, with none for a fighter killed. Equal blood is a draw.
+- **One run:** the round's result is recorded as a solo run's is, so lives, wins, gold, spoils and the champions' relics are the team's. A Duo crown doesn't unlock Heroic levels.
+- **The choice matters:** with the foe picked blind, a pair of smart drafts wins about 53% of rounds against round opponents; with the better of the two picks, about 78% (`npm run sim -- duo`, 1,500 rounds at rounds 3, 6 and 9). About half of rounds split 1–1 and go to blood left.
 
 ### Battle damage
 

@@ -874,6 +874,13 @@ order we'd take them.
   a team code to join with a friend), not 12. Gifts between partners wait:
   the server checks each run alone, and gifts tie two runs together. Two
   fights a round are shown one after the other, not side by side (phones).
+  Shipped 8 December 2026: the offline **Duo run** (README, Duo run): six
+  warriors offered, yours then your partner's; each round's pair (a
+  champion in their rounds, who's yours), whom you face chosen in the
+  shop; your duel, then your partner's, then the round's result; one run
+  for both (lives, wins, spoils). Ported with golden runs and a smoke
+  test that plays one to its end. Choosing well is worth about 25 points
+  (53% blind, 78% with the better pick). Next: the 8-seat live lobby.
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players

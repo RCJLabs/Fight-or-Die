@@ -829,6 +829,45 @@ func _met_text(warrior_id: String) -> String:
 	return "Last met in round %d: %s. They've shopped since." % [int(last["round"]), how]
 
 
+## A Duo round (Duo): the pair, which of them you face (not a champion:
+## they're yours), and your partner, who takes the other.
+func _duo_panel(box: Control, compact: bool) -> void:
+	if not main.is_duo():
+		return
+	var d: Dictionary = main.duo_round()
+	var face: int = main.duo_face()
+	var choose := Duo.can_choose(_r)
+	var card := Ui.card(box, "Card", 4 if compact else 6)
+	var tag := Ui.label(card, ("PICK YOUR FOE" if compact else "THEIR PAIR · CHOOSE WHOM YOU FACE") if choose else ("THE CHAMPION IS YOURS" if compact else "THEIR PAIR · THE CHAMPION IS YOURS"), "Tag")
+	tag.tooltip_text = "Two duels a round: you against one, your partner against the other. 2–0 wins the round; a split goes to the pair with more blood left."
+	var row := Ui.hbox(card, 6)
+	for i in 2:
+		var opp: Dictionary = d["pair"][i]
+		var tile := ClickCard.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.selected = i == face
+		tile.dimmed = not choose and i != face
+		tile.set_padding(6, 4)
+		row.add_child(tile)
+		var h := Ui.hbox(tile, 6)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(Ui.token(opp["warriorId"], 24 if compact else 28))
+		var v := Ui.expand(Ui.vbox(h, 0))
+		var champ = opp.get("champion")
+		Ui.label(v, Ui.champion_who(champ["id"]) if champ is Dictionary else GameData.warrior(opp["warriorId"])["name"], "Small", false).clip_text = true
+		Ui.label(v, "You" if i == face else "Your partner", "Tag", false)
+		tile.tooltip_text = "%s: %s" % [GameData.warrior(opp["warriorId"])["name"], Ui.gear_list(opp["build"]).replace("[b]", "").replace("[/b]", "")]
+		if choose:
+			tile.pressed.connect(func(): main.set_duo_face(i))
+	var partner: Dictionary = d["partner"]
+	var other: Dictionary = d["pair"][1 - face]
+	var pr := Ui.hbox(card, 8)
+	pr.add_child(Ui.token(partner["warriorId"], 24 if compact else 28))
+	var pv := Ui.expand(Ui.vbox(pr, 0))
+	Ui.label(pv, "Your partner, the %s, takes the %s" % [GameData.warrior(partner["warriorId"])["name"], GameData.warrior(other["warriorId"])["name"]], "Small")
+	Ui.rich(pv, Ui.gear_list(partner["build"]), 12)
+
+
 ## Their gear as tiles, empty slots included (no leg armor is worth knowing),
 ## then any training and relics. Tap one for its details.
 func _scout_gear(box: Control, columns: int) -> void:
@@ -1320,6 +1359,7 @@ func _next_opponent(box: VBoxContainer) -> void:
 	var row := Ui.hbox(box, 8)
 	Ui.label(row, "NEXT OPPONENT", "Tag", false)
 	Ui.spacer(row)
+	_duo_panel(box, false)
 	_scout_head(box)
 	pulse_targets["tip:scout"] = box
 	# What matters for shopping first: their gear, synergies and tactics.
@@ -1399,6 +1439,7 @@ func _next_opponent_compact(box: VBoxContainer) -> void:
 	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.spacer(row)
 	Ui.button(row, "Scout  →", func(): main.set_shop_pane("scout"), "SmallButton")
+	_duo_panel(box, true)
 	_scout_head(box)
 	_gear_strip(box)
 	Ui.rich(box, _scout_text(main.scout()["build"]), 12)
