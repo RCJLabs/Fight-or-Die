@@ -888,7 +888,11 @@ order we'd take them.
   replay the same two duels. Server replays each run from what it served.
   Tests: test/duo.test.js, test/lobby.test.js, golden Duo lobby runs, and
   godot/tests/duo_e2e.gd (three clients, partners, choices, checks).
-  Waits: gifts between partners, team synergies, quick pings, the relay.
+  Team synergies shipped too (README, Duo run): Shield and bow, Hammer and
+  anvil, Old allies, sized by `npm run sim -- teams`; both pairs earn
+  theirs. Their e2e run caught a client duel without them and partners
+  drawing different champions in a Duo lobby; both fixed and tested.
+  Waits: gifts between partners, quick pings, the relay.
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players

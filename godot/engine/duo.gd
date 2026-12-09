@@ -73,10 +73,98 @@ static func duo_fights(run: Dictionary, face := 0, pair = null, partner = null) 
 		partner = partner_of(run)
 	var f := 1 if can_choose(run) and face == 1 else 0
 	var seed := "%s:fight:%d" % [Rng.seed_string(run["seed"]), int(run["round"])]
-	return [
+	return team_up([
 		{"who": "you", "build": Run.to_build(run), "opponent": pair[f], "seed": seed},
 		{"who": "partner", "build": partner["build"], "opponent": pair[1 - f], "seed": seed + ":partner"},
-	]
+	])
+
+
+## Whether team synergy id holds for two partners (JS data/teams.js holds),
+## each {warriorId, loadout, weight}: either way round.
+static func _team_holds(id: String, a: Dictionary, b: Dictionary) -> bool:
+	match id:
+		"shield-and-bow":
+			return (_wall(a) and _bow(b)) or (_wall(b) and _bow(a))
+		"hammer-and-anvil":
+			var w: Dictionary = GameData.duo_rules()["teamWeights"]
+			var heavy := float(w["heavy"])
+			var light := float(w["light"])
+			return (a["weight"] >= heavy and b["weight"] <= light) or (b["weight"] >= heavy and a["weight"] <= light)
+		"old-allies":
+			for al in GameData.duo_rules()["allies"]:
+				var p: Array = al["pair"]
+				if a["warriorId"] != b["warriorId"] and p.has(a["warriorId"]) and p.has(b["warriorId"]):
+					return true
+			return false
+	push_error("Unknown team synergy: %s" % id)
+	return false
+
+
+static func _has_kind(x: Dictionary, kind: String) -> bool:
+	for slot in x["loadout"]:
+		var e = x["loadout"][slot]
+		if e != null and GameData.items().has(e["id"]) and GameData.item(e["id"])["kind"] == kind:
+			return true
+	return false
+
+
+static func _wall(x: Dictionary) -> bool:
+	return _has_kind(x, "shield") and x["loadout"].get("ranged") == null
+
+
+static func _bow(x: Dictionary) -> bool:
+	return x["loadout"].get("ranged") != null
+
+
+## The team synergies two partners' builds earn together (JS teamStatus):
+## [{id, name, req, effect, active}], active ones first.
+static func team_status(a: Dictionary, b: Dictionary) -> Array:
+	var ctx := func(x: Dictionary) -> Dictionary:
+		return {"warriorId": x["warriorId"], "loadout": x["loadout"], "weight": Fighter.total_weight(x)}
+	var ca: Dictionary = ctx.call(a)
+	var cb: Dictionary = ctx.call(b)
+	var on: Array = []
+	var off: Array = []
+	for s in GameData.team_synergies():
+		var e := {"id": s["id"], "name": s["name"], "req": s["req"], "effect": s["effect"], "active": _team_holds(s["id"], ca, cb)}
+		(on if e["active"] else off).append(e)
+	return on + off
+
+
+## The ids of the team synergies two builds earn together.
+static func team_synergies(a: Dictionary, b: Dictionary) -> Array:
+	return team_status(a, b).filter(func(s): return s["active"]).map(func(s): return s["id"])
+
+
+## A build with its team synergies alongside partner's (JS withTeam).
+static func with_team(build: Dictionary, partner) -> Dictionary:
+	var team: Array = team_synergies(build, partner) if partner is Dictionary else []
+	if team.is_empty():
+		return build
+	var b := build.duplicate()
+	b["team"] = team
+	return b
+
+
+## A round's two duels with each pair's team synergies on its builds (JS
+## teamUp): a champion has no partner.
+static func team_up(fights: Array) -> Array:
+	var x: Dictionary = fights[0].duplicate()
+	var y: Dictionary = fights[1].duplicate()
+	var ox: Dictionary = x["opponent"]
+	var oy: Dictionary = y["opponent"]
+	var paired: bool = not ox.has("champion") and not oy.has("champion")
+	var xb: Dictionary = x["build"]
+	x["build"] = with_team(xb, y["build"])
+	y["build"] = with_team(y["build"], xb)
+	if paired:
+		var nx := ox.duplicate()
+		nx["build"] = with_team(ox["build"], oy["build"])
+		var ny := oy.duplicate()
+		ny["build"] = with_team(oy["build"], ox["build"])
+		x["opponent"] = nx
+		y["opponent"] = ny
+	return [x, y]
 
 
 ## Blood a fight's side s ends with: none if they were killed.
@@ -132,18 +220,16 @@ static func play_duo_round(run: Dictionary, face := 0) -> Dictionary:
 static func duo_summary(fights: Array, team: Dictionary) -> Dictionary:
 	var mine: Dictionary = fights[0]
 	var theirs: Dictionary = fights[1]
-	return {
-		"opponent": mine["opponent"]["warriorId"],
-		"method": mine["result"]["method"],
-		"ticks": mine["result"]["ticks"],
-		"duo": {
-			"partner": theirs["build"]["warriorId"],
-			"foe": theirs["opponent"]["warriorId"],
-			"you": mine["outcome"],
-			"them": theirs["outcome"],
-			"blood": team["blood"],
-		},
+	var duo := {
+		"partner": theirs["build"]["warriorId"],
+		"foe": theirs["opponent"]["warriorId"],
+		"you": mine["outcome"],
+		"them": theirs["outcome"],
+		"blood": team["blood"],
 	}
+	if mine["build"].has("team"):
+		duo["team"] = mine["build"]["team"].duplicate()
+	return {"opponent": mine["opponent"]["warriorId"], "method": mine["result"]["method"], "ticks": mine["result"]["ticks"], "duo": duo}
 
 
 # ── Duo lobbies (server/lobbies.js): four pairs, live ───────────────────────
@@ -268,7 +354,6 @@ static func lobby_fights(run: Dictionary) -> Array:
 	var round := int(run["round"])
 	var team := team_of(lobby, lobby["seat"])
 	var champ = Run.champion_round(run)
-	var champion = Bot.champion_opponent(run["seed"], round, champ) if champ != null else null
 	var duels := lobby_duels(lobby, run["seed"], round, team, lobby_face(run), champ != null)
 	var mine := 0 if duels[0]["seats"][0] == lobby["seat"] else 1
 	var out: Array = []
@@ -278,7 +363,10 @@ static func lobby_fights(run: Dictionary) -> Array:
 		var v = d["seats"][1]
 		var opponent: Dictionary
 		if v == null:
-			opponent = champion.duplicate()
+			# Drawn for the warrior fighting it (JS lobbyFights).
+			var as_u := run.duplicate()
+			as_u["warriorId"] = lobby["picks"][u]
+			opponent = Bot.champion_opponent(run["seed"], round, Run.champion_round(as_u)).duplicate()
 			opponent["side"] = "a"
 		else:
 			var b := seat_build(run, v, round)
@@ -286,7 +374,7 @@ static func lobby_fights(run: Dictionary) -> Array:
 			if b["served"] != null:
 				opponent["ghost"] = {"id": b["served"].get("id"), "name": b["served"].get("name")}
 		out.append({"who": "you" if i == 0 else "partner", "seat": u, "build": seat_build(run, u, round)["build"], "opponent": opponent, "seed": d["seed"]})
-	return out
+	return team_up(out)
 
 
 ## Fights the run's round in its Duo lobby and records the pair's result

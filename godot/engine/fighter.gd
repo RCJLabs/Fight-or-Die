@@ -168,6 +168,14 @@ static func derive(build: Dictionary, arena_id = null, foe_mods = null) -> Fight
 		_add_mods(f.mods, GameData.const_value("DRILL")["mods"])
 	for s in active:
 		_add_mods(f.mods, s["mods"])
+	# Team synergies (Duo: data/teams.js), worked out from both partners'
+	# builds before the fight (Duo.with_team).
+	for tid in build.get("team", []):
+		var ts = GameData.team_synergy(tid)
+		if ts == null:
+			push_error("Unknown team synergy: %s" % tid)
+			return null
+		_add_mods(f.mods, ts["mods"])
 	var order_id = build.get("order")
 	if order_id != null:
 		if GameData.order(order_id) == null:

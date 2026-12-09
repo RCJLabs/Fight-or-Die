@@ -897,6 +897,13 @@ func duo_dialog() -> void:
 		v.add_child(g)
 		grids[who] = g
 	var ok := d.get_ok_button()
+	# Old allies (a team synergy): said when the two picked fought side by side.
+	var allied := Label.new()
+	allied.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	allied.custom_minimum_size.x = 300
+	allied.theme_type_variation = "Small"
+	allied.add_theme_color_override("font_color", Ui.c("win"))
+	v.add_child(allied)
 	var fill := func(self_ref: Callable) -> void:
 		for who in grids:
 			for c in grids[who].get_children():
@@ -926,6 +933,12 @@ func duo_dialog() -> void:
 						picks[who] = "" if picks[who] == id else id
 						self_ref.call(self_ref))
 		ok.disabled = picks["you"] == "" or picks["partner"] == ""
+		allied.text = ""
+		for al in GameData.duo_rules().get("allies", []):
+			if picks["you"] != "" and picks["partner"] != "" and al["pair"].has(picks["you"]) and al["pair"].has(picks["partner"]):
+				var ts: Dictionary = GameData.team_synergy("old-allies")
+				allied.text = "✓ Old allies: %s %s" % [ts["effect"], al["note"]]
+		allied.visible = allied.text != ""
 	fill.call(fill)
 	d.confirmed.connect(func():
 		if picks["you"] != "" and picks["partner"] != "":

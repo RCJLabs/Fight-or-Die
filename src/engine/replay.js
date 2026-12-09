@@ -57,6 +57,7 @@ import { MATERIALS } from '../data/materials.js';
 import { ORDERS } from '../data/orders.js';
 import { SUPPLIES } from '../data/supplies.js';
 import { SYNERGIES } from '../data/synergies.js';
+import { ALLIES, TEAM_BY_ID, TEAM_SYNERGIES, TEAM_WEIGHTS } from '../data/teams.js';
 import { BATTLE_CRIES, DEFAULT_TACTICS, TACTIC_OPTIONS, TACTIC_SWITCHES } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { AI_TUNING } from './ai.js';
@@ -99,6 +100,9 @@ export function rulesStamp() {
       HEROIC_LEVELS,
       CHAMPION_RULES,
       ALT_KITS,
+      TEAM_SYNERGIES,
+      TEAM_WEIGHTS,
+      ALLIES,
       RULES,
     ]),
   ).toString(36);
@@ -139,7 +143,10 @@ function buildText(b) {
     b.order ?? '',
     b.drill != null ? String(b.drill) : '',
     wounds,
-    ...(b.supplies?.length ? [b.supplies.join(',')] : []),
+    // Supplies, then team synergies (Duo), each only when there are some
+    // (supplies empty before team synergies when there are none).
+    ...(b.supplies?.length || b.team?.length ? [(b.supplies ?? []).join(',')] : []),
+    ...(b.team?.length ? [b.team.join(',')] : []),
   ].join(';');
 }
 
@@ -155,8 +162,8 @@ function cryText(fight) {
 
 function buildFrom(s) {
   const p = s.split(';');
-  if (p.length !== 8 && p.length !== 9) throw new Error('build');
-  const [warriorId, loadoutText, perks, relics, tactics, order, drill, wounds, supplies] = p;
+  if (p.length < 8 || p.length > 10) throw new Error('build');
+  const [warriorId, loadoutText, perks, relics, tactics, order, drill, wounds, supplies, team] = p;
   if (!WARRIORS[warriorId]) throw new Error(`warrior ${warriorId}`);
   const parts = loadoutText.split(',');
   if (parts.length !== GEAR_SLOTS.length) throw new Error('loadout');
@@ -183,9 +190,13 @@ function buildFrom(s) {
         return [loc, Number(lvl)];
       }),
     );
-  if (supplies !== undefined) {
+  if (supplies !== undefined && supplies !== '') {
     build.supplies = list(supplies);
     for (const id of build.supplies) if (!SUPPLIES[id]) throw new Error(`supply ${id}`);
+  }
+  if (team !== undefined) {
+    build.team = list(team);
+    for (const id of build.team) if (!TEAM_BY_ID[id]) throw new Error(`team ${id}`);
   }
   return build;
 }

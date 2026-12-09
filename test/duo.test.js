@@ -1,3 +1,7 @@
+import * as teamsData from '../src/data/teams.js';
+import { ITEMS } from '../src/data/items/index.js';
+import { encodeFight, decodeFight } from '../src/engine/replay.js';
+import { deriveFighter } from '../src/engine/fighter.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -56,7 +60,13 @@ test('duo: a run plays to its end, the pair two warriors, the partner growing', 
     const { fights, team } = Duo.playDuoRound(run, rounds % 2);
     // A champion is always yours.
     if (champ) assert.ok(fights[0].opponent.champion);
-    else assert.deepEqual(fights[0].opponent, pair[rounds % 2]);
+    else {
+      // Their pair's team synergies ride on their builds, and nothing else.
+      const { team: theirs, ...bare } = fights[0].opponent.build;
+      assert.deepEqual({ ...fights[0].opponent, build: bare }, pair[rounds % 2]);
+      assert.deepEqual(theirs ?? [], Duo.teamSynergies(pair[0].build, pair[1].build));
+    }
+    assert.deepEqual(fights[0].build.team ?? [], Duo.teamSynergies(fights[0].build, fights[1].build));
     assert.equal(fights[1].build.warriorId, 'samurai');
     const h = run.history.at(-1);
     assert.equal(h.outcome, team.outcome);
@@ -156,8 +166,18 @@ test('duo lobbies: the runs of a lobby agree on every duel, and the server can r
           assert.equal(g.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[f.outcome]);
         }
       }
-      // Partners record one result; pairs that met, opposite ones.
+      // Partners see both duels alike, a champion's round included (each
+      // duel's champion is drawn for its fighter, whoever's run it is).
       const mate = Duo.mateOf(base, s);
+      if (results[mate]) {
+        for (const f of fights) {
+          const g = results[mate].fights.find((x) => x.seat === f.seat);
+          assert.equal(g.opponent.warriorId, f.opponent.warriorId, `round ${round}: ${f.seat}'s foe`);
+          assert.equal(g.result.ticks, f.result.ticks);
+          assert.equal(g.outcome, f.outcome);
+        }
+      }
+      // Partners record one result; pairs that met, opposite ones.
       if (results[mate]) assert.equal(results[mate].team.outcome, team.outcome);
       const foe = fights[0].opponent.seat;
       if (foe && results[foe]) assert.equal(results[foe].team.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[team.outcome]);
@@ -187,4 +207,51 @@ test('duo lobbies: a pair that has its wins faces the final champion, both of th
   const { team } = Duo.playLobbyRound(run);
   assert.equal(run.status, 'won');
   assert.equal(run.crowned, team.outcome === 'win');
+});
+
+test('team synergies: each holds either way round, codes carry them, and they change the fight', () => {
+  const T = teamsData;
+  const build = (warriorId, slots) => ({ warriorId, loadout: Object.fromEntries(Object.entries(slots).map(([k, id]) => [k, { id, q: 1 }])), perks: [], tactics: {} });
+  const pick = (pred) => Object.values(ITEMS).find(pred).id;
+  const shield = pick((it) => it.kind === 'shield' && it.culture === 'ming');
+  const bow = pick((it) => it.slot === 'ranged' && it.culture === 'joseon');
+  const main = (c) => pick((it) => it.slot === 'main' && it.culture === c);
+  const a = build('ming', { main: main('ming'), shield });
+  const b = build('joseon', { main: main('joseon'), ranged: bow });
+  const ab = Duo.teamSynergies(a, b);
+  assert.deepEqual(ab, Duo.teamSynergies(b, a));
+  assert.ok(ab.includes('shield-and-bow') && ab.includes('old-allies'), ab.join());
+  // Both carrying a bow: no Shield and bow.
+  const a2 = { ...a, loadout: { ...a.loadout, ranged: { id: bow, q: 1 } } };
+  assert.ok(!Duo.teamSynergies(a2, b).includes('shield-and-bow'));
+  assert.ok(T.ALLIES.every((x) => x.note && x.pair.length === 2 && x.pair.every((w) => WARRIOR_IDS.includes(w))));
+  // A fight code keeps them, supplies or none.
+  const teamed = Duo.withTeam(a, b);
+  for (const x of [teamed, { ...teamed, supplies: ['whetstone'] }]) {
+    const code = encodeFight({ a: x, b, seed: 's' });
+    assert.deepEqual(decodeFight(code).fight.a.team, ab);
+  }
+  assert.notDeepEqual(deriveFighter(teamed).mods, deriveFighter(a).mods);
+});
+
+test("duo lobbies: in a champion's round each duel's champion is its fighter's, in either partner's run", () => {
+  // A lobby whose partners s3 and s4 would draw different champions.
+  let seed = null;
+  let base = null;
+  for (let i = 0; i < 200 && !seed; i++) {
+    const b = duoLobby(`champ${i}`);
+    const [x, y] = [Run.createRun(b.picks.s3, `champ${i}`), Run.createRun(b.picks.s4, `champ${i}`)];
+    if (Run.championsForRun(x).loot[0] !== Run.championsForRun(y).loot[0]) [seed, base] = [`champ${i}`, b];
+  }
+  assert.ok(seed, 'a lobby whose partners draw different champions');
+  const round = CHAMPION_RULES.lootRounds[0];
+  const [r3, r4] = ['s3', 's4'].map((s) => Object.assign(Duo.createLobbyRun(base.picks[s], seed, { ...base, seat: s }), { round }));
+  const [f3, f4] = [Duo.lobbyFights(r3), Duo.lobbyFights(r4)];
+  for (const f of f3) {
+    const g = f4.find((x) => x.seat === f.seat);
+    assert.ok(f.opponent.champion);
+    assert.equal(g.opponent.champion.id, f.opponent.champion.id);
+    assert.equal(g.seed, f.seed);
+  }
+  assert.notEqual(f3[0].opponent.champion.id, f3[1].opponent.champion.id);
 });

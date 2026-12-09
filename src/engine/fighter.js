@@ -5,6 +5,7 @@ import { MATERIALS } from '../data/materials.js';
 import { ORDERS } from '../data/orders.js';
 import { SUPPLIES } from '../data/supplies.js';
 import { synergyStatus } from '../data/synergies.js';
+import { TEAM_BY_ID } from '../data/teams.js';
 import { DEFAULT_TACTICS } from '../data/tactics.js';
 import { WARRIORS } from '../data/warriors.js';
 import { weightBurden } from './formulas.js';
@@ -99,6 +100,12 @@ export function deriveFighter(build, arenaId = null, foeMods = null) {
   for (const relicId of build.relics ?? []) addMods(mods, ITEMS[relicId]?.mods);
   for (let i = 0; i < (build.drill ?? 0); i++) addMods(mods, DRILL.mods);
   for (const s of synergies) addMods(mods, s.mods);
+  // Team synergies (Duo: data/teams.js), worked out from both partners'
+  // builds before the fight (duo.js withTeam).
+  for (const id of build.team ?? []) {
+    if (!TEAM_BY_ID[id]) throw new Error(`Unknown team synergy: ${id}`);
+    addMods(mods, TEAM_BY_ID[id].mods);
+  }
   if (build.order && !ORDERS[build.order]) throw new Error(`Unknown order: ${build.order}`);
   if (build.order) addMods(mods, ORDERS[build.order].mods);
   // Weather gear (a supply's `arena`) works only on its battlefield.

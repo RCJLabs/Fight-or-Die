@@ -13,12 +13,14 @@
  */
 import { CHAMPION_RULES } from '../data/champions.js';
 import { DUO_RULES } from '../data/duo.js';
+import { TEAM_SYNERGIES } from '../data/teams.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { fightRulesForRun } from './arena.js';
 import { championOpponent, draftBot, fightOpponent, opponentFor } from './bot.js';
 import { simulateFight } from './combat.js';
 import { rivalFights } from './lobby.js';
 import { pairings } from './playon.js';
+import { totalWeight } from './fighter.js';
 import { decodeBuild } from './replay.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
@@ -94,9 +96,45 @@ export function canChoose(run) {
  */
 export function duoFights(run, face = 0, pair = pairFor(run), partner = partnerOf(run)) {
   const f = canChoose(run) && face === 1 ? 1 : 0;
-  return [
+  return teamUp([
     { who: 'you', build: Run.toBuild(run), opponent: pair[f], seed: `${run.seed}:fight:${run.round}` },
     { who: 'partner', build: partner.build, opponent: pair[1 - f], seed: `${run.seed}:fight:${run.round}:partner` },
+  ]);
+}
+
+/**
+ * The team synergies two partners' builds earn together (data/teams.js),
+ * each { id, name, req, effect, active }, active ones first.
+ */
+export function teamStatus(a, b) {
+  const ctx = (x) => ({ warriorId: x.warriorId, loadout: x.loadout, perks: x.perks ?? [], weight: totalWeight(x) });
+  const [ca, cb] = [ctx(a), ctx(b)];
+  return TEAM_SYNERGIES.map((s) => ({ id: s.id, name: s.name, req: s.req, effect: s.effect, active: s.holds(ca, cb) })).sort(
+    (x, y) => Number(y.active) - Number(x.active),
+  );
+}
+
+/** The ids of the team synergies two builds earn together. */
+export const teamSynergies = (a, b) => teamStatus(a, b).filter((s) => s.active).map((s) => s.id);
+
+/** A build with its team synergies alongside partner's (none: the build itself). */
+export function withTeam(build, partner) {
+  const team = partner ? teamSynergies(build, partner) : [];
+  return team.length ? { ...build, team } : build;
+}
+
+/**
+ * A round's two duels with each pair's team synergies on its builds: yours
+ * from your two builds, theirs from their two (a champion has no partner,
+ * so none for a champion's side). fights: [yours, your partner's].
+ */
+export function teamUp(fights) {
+  const [x, y] = fights;
+  const [ox, oy] = [x.opponent, y.opponent];
+  const paired = !ox.champion && !oy.champion;
+  return [
+    { ...x, build: withTeam(x.build, y.build), opponent: paired ? { ...ox, build: withTeam(ox.build, oy.build) } : ox },
+    { ...y, build: withTeam(y.build, x.build), opponent: paired ? { ...oy, build: withTeam(oy.build, ox.build) } : oy },
   ];
 }
 
@@ -169,6 +207,7 @@ export function duoSummary(fights, team) {
       you: mine.outcome,
       them: theirs.outcome,
       blood: team.blood,
+      ...(mine.build.team ? { team: [...mine.build.team] } : {}),
     },
   };
 }
@@ -290,13 +329,16 @@ export function lobbyFights(run) {
   const round = run.round;
   const team = teamOf(lobby, lobby.seat);
   const champ = Run.championRound(run);
-  const champion = champ ? championOpponent(run.seed, round, champ) : null;
+  // A run's champions leave out its own warrior (Run.championsForRun), so
+  // each duel's champion is drawn for the warrior fighting it: both
+  // partners' runs see the same two duels.
+  const championFor = (u) => championOpponent(run.seed, round, Run.championRound({ ...run, warriorId: lobby.picks[u] }));
   const duels = lobbyDuels(lobby, run.seed, round, team, lobbyFace(run), !!champ);
   const mine = duels.findIndex((d) => d.seats[0] === lobby.seat);
-  return [duels[mine], duels[1 - mine]].map((d, i) => {
+  const fights = [duels[mine], duels[1 - mine]].map((d, i) => {
     const [u, v] = d.seats;
     let opponent;
-    if (v == null) opponent = { ...champion, side: 'a' };
+    if (v == null) opponent = { ...championFor(u), side: 'a' };
     else {
       const b = seatBuild(run, v, round);
       opponent = { warriorId: lobby.picks[v], personality: b.served ? 'ghost' : 'bot', build: b.build, seat: v, side: d.side };
@@ -304,6 +346,7 @@ export function lobbyFights(run) {
     }
     return { who: i === 0 ? 'you' : 'partner', seat: u, build: seatBuild(run, u, round).build, opponent, seed: d.seed };
   });
+  return teamUp(fights);
 }
 
 /**

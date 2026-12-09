@@ -51,7 +51,8 @@ import { TACTIC_OPTIONS } from '../src/data/tactics.js';
 import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { checkAchievements } from '../src/engine/achievements.js';
 import { championOpponent, draftBot, draftRun, opponentFor, orderFor, playRun } from '../src/engine/bot.js';
-import { teamOutcome } from '../src/engine/duo.js';
+import { teamOutcome, teamSynergies } from '../src/engine/duo.js';
+import { ALLIES, TEAM_SYNERGIES } from '../src/data/teams.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
 import { simulateFight } from '../src/engine/combat.js';
@@ -938,6 +939,64 @@ function cmdDuo(o) {
   }
 }
 
+/**
+ * Team synergies (data/teams.js): for pairs of smart drafts that earn one,
+ * the pair's round win rate against a round pair with it and without it
+ * (same builds, same seeds, the foe faced picked blind), and how often
+ * pairs earn it. Only our pair gets the bonus here.
+ */
+function cmdTeams(o) {
+  const seed = o.seed ?? 'teams';
+  const n = Number(o.n ?? 2000);
+  const rounds = String(o.rounds ?? '3,6,9').split(',').map(Number);
+  const pts = (t) => (t.outcome === 'win' ? 1 : t.outcome === 'draw' ? 0.5 : 0);
+  console.log(`Team synergies: ${n} pairs of smart drafts per round against round pairs; win rate without → with, and how often earned`);
+  for (const round of rounds) {
+    const rng = createRng(`${seed}:${round}`);
+    const c = Object.fromEntries(TEAM_SYNERGIES.map((s) => [s.id, { n: 0, off: 0, on: 0 }]));
+    // Shield and bow pursued: one partner with a shield drops their ranged
+    // weapon (the gold it frees not spent) to earn it.
+    const drop = { n: 0, off: 0, on: 0 };
+    for (let i = 0; i < n; i++) {
+      const key = `${seed}:${round}:${i}`;
+      let [you, partner] = [rng.pick(WARRIOR_IDS), rng.pick(WARRIOR_IDS)];
+      // One pair in ten is old allies, so they show up at all.
+      if (i % 10 === 0) [you, partner] = rng.pick(ALLIES).pair;
+      if (you === partner) continue;
+      const us = [draftBot(you, round, `${key}:you`, 'smart').build, draftBot(partner, round, `${key}:partner`, 'smart').build];
+      const pair = [opponentFor(`${key}:p`, round).build, opponentFor(`${key}:q`, round).build];
+      const play = (bonus, b0 = us) => {
+        const b = bonus ? b0.map((x) => ({ ...x, team: bonus })) : b0;
+        return pts(teamOutcome([simulateFight(b[0], pair[0], `${key}:f:0`), simulateFight(b[1], pair[1], `${key}:f:1`)]));
+      };
+      const base = teamSynergies(us[0], us[1]);
+      if (!base.includes('shield-and-bow') && us.every((x) => x.loadout.ranged) && us[0].loadout.shield) {
+        const dropped = [{ ...us[0], loadout: { ...us[0].loadout, ranged: null } }, us[1]];
+        if (teamSynergies(dropped[0], dropped[1]).includes('shield-and-bow')) {
+          const [off, on] = [play(base.length ? base : null), play([...base, 'shield-and-bow'], dropped)];
+          Object.assign(drop, { n: drop.n + 1, off: drop.off + off, on: drop.on + on });
+        }
+      }
+      const team = base;
+      if (!team.length) continue;
+      const off = play(null);
+      for (const id of team) {
+        const on = play([id]);
+        Object.assign(c[id], { n: c[id].n + 1, off: c[id].off + off, on: c[id].on + on });
+      }
+    }
+    console.log(`  round ${round}`);
+    for (const s of TEAM_SYNERGIES) {
+      const x = c[s.id];
+      if (!x.n) continue;
+      const share = s.id === 'old-allies' ? '' : `   earned by ${((100 * x.n) / n).toFixed(0)}% of pairs`;
+      console.log(`    ${s.name.padEnd(18)} ${((100 * x.off) / x.n).toFixed(1).padStart(5)}% → ${((100 * x.on) / x.n).toFixed(1).padStart(5)}%  (${(((x.on - x.off) * 100) / x.n).toFixed(1).padStart(4)} pts, ${x.n} pairs)${share}`);
+    }
+    if (drop.n)
+      console.log(`    a bow dropped for Shield and bow: ${((100 * drop.off) / drop.n).toFixed(1)}% → ${((100 * drop.on) / drop.n).toFixed(1)}%  (${(((drop.on - drop.off) * 100) / drop.n).toFixed(1)} pts, ${drop.n} pairs)`);
+  }
+}
+
 function cmdScenarios(o) {
   const n = Number(o.n ?? 60);
   const rate = (scn, i, picks, tactics) => {
@@ -1000,6 +1059,7 @@ const commands = {
   orders: cmdOrders,
   horses: cmdHorses,
   duo: cmdDuo,
+  teams: cmdTeams,
   bots: cmdBots,
   achievements: cmdAchievements,
   items: cmdItems,

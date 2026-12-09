@@ -1845,9 +1845,12 @@ func _prepare_round() -> Dictionary:
 	var you: String = GameData.warrior(r["warriorId"])["name"]
 	var mine := Run.to_build(r)
 	var seed := "%s:fight:%d" % [r["seed"], int(r["round"])]
-	if is_duo_lobby():
-		# A Duo lobby: the duel as the lobby has it, seed and side.
-		var lf: Dictionary = Duo.lobby_fights(r)[0]
+	if is_duo():
+		# Duo: your duel as the round sets it up, both pairs' team synergies
+		# on the builds; in a Duo lobby, its seed and side too.
+		var d := duo_round()
+		var lf: Dictionary = (Duo.lobby_fights(r) if is_duo_lobby() else Duo.duo_fights(r, duo_face(), d["pair"], d["partner"]))[0]
+		mine = lf["build"]
 		opponent = lf["opponent"]
 		seed = lf["seed"]
 	var names := {"a": "Your %s" % you, "b": opponent_name(opponent)}

@@ -888,9 +888,17 @@ static func _check_duo(main: Main) -> String:
 		var before: int = main.run["history"].size()
 		var round := int(main.run["round"])
 		main.set_duo_face(guard % 2)
+		# What the engine makes of the round (Duo.play_duo_round), to match.
+		var copy: Dictionary = main.run.duplicate(true)
+		var want := Duo.play_duo_round(copy, main.duo_face())
 		main.start_fight()
 		if not main.fight.has("duo_next") or not main.fight.has("team"):
 			err = "round %d: a Duo fight without the partner's duel or the team's result" % round
+			break
+		var got := [main.fight["result"]["ticks"], main.fight["duo_next"]["result"]["ticks"], main.fight["team"]]
+		var wanted := [want["fights"][0]["result"]["ticks"], want["fights"][1]["result"]["ticks"], want["team"]]
+		if JSON.stringify(got) != JSON.stringify(wanted):
+			err = "round %d: the client's Duo round %s isn't the engine's %s" % [round, got, wanted]
 			break
 		main.screen.finish()
 		var team: Dictionary = main.fight["team"]

@@ -144,7 +144,11 @@ duels a round (README, Duo run), against the other pairs
   face }`, either partner, the last choice standing): their first seat
   faces the other pair's first or second. The view's `meeting` says whom
   yours meets, whether you choose and the choice so far. Champion rounds:
-  each player faces the champion.
+  each player faces a champion, drawn for their own warrior (a run's
+  champions leave its warrior out), so both partners' runs see the same
+  two duels.
+- **Team synergies** (README, Duo run) ride on the builds: each run works
+  out both pairs' from the four builds it has, and fight codes carry them.
 - **Builds:** a seat's build in a round is the one its player readied, or its
   bot's (each seat's bot drafts from its own seed, so every run sees the
   same one). Duel seeds are keyed by round and the earlier seat in draft

@@ -95,9 +95,13 @@ static func _build_text(b: Dictionary) -> String:
 		_num(b["drill"]) if b.get("drill") != null else "",
 		",".join(wounds),
 	]
-	# Battle supplies: a ninth field, only when the build carries some.
-	if b.get("supplies", []).size() > 0:
-		parts.append(",".join(b["supplies"]))
+	# Battle supplies: a ninth field, then team synergies (Duo) a tenth,
+	# each only when there are some (supplies empty before team synergies).
+	var team: Array = b.get("team", [])
+	if b.get("supplies", []).size() > 0 or team.size() > 0:
+		parts.append(",".join(b.get("supplies", [])))
+	if team.size() > 0:
+		parts.append(",".join(team))
 	return ";".join(PackedStringArray(parts))
 
 
@@ -108,7 +112,7 @@ static func _list(s: String) -> Array:
 ## The build a code's part holds, or null if it doesn't fit this game's data.
 static func _build_from(s: String) -> Variant:
 	var p := s.split(";")
-	if p.size() != 8 and p.size() != 9:
+	if p.size() < 8 or p.size() > 10:
 		return null
 	if not GameData.warriors().has(p[0]):
 		return null
@@ -143,10 +147,15 @@ static func _build_from(s: String) -> Variant:
 			var lv: PackedStringArray = x.split(":")
 			w[lv[0]] = int(lv[1])
 		build["wounds"] = w
-	if p.size() > 8:
+	if p.size() > 8 and p[8] != "":
 		build["supplies"] = _list(p[8])
 		for sid in build["supplies"]:
 			if not GameData.supplies().has(sid):
+				return null
+	if p.size() > 9:
+		build["team"] = _list(p[9])
+		for tid in build["team"]:
+			if GameData.team_synergy(tid) == null:
 				return null
 	return build
 

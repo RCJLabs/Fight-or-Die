@@ -892,6 +892,40 @@ func _duo_panel(box: Control, compact: bool) -> void:
 		Ui.label(pv, "A player: their gear shows when the round is paired.", "SmallMuted")
 	else:
 		Ui.rich(pv, Ui.gear_list(partner["build"]), 12)
+	_team_lines(card, d, compact)
+
+
+## Your pair's team synergies (Duo.team_status): earned, or what earns them;
+## and the other pair's. A player partner's gear isn't known before the
+## round is paired, so only Old allies shows then.
+func _team_lines(card: Control, d: Dictionary, compact: bool) -> void:
+	var partner: Dictionary = d["partner"]
+	var unknown: bool = partner.has("player") and not d.get("served", true)
+	var ours := Duo.team_status(Run.to_build(_r), partner["build"])
+	var parts: Array = []
+	for t in ours:
+		if unknown and t["id"] != "old-allies":
+			continue
+		# Old allies is settled by the draft: shown only when earned.
+		if t["id"] == "old-allies" and not t["active"]:
+			continue
+		if t["active"]:
+			parts.append("[color=%s]✓ [b]%s[/b][/color]: %s" % [Ui.hex("win"), t["name"], t["effect"]])
+		elif not compact:
+			parts.append("[color=%s]%s: %s[/color]" % [Ui.hex("muted"), t["name"], t["req"]])
+	if unknown:
+		parts.append("[color=%s]Your partner is a player: what you earn together shows when the round is paired.[/color]" % Ui.hex("muted"))
+	var head := Ui.label(card, "YOUR PAIR TOGETHER", "Tag")
+	head.tooltip_text = "Team synergies: what your two builds earn together, for both of you in your duels."
+	Ui.rich(card, "\n".join(parts) if not parts.is_empty() else "[color=%s]No team synergy yet.[/color]" % Ui.hex("muted"), 12)
+	# Theirs: a champion has no partner.
+	var pair: Array = d["pair"]
+	if pair.size() == 2 and not pair[0].has("champion") and not pair[1].has("champion") and not pair[0].has("player") and not pair[1].has("player"):
+		var names: Array = []
+		for id in Duo.team_synergies(pair[0]["build"], pair[1]["build"]):
+			names.append(GameData.team_synergy(id)["name"])
+		if not names.is_empty():
+			Ui.label(card, "Their pair together: %s" % ", ".join(names), "SmallMuted")
 
 
 ## Their gear as tiles, empty slots included (no leg armor is worth knowing),

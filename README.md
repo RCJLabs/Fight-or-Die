@@ -21,6 +21,7 @@ npm run sim -- achievements                        # how often bot players earn 
 npm run sim -- items --warrior maori               # what each item is worth: the same fights, one slot swapped
 npm run sim -- horses                              # each mounted warrior's drafted builds with and without their horse
 npm run sim -- duo                                 # Duo rounds: a pair's win rate with each choice of foe, and splits
+npm run sim -- teams                               # team synergies (Duo): each one's worth, and dropping a bow for Shield and bow
 node tools/ai-lab.js tempo                          # tempo vs tempo on identical builds
 node tools/ai-lab.js duel --vs path/to/other-ai.js  # current AI vs another AI module
 node tools/ai-lab.js duel --tune '{"horizon":3}'    # current AI vs itself with one knob changed
@@ -694,6 +695,11 @@ You and an AI partner against a pair of bots each round, offline (`src/engine/du
 - **The pair:** the round's opponent (a champion in their rounds) and a second bot of another warrior. Before the fight you choose which of them you face, in the shop's Next opponent panel; your partner takes the other. A champion is always yours.
 - **Two duels a round,** shown one after the other: yours, then your partner's, whose result card has the round's result. 2–0 wins, 0–2 loses, and a draw counts half. A split goes to the pair with more blood left: the four fighters' blood at the end, with none for a fighter killed. Equal blood is a draw.
 - **One run:** the round's result is recorded as a solo run's is, so lives, wins, gold, spoils and the champions' relics are the team's. A Duo crown doesn't unlock Heroic levels.
+- **Team synergies** (`src/data/teams.js`): what a pair's two builds earn together, for both partners in their duels; the other pair earns theirs too (a champion has no partner). The shop's Next opponent panel shows yours and theirs.
+  - **Shield and bow:** one of you carries a shield and no ranged weapon, the other a ranged weapon: +5% block, +2% defense, +3 ammunition. Smart drafts nearly always carry both, so it means one partner giving up the bow. Doing that to earn it comes out even (+1.3, −1.1 and +0.9 points of round win rate at rounds 3, 6 and 9), before the gold it frees is spent. Earned outright it's worth +4 to +7.
+  - **Hammer and anvil:** one of you carries 20 kg or more, the other 12 kg or less: +3% damage, +1% dodge. About +2 to +5 points; 11–20% of smart pairs earn it.
+  - **Old allies:** warriors whose peoples fought side by side (Ming and Joseon, Spartan and Persian Immortal, Legionary and Gladiator, Viking and Varangian, Knight and Landsknecht, Mongol and Mamluk, Highlander and Haudenosaunee, each with its history and liberties noted): +2% accuracy, +1% defense, about +3.5 to +5 points. The start dialog says so when you pick a pair of them.
+  - Numbers from `npm run sim -- teams -n 5000` (smart drafts against round pairs, only our pair given the bonus). Fight codes carry a build's team synergies.
 - **Online:** a Duo lobby is a live lobby of four pairs, with friends beside you or bot partners (docs/MULTIPLAYER.md, Duo lobbies). The pairs take turns choosing the matchup.
 - **The choice matters:** with the foe picked blind, a pair of smart drafts wins about 53% of rounds against round opponents; with the better of the two picks, about 78% (`npm run sim -- duo`, 1,500 rounds at rounds 3, 6 and 9). About half of rounds split 1–1 and go to blood left.
 

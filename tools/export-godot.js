@@ -47,6 +47,7 @@ import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../
 import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
 import { CHARGE, MOUNT_IDS, MOUNTS } from '../src/data/mounts.js';
 import { DUO_RULES } from '../src/data/duo.js';
+import { ALLIES, TEAM_SYNERGIES, TEAM_WEIGHTS } from '../src/data/teams.js';
 import * as Duo from '../src/engine/duo.js';
 import { ERAS } from '../src/data/eras.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
@@ -116,7 +117,7 @@ function exportData() {
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
     'godot/data/mounts.json': dataFile({ charge: CHARGE, mounts: MOUNTS }),
-    'godot/data/duo.json': dataFile(DUO_RULES),
+    'godot/data/duo.json': dataFile({ ...DUO_RULES, teams: TEAM_SYNERGIES, teamWeights: TEAM_WEIGHTS, allies: ALLIES }),
     'godot/data/eras.json': dataFile({ eras: ERAS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),
@@ -554,6 +555,15 @@ function fightCases(pool) {
   });
   cases.push(tracedFight({ ...orng.pick(ranged), supplies: ['oilcloth', 'hobnails'] }, orng.pick(pool), 'golden:supply:offfield', { arena: 'mud' }));
   cases.push(tracedFight({ ...orng.pick(pool), supplies: ['whetstone', 'hot-meal'] }, { ...orng.pick(pool), supplies: ['armor-laces', 'rawhide-rim'] }, 'golden:supply:both', {}));
+  // Team synergies (Duo, data/teams.js; their own rng): each on either
+  // side, then all of them beside a supply against one on the other side.
+  const trng = createRng('golden:teams');
+  TEAM_SYNERGIES.forEach((s, j) => {
+    const A = { ...trng.pick(pool), team: [s.id] };
+    const B = trng.pick(pool);
+    cases.push(tracedFight(j % 2 ? B : A, j % 2 ? A : B, `golden:team:${s.id}`, {}));
+  });
+  cases.push(tracedFight({ ...trng.pick(pool), team: TEAM_SYNERGIES.map((s) => s.id), supplies: ['whetstone'] }, { ...trng.pick(pool), team: ['old-allies'] }, 'golden:team:all', {}));
   // Battle cries (their own rng): each kind on either side, on the first
   // tick, mid-fight, both at once on one tick, one during a tactics switch,
   // and one called after the fight would have ended (it never comes).
@@ -1716,6 +1726,12 @@ function replayCases(fights) {
   // A fight with battle supplies: the build's ninth field.
   const supplied = fights.find((c) => c.builds.a.supplies);
   out.push({ code: encodeFight({ a: supplied.builds.a, b: supplied.builds.b, seed: supplied.seed, arena: null, names: null, round: 4 }), fight: { a: supplied.builds.a, b: supplied.builds.b, seed: supplied.seed, arena: null, names: null, round: 4 }, sameRules: true });
+  // Team synergies (Duo): a build's tenth field, with supplies or an empty
+  // ninth before it.
+  for (const c of [fights.find((x) => x.seed === 'golden:team:old-allies'), fights.find((x) => x.seed === 'golden:team:all')]) {
+    const fight = { a: c.builds.a, b: c.builds.b, seed: c.seed, arena: null, names: null, round: 4 };
+    out.push({ code: encodeFight(fight), fight, sameRules: true });
+  }
   // Fights with battle cries: a tenth field, one side's or both sides'.
   for (const cried of [fights.find((c) => c.builds.a.cry && !c.builds.b.cry), fights.find((c) => c.builds.a.cry && c.builds.b.cry)]) {
     const fight = { a: cried.builds.a, b: cried.builds.b, seed: cried.seed, arena: null, names: null, round: 5 };

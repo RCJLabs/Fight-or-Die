@@ -419,6 +419,19 @@ static func duo_rules() -> Dictionary:
 	return _duo
 
 
+## Team synergies (Duo: src/data/teams.js): [{id, name, req, effect, mods, note}].
+static func team_synergies() -> Array:
+	ensure_loaded()
+	return _duo.get("teams", [])
+
+
+static func team_synergy(id: String) -> Variant:
+	for s in team_synergies():
+		if s["id"] == id:
+			return s
+	return null
+
+
 ## Horses (src/data/mounts.js) by id: {id, name, warrior, ticks?, power?, ...}.
 static func mounts() -> Dictionary:
 	ensure_loaded()
