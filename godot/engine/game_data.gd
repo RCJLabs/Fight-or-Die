@@ -63,6 +63,7 @@ static var _customs: Dictionary = {}
 static var _charge: Dictionary = {}
 static var _mounts: Dictionary = {}
 static var _duo: Dictionary = {}
+static var _stand: Dictionary = {}
 static var _eras: Dictionary = {}
 static var _achievement_data: Dictionary = {}
 static var _warrior_ids: Array[String] = []
@@ -203,6 +204,8 @@ static func ensure_loaded() -> void:
 	_mounts = mod["mounts"] if mod is Dictionary else {}
 	var duo = load_json("duo.json")
 	_duo = duo if duo is Dictionary else {}
+	var stand = load_json("laststand.json")
+	_stand = stand if stand is Dictionary else {}
 	var erd = load_json("eras.json")
 	_eras = erd["eras"] if erd is Dictionary else {}
 	var ad = load_json("achievements.json")
@@ -417,6 +420,12 @@ static func charge() -> Dictionary:
 static func duo_rules() -> Dictionary:
 	ensure_loaded()
 	return _duo
+
+
+## Last stand's rules (src/data/laststand.js STAND_RULES).
+static func stand_rules() -> Dictionary:
+	ensure_loaded()
+	return _stand
 
 
 ## Quick pings between Duo partners (src/data/duo.js PINGS): [{id, text}].

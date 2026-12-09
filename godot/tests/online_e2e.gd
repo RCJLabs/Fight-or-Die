@@ -59,6 +59,8 @@ func _main() -> void:
 		err = await _daily(server, "Cy%s" % tag)
 	if err == "":
 		err = await _picks(server, "Di%s" % tag)
+	if err == "":
+		err = await _stand(server, "Ed%s" % tag)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("online_e2e_"):
 			DirAccess.remove_absolute("user://" + f)
@@ -69,7 +71,7 @@ func _main() -> void:
 
 func _new_main(who: String) -> Main:
 	var main: Main = load("res://ui/main.tscn").instantiate()
-	for k in ["save", "draft", "profile", "tips", "records", "online", "daily", "settings", "scenario"]:
+	for k in ["save", "draft", "profile", "tips", "records", "online", "daily", "settings", "scenario", "stand"]:
 		main.set("%s_path" % k, "%s%s_%s.json" % [PREFIX, who, k])
 	main.tips_on = false
 	root.add_child(main)
@@ -84,6 +86,36 @@ func _until(cond: Callable, sec := 15.0) -> bool:
 			return false
 		await process_frame
 	return true
+
+
+## A player stands today's Last stand to its end: sent, ranked, on the board.
+func _stand(server: String, who: String) -> String:
+	var main := _new_main(who)
+	var e: String = await main.connect_online(server, who, true)
+	if e != "":
+		return e
+	main.open_stand()
+	var guard := 0
+	while main.stand["status"] != "over" and guard < 80:
+		guard += 1
+		if main.stand["status"] == "spoils":
+			main.stand_take(0)
+		else:
+			main.stand_fight()
+			main.screen.finish()
+			main.after_fight()
+	var date := Daily.today()
+	if not await _until(func(): return main.stand_ranks.has(date)):
+		return "the stand was never ranked"
+	if not await _until(func(): return main.stand_board.get("data") is Dictionary):
+		return "the stand board never loaded: %s" % main.stand_board
+	var you = main.stand_board["data"].get("you")
+	if not (you is Dictionary) or int(you["beaten"]) != int(main.stand["beaten"]) or you["name"] != who:
+		return "%s's stand isn't on the board as stood: %s" % [who, main.stand_board["data"]]
+	if main.screen_name != "stand" or main.screen.get_child_count() == 0:
+		return "the stand screen didn't show the board"
+	print("PASS     last stand: %s held %d, #%d of %d" % [who, int(main.stand["beaten"]), int(you["rank"]), int(main.stand_board["data"]["players"])])
+	return ""
 
 
 ## A player connects and plays an online run to its end. Returns

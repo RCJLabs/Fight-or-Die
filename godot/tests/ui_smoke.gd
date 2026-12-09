@@ -14,6 +14,7 @@ const PROFILE := "user://ui_smoke_profile.json"
 const TIPS := "user://ui_smoke_tips.json"
 const SETTINGS := "user://ui_smoke_settings.json"
 const SCENARIO := "user://ui_smoke_scenario.json"
+const STAND := "user://ui_smoke_stand.json"
 const RECORDS := "user://ui_smoke_records.json"
 const PLANS := "user://ui_smoke_plans.json"
 const ONLINE := "user://ui_smoke_online.json"
@@ -37,7 +38,7 @@ static func run(tree: SceneTree, summary: Array) -> String:
 			err = "%d error(s) logged, first: %s" % [logger.errors.size(), logger.errors[0]]
 	elif err == "":
 		summary.append("error capture needs Godot 4.5+")
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO, PLANS]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO, PLANS, STAND]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	return err
@@ -1078,6 +1079,65 @@ static func _check_scenarios(main: Main) -> String:
 	return "" if main.screen_name == "end" else "back from the battles didn't leave"
 
 
+## Last stand: today's warrior; each fight shown, then the stand again;
+## spoils taken; saved as its log and played back the same; the day's
+## result kept at the end; the title's button and key open it.
+static func _check_stand(main: Main) -> String:
+	var keep = main.run
+	main.run = null
+	main.stand = null
+	main.open_stand()
+	if main.screen_name != "stand" or main.screen.get_child_count() == 0:
+		return "the Last stand didn't build"
+	if main.stand["warriorId"] != LastStand.stand_warrior(Daily.today()):
+		return "the stand isn't today's warrior"
+	main.set_stand_tactic("tempo", "patient")
+	if main.stand["tactics"]["tempo"] != "patient":
+		return "a stand tactic didn't set"
+	# A day known to go a few foes, so spoils come up.
+	main.stand = LastStand.create_stand("2027-04-03", "maori")
+	var fights := 0
+	while main.stand["status"] != "over" and fights < 60:
+		if main.stand["status"] == "spoils":
+			var e: Dictionary = main.stand["offer"][0]
+			main.stand_take(0)
+			if main.stand["loadout"][GameData.item(e["id"])["slot"]]["id"] != e["id"]:
+				return "the spoils taken didn't reach the loadout"
+			continue
+		var before: int = main.stand["history"].size()
+		var blood_in := int(main.stand["blood"])
+		main.stand_fight()
+		fights += 1
+		if main.screen_name != "fight" or main.stand["history"].size() != before + 1:
+			return "a stand's fight didn't show"
+		if main.fight["result"]["builds"]["a"].get("blood", 100) != blood_in:
+			return "the fight didn't start on the blood carried (%d)" % blood_in
+		var copy: Dictionary = main.stand.duplicate(true)
+		main._load_stand()
+		if JSON.stringify(main.stand) != JSON.stringify(copy):
+			return "the stand didn't read back as saved"
+		main.screen.finish()
+		main.after_fight()
+		if main.screen_name != "stand" or main.screen.get_child_count() == 0:
+			return "after a stand's fight, the stand didn't come back"
+	if main.stand["status"] != "over":
+		return "60 fights didn't end a stand"
+	if int(main.stand_days.get("2027-04-03", -1)) != int(main.stand["beaten"]):
+		return "the day's stand wasn't recorded: %s" % main.stand_days
+	main.stand_fight()
+	if main.screen_name != "stand":
+		return "a finished stand fought on"
+	main.home()
+	if not main.screen.on_key(KEY_E) or main.screen_name != "stand":
+		return "E on the title didn't open the stand"
+	if main.stand["date"] != Daily.today():
+		return "opening a stand from an old day didn't start today's"
+	main.go_back()
+	main.run = keep
+	main.show_screen("end")
+	return "" if main.screen_name == "title" or main.screen_name == "end" else "back from the stand didn't leave"
+
+
 ## Accessibility: the colorblind-safe palette and tiers, the interface
 ## size, reduced motion in fights; and a controller (Pad) moving focus,
 ## pressing, going back and starting the main action.
@@ -1346,7 +1406,7 @@ static func _check_stats(main: Main) -> String:
 
 
 static func _run(tree: SceneTree, summary: Array) -> String:
-	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO, PLANS]:
+	for f in [SAVE, DRAFT, PROFILE, TIPS, RECORDS, ONLINE, SETTINGS, SCENARIO, PLANS, STAND]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	var main: Main = load("res://ui/main.tscn").instantiate()
@@ -1362,6 +1422,7 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	# Never the player's own settings.
 	main.settings_path = SETTINGS
 	main.scenario_path = SCENARIO
+	main.stand_path = STAND
 	main.tips_on = false
 	tree.root.add_child(main)
 	var err := ""
@@ -1634,6 +1695,9 @@ static func _run(tree: SceneTree, summary: Array) -> String:
 	if err != "":
 		return _done(main, err)
 	err = _check_scenarios(main)
+	if err != "":
+		return _done(main, err)
+	err = _check_stand(main)
 	if err != "":
 		return _done(main, err)
 	main.show_screen("title")

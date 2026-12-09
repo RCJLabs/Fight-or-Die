@@ -6,7 +6,7 @@ extends Screen
 ## Keys: Enter continues (or starts a run), N new run, C continue, D daily,
 ## W warriors, A armory, L settle the debate, V achievements, H how to play, R watch a
 ## fight (paste a fight code), F duel a friend (two build codes), O online,
-## B the leaderboards, G your ghosts, M a live lobby.
+## B the leaderboards, G your ghosts, M a live lobby, U a Duo run, E the Last stand.
 
 ## How a run works, for "How to play".
 static func how_lines() -> Array:
@@ -151,7 +151,9 @@ func _menu(body: VBoxContainer) -> void:
 			stars += int(main.scenario_stars(scn["id"]).get(k, false))
 	_item(play, "Battles", main.open_scenarios, "", "T", "%d/%d ★" % [stars, GameData.scenarios().size() * 3]).tooltip_text = \
 		"Thermopylae, Hastings and more: three fights each, with the gear that fought them (T)"
-	_item(_pair(body), "Duo run" if not _short() else "Duo", duo_dialog, "", "U").tooltip_text = \
+	var play2 := _pair(body)
+	_item(play2, "Last stand" if not _short() else "Stand", main.open_stand, "", "E", _stand_tag()).tooltip_text = "Today's warrior on one life against foe after foe, the same for everyone: how many can you hold? (E)"
+	_item(play2, "Duo run" if not _short() else "Duo", duo_dialog, "", "U").tooltip_text = \
 		"You and an AI partner against a pair each round: two duels, 2–0 wins, a split goes on blood left (U)"
 
 	# With others.
@@ -209,6 +211,16 @@ func _menu(body: VBoxContainer) -> void:
 	_foot(foot, "Settings", settings_dialog, "Colors, interface size, motion, vibration and controller (S)")
 	if OS.has_feature("pc") and not main.compact:
 		_foot(foot, "Quit", func(): get_tree().quit(), "")
+
+
+## Today's stand on its button: foes held so far, or at the end.
+func _stand_tag() -> String:
+	var s = main.stand
+	if s is Dictionary and s["date"] == Daily.today():
+		if s["status"] == "over":
+			return "held %d" % int(s["beaten"])
+		return ("%d held" % int(s["beaten"])) if int(s["beaten"]) > 0 else "going"
+	return ""
 
 
 ## Short button names: on a phone, and four to a row.
@@ -1023,6 +1035,8 @@ func on_key(k: Key) -> bool:
 			main.request_daily()
 		KEY_U:
 			duo_dialog()
+		KEY_E:
+			main.open_stand()
 		KEY_W:
 			main.open_warriors()
 		KEY_L:

@@ -25,6 +25,9 @@
  *       each historical scenario fight (src/data/scenarios.js): your win
  *       rate with the default choices, and with the best picks and tactics
  *       (every pick, range and tempo; then the best of those with each target)
+ *   node tools/sim.js stand    [-n 40]
+ *       Last stand (src/data/laststand.js): stands by every warrior over n
+ *       days, the dearest spoils taken: foes beaten, overall and by warrior
  *   node tools/sim.js items    [--warrior maori] [--rounds 3,6,9] [-n 1000] [--seed S]
  *       what each item is worth to one warrior: drafted fights replayed
  *       with only one slot changed (see cmdItems)
@@ -52,6 +55,7 @@ import { WARRIORS, WARRIOR_IDS } from '../src/data/warriors.js';
 import { checkAchievements } from '../src/engine/achievements.js';
 import { championOpponent, draftBot, draftRun, opponentFor, orderFor, playRun } from '../src/engine/bot.js';
 import { teamOutcome, teamSynergies } from '../src/engine/duo.js';
+import * as Stand from '../src/engine/laststand.js';
 import { ALLIES, TEAM_SYNERGIES } from '../src/data/teams.js';
 import { arenaFor } from '../src/engine/arena.js';
 import { iconicBuild } from '../src/engine/builds.js';
@@ -997,6 +1001,46 @@ function cmdTeams(o) {
   }
 }
 
+/**
+ * Last stand (data/laststand.js): stands by every warrior over -n days,
+ * taking the dearest piece on offer each time (cost by stars), default
+ * tactics. How many foes they beat: median, mean, the best tenth, the
+ * share past 5 and 10, and the warriors' spread (each one's mean).
+ */
+function cmdStand(o) {
+  const n = Number(o.n ?? 40);
+  const all = [];
+  const byWarrior = {};
+  for (const w of WARRIOR_IDS) {
+    byWarrior[w] = [];
+    for (let d = 0; d < n; d++) {
+      // Day d's foes, with warrior w (createStand deals the day's own).
+      const st = Stand.createStand('2027-01-01', w);
+      st.seed = `stand:sim:${d}`;
+      while (st.status !== 'over') {
+        if (st.status === 'spoils') {
+          const value = (e) => ITEMS[e.id].cost * e.q - (st.loadout[ITEMS[e.id].slot] ? ITEMS[st.loadout[ITEMS[e.id].slot].id].cost * st.loadout[ITEMS[e.id].slot].q : 0);
+          const best = st.offer.map((e, i) => [value(e), i]).sort((x, y) => y[0] - x[0])[0];
+          if (best[0] > 0) Stand.take(st, best[1]);
+          else Stand.leave(st);
+        } else Stand.fight(st);
+      }
+      all.push(st.beaten);
+      byWarrior[w].push(st.beaten);
+    }
+  }
+  const sorted = [...all].sort((x, y) => x - y);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const share = (k) => `${((100 * all.filter((x) => x > k).length) / all.length).toFixed(0)}%`;
+  console.log(`Last stand: ${all.length} stands (${WARRIOR_IDS.length} warriors × ${n} days), dearest spoils taken`);
+  console.log(`  foes beaten: median ${sorted[Math.floor(sorted.length / 2)]}, mean ${mean(all).toFixed(1)}, best tenth ${sorted[Math.floor(sorted.length * 0.9)]}+, past 5 ${share(5)}, past 10 ${share(10)}`);
+  const ws = Object.entries(byWarrior).map(([w, xs]) => [w, mean(xs)]).sort((x, y) => y[1] - x[1]);
+  console.log(`  by warrior (mean): ${ws.map(([w, m]) => `${w} ${m.toFixed(1)}`).join(', ')}`);
+  const hist = {};
+  for (const x of all) hist[x] = (hist[x] ?? 0) + 1;
+  console.log(`  spread: ${Object.entries(hist).map(([k, v]) => `${k}:${v}`).join(' ')}`);
+}
+
 function cmdScenarios(o) {
   const n = Number(o.n ?? 60);
   const rate = (scn, i, picks, tactics) => {
@@ -1060,6 +1104,7 @@ const commands = {
   horses: cmdHorses,
   duo: cmdDuo,
   teams: cmdTeams,
+  stand: cmdStand,
   bots: cmdBots,
   achievements: cmdAchievements,
   items: cmdItems,

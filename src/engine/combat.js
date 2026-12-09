@@ -130,12 +130,14 @@ function endCry(c) {
 }
 
 /**
- * Wounds a build carries into the fight (a lingering wound from the run),
- * as levels by location: the damage taken there starts at that level's
- * threshold. Blood starts full, and like any wound it bleeds once the
- * fighting starts.
+ * Wounds a build carries into the fight (a lingering wound from the run,
+ * a Last stand's fights), as levels by location: the damage taken there
+ * starts at that level's threshold. Blood starts full unless the build
+ * says otherwise (`blood`, 1-100: a Last stand), and like any wound it
+ * bleeds once the fighting starts.
  */
-function carryWounds(c, wounds) {
+function carryWounds(c, wounds, blood = null) {
+  if (blood != null) c.blood = Math.max(1, Math.min(100, Math.round(blood)));
   if (!wounds) return;
   for (const loc of Object.keys(c.wounds)) {
     const level = Math.min(3, wounds[loc] ?? 0);
@@ -185,8 +187,8 @@ export function createFight(buildA, buildB, seed, opts = {}) {
   const fb = deriveFighter(buildB, arena, oa?.foe);
   const a = createCombatant(fa, 'a');
   const b = createCombatant(fb, 'b');
-  carryWounds(a, buildA.wounds);
-  carryWounds(b, buildB.wounds);
+  carryWounds(a, buildA.wounds, buildA.blood);
+  carryWounds(b, buildB.wounds, buildB.blood);
   // Horses (data/mounts.js), learned as training (an item's `mount`): a
   // rider opens mounted, with room to charge and a weapon to charge with.
   // Not in a duel custom: those are fought on foot.

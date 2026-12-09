@@ -24,6 +24,7 @@ const SCREENS := {
 	"armory": preload("res://ui/screens/armory.tscn"),
 	"achievements": preload("res://ui/screens/achievements.tscn"),
 	"scenarios": preload("res://ui/screens/scenarios.tscn"),
+	"stand": preload("res://ui/screens/stand.tscn"),
 }
 
 var run = null ## the run Dictionary, or null
@@ -68,6 +69,16 @@ var scenario = null
 var scenario_path := "user://scenario.json"
 ## The scenarios screen shows that battle (true) or the list.
 var scenario_open := false
+## Today's Last stand (LastStand), or null: saved at stand_path as its day,
+## warrior and log, and played back on load. stand_days: foes beaten on
+## each day stood ({date: n}), in the same file.
+var stand = null
+var stand_days := {}
+## Your place on each day's board once sent ({date: {rank, players}}),
+## and the day's board as last fetched ({date, data, busy, error}).
+var stand_ranks := {}
+var stand_board := {}
+var stand_path := "user://stand.json"
 ## Accessibility settings (Settings), on this device.
 var settings_path := "user://settings.json"
 ## Your record with each warrior across runs: {warriorId: {runs, best,
@@ -180,6 +191,7 @@ func _ready() -> void:
 	profile = _load_profile()
 	_load_records()
 	_load_scenario()
+	_load_stand()
 	_load_tips()
 	net = Online.new()
 	add_child(net)
@@ -385,7 +397,7 @@ func _music_mood(name: String) -> String:
 	match name:
 		"end":
 			return "win" if run != null and run.get("status") == "won" else "lose"
-		"title", "warriors", "lab", "armory", "achievements", "scenarios", "lobby", "picks":
+		"title", "warriors", "lab", "armory", "achievements", "scenarios", "lobby", "picks", "stand":
 			return "menu"
 	return name
 
@@ -915,7 +927,7 @@ func go_back() -> void:
 				home()
 		"lobby":
 			show_screen("end" if run != null else "title")
-		"shop", "lab", "armory", "end", "draft", "achievements", "warriors", "picks":
+		"shop", "lab", "armory", "end", "draft", "achievements", "warriors", "picks", "stand":
 			home()
 
 
@@ -2116,6 +2128,9 @@ func after_fight() -> void:
 		scenario_open = true
 		show_screen("scenarios")
 		return
+	if fight is Dictionary and fight.get("stand", false):
+		show_screen("stand")
+		return
 	if fight is Dictionary and fight.get("replay", false):
 		show_screen(_replay_back if not (_replay_back in ["end", "lobby"]) or run != null else "title")
 		return
@@ -2529,6 +2544,140 @@ func scenario_fight() -> void:
 		"round": 0, "before": null, "revealed": false, "replay": true, "scenario": true,
 		"title": "%s · fight %d of %d" % [scn["name"], i + 1, scn["fights"].size()], "code": code}
 	show_screen("fight")
+
+
+# ── Last stand (LastStand; ui/screens/stand.gd) ────────────────────────────
+
+## Opens today's stand: the one going, or a new one with the day's warrior.
+func open_stand() -> void:
+	var today := Daily.today()
+	if not (stand is Dictionary) or stand["date"] != today:
+		stand = LastStand.create_stand(today)
+		save_stand()
+	show_screen("stand")
+	# A stand that ended offline goes to the board now; the board shows at the end.
+	if stand["status"] == "over":
+		if not stand_ranks.has(today):
+			send_stand()
+		else:
+			load_stand_board()
+
+
+## Fights the stand's next foe and shows it. Saved first, so leaving
+## mid-fight doesn't undo it.
+func stand_fight() -> void:
+	if not (stand is Dictionary) or stand["status"] != "ready":
+		return
+	var i: int = stand["history"].size()
+	var me := LastStand.stand_build(stand)
+	var r := LastStand.fight(stand)
+	if not r["ok"]:
+		toast(r["error"])
+		return
+	var foe: Dictionary = r["foe"]
+	if stand["status"] == "over":
+		stand_days[stand["date"]] = maxi(int(stand_days.get(stand["date"], 0)), int(stand["beaten"]))
+	save_stand()
+	if stand["status"] == "over":
+		send_stand()
+	var result: Dictionary = r["result"]
+	var names := {"a": "Your %s" % GameData.warrior(stand["warriorId"])["name"], "b": "Foe %d · %s" % [i + 1, GameData.warrior(foe["warriorId"])["name"]]}
+	result["names"] = names
+	var code := Replay.encode_fight({"round": null, "seed": result["seed"], "arena": null, "names": names, "a": me, "b": foe["build"]})
+	shop_sel = null
+	fight = {"result": result, "opponent": {"warriorId": foe["warriorId"], "build": foe["build"], "name": names["b"]},
+		"outcome": "win" if result["winner"] == "a" else ("loss" if result["winner"] == "b" else "draw"),
+		"round": 0, "before": null, "revealed": false, "replay": true, "stand": true,
+		"title": "Last stand · foe %d" % (i + 1), "code": code}
+	show_screen("fight")
+
+
+func stand_take(i: int) -> void:
+	if stand is Dictionary and LastStand.take(stand, i)["ok"]:
+		save_stand()
+		refresh()
+
+
+func stand_leave() -> void:
+	if stand is Dictionary and LastStand.leave(stand)["ok"]:
+		save_stand()
+		refresh()
+
+
+func set_stand_tactic(key: String, value: String) -> void:
+	if stand is Dictionary and LastStand.set_tactic(stand, key, value)["ok"]:
+		save_stand()
+		refresh()
+
+
+## A finished stand, for the day's board (POST /v1/stand/:date): today's
+## only, once. Your place is kept with the stand.
+func send_stand() -> void:
+	if not (stand is Dictionary) or stand["status"] != "over" or not is_registered():
+		return
+	var date: String = stand["date"]
+	if date != Daily.today() or stand_ranks.has(date):
+		return
+	var res := await net.api(HTTPClient.METHOD_POST, "/v1/stand/%s" % date, {"stamp": Replay.rules_stamp(), "log": stand["log"]})
+	if res["ok"] or res["status"] == 409:
+		var data: Dictionary = res["data"] if res["data"] is Dictionary else {}
+		stand_ranks[date] = {"rank": int(data.get("rank", 0)), "players": int(data.get("players", 0))}
+		save_stand()
+		if res["ok"]:
+			toast("Today's Last stand: you're #%d of %d." % [stand_ranks[date]["rank"], stand_ranks[date]["players"]])
+		load_stand_board()
+	elif res["status"] != 0:
+		toast("The board didn't take your stand. %s" % res["error"], "error")
+
+
+## The day's board (GET /v1/stand/:date), into stand_board.
+func load_stand_board() -> void:
+	if not is_registered() or not (stand is Dictionary) or stand_board.get("busy", false):
+		return
+	var date: String = stand["date"]
+	stand_board = {"date": date, "data": stand_board.get("data") if stand_board.get("date") == date else null, "busy": true, "error": ""}
+	var r := await net.api(HTTPClient.METHOD_GET, "/v1/stand/%s" % date)
+	stand_board["busy"] = false
+	if r["ok"]:
+		stand_board["data"] = r["data"]
+	else:
+		stand_board["error"] = r["error"]
+	if screen_name == "stand":
+		refresh()
+
+
+func save_stand() -> void:
+	var f := FileAccess.open(stand_path, FileAccess.WRITE)
+	if f == null:
+		return
+	var cur = null
+	if stand is Dictionary:
+		cur = {"date": stand["date"], "warriorId": stand["warriorId"], "log": stand["log"]}
+	f.store_string(JSON.stringify({"stand": cur, "days": stand_days, "ranks": stand_ranks}))
+
+
+func _load_stand() -> void:
+	stand = null
+	stand_days = {}
+	if not FileAccess.file_exists(stand_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(stand_path))
+	if not (d is Dictionary):
+		return
+	if d.get("days") is Dictionary:
+		for k in d["days"]:
+			stand_days[str(k)] = int(d["days"][k])
+	stand_ranks = {}
+	if d.get("ranks") is Dictionary:
+		for k in d["ranks"]:
+			var rk = d["ranks"][k]
+			if rk is Dictionary:
+				stand_ranks[str(k)] = {"rank": int(rk.get("rank", 0)), "players": int(rk.get("players", 0))}
+	var cur = d.get("stand")
+	if cur is Dictionary and cur.get("log") is Array:
+		var r := LastStand.replay_stand(str(cur.get("date", "")), str(cur.get("warriorId", "")), cur["log"])
+		if r["ok"]:
+			stand = r["stand"]
 
 
 ## A finished battle's stars, kept with the best of every time (stats).

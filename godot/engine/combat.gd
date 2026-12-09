@@ -74,8 +74,8 @@ static func create_fight(build_a: Dictionary, build_b: Dictionary, seed_value, o
 	fight.names = _default_names(fa, fb) if names == null else names
 	fight.a = Combatant.create(fa, "a")
 	fight.b = Combatant.create(fb, "b")
-	_carry_wounds(fight.a, build_a.get("wounds"))
-	_carry_wounds(fight.b, build_b.get("wounds"))
+	_carry_wounds(fight.a, build_a.get("wounds"), build_a.get("blood"))
+	_carry_wounds(fight.b, build_b.get("wounds"), build_b.get("blood"))
 	for pair in [["a", oa], ["b", ob]]:
 		if pair[1] != null:
 			fight.events.append({"t": 0, "type": "order", "who": pair[0], "order": pair[1]["id"]})
@@ -202,7 +202,11 @@ static func _end_cry(c: Combatant) -> void:
 ## from the run), as levels by location. The damage taken there starts at
 ## that level's threshold. Blood starts full, and like any wound it bleeds
 ## once the fighting starts.
-static func _carry_wounds(c: Combatant, wounds) -> void:
+## Wounds a build carries in (by location), and blood short of full (a
+## Last stand's: JS carryWounds).
+static func _carry_wounds(c: Combatant, wounds, blood = null) -> void:
+	if blood != null:
+		c.blood = clampi(roundi(float(blood)), 1, 100)
 	if not (wounds is Dictionary):
 		return
 	for loc in c.wounds:

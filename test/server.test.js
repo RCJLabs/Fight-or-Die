@@ -10,6 +10,7 @@ import { simulateFight } from '../src/engine/combat.js';
 import { decodeBuild, decodeFight, encodeBuild, rulesStamp } from '../src/engine/replay.js';
 import { toBuild } from '../src/engine/run.js';
 import { WARRIORS } from '../src/data/warriors.js';
+import * as Stand from '../src/engine/laststand.js';
 import { createApp } from '../server/app.js';
 import { openStore } from '../server/store.js';
 
@@ -168,6 +169,35 @@ test('server: a ghost run checks when the claim carries the ghost it met', async
   // Cora's finished run is on the week's board.
   const week = await call('GET', '/v1/runs/week', undefined, a);
   assert.ok(week.entries.some((e) => e.name === 'Cora' && e.you && e.wins === ca.wins));
+});
+
+test('server: the Last stand board ranks checked stands, one a player a day', async () => {
+  const date = '2026-12-05';
+  const players = [];
+  for (const name of ['Stander', 'Holder']) players.push({ name, token: await register(name) });
+  const logs = [];
+  for (const [k, p] of players.entries()) {
+    const st = Stand.createStand(date);
+    if (k === 1) Stand.setTactic(st, 'tempo', 'relentless');
+    while (st.status !== 'over') st.status === 'spoils' ? Stand.take(st, 0) : Stand.fight(st);
+    logs.push(st);
+    // Not over yet: refused.
+    if (k === 0) assert.equal((await call('POST', `/v1/stand/${date}`, { stamp: rulesStamp(), log: st.log.slice(0, 1) }, p.token)).http, 422);
+    const res = await call('POST', `/v1/stand/${date}`, { stamp: rulesStamp(), log: st.log }, p.token);
+    assert.equal(res.http, 200, res.error);
+    assert.equal(res.entry.beaten, st.beaten);
+    assert.equal(res.entry.warriorId, Stand.standWarrior(date));
+    if (k === 0) assert.equal((await call('POST', `/v1/stand/${date}`, { stamp: rulesStamp(), log: st.log }, p.token)).http, 409);
+  }
+  // A forged log doesn't replay.
+  const cheat = { token: await register('Cheat') };
+  assert.equal((await call('POST', `/v1/stand/${date}`, { stamp: rulesStamp(), log: [['take', 0]] }, cheat.token)).http, 422);
+  assert.equal((await call('POST', `/v1/stand/${date}`, { stamp: 'old', log: logs[0].log }, cheat.token)).http, 409);
+  const board = await call('GET', `/v1/stand/${date}`, undefined, players[1].token);
+  assert.equal(board.players, 2);
+  assert.ok(board.entries[0].beaten >= board.entries[1].beaten);
+  assert.equal(board.you.name, 'Holder');
+  assert.equal((await call('GET', '/v1/stand/soon')).http, 400);
 });
 
 test('server: the daily leaderboard ranks checked results, one per player', async () => {

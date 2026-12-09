@@ -43,6 +43,7 @@
  * a fixed order and seeds the fight from both, so each side gets the same
  * fight whichever code they paste first.
  */
+import { STAND_RULES } from '../data/laststand.js';
 import { ARENAS } from '../data/arenas.js';
 import { BOT_RULES } from '../data/bots.js';
 import { CHAMPION_RULES, CHAMPIONS } from '../data/champions.js';
@@ -103,6 +104,7 @@ export function rulesStamp() {
       TEAM_SYNERGIES,
       TEAM_WEIGHTS,
       ALLIES,
+      STAND_RULES,
       RULES,
     ]),
   ).toString(36);
@@ -131,7 +133,9 @@ function buildText(b) {
   }).join(',');
   let tactics = tacticsText(b.tactics ?? {});
   if (b.tactics?.switch) tactics += `~${b.tactics.switch.when}~${tacticsText(b.tactics.switch.then ?? {})}`;
-  const wounds = Object.entries(b.wounds ?? {})
+  // Wounds by location, and blood if the build starts short of it (a Last
+  // stand's), in one field: "arms:1,blood:62".
+  const wounds = [...Object.entries(b.wounds ?? {}), ...(b.blood != null ? [['blood', b.blood]] : [])]
     .map(([loc, lvl]) => `${loc}:${lvl}`)
     .join(',');
   return [
@@ -183,13 +187,16 @@ function buildFrom(s) {
     build.order = order;
   }
   if (drill !== '') build.drill = Number(drill);
-  if (wounds !== '')
-    build.wounds = Object.fromEntries(
-      list(wounds).map((w) => {
-        const [loc, lvl] = w.split(':');
-        return [loc, Number(lvl)];
-      }),
-    );
+  if (wounds !== '') {
+    const all = list(wounds).map((w) => {
+      const [loc, lvl] = w.split(':');
+      return [loc, Number(lvl)];
+    });
+    const locs = all.filter(([loc]) => loc !== 'blood');
+    if (locs.length) build.wounds = Object.fromEntries(locs);
+    const blood = all.find(([loc]) => loc === 'blood');
+    if (blood) build.blood = blood[1];
+  }
   if (supplies !== undefined && supplies !== '') {
     build.supplies = list(supplies);
     for (const id of build.supplies) if (!SUPPLIES[id]) throw new Error(`supply ${id}`);

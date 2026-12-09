@@ -292,14 +292,14 @@ test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agre
         assert.equal(p.run.loadout[ITEMS[d.options[0]].slot].id, d.options[0]);
         gotGear++;
       }
-      for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
-      // Gifts: Ada sends Bo gold, then gear, by turns; Cy's partner is a bot.
+      // Gifts: Ada sends Bo gold, then gear, by turns, before she shops; Cy's partner is a bot.
       if (p === ada) {
         const slot = ['main', 'dagger', 'ranged', 'shield'].find((x) => p.run.loadout[x]);
         const res = round % 2 ? Run.giftGold(p.run, Math.min(3, p.run.gold)) : Run.giftSlot(p.run, slot);
         if (p.run.gold > 0 || round % 2 === 0) assert.equal(res.ok, true, res.error);
         assert.equal(Run.giftGold(p.run, 1).ok, false, 'one gift a round');
       }
+      for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
       if (p === cy) assert.match(Run.giftRefusal(p.run), /bot/);
       const r = await call('POST', `/v1/lobbies/${code}/ready`, { round, log: p.run.log, ghosts: p.run.ghosts }, p.token);
       assert.equal(r.http, 200, r.error);

@@ -616,6 +616,31 @@ under any of them (Friend challenges, under Online); `--mutator holmgang` drafts
 the whole twist as well. `npm run sim -- fight --custom trial` shows one
 fight.
 
+### Last stand
+
+A daily mode (`src/data/laststand.js`, `src/engine/laststand.js`; "Last
+stand" on the Godot title screen, key E): one life against foe after foe,
+with no market. Everyone has the same warrior and the same foes that day:
+the warrior is dealt from the date, as a smart bot drafted to round 10. You
+can change your tactics between fights. After each win you may take one of
+up to three pieces of the beaten foe's gear, for free, stars and all.
+
+Blood and wounds carry from fight to fight (fights can start short of
+blood: `build.blood`, kept in fight codes). Between fights you get 30 blood
+back and each wound heals a level. A draw holds the pass, but it gives no
+spoils. Foe i is a round opponent drafted to round 1 + 0.75·i, up to round
+16. Your score is the number of foes beaten, with 30 as an outright win.
+Online, a finished stand goes to the day's board (`POST /v1/stand/:date`),
+which replays it from its log and ranks by foes held, then by fewest ticks.
+
+Numbers (`npm run sim -- stand -n 40`, 1,360 stands, taking the most
+valuable spoils each time, default tactics): median 4 foes, mean 4.5,
+best tenth 9+, past 10 in 6%. Fights stay close even far ahead: a round-10
+build beats a round-1 foe about 93% of the time and a round-6 foe 73%. Carrying
+wounds costs about 1.2 foes a stand compared with healing fully. Warriors
+range from about 2.7 (Comanche) to 7.2 (Māori Toa) on average. That is why
+everyone gets the same warrior each day.
+
 ### Historical battles
 
 Six scenarios (`src/data/scenarios.js`, `src/engine/scenario.js`; in the

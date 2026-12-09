@@ -1,0 +1,13 @@
+{
+ "startRound": 10,
+ "firstFoe": 1,
+ "foeStep": 0.75,
+ "lastFoe": 16,
+ "heal": {
+  "blood": 30,
+  "wounds": 1
+ },
+ "spoils": 3,
+ "maxFoes": 30,
+ "drawHolds": true
+}

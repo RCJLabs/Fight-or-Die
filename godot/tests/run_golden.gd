@@ -617,6 +617,36 @@ func _suite_runs(cases: Array, meta: Dictionary, stem: String) -> String:
 					drafted = Lobby.start_run(kd)
 				var kbot := Run.to_build(Bot.draft_run(c["warriorId"], 4, "%s:bot" % c["seed"], "smart", "viking", null, null, "alt"))
 				actual = {"kind": "altKit", "warriorId": c["warriorId"], "seed": c["seed"], "runs": kruns, "drafted": drafted, "bot": kbot}
+			"standDays":
+				var swarriors: Array = []
+				for d in c["warriors"]:
+					swarriors.append({"date": d["date"], "warriorId": LastStand.stand_warrior(d["date"])})
+				var sramp: Array = []
+				for si in range(24):
+					sramp.append(LastStand.foe_round(si))
+				var sfoes: Array = []
+				for f in c["foes"]:
+					sfoes.append({"seed": f["seed"], "i": f["i"], "foe": LastStand.stand_foe(f["seed"], int(f["i"]))})
+				actual = {"kind": "standDays", "warriors": swarriors, "ramp": sramp, "foes": sfoes}
+			"stand":
+				var st := LastStand.create_stand(c["date"], "" if c["warriorId"] == null else c["warriorId"])
+				var sstart: Dictionary = st.duplicate(true)
+				LastStand.set_tactic(st, "range", "press")
+				var ssteps: Array = []
+				while st["status"] != "over":
+					if st["status"] == "spoils":
+						var soffer: Array = st["offer"]
+						if st["history"].size() % 2:
+							LastStand.leave(st)
+						else:
+							LastStand.take(st, soffer.size() - 1)
+						ssteps.append({"offer": soffer, "loadout": st["loadout"].duplicate(true)})
+					else:
+						var sbuild := LastStand.stand_build(st)
+						var sres: Dictionary = LastStand.fight(st)["result"]
+						ssteps.append({"build": sbuild, "winner": sres["winner"], "method": sres["method"], "ticks": sres["ticks"], "final": sres["final"]["a"],
+							"after": {"blood": st["blood"], "wounds": st["wounds"].duplicate(), "beaten": st["beaten"], "status": st["status"]}})
+				actual = {"kind": "stand", "date": c["date"], "warriorId": c["warriorId"], "start": sstart, "steps": ssteps, "end": st}
 			"duoOffers":
 				var offers: Array = []
 				for o in c["offers"]:

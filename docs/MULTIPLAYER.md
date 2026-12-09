@@ -226,6 +226,16 @@ device, Online takes the code instead of a name and plays as the same
 player (`GET /v1/players/me`): ghosts, name and leaderboards come along.
 Anyone with the code plays as you, so the game shows it only on request.
 
+## Last stand board
+
+When a Last stand ends, the client sends its log to `POST /v1/stand/:date`
+(`{ stamp, log }`). The server plays it back with `laststand.js`
+`replayStand`, using the day's warrior and foes, and refuses one that isn't
+over. It ranks by foes beaten, then by fewest ticks fought. One stand per
+player per day, with the same date window as the daily.
+`GET /v1/stand/:date` lists the top 100 and your place. The stand screen
+shows them when the stand ends.
+
 ## Daily leaderboard
 
 When a daily run ends, the client sends its log to
@@ -297,6 +307,8 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/runs/:id/check` | `{ warriorId, roster, heroic, mutator, nemesis, kit, log, ghosts }` → `{ fights, wins, losses, status, crowned }` |
 | `POST /v1/daily/:date` | `{ stamp, warriorId, log }` → `{ rank, players, entry }` |
 | `GET /v1/daily/:date` | `{ date, entries, players, you }` |
+| `POST /v1/stand/:date` | `{ stamp, log }` → `{ rank, players, entry }` |
+| `GET /v1/stand/:date` | `{ date, entries, players, you }` |
 | `POST /v1/lobbies` | `{ stamp, quick }` → lobby |
 | `GET /v1/lobbies/:code` | lobby: seats, draft, round, time left, your run and opponents |
 | `POST /v1/lobbies/:code/join` | `{ stamp }` → lobby |

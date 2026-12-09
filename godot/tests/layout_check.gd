@@ -16,7 +16,7 @@ const SIZES := {
 ## Screens (and states) that should fit without scrolling.
 const NO_SCROLL := ["draft pick", "draft done", "draft of eleven"]
 const P := "user://layout_check_"
-const PATHS := ["save_path", "draft_path", "profile_path", "tips_path", "records_path", "online_path", "settings_path", "scenario_path", "plans_path"]
+const PATHS := ["save_path", "draft_path", "profile_path", "tips_path", "records_path", "online_path", "settings_path", "scenario_path", "plans_path", "stand_path"]
 
 
 ## Returns "" if every screen fits at every size, else the problems found
@@ -110,6 +110,21 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	await look.call("stats")
 	main.open_scenarios()
 	await look.call("battles")
+	# The Last stand: going (spoils offered), then over.
+	main.stand = LastStand.create_stand("2027-04-03", "maori")
+	while main.stand["status"] == "ready" and main.stand["history"].size() < 3:
+		LastStand.fight(main.stand)
+		if main.stand["status"] == "spoils" and main.stand["history"].size() >= 2:
+			break
+	main.show_screen("stand")
+	await look.call("last stand")
+	while main.stand["status"] != "over":
+		if main.stand["status"] == "spoils":
+			LastStand.leave(main.stand)
+		else:
+			LastStand.fight(main.stand)
+	main.refresh()
+	await look.call("last stand over")
 	main.open_lab()
 	await look.call("lab")
 	# Pick the winner, from a made-up day: calls half made, then the results.

@@ -17,6 +17,8 @@
  *   POST  /v1/runs/:id/check         { warriorId, roster, log, ghosts } → { fights, wins, losses, status, crowned }
  *   POST  /v1/daily/:date            { stamp, warriorId, log } → { rank, entry }
  *   GET   /v1/daily/:date            → { date, entries, you }
+ *   POST  /v1/stand/:date            { stamp, log } → { rank, players, entry }
+ *   GET   /v1/stand/:date            → { date, entries, players, you }
  *
  * Live lobbies (server/lobbies.js); each answers with the lobby as you see it:
  *   POST  /v1/lobbies                { stamp, quick } → a new lobby, or an open quick match
@@ -41,6 +43,7 @@
  * 4xx status; 409 with { error, stamp } means the client's game rules
  * differ from the server's (update one or the other).
  */
+import { replayStand } from '../src/engine/laststand.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { WARRIORS } from '../src/data/warriors.js';
 import { arenaFor } from '../src/engine/arena.js';
@@ -806,6 +809,35 @@ export function createApp(store, opts = {}) {
     return { rank: b.you.rank, players: b.players, entry: b.you };
   }
 
+  // ── Last stand ──
+
+  /**
+   * A finished Last stand (laststand.js), played back from its day and log:
+   * the day's warrior, one a player a day. Ranked by foes held, then by
+   * the fewest ticks it took.
+   */
+  function standResult(req, date, body) {
+    const player = auth(req);
+    checkDate(date);
+    sameRules(body.stamp);
+    if (store.stand(date, player.id)) throw new HttpError(409, 'You’ve sent that day’s stand already.');
+    const r = replayStand({ date, log: body.log });
+    if (!r.ok) throw new HttpError(422, `The stand doesn’t replay: ${r.error}`);
+    if (r.stand.status !== 'over') throw new HttpError(422, 'The stand isn’t over.');
+    const ticks = r.stand.history.reduce((n, h) => n + h.ticks, 0);
+    store.addStand({ date, playerId: player.id, warriorId: r.stand.warriorId, beaten: r.stand.beaten, ticks, created: now() });
+    const b = standBoard(date, player);
+    return { rank: b.you.rank, players: b.players, entry: b.you };
+  }
+
+  function standBoard(date, player) {
+    const rows = store.standBoard(date);
+    const entry = (s, i) => ({ rank: i + 1, name: s.name, warriorId: s.warrior_id, beaten: s.beaten, ticks: s.ticks,
+      you: player ? s.player_id === player.id : false });
+    const i = player ? rows.findIndex((s) => s.player_id === player.id) : -1;
+    return { date, entries: rows.slice(0, LIMITS.board).map(entry), players: rows.length, you: i >= 0 ? entry(rows[i], i) : null };
+  }
+
   // ── Pick the winner ──
 
   /** A day's matchups, dealt from the ghost pool the first time they're asked for. */
@@ -939,6 +971,13 @@ export function createApp(store, opts = {}) {
     if (p[1] === 'daily' && p.length === 3) {
       if (m === 'POST') return dailyResult(req, p[2], body);
       if (m === 'GET') return dailyBoard(req, p[2]);
+    }
+    if (p[1] === 'stand' && p.length === 3) {
+      if (m === 'POST') return standResult(req, p[2], body);
+      if (m === 'GET') {
+        if (!DATE.test(p[2])) throw new HttpError(400, 'Bad date.');
+        return standBoard(p[2], req.headers.authorization ? auth(req) : null);
+      }
     }
     throw new HttpError(404, 'Not found.');
   }

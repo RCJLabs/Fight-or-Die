@@ -47,8 +47,10 @@ import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../
 import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
 import { CHARGE, MOUNT_IDS, MOUNTS } from '../src/data/mounts.js';
 import { DUO_RULES, PINGS } from '../src/data/duo.js';
+import { STAND_RULES } from '../src/data/laststand.js';
 import { ALLIES, TEAM_SYNERGIES, TEAM_WEIGHTS } from '../src/data/teams.js';
 import * as Duo from '../src/engine/duo.js';
+import * as Stand from '../src/engine/laststand.js';
 import { ERAS } from '../src/data/eras.js';
 import { NEMESIS_RULES, RIVAL_NAMES, RIVAL_STYLES, RIVAL_STYLE_IDS } from '../src/data/rivals.js';
 import { ALT_KITS, MASTERY } from '../src/data/kits.js';
@@ -117,6 +119,7 @@ function exportData() {
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
     'godot/data/mounts.json': dataFile({ charge: CHARGE, mounts: MOUNTS }),
+    'godot/data/laststand.json': dataFile(STAND_RULES),
     'godot/data/duo.json': dataFile({ ...DUO_RULES, teams: TEAM_SYNERGIES, teamWeights: TEAM_WEIGHTS, allies: ALLIES, pingList: PINGS }),
     'godot/data/eras.json': dataFile({ eras: ERAS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
@@ -555,6 +558,9 @@ function fightCases(pool) {
   });
   cases.push(tracedFight({ ...orng.pick(ranged), supplies: ['oilcloth', 'hobnails'] }, orng.pick(pool), 'golden:supply:offfield', { arena: 'mud' }));
   cases.push(tracedFight({ ...orng.pick(pool), supplies: ['whetstone', 'hot-meal'] }, { ...orng.pick(pool), supplies: ['armor-laces', 'rawhide-rim'] }, 'golden:supply:both', {}));
+  // A Last stand's fighter: short of blood, wounds carried.
+  cases.push(tracedFight({ ...orng.pick(pool), blood: 45, wounds: { arms: 1, legs: 2 } }, orng.pick(pool), 'golden:stand:hurt', {}));
+  cases.push(tracedFight(orng.pick(pool), { ...orng.pick(pool), blood: 12 }, 'golden:stand:low', {}));
   // Team synergies (Duo, data/teams.js; their own rng): each on either
   // side, then all of them beside a supply against one on the other side.
   const trng = createRng('golden:teams');
@@ -1521,6 +1527,39 @@ function duoCases() {
 }
 
 /**
+ * Last stand (laststand.js): the day's warrior for some days, the foe
+ * ramp, and whole stands played out (spoils taken or left by turns, a
+ * tactic changed once), every fight's outcome and what it left.
+ */
+function standCases() {
+  const days = Array.from({ length: 8 }, (_, i) => `2027-04-${String(i + 1).padStart(2, '0')}`);
+  const warriors = days.map((d) => ({ date: d, warriorId: Stand.standWarrior(d) }));
+  const ramp = Array.from({ length: 24 }, (_, i) => Stand.foeRound(i));
+  const foes = [0, 3, 9].map((i) => ({ seed: Stand.standSeed('2027-04-02'), i, foe: Stand.standFoe(Stand.standSeed('2027-04-02'), i) }));
+  const stands = [['2027-04-01', null], ['2027-04-02', 'knight'], ['2027-04-03', 'maori']].map(([date, w]) => {
+    const st = Stand.createStand(date, w ?? undefined);
+    const start = structuredClone(st);
+    Stand.setTactic(st, 'range', 'press');
+    const steps = [];
+    while (st.status !== 'over') {
+      if (st.status === 'spoils') {
+        const offer = st.offer;
+        if (st.history.length % 2) Stand.leave(st);
+        else Stand.take(st, offer.length - 1);
+        steps.push({ offer, loadout: structuredClone(st.loadout) });
+      } else {
+        const build = Stand.standBuild(st);
+        const { result } = Stand.fight(st);
+        steps.push({ build, winner: result.winner, method: result.method, ticks: result.ticks, final: result.final.a,
+          after: { blood: st.blood, wounds: { ...st.wounds }, beaten: st.beaten, status: st.status } });
+      }
+    }
+    return { date, warriorId: w, start, steps, end: st };
+  });
+  return [{ kind: 'standDays', warriors, ramp, foes }, ...stands.map((s) => ({ kind: 'stand', ...s }))];
+}
+
+/**
  * Duo lobbies (duo.js): the meetings and duels of rounds 1-14 for each
  * pair and choice; then four player runs of one lobby played together,
  * each served the others' builds and the matchup each round as the server
@@ -1715,7 +1754,7 @@ function mutatorCases() {
 function replayCases(fights) {
   const names = [null, { a: 'Your Māori Toa', b: 'Rival | 100% Mamluk' }, { a: 'Your Samurai', b: 'Miyamoto Musashi' }];
   const out = fights
-    .filter((_, i) => i % 10 === 0)
+    .filter((c, i) => i % 10 === 0 || c.seed.startsWith('golden:stand:'))
     .map((c, i) => {
       const fight = {
         a: c.builds.a,
@@ -1845,6 +1884,7 @@ export function exportAll() {
       ...rivalCases(),
       ...kitCases(),
       ...duoCases(),
+      ...standCases(),
       ...playOnCases(),
       ...scenarioCases(),
     ]),

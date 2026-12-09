@@ -81,10 +81,14 @@ static func _build_text(b: Dictionary) -> String:
 	if t.get("switch") is Dictionary:
 		var sw: Dictionary = t["switch"]
 		tactics += "~%s~%s" % [sw["when"], _tactics_text(sw.get("then", {}) if sw.get("then") is Dictionary else {})]
+	# Wounds by location, and blood if the build starts short of it (a
+	# Last stand's), in one field: "arms:1,blood:62".
 	var wounds: Array = []
 	if b.get("wounds") is Dictionary:
 		for loc in b["wounds"]:
 			wounds.append("%s:%s" % [loc, _num(b["wounds"][loc])])
+	if b.get("blood") != null:
+		wounds.append("blood:%s" % _num(b["blood"]))
 	var parts := [
 		b["warriorId"],
 		",".join(slots),
@@ -145,8 +149,12 @@ static func _build_from(s: String) -> Variant:
 		var w := {}
 		for x in _list(p[7]):
 			var lv: PackedStringArray = x.split(":")
-			w[lv[0]] = int(lv[1])
-		build["wounds"] = w
+			if lv[0] == "blood":
+				build["blood"] = int(lv[1])
+			else:
+				w[lv[0]] = int(lv[1])
+		if not w.is_empty():
+			build["wounds"] = w
 	if p.size() > 8 and p[8] != "":
 		build["supplies"] = _list(p[8])
 		for sid in build["supplies"]:

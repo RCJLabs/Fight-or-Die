@@ -949,11 +949,18 @@ order we'd take them.
   from round 6, the Comanche −5 to −7 at round 9 (README, Known gaps).
   Later, maybe: more riders (Persian, Rajput, Joseon, Akali, Apache), a
   horse in the shop preview, bots that value a horse by their build.
-- [ ] **Last stand** (M): hold the pass on one life against foe after foe,
+- [x] **Last stand** (M): hold the pass on one life against foe after foe,
   no market: wounds carry over (a little heals between), and after each
   win you may take one item from the fallen. How far you get is the
   score, on a daily board with the same foes for everyone. Needs fights
   that start with wounds, as a relay of Teams of two would.
+  Done 8 December 2026 (README, Last stand): the day's warrior for
+  everyone (warriors average 2.7 to 7.2 foes, so a free pick would rank
+  warriors rather than players), a round-10 draft, foes ramping from round 1;
+  fights can start short of blood (`build.blood`, in fight codes too);
+  the board is `/v1/stand/:date`. Waits: a relay for Duo, on the same
+  carried blood and wounds; maybe a stand-only shop of healing between
+  fights.
 - [x] **Your run as a chronicle** (S–M): at a run's end, a short account of
   it in the style of the warrior's culture (a Norse saga, Roman annals, a
   Japanese war tale), from the run's real moments (first blood, the

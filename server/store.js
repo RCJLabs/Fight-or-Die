@@ -11,6 +11,7 @@
  *              matchup, its meeting's players' builds (snapshot ids) and
  *              its partner's gift, if any
  *   daily      each player's checked result in each day's challenge
+ *   stands     each player's checked Last stand on each day
  *   ghost_fights  each checked fight against a ghost, for its owner's news
  *   challenges    a build a player sent friends to beat, by a short id,
  *                 and the duel custom it is fought by, if any
@@ -134,6 +135,15 @@ CREATE TABLE IF NOT EXISTS daily (
   created INTEGER NOT NULL,
   PRIMARY KEY (date, player_id)
 );
+CREATE TABLE IF NOT EXISTS stands (
+  date TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  warrior_id TEXT NOT NULL,
+  beaten INTEGER NOT NULL,
+  ticks INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (date, player_id)
+);
 CREATE TABLE IF NOT EXISTS picks_days (
   date TEXT PRIMARY KEY,
   stamp TEXT NOT NULL,
@@ -200,6 +210,10 @@ export function openStore(path = ':memory:') {
     daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
     addDaily: q(`INSERT INTO daily (date, player_id, warrior_id, wins, losses, lives, crowned, rounds, created)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    stand: q('SELECT * FROM stands WHERE date = ? AND player_id = ?'),
+    addStand: q('INSERT INTO stands (date, player_id, warrior_id, beaten, ticks, created) VALUES (?, ?, ?, ?, ?, ?)'),
+    standBoard: q(`SELECT s.*, p.name FROM stands s JOIN players p ON p.id = s.player_id WHERE s.date = ?
+      ORDER BY s.beaten DESC, s.ticks ASC, s.created ASC`),
     addChallenge: q('INSERT INTO challenges (id, owner_id, warrior_id, round, code, custom, created) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     challenge: q('SELECT c.*, p.name AS owner_name FROM challenges c JOIN players p ON p.id = c.owner_id WHERE c.id = ?'),
     challengesSince: q('SELECT COUNT(*) AS n FROM challenges WHERE owner_id = ? AND created > ?'),
@@ -264,6 +278,10 @@ export function openStore(path = ':memory:') {
     daily: (date, playerId) => plain(st.daily.get(date, playerId)),
     addDaily: (d) => st.addDaily.run(d.date, d.playerId, d.warriorId, d.wins, d.losses, d.lives, d.crowned ? 1 : 0, d.rounds, d.created),
     board: (date) => st.board.all(date).map(plain),
+    stand: (date, playerId) => plain(st.stand.get(date, playerId)),
+    addStand: (s) => st.addStand.run(s.date, s.playerId, s.warriorId, s.beaten, s.ticks, s.created),
+    /** A day's stands, best first: more foes held, then fewer ticks fought. */
+    standBoard: (date) => st.standBoard.all(date).map(plain),
     /** Throws on a taken id (the caller draws another). */
     addChallenge: (c) => st.addChallenge.run(c.id, c.ownerId, c.warriorId, c.round ?? null, c.code, c.custom ?? null, c.created),
     challenge: (id) => plain(st.challenge.get(id)),

@@ -262,8 +262,9 @@ func build() -> void:
 		else:
 			_build_after(_side_done, f)
 
-	_apply_tick({"band": 0, "a": {"blood": 100, "stamina": _result["staminaMax"]["a"]},
-		"b": {"blood": 100, "stamina": _result["staminaMax"]["b"]}}, false)
+	# Blood starts full, unless a build comes in short of it (a Last stand).
+	_apply_tick({"band": 0, "a": {"blood": BloodChart.start_blood(_result, "a"), "stamina": _result["staminaMax"]["a"]},
+		"b": {"blood": BloodChart.start_blood(_result, "b"), "stamina": _result["staminaMax"]["b"]}}, false)
 	_update_tick_label()
 	# A seek on the timeline rebuilds the screen to play on from a tick.
 	var start := int(f.get("start_at", -1))

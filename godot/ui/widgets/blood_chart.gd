@@ -15,13 +15,21 @@ const PAD_B := 18.0
 const PAD_T := 8.0
 
 
+## The blood a side starts with: full, or its build's (a Last stand's).
+static func start_blood(result: Dictionary, side: String) -> float:
+	var b = result.get("builds", {}).get(side)
+	if b is Dictionary and b.get("blood") != null:
+		return clampf(float(b["blood"]), 1.0, 100.0)
+	return 100.0
+
+
 static func make(result: Dictionary, turn_t = null, height := 130.0) -> BloodChart:
 	var c := BloodChart.new()
 	c.custom_minimum_size = Vector2(240, height)
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c._t.append(0.0)
-	c._a.append(100.0)
-	c._b.append(100.0)
+	c._a.append(start_blood(result, "a"))
+	c._b.append(start_blood(result, "b"))
 	for e in result["events"]:
 		if e["type"] == "tick":
 			c._t.append(float(e["t"]))
