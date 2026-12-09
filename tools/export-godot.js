@@ -1584,15 +1584,15 @@ function standCases() {
  * each served the others' builds and the matchup each round as the server
  * would (the ghosts given, then the round played); and a pair at its final.
  */
-function duoLobbyCases() {
-  const seed = 'golden:duo:lobby';
+function duoLobbyCases(relay = false) {
+  const seed = relay ? 'golden:duo:lobby:relay' : 'golden:duo:lobby';
   const order = ['s5', 's2', 's8', 's1', 's4', 's7', 's3', 's6'];
   const teams = [['s1', 's2'], ['s3', 's4'], ['s5', 's6'], ['s7', 's8']];
   const seats = order.slice().sort();
   const picks = Object.fromEntries(seats.map((x, i) => [x, WARRIOR_IDS[(i * 5 + 3) % WARRIOR_IDS.length]]));
   // Names for the players' seats: s3 and s4 are partners, and s4 sends s3
   // gifts (gold, then gear, by turns), served with each round.
-  const lobby = { order, teams, picks, names: { s1: 'P1', s3: 'P3', s4: 'P4', s6: 'P6' } };
+  const lobby = { order, teams, picks, names: { s1: 'P1', s3: 'P3', s4: 'P4', s6: 'P6' }, ...(relay ? { relay: true } : {}) };
   const meetings = [];
   for (let round = 1; round <= 14; round++) {
     const duels = [];
@@ -1616,6 +1616,8 @@ function duoLobbyCases() {
     const per = {};
     for (const x of live) {
       const ghost = { face: (round + x.charCodeAt(1)) % 2, builds: Object.fromEntries(Object.entries(builds).filter(([y]) => y !== x)) };
+      // A relay lobby: every pair's lead, by turns.
+      if (relay) ghost.leads = Object.fromEntries(teams.map((_, t) => [t, (round + t) % 2]));
       const gift = x === 's3' && live.includes('s4') ? runs.s4.gifts?.[round] : null;
       if (gift) ghost.gift = gift;
       runs[x].ghosts = { ...(runs[x].ghosts ?? {}), [round]: ghost };
@@ -1632,7 +1634,8 @@ function duoLobbyCases() {
   const finStart = structuredClone(fin);
   const finPlayed = Duo.playLobbyRound(fin);
   return [{ kind: 'duoLobby', seed, lobby, players, meetings, rounds,
-    final: { start: finStart, team: finPlayed.team, opponents: finPlayed.fights.map((f) => f.opponent.warriorId), end: fin } }];
+    final: { start: finStart, team: finPlayed.team, opponents: finPlayed.fights.map((f) => f.opponent.warriorId), end: fin } },
+    ...(relay ? [] : duoLobbyCases(true))];
 }
 
 function kitCases() {

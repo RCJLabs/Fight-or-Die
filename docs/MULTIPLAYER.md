@@ -172,10 +172,27 @@ duels a round (README, Duo run), against the other pairs
 - **One result for both:** partners' runs record the same team result
   (`playLobbyRound`). The server checks a Duo run from its own record of
   what it served, not from ghosts the client sends.
+- **Relay lobbies:** `{ duo: true, relay: true }` on create or quick match
+  (quick matches join only their own kind) plays each meeting as a relay
+  (README, Duo run; `duo.js` `lobbyRelay`). Each pair chooses its own lead,
+  every round: `POST …/face { round, face }` from either partner, where
+  face is the index in the pair's team of who goes first (the last choice
+  standing; no home pair). The view says `relay: true` and your pair's
+  `lead` so far; the other pair's isn't shown until the round is paired,
+  when both are served with the round (`duo_served.leads`, the view's
+  `ghosts[round].leads: { team: 0|1 }`). The relay is fought from the home
+  pair's side (seed `…:fight:<round>:relay:<home team>`) and mirrored for
+  the away pair's runs, so all four see the same duels. Champion rounds: a
+  pair relays against the champion (drawn for its first seat's warrior)
+  and a second foe (`lobbyChampionPair`). Ready records your own duel as
+  fought (its seed and your build with team synergies and wounds), so
+  watchers' fight codes replay it; a relay your partner held without you
+  has no duel of yours to watch.
 - Tests: `test/duo.test.js` (meetings, duels, four runs of one lobby
-  agreeing, the final), `test/lobby.test.js` (a Duo lobby played through)
-  and `godot/tests/duo_e2e.gd`: three Godot clients, two of them partners,
-  matchups chosen, every round checked.
+  agreeing, the final), `test/lobby.test.js` (a Duo lobby played through,
+  and a relay lobby: leads served, four runs agreeing, watchers' codes
+  replaying) and `godot/tests/duo_e2e.gd`: three Godot clients, two of them
+  partners, matchups and leads chosen, every round checked.
 
 ## Your ghosts
 
@@ -317,7 +334,7 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/lobbies/:code/ready` | `{ round, log, ghosts }` → lobby |
 | `POST /v1/lobbies/:code/leave` | `{ left }` |
 | `POST /v1/lobbies/:code/sit` | Duo lobby, before the draft: `{ seat }` → lobby |
-| `POST /v1/lobbies/:code/face` | Duo lobby, the home pair: `{ round, face }` → lobby |
+| `POST /v1/lobbies/:code/face` | Duo lobby, the home pair: `{ round, face }` → lobby; a relay lobby, either pair: its lead |
 | `POST /v1/lobbies/:code/ping` | Duo lobby: `{ ping }` (data/duo.js PINGS) → lobby |
 | `GET /v1/lobbies/:code/fights/:round` | the round's fights, each with its fight code, for watching |
 | `GET /v1/picks/:date` | `{ date, count, hows, matchups, you }` (`you` once you've called) |

@@ -22,6 +22,7 @@
  *
  * Live lobbies (server/lobbies.js); each answers with the lobby as you see it:
  *   POST  /v1/lobbies                { stamp, quick } → a new lobby, or an open quick match
+ *                                     (duo: a Duo lobby of four pairs; relay: its meetings played as relays)
  *   GET   /v1/lobbies/:code
  *   POST  /v1/lobbies/:code/join     { stamp }
  *   POST  /v1/lobbies/:code/start    the host starts the draft
@@ -30,6 +31,7 @@
  *   POST  /v1/lobbies/:code/leave
  *   POST  /v1/lobbies/:code/sit      { seat }: a Duo lobby, before the draft
  *   POST  /v1/lobbies/:code/face     { round, face }: a Duo lobby's home pair's matchup
+ *                                     (a relay lobby: either pair's lead, the index in its team of who goes first)
  *   POST  /v1/lobbies/:code/ping     { ping }: a Duo lobby, a quick ping to your partner (data/duo.js PINGS)
  *   GET   /v1/lobbies/:code/fights/:round   the round's fights, with codes to watch
  *
@@ -505,7 +507,7 @@ export function createApp(store, opts = {}) {
         const snap = store.snapshot(id);
         if (snap) builds[seat] = { id: snap.id, name: snap.name, code: snap.code };
       }
-      out[round] = { face: d.face, builds, ...(d.gift ? { gift: d.gift } : {}) };
+      out[round] = { face: d.face, builds, ...(d.gift ? { gift: d.gift } : {}), ...(d.leads ? { leads: d.leads } : {}) };
     }
     return out;
   }
@@ -544,10 +546,15 @@ export function createApp(store, opts = {}) {
       const mine = `${player.name}’s ${name(f.build)}`;
       const named = lobby.duo ? (against && f.ghost ? lobby.seats[against]?.name : null) : s?.name;
       const theirs = f.champion ? CHAMPIONS[f.champion].name : named ? `${named}’s ${name(f.foe)}` : `Rival ${name(f.foe)}`;
+      // A relay your partner held without you: no duel of yours to watch.
+      if (lobby.duo && !f.duel) continue;
       const b = f.side === 'b';
-      const code = encodeFight({ a: b ? f.foe : f.build, b: b ? f.build : f.foe, seed: `${run.seed}:fight:${f.round}`, arena: arenaFor(run.seed, f.round, null),
+      // A Duo lobby's duel as fought (verify.js: its seed, your build with
+      // team synergies and any wounds carried); a solo lobby's, the round's.
+      const mineBuild = f.fought ?? f.build;
+      const code = encodeFight({ a: b ? f.foe : mineBuild, b: b ? mineBuild : f.foe, seed: f.seed ?? `${run.seed}:fight:${f.round}`, arena: arenaFor(run.seed, f.round, null),
         names: b ? { a: theirs, b: mine } : { a: mine, b: theirs }, round: f.round });
-      lobby.fightLog[key] = { round: f.round, seat, against, champion: f.champion ?? null, side: f.side ?? 'a', outcome: f.outcome, method: f.method ?? null,
+      lobby.fightLog[key] = { round: f.round, seat, against, champion: f.champion ?? null, side: f.side ?? 'a', outcome: lobby.duo ? f.duel : f.outcome, method: f.method ?? null,
         names: b ? { a: theirs, b: mine } : { a: mine, b: theirs }, code };
     }
   }
@@ -604,7 +611,7 @@ export function createApp(store, opts = {}) {
         // The builds pinned when each said ready.
         const builds = {};
         for (const [seat, runId] of Object.entries(s.duo.builds)) if (store.snapshot(`${runId}:${round}`)) builds[seat] = `${runId}:${round}`;
-        store.duoServe(s.runId, round, s.duo.face, builds, s.duo.gift ?? null);
+        store.duoServe(s.runId, round, s.duo.face, builds, s.duo.gift ?? null, s.duo.leads ?? null);
         continue;
       }
       const snapId = `${s.theirRunId}:${round}`;
@@ -660,6 +667,8 @@ export function createApp(store, opts = {}) {
       // { team, home (yours chooses), face (the choice so far) }.
       view.duo = true;
       view.teams = DUO_TEAMS;
+      // A relay lobby (duo.js lobbyRelay): your pair's lead so far.
+      if (lobby.relay) view.relay = true;
       // Your pair's quick pings, oldest first: { seat, ping, you, name, at
       // (an id), ago (ms) }.
       const team = DUO_TEAMS.findIndex((tm) => tm.includes(you));
@@ -668,6 +677,7 @@ export function createApp(store, opts = {}) {
         const team = DUO_TEAMS.findIndex((tm) => tm.includes(you));
         const m = teamMeetings({ teams: DUO_TEAMS }, lobby.round);
         view.meeting = m ? { team: m.pairs[team], home: !!m.home[team], face: lobbies.faceFor(lobby, lobby.round, team) } : null;
+        if (lobby.relay) view.lead = lobbies.leadFor(lobby, lobby.round, team);
       }
     }
     if (lobby.order) {
@@ -708,9 +718,10 @@ export function createApp(store, opts = {}) {
     sameRules(body.stamp);
     const quick = !!body.quick;
     const duo = !!body.duo;
-    let lobby = quick ? lobbies.openQuick(stamp, player.id, duo) : null;
+    const relay = duo && !!body.relay;
+    let lobby = quick ? lobbies.openQuick(stamp, player.id, duo, relay) : null;
     if (lobby) lobbies.join(lobby, player);
-    else lobby = lobbies.create(player, { quick, duo, stamp, seed: `live:${randomBytes(9).toString('base64url')}` });
+    else lobby = lobbies.create(player, { quick, duo, relay, stamp, seed: `live:${randomBytes(9).toString('base64url')}` });
     lobbies.advance(lobby);
     return lobbyView(lobby, player);
   }

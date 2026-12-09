@@ -24,10 +24,12 @@ func _main() -> void:
 		quit(2)
 		return
 	var err: String = await _play(server)
+	if err == "":
+		err = await _play_relay(server)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("duo_e2e_"):
 			DirAccess.remove_absolute("user://" + f)
-	print("PASS     duo lobby" if err == "" else "FAIL     " + err)
+	print("PASS     duo lobby, two duels and relay" if err == "" else "FAIL     " + err)
 	quit(0 if err == "" else 1)
 
 
@@ -240,6 +242,120 @@ func _play(server: String) -> String:
 		if r["online"].get("off", false):
 			return "%s's run failed its check: %s" % [m.online["name"], r["online"].get("why", "")]
 	print("PASS     %d duels seen from both sides, %d matchups chosen, gifts arrived (%d gold, %d gear), every round checked" % [met, chose, gold_in, gear])
+	for m in mains:
+		m.live_leave()
+		m.queue_free()
+	return ""
+
+
+## A relay Duo lobby (Duo.lobby_relay): Ada and Bo partners, Cy with a bot.
+## Bo chooses their pair's lead each round; every run sees the same relays.
+func _play_relay(server: String) -> String:
+	var tag := str(Time.get_unix_time_from_system()).right(5).replace(".", "")
+	var names := ["Ari%s" % tag, "Ben%s" % tag, "Cal%s" % tag]
+	var mains: Array = []
+	for n in names:
+		var m := _new_main(n)
+		var e: String = await m.connect_online(server, n, true)
+		if e != "":
+			return "%s couldn't connect: %s" % [n, e]
+		mains.append(m)
+	var host: Main = mains[0]
+	var e: String = await host.live_create(false, true, true)
+	if e != "":
+		return "no relay lobby: %s" % e
+	if not host.live.get("relay", false):
+		return "not a relay lobby: %s" % host.live
+	for m in mains.slice(1):
+		e = await m.live_join(host.live_code)
+		if e != "":
+			return "couldn't join: %s" % e
+	e = await mains[1].live_sit("s2")
+	if e != "":
+		return "couldn't sit beside a friend: %s" % e
+	await _until(func(): return int(host.live["players"]) == 3, 10.0)
+	e = await host.live_start()
+	if e != "":
+		return "couldn't start: %s" % e
+	var drafted := func():
+		for m in mains:
+			if m.draft != null and m.draft.has("live") and Lobby.on_the_clock(m.draft) == Lobby.PLAYER and m.screen_name == "draft":
+				var free := Lobby.pickable(m.draft)
+				if not free.is_empty() and not m.get_meta("picking", false):
+					m.set_meta("picking", true)
+					m.draft_pick(free[0])
+					m.set_meta("picking", false)
+		return mains.all(func(m): return m.run != null and m.is_live_run())
+	if not await _until(drafted, 90.0):
+		return "the relay draft never finished"
+	if not mains.all(func(m): return Duo.is_relay(m.run)):
+		return "a relay lobby's run isn't a relay"
+	var ada: Main = mains[0]
+	var bo: Main = mains[1]
+	var met := 0
+	for round in range(1, 6):
+		var playing: Array = mains.filter(func(m): return m.run["status"] == "shopping" and m.is_live_run())
+		if playing.is_empty():
+			break
+		await _until(func(): return playing.all(func(m): return m.live is Dictionary and int(m.live.get("round", 0)) == round), 10.0)
+		# Bo sends Ada first on odd rounds, himself on even ones.
+		var want_ada_first := round % 2 == 1
+		if bo in playing:
+			var d: Dictionary = bo.duo_round()
+			if not d["choose"]:
+				return "round %d: Bo can't choose their lead" % round
+			await bo.set_duo_face(1 if want_ada_first else 0)
+		for m in playing:
+			for i in Run.RULES["shopSize"]:
+				var p = Run.preview_buy(m.run, i)
+				if p != null and p["cost"] <= m.run["gold"] and p["action"] in ["equip", "upgrade"]:
+					m.buy(i)
+			m.start_fight()
+		if not await _until(func(): return playing.all(func(m): return m.screen_name == "fight"), 30.0):
+			return "round %d's relays never started" % round
+		var seen := {}
+		var teams := {}
+		for m in playing:
+			var f: Dictionary = m.fight
+			if not f.has("relay"):
+				return "round %d: %s's fight isn't a relay" % [round, m.online["name"]]
+			var me := _seat(m)
+			teams[me] = f["team"]["outcome"]
+			# The relay's duels: [seat, foe, ticks, outcome] as this run saw them.
+			var line: Array = []
+			var k := 0
+			while m.screen_name == "fight" and k < 6:
+				var x: Dictionary = m.fight
+				var who: String = me if x["relay"]["who"] == "you" else str(Duo.mate_of(m.run["duo"]["lobby"], me))
+				line.append([who, str(x["opponent"].get("seat", "champion")), int(x["result"]["ticks"]), x["outcome"]])
+				m.screen.finish()
+				m.after_fight()
+				k += 1
+			seen[me] = line
+			if (m == ada or m == bo) and Duo.lobby_lead(m.run, 0, round) != (0 if want_ada_first else 1):
+				return "round %d: %s's run was served lead %d" % [round, m.online["name"], Duo.lobby_lead(m.run, 0, round)]
+			if m == ada and line[0][0] != ("s1" if want_ada_first else "s2"):
+				return "round %d: the wrong partner led: %s" % [round, line]
+		if seen.has("s1") and seen.has("s2") and seen["s1"] != seen["s2"]:
+			return "round %d: partners saw different relays: %s / %s" % [round, seen["s1"], seen["s2"]]
+		var flip := {"win": "loss", "loss": "win", "draw": "draw"}
+		for s in seen:
+			var foe: String = seen[s][0][1]
+			if seen.has(foe):
+				met += 1
+				var mirror: Array = seen[foe].map(func(x): return [x[1], x[0], x[2], flip[x[3]]])
+				if mirror != seen[s]:
+					return "round %d: %s and %s saw their relay differently: %s / %s" % [round, s, foe, seen[s], seen[foe]]
+		print("PASS     relay round %d: %s" % [round, teams])
+	if met == 0:
+		return "no relay between players"
+	for m in mains:
+		var r: Dictionary = m.run
+		if not await _until(func(): return int(r["online"].get("checked", 0)) == r["history"].size() or r["online"].get("off", false), 20.0):
+			return "%s's relay checks never came back" % m.online["name"]
+		if r["online"].get("off", false):
+			return "%s's relay run failed its check: %s" % [m.online["name"], r["online"].get("why", "")]
+	print("PASS     relay lobby: leads chosen, %d relays seen from both sides, every round checked" % met)
 	for m in mains:
 		m.live_leave()
 		m.queue_free()

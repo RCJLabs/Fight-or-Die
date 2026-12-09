@@ -17,7 +17,7 @@ import { TEAM_SYNERGIES } from '../data/teams.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { fightRulesForRun } from './arena.js';
 import { championOpponent, draftBot, fightOpponent, opponentFor } from './bot.js';
-import { simulateFight } from './combat.js';
+import { mirrorResult, simulateFight } from './combat.js';
 import { rivalFights } from './lobby.js';
 import { pairings } from './playon.js';
 import { totalWeight } from './fighter.js';
@@ -66,8 +66,8 @@ export function createDuoRun(warriorId, partner, seed, kit = null, relay = false
   return run;
 }
 
-/** Whether a run is a relay Duo run. */
-export const isRelay = (run) => !!run.duo?.relay && !run.duo?.lobby;
+/** Whether a run is a relay Duo run: offline, or in a relay Duo lobby. */
+export const isRelay = (run) => !!run.duo?.relay || !!run.duo?.lobby?.relay;
 
 /** Your partner this round: { warriorId, personality, build }. */
 export function partnerOf(run) {
@@ -358,6 +358,15 @@ export function duoSummary(fights, team) {
 // In a champion's round both of a pair face the champion, each their own
 // duel. What the server served is in run.ghosts[round]: { face, builds:
 // { seat: { id, name, code } } }.
+//
+// A relay Duo lobby (lobby.relay) plays each meeting as a relay instead
+// (lobbyRelay): each pair chooses its own lead (served as ghosts[round]
+// .leads: { team: 0|1, the index in lobby.teams[team] of who goes first }),
+// the relay is fought from the home pair's side (side a, seed
+// `${seed}:fight:${round}:relay:${home team}:${k}`) and mirrored for the
+// away pair, so all four runs see the same duels. In a champion's round a
+// pair relays against the champion (drawn for its first seat's warrior)
+// and a second foe, as offline.
 
 /** A run in a Duo lobby: your seat's warrior, the lobby as dealt. */
 export function createLobbyRun(warriorId, seed, lobby) {
@@ -476,12 +485,96 @@ export function lobbyFights(run) {
   return teamUp(fights);
 }
 
+/** A pair's lead in a relay Duo lobby's round, as served (0 if none). */
+export function lobbyLead(run, team, round = run.round) {
+  return run.ghosts?.[String(round)]?.leads?.[team] === 1 ? 1 : 0;
+}
+
+/** A pair's line-up in a relay lobby: [{ seat, build, served }] in the order they go out, team synergies on. */
+function lobbyLine(run, team, round, lead) {
+  const [u, v] = run.duo.lobby.teams[team];
+  const [bu, bv] = [seatBuild(run, u, round), seatBuild(run, v, round)];
+  const line = [
+    { seat: u, served: bu.served, build: withTeam(bu.build, bv.build) },
+    { seat: v, served: bv.served, build: withTeam(bv.build, bu.build) },
+  ];
+  return lead === 1 ? [line[1], line[0]] : line;
+}
+
+/**
+ * In a relay Duo lobby's champion round, the pair the run's pair relays
+ * against: the champion (drawn for its first seat's warrior) and a second
+ * foe of another warrior.
+ */
+export function lobbyChampionPair(run) {
+  const lobby = run.duo.lobby;
+  const team = teamOf(lobby, lobby.seat);
+  const first = championOpponent(run.seed, run.round, Run.championRound({ ...run, warriorId: lobby.picks[lobby.teams[team][0]] }));
+  let second = null;
+  for (let i = 0; i < DUO_RULES.pairTries; i++) {
+    second = opponentFor(`${run.seed}:pair:${team}${i || ''}`, run.round);
+    if (second.warriorId !== first.warriorId) break;
+  }
+  return [{ ...first, side: 'a' }, { ...second, side: 'a' }];
+}
+
+/**
+ * The run's round in a relay Duo lobby, fought: as relay() gives it, from
+ * the run's pair's side: { fights: [{ who, seat, build, opponent (with its
+ * seat, side and ghost), seed, result, outcome }], team }.
+ */
+export function lobbyRelay(run) {
+  const lobby = run.duo.lobby;
+  const round = run.round;
+  const team = teamOf(lobby, lobby.seat);
+  const rules = fightRulesForRun(run);
+  const champ = Run.championRound(run);
+  const m = champ ? null : teamMeetings(lobby, round);
+  const ours = lobbyLine(run, team, round, lobbyLead(run, team, round));
+  const who = (seat) => (seat === lobby.seat ? 'you' : 'partner');
+  const asOpp = (x, side) => ({
+    warriorId: lobby.picks[x.seat], personality: x.served ? 'ghost' : 'bot', build: x.build, seat: x.seat, side,
+    ...(x.served ? { ghost: { id: x.served.id ?? null, name: x.served.name ?? null } } : {}),
+  });
+  if (!m) {
+    const r = relay(ours.map((x) => ({ who: x.seat, build: x.build })), lobbyChampionPair(run), `${run.seed}:fight:${round}:relay:c${team}`, rules);
+    return { fights: r.fights.map((f) => ({ ...f, who: who(f.who), seat: f.who })), team: r.team };
+  }
+  const other = m.pairs[team];
+  const theirs = lobbyLine(run, other, round, lobbyLead(run, other, round));
+  const homeTeam = m.home[team] ? team : other;
+  const atHome = homeTeam === team;
+  const [hl, al] = atHome ? [ours, theirs] : [theirs, ours];
+  const bySeat = Object.fromEntries([...ours, ...theirs].map((x) => [x.seat, x]));
+  const r = relay(hl.map((x) => ({ who: x.seat, build: x.build })), al.map((x) => ({ warriorId: lobby.picks[x.seat], seat: x.seat, build: x.build })),
+    `${run.seed}:fight:${round}:relay:${homeTeam}`, rules);
+  const fights = r.fights.map((f) => {
+    const [mine, foe] = atHome ? [f.who, f.opponent.seat] : [f.opponent.seat, f.who];
+    const result = atHome ? f.result : mirrorResult(f.result);
+    return {
+      who: who(mine), seat: mine, build: atHome ? f.build : f.opponent.build,
+      opponent: { ...asOpp(bySeat[foe], atHome ? 'a' : 'b'), build: atHome ? f.opponent.build : f.build },
+      seed: f.seed, result, outcome: outcomeOf(result),
+    };
+  });
+  const flip = { win: 'loss', loss: 'win', draw: 'draw' };
+  const t = r.team;
+  return { fights, team: atHome ? t : { outcome: flip[t.outcome], score: [t.score[1], t.score[0]], blood: [t.blood[1], t.blood[0]] } };
+}
+
 /**
  * Fights the run's round in its Duo lobby and records the pair's result,
  * as verify.js replays it. Each fight's result is from the run's pair's
  * side (fightOpponent mirrors a side b fight). Returns { fights, team }.
  */
 export function playLobbyRound(run) {
+  if (isRelay(run)) {
+    const played = lobbyRelay(run);
+    const round = run.round;
+    Run.recordResult(run, played.team.outcome, relaySummary(played.fights, played.team, run.duo.partner), played.fights[0].opponent.build);
+    receiveServedGift(run, round);
+    return played;
+  }
   const rules = fightRulesForRun(run);
   const fights = lobbyFights(run).map((f) => {
     const result = fightOpponent(f.build, f.opponent, f.seed, rules);

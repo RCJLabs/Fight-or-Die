@@ -41,9 +41,12 @@ static func create_duo_run(warrior_id: String, partner: String, seed_value, kit 
 	return run
 
 
-## Whether a run is a relay Duo run.
+## Whether a run is a relay Duo run: offline, or in a relay Duo lobby.
 static func is_relay(run: Dictionary) -> bool:
-	return run.get("duo") is Dictionary and run["duo"].get("relay", false) == true and not run["duo"].has("lobby")
+	if not (run.get("duo") is Dictionary):
+		return false
+	var lobby = run["duo"].get("lobby")
+	return run["duo"].get("relay", false) == true or (lobby is Dictionary and lobby.get("relay", false) == true)
 
 
 ## Your partner this round: {warriorId, personality, build}.
@@ -497,6 +500,13 @@ static func lobby_fights(run: Dictionary) -> Array:
 ## Fights the run's round in its Duo lobby and records the pair's result
 ## (JS playLobbyRound). Returns {fights, team}.
 static func play_lobby_round(run: Dictionary) -> Dictionary:
+	if is_relay(run):
+		var played := lobby_relay(run)
+		var r := int(run["round"])
+		Run.record_result(run, played["team"]["outcome"], relay_summary(played["fights"], played["team"], run["duo"]["partner"]),
+			played["fights"][0]["opponent"]["build"])
+		receive_served_gift(run, r)
+		return played
 	var rules_now := Arena.fight_rules_for_run(run)
 	var fights: Array = []
 	for f in lobby_fights(run):
@@ -509,6 +519,100 @@ static func play_lobby_round(run: Dictionary) -> Dictionary:
 	Run.record_result(run, team["outcome"], duo_summary(fights, team), fights[0]["opponent"]["build"])
 	receive_served_gift(run, round)
 	return {"fights": fights, "team": team}
+
+
+## A pair's lead in a relay Duo lobby's round, as served (JS lobbyLead).
+static func lobby_lead(run: Dictionary, team: int, round := -1) -> int:
+	if round < 0:
+		round = int(run["round"])
+	var gh = run.get("ghosts")
+	var g = gh.get(str(round)) if gh is Dictionary else null
+	var leads = g.get("leads") if g is Dictionary else null
+	if not (leads is Dictionary):
+		return 0
+	var v = leads.get(str(team), leads.get(team))
+	return 1 if v != null and int(v) == 1 else 0
+
+
+## A pair's line-up in a relay lobby: [{seat, build, served}] in order.
+static func _lobby_line(run: Dictionary, team: int, round: int, lead: int) -> Array:
+	var seats: Array = run["duo"]["lobby"]["teams"][team]
+	var bu := seat_build(run, seats[0], round)
+	var bv := seat_build(run, seats[1], round)
+	var line := [
+		{"seat": seats[0], "served": bu["served"], "build": with_team(bu["build"], bv["build"])},
+		{"seat": seats[1], "served": bv["served"], "build": with_team(bv["build"], bu["build"])},
+	]
+	return [line[1], line[0]] if lead == 1 else line
+
+
+## In a relay Duo lobby's champion round, the champion and a second foe
+## the run's pair relays against (JS lobbyChampionPair).
+static func lobby_champion_pair(run: Dictionary) -> Array:
+	var lobby: Dictionary = run["duo"]["lobby"]
+	var round := int(run["round"])
+	var team := team_of(lobby, lobby["seat"])
+	var as_first := run.duplicate()
+	as_first["warriorId"] = lobby["picks"][lobby["teams"][team][0]]
+	var first: Dictionary = Bot.champion_opponent(run["seed"], round, Run.champion_round(as_first)).duplicate()
+	first["side"] = "a"
+	var second := {}
+	for i in int(rules()["pairTries"]):
+		second = Bot.opponent_for("%s:pair:%d%s" % [Rng.seed_string(run["seed"]), team, str(i) if i > 0 else ""], round)
+		if second["warriorId"] != first["warriorId"]:
+			break
+	second = second.duplicate()
+	second["side"] = "a"
+	return [first, second]
+
+
+## The run's round in a relay Duo lobby, fought, from its pair's side (JS
+## lobbyRelay): {fights: [{who, seat, build, opponent, seed, result,
+## outcome}], team}.
+static func lobby_relay(run: Dictionary) -> Dictionary:
+	var lobby: Dictionary = run["duo"]["lobby"]
+	var round := int(run["round"])
+	var team := team_of(lobby, lobby["seat"])
+	var rules_now := Arena.fight_rules_for_run(run)
+	var champ = Run.champion_round(run)
+	var m = null if champ != null else team_meetings(lobby, round)
+	var ours := _lobby_line(run, team, round, lobby_lead(run, team, round))
+	var seed := Rng.seed_string(run["seed"])
+	if m == null:
+		var cr := relay(ours.map(func(x): return {"who": x["seat"], "build": x["build"]}), lobby_champion_pair(run), "%s:fight:%d:relay:c%d" % [seed, round, team], rules_now)
+		for f in cr["fights"]:
+			f["seat"] = f["who"]
+			f["who"] = "you" if f["seat"] == lobby["seat"] else "partner"
+		return cr
+	var other: int = m["pairs"][team]
+	var theirs := _lobby_line(run, other, round, lobby_lead(run, other, round))
+	var home_team: int = team if m["home"][team] else other
+	var at_home := home_team == team
+	var hl: Array = ours if at_home else theirs
+	var al: Array = theirs if at_home else ours
+	var by_seat := {}
+	for x in ours + theirs:
+		by_seat[x["seat"]] = x
+	var r := relay(hl.map(func(x): return {"who": x["seat"], "build": x["build"]}),
+		al.map(func(x): return {"warriorId": lobby["picks"][x["seat"]], "seat": x["seat"], "build": x["build"]}),
+		"%s:fight:%d:relay:%d" % [seed, round, home_team], rules_now)
+	var fights: Array = []
+	for f in r["fights"]:
+		var mine: String = f["who"] if at_home else f["opponent"]["seat"]
+		var foe: String = f["opponent"]["seat"] if at_home else f["who"]
+		var result: Dictionary = f["result"] if at_home else Combat.mirror_result(f["result"])
+		var x: Dictionary = by_seat[foe]
+		var opp := {"warriorId": lobby["picks"][foe], "personality": "ghost" if x["served"] != null else "bot",
+			"build": f["opponent"]["build"] if at_home else f["build"], "seat": foe, "side": "a" if at_home else "b"}
+		if x["served"] != null:
+			opp["ghost"] = {"id": x["served"].get("id"), "name": x["served"].get("name")}
+		fights.append({"who": "you" if mine == lobby["seat"] else "partner", "seat": mine, "build": f["build"] if at_home else f["opponent"]["build"],
+			"opponent": opp, "seed": f["seed"], "result": result, "outcome": outcome_of(result)})
+	var t: Dictionary = r["team"]
+	if at_home:
+		return {"fights": fights, "team": t}
+	var flip := {"win": "loss", "loss": "win", "draw": "draw"}
+	return {"fights": fights, "team": {"outcome": flip[t["outcome"]], "score": [t["score"][1], t["score"][0]], "blood": [t["blood"][1], t["blood"][0]]}}
 
 
 ## Your partner's gift sent in round (served with it in a Duo lobby)

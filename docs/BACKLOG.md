@@ -901,8 +901,9 @@ order we'd take them.
   lobby (no free text), Say… in the shop, toasts and the pair's last two.
   The relay shipped 8 December 2026 for the offline Duo run (README, Duo
   run): one duel at a time, the winner staying in with its wounds; you
-  choose who leads; a champion leads its pair. Waits: the relay in Duo
-  lobbies (a lobby-wide format, the server serving each pair's order).
+  choose who leads; a champion leads its pair. The relay in Duo lobbies
+  shipped the same day: a lobby-wide format chosen at creation, each pair
+  choosing its lead in secret, the server serving both with the round.
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players

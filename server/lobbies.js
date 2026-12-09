@@ -119,7 +119,7 @@ export function lobbyFor(lobby, seat) {
 export function duoLobbyFor(lobby, seat) {
   const names = {};
   for (const [s, p] of Object.entries(lobby.seats)) names[s] = p.name;
-  return { seat, order: [...lobby.order], teams: DUO_TEAMS.map((t) => [...t]), picks: { ...lobby.picks }, names };
+  return { seat, order: [...lobby.order], teams: DUO_TEAMS.map((t) => [...t]), picks: { ...lobby.picks }, names, ...(lobby.relay ? { relay: true } : {}) };
 }
 
 /**
@@ -143,11 +143,11 @@ export function createLobbies({ now, random }) {
   }
 
   /** A new lobby, its host sitting in it. */
-  function create(player, { quick = false, stamp, seed, duo = false }) {
+  function create(player, { quick = false, stamp, seed, duo = false, relay = false }) {
     forget();
     const code = newCode();
     const lobby = {
-      code, stamp, seed, quick, duo: !!duo, host: player.id, status: 'open', created: now(), touched: now(), startAt: null,
+      code, stamp, seed, quick, duo: !!duo, relay: !!duo && !!relay, host: player.id, status: 'open', created: now(), touched: now(), startAt: null,
       // seat → { id, name, runId, state } for players; bots have none.
       seats: {}, joinOrder: [], order: null, offered: null, prefs: null, picks: {}, turn: 0, pickBy: null,
       round: 0, deadline: null,
@@ -157,11 +157,11 @@ export function createLobbies({ now, random }) {
     return lobby;
   }
 
-  /** An open quick match to join, if any, with these rules (a Duo one if duo). */
-  function openQuick(stamp, playerId, duo = false) {
+  /** An open quick match to join, if any, with these rules (a Duo one if duo, a relay if relay). */
+  function openQuick(stamp, playerId, duo = false, relay = false) {
     forget();
     for (const l of lobbies.values()) {
-      if (l.quick && l.status === 'open' && l.stamp === stamp && !!l.duo === !!duo && l.joinOrder.length < seatsOf(l).length && !l.joinOrder.includes(playerId)) return l;
+      if (l.quick && l.status === 'open' && l.stamp === stamp && !!l.duo === !!duo && !!l.relay === (!!duo && !!relay) && l.joinOrder.length < seatsOf(l).length && !l.joinOrder.includes(playerId)) return l;
     }
     return null;
   }
@@ -212,6 +212,14 @@ export function createLobbies({ now, random }) {
     if (round !== lobby.round) return 'Bad round.';
     if (face !== 0 && face !== 1) return 'Bad matchup.';
     const team = teamOf(lobby, seat);
+    // A relay lobby: each pair chooses who of it goes first (the index in
+    // its team), every round, the other pair not told until it's served.
+    if (lobby.relay) {
+      lobby.leads ??= {};
+      lobby.leads[round] = { ...lobby.leads[round], [team]: face };
+      lobby.touched = now();
+      return null;
+    }
     const m = teamMeetings(lobby, round);
     if (!m || !m.home[team]) return 'The other pair chooses this round.';
     lobby.faces ??= {};
@@ -247,6 +255,11 @@ export function createLobbies({ now, random }) {
     if (!m) return 0;
     const home = m.home[team] ? team : m.pairs[team];
     return lobby.faces?.[round]?.[home] === 1 ? 1 : 0;
+  }
+
+  /** A relay Duo lobby's pair's lead in a round (the index in its team of who goes first), 0 if none. */
+  function leadFor(lobby, round, team) {
+    return lobby.leads?.[round]?.[team] === 1 ? 1 : 0;
   }
 
   /** Leaves: before the draft the seat empties; after it, a bot takes over. */
@@ -373,7 +386,9 @@ export function createLobbies({ now, random }) {
         // The partner's gift, if they were ready with one this round.
         const mate = mateOf(lobby, s);
         const g = ready.includes(mate) && lobby.seats[mate].gift?.round === round ? lobby.seats[mate].gift.gift : null;
-        serve.push({ seat: s, runId: lobby.seats[s].runId, duo: { face: faceFor(lobby, round, team), builds, ...(g ? { gift: g } : {}) } });
+        // A relay lobby: both pairs' leads (one pair's in a champion's round).
+        const leads = lobby.relay ? Object.fromEntries([team, ...(m ? [m.pairs[team]] : [])].map((t) => [t, leadFor(lobby, round, t)])) : null;
+        serve.push({ seat: s, runId: lobby.seats[s].runId, duo: { face: faceFor(lobby, round, team), builds, ...(g ? { gift: g } : {}), ...(leads ? { leads } : {}) } });
       }
     } else if (!isLoot(round)) {
       const pairs = pairings(lobby.order, rivalFights(round) % (lobby.order.length - 1));
@@ -406,7 +421,7 @@ export function createLobbies({ now, random }) {
   }
 
   return {
-    create, openQuick, get, join, leave, sit, setFace, ping, faceFor, start, pick, advance, runOver, byRun, seatOf, active, available,
+    create, openQuick, get, join, leave, sit, setFace, ping, faceFor, leadFor, start, pick, advance, runOver, byRun, seatOf, active, available,
     setHooks: (h) => (hooks = h),
     size: () => lobbies.size,
   };

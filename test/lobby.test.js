@@ -370,3 +370,94 @@ test('lobbies: Duo partners send quick pings, kept on the pair, one at a time', 
   const solo = await call('POST', '/v1/lobbies', { stamp }, cy.token);
   assert.equal((await call('POST', `/v1/lobbies/${solo.code}/ping`, { ping: 'heavy' }, cy.token)).http, 409);
 });
+
+test('lobbies: a relay Duo lobby plays each meeting as one relay, the same in all four runs, each pair choosing its lead', async () => {
+  const Duo = await import('../src/engine/duo.js');
+  // A minute on: the requests per minute are counted on the test's clock.
+  clock += 60000;
+  const [ada, bo, cy, di] = await Promise.all(['Ada3', 'Bo3', 'Cy3', 'Di3'].map(seat));
+  const made = await call('POST', '/v1/lobbies', { stamp, duo: true, relay: true }, ada.token);
+  assert.equal(made.http, 200, made.error);
+  assert.equal(made.relay, true);
+  const code = made.code;
+  for (const p of [bo, cy, di]) assert.equal((await call('POST', `/v1/lobbies/${code}/join`, { stamp }, p.token)).http, 200);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/sit`, { seat: 's2' }, bo.token)).http, 200);
+  // A quick relay match isn't a two-duel one.
+  const other = await seat('Ed3');
+  const q = await call('POST', '/v1/lobbies', { stamp, duo: true, quick: true }, other.token);
+  assert.equal(q.relay, undefined);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/start`, {}, ada.token)).status, 'draft');
+  const players = [ada, bo, cy, di];
+  await draft(code, players);
+  for (const p of players) {
+    const pv = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+    p.seat = pv.you;
+    p.run = Duo.createLobbyRun(pv.run.warriorId, pv.run.seed, pv.run.duo);
+    assert.equal(Duo.isRelay(p.run), true);
+    p.run.log = [];
+    p.run.ghosts = {};
+    p.runId = pv.run.id;
+  }
+  let met = 0;
+  let champs = 0;
+  for (let round = 1; round <= 6; round++) {
+    clock += 60000;
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      // Each pair chooses its own lead, every round: Bo, then Ada, by turns; Cy goes first.
+      if (p === bo || p === cy) {
+        const lead = p === bo ? round % 2 : p.run.duo.lobby.teams[Duo.teamOf(p.run.duo.lobby, p.seat)].indexOf(p.seat);
+        const r = await call('POST', `/v1/lobbies/${code}/face`, { round, face: lead }, p.token);
+        assert.equal(r.http, 200, r.error);
+        assert.equal(r.lead, lead);
+      }
+      for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
+      const r = await call('POST', `/v1/lobbies/${code}/ready`, { round, log: p.run.log, ghosts: p.run.ghosts }, p.token);
+      assert.equal(r.http, 200, r.error);
+    }
+    const out = {};
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      const pv = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+      assert.equal(pv.resolved, round);
+      p.run.ghosts = pv.ghosts;
+      const leads = pv.ghosts[round].leads;
+      assert.ok(leads, 'the leads are served');
+      const team = Duo.teamOf(p.run.duo.lobby, p.seat);
+      if (p === bo || p === ada) assert.equal(leads[team], round % 2);
+      if (Run.championRound(p.run)) champs++;
+      const played = Duo.playLobbyRound(p.run);
+      // The pair's lead goes first.
+      assert.equal(played.fights[0].seat, p.run.duo.lobby.teams[team][leads[team]]);
+      out[p.seat] = played;
+      const c = await call('POST', `/v1/runs/${p.runId}/check`, { log: p.run.log, ghosts: p.run.ghosts }, p.token);
+      assert.equal(c.http, 200, c.error);
+    }
+    // Partners record one relay; the pair they met, the same duels from the other side.
+    for (const [s, o] of Object.entries(out)) {
+      const lobby = ada.run.duo.lobby;
+      const mate = Duo.mateOf(lobby, s);
+      if (out[mate]) assert.deepEqual(out[mate].fights.map((f) => [f.seed, f.result.ticks, f.outcome]), o.fights.map((f) => [f.seed, f.result.ticks, f.outcome]));
+      const foeSeat = o.fights[0].opponent.seat;
+      if (foeSeat && out[foeSeat]) {
+        met++;
+        const flip = { win: 'loss', loss: 'win', draw: 'draw' };
+        assert.equal(out[foeSeat].team.outcome, flip[o.team.outcome]);
+        assert.deepEqual(out[foeSeat].fights.map((f) => [f.seed, f.result.ticks, flip[f.outcome]]), o.fights.map((f) => [f.seed, f.result.ticks, f.outcome]));
+      }
+    }
+  }
+  assert.ok(met > 0, 'pairs of players met');
+  assert.ok(champs > 0, 'a champion round was played');
+  // The watchers' codes replay each duel as it was fought.
+  for (let round = 1; round <= 6; round++) {
+    const end = await call('GET', `/v1/lobbies/${code}/fights/${round}`, undefined, ada.token);
+    assert.equal(end.http, 200, end.error);
+    for (const f of end.fights) {
+      const d = decodeFight(f.code);
+      assert.ok(d.ok);
+      const r = simulateFight(d.fight.a, d.fight.b, d.fight.seed, { arena: d.fight.arena });
+      assert.equal(r.winner === 'a' ? 'win' : r.winner === 'b' ? 'loss' : 'draw', f.outcome, `round ${round}: ${f.names.a} v ${f.names.b}`);
+    }
+  }
+});

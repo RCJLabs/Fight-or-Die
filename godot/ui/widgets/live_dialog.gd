@@ -12,6 +12,8 @@ var _status: Label
 var _busy := false
 ## Teams of two (a Duo lobby) for quick match and a new lobby.
 var _duo := false
+## A Duo lobby's meetings played as relays (Duo.lobby_relay).
+var _relay := false
 
 
 static func open(m: Main) -> LiveDialog:
@@ -55,17 +57,24 @@ func _fill() -> void:
 
 
 func _outside(keep: String) -> void:
-	Ui.label(_box, "Play a run with up to five other people: draft together, shop on one clock and fight each other. Bots fill the empty seats." if not _duo else \
-		"Teams of two: eight seats as four pairs. Each round your pair meets another, two duels: 2–0 wins, a split goes on blood left. Sit beside a friend, or play with a bot partner.", "Small")
-	var mode := Ui.segmented(_box, [["Alone", false, "Six seats, one each"], ["Teams of two", true, "Eight seats as four pairs"]], _duo, func(v):
-		_duo = bool(v)
-		_fill())
+	var about := "Play a run with up to five other people: draft together, shop on one clock and fight each other. Bots fill the empty seats."
+	if _relay:
+		about = "Teams of two, as a relay: each round your pair meets another one duel at a time, the winner staying in with its wounds. Each pair chooses who goes first; the pair left standing wins."
+	elif _duo:
+		about = "Teams of two: eight seats as four pairs. Each round your pair meets another, two duels: 2–0 wins, a split goes on blood left. Sit beside a friend, or play with a bot partner."
+	Ui.label(_box, about, "Small")
+	var now := "relay" if _relay else ("duo" if _duo else "alone")
+	var mode := Ui.segmented(_box, [["Alone", "alone", "Six seats, one each"], ["Teams of two", "duo", "Eight seats as four pairs, two duels a round"],
+		["Relay", "relay", "Eight seats as four pairs, a relay a round"]], now, func(v):
+			_duo = v != "alone"
+			_relay = v == "relay"
+			_fill())
 	mode.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var row := Ui.hbox(_box, 8)
-	var quick := Ui.button(row, "Quick match", func(): _go(main.live_create.bind(true, _duo)), "PrimaryButton")
+	var quick := Ui.button(row, "Quick match", func(): _go(main.live_create.bind(true, _duo, _relay)), "PrimaryButton")
 	quick.tooltip_text = "Join whoever is waiting, or wait for someone. It starts 30 seconds after a second player joins."
 	quick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var mine := Ui.button(row, "New lobby", func(): _go(main.live_create.bind(false, _duo)))
+	var mine := Ui.button(row, "New lobby", func(): _go(main.live_create.bind(false, _duo, _relay)))
 	mine.tooltip_text = "A lobby of your own, with a code to send to friends. You start it."
 	mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Ui.label(_box, "Or join a friend's lobby with its code:", "SmallMuted")

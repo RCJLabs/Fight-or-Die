@@ -129,16 +129,25 @@ export function replayRun(claim) {
       let outcome;
       let opponent;
       let result;
+      // A Duo lobby's duel as fought (its seed, both builds), for the
+      // lobby's watchers: yours, the first of yours in a relay; none in a
+      // relay your partner held without you.
+      let duel = null;
       if (run.duo?.lobby) {
         const played = playLobbyRound(run);
-        ({ opponent, result } = played.fights[0]);
+        const f = played.fights.find((x) => x.who === 'you') ?? null;
+        ({ opponent, result } = f ?? played.fights[0]);
         outcome = played.team.outcome;
+        duel = f && { seed: f.seed, build: f.build };
       } else ({ outcome, opponent, result } = playRound(run));
       if (outcome !== op[1]) return fail(`Round ${before.round} was a ${outcome}, not a ${op[1]}.`, i);
       // foe and side: the fight as it was simulated, for a live lobby's
       // spectators (server/app.js).
       fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis, foe: opponent.build, side: opponent.side ?? 'a', method: result.method,
-        ...(run.duo?.lobby ? { against: opponent.seat ?? null, duel: result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw' } : {}) });
+        ...(run.duo?.lobby
+          ? { against: duel ? opponent.seat ?? null : null, duel: duel ? (result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw') : null,
+              seed: duel?.seed ?? null, fought: duel?.build ?? null }
+          : {}) });
       continue;
     }
     // Both players in a live lobby must see one fight: no cries there.
