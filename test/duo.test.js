@@ -80,3 +80,97 @@ test('duo: rounds are deterministic', () => {
   };
   assert.deepEqual(play(), play());
 });
+
+// ── Duo lobbies ───────────────────────────────────────────────────────────
+
+import { CHAMPION_RULES } from '../src/data/champions.js';
+import { encodeBuild } from '../src/engine/replay.js';
+import { replayRun } from '../src/engine/verify.js';
+
+const SEATS8 = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'];
+const TEAMS = [['s1', 's2'], ['s3', 's4'], ['s5', 's6'], ['s7', 's8']];
+
+function duoLobby(seed) {
+  const order = ['s5', 's2', 's8', 's1', 's4', 's7', 's3', 's6'];
+  const picks = Object.fromEntries(SEATS8.map((s, i) => [s, WARRIOR_IDS[(i * 3 + seed.length) % WARRIOR_IDS.length]]));
+  return { order, teams: TEAMS, picks };
+}
+
+test('duo lobbies: pairs meet in a round robin, home alternating, every seat in one duel', () => {
+  const lobby = { ...duoLobby('x'), seat: 's1' };
+  const met = {};
+  for (let round = 1; round <= 14; round++) {
+    const m = Duo.teamMeetings(lobby, round);
+    if (CHAMPION_RULES.lootRounds.includes(round)) {
+      assert.equal(m, null);
+      continue;
+    }
+    for (const [a, b] of Object.entries(m.pairs)) {
+      assert.equal(m.pairs[b], Number(a));
+      assert.notEqual(m.home[a], m.home[b], 'one of each meeting is home');
+      const key = [a, b].sort().join();
+      (met[key] ??= []).push(m.home[Math.min(Number(a), b)]);
+    }
+    for (const face of [0, 1]) {
+      const seen = new Map();
+      for (let t = 0; t < 4; t++) {
+        for (const d of Duo.lobbyDuels(lobby, 'seed', round, t, face)) {
+          const key = [...d.seats].sort().join();
+          if (seen.has(key)) assert.equal(seen.get(key), d.seed, 'both sides fight one duel');
+          else seen.set(key, d.seed);
+        }
+      }
+      assert.equal(seen.size, 4, 'four duels, every seat in one');
+    }
+  }
+  for (const homes of Object.values(met)) assert.ok(homes.includes(true) && homes.includes(false), 'home alternates');
+});
+
+test('duo lobbies: the runs of a lobby agree on every duel, and the server can replay them', () => {
+  const seed = 'duo:live';
+  const base = duoLobby(seed);
+  const players = ['s1', 's3', 's4', 's6'];
+  const runs = Object.fromEntries(players.map((s) => [s, Duo.createLobbyRun(base.picks[s], seed, { ...base, seat: s })]));
+  for (const r of Object.values(runs)) r.log = [];
+  const faces = {};
+  for (let round = 1; round <= 8 && Object.values(runs).some((r) => r.status === 'shopping'); round++) {
+    const live = players.filter((s) => runs[s].status === 'shopping' && runs[s].round === round);
+    const builds = Object.fromEntries(live.map((s) => [s, { id: `${s}:${round}`, name: s, code: encodeBuild({ build: Run.toBuild(runs[s]), name: s, round }) }]));
+    faces[round] = round % 2;
+    for (const s of live) {
+      runs[s].ghosts ??= {};
+      runs[s].ghosts[round] = { face: faces[round], builds: Object.fromEntries(Object.entries(builds).filter(([x]) => x !== s)) };
+    }
+    const results = {};
+    for (const s of live) results[s] = Duo.playLobbyRound(runs[s]);
+    for (const s of live) {
+      const { fights, team } = results[s];
+      // Each duel is seen alike by whoever else is in it.
+      for (const f of fights) {
+        for (const t of live) {
+          if (t === s) continue;
+          const g = results[t].fights.find((x) => x.seat === f.opponent.seat && x.opponent.seat === f.seat);
+          if (!g) continue;
+          assert.equal(g.seed, f.seed);
+          assert.equal(g.result.ticks, f.result.ticks);
+          assert.equal(g.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[f.outcome]);
+        }
+      }
+      // Partners record one result; pairs that met, opposite ones.
+      const mate = Duo.mateOf(base, s);
+      if (results[mate]) assert.equal(results[mate].team.outcome, team.outcome);
+      const foe = fights[0].opponent.seat;
+      if (foe && results[foe]) assert.equal(results[foe].team.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[team.outcome]);
+    }
+  }
+  // The server's replay agrees with each run.
+  for (const s of players) {
+    const r = runs[s];
+    const fightsLogged = r.log.filter((op) => op[0] === 'fight').length;
+    assert.ok(fightsLogged > 0);
+    const out = replayRun({ seed, warriorId: base.picks[s], duo: { ...base, seat: s }, log: r.log, ghosts: r.ghosts });
+    assert.ok(out.ok, out.error);
+    assert.equal(out.run.wins, r.wins);
+    assert.equal(out.run.lives, r.lives);
+  }
+});

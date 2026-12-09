@@ -26,6 +26,8 @@
  *   POST  /v1/lobbies/:code/pick     { warriorId }
  *   POST  /v1/lobbies/:code/ready    { round, log, ghosts }: done shopping
  *   POST  /v1/lobbies/:code/leave
+ *   POST  /v1/lobbies/:code/sit      { seat }: a Duo lobby, before the draft
+ *   POST  /v1/lobbies/:code/face     { round, face }: a Duo lobby's home pair's matchup
  *   GET   /v1/lobbies/:code/fights/:round   the round's fights, with codes to watch
  *
  * Pick the winner (server/picks.js), a day's five matchups of real builds:
@@ -48,7 +50,8 @@ import { CUSTOMS } from '../src/data/customs.js';
 import { RULES, dailyMutator, mutatorId, toBuild } from '../src/engine/run.js';
 import { replayRun } from '../src/engine/verify.js';
 import { rivalFights } from '../src/engine/lobby.js';
-import { SEATS, createLobbies, lobbyFor, pairings } from './lobbies.js';
+import { DUO_TEAMS, createLobbies, duoLobbyFor, lobbyFor, pairings, seatsOf } from './lobbies.js';
+import { teamMeetings } from '../src/engine/duo.js';
 import { PICKS_RULES, badCalls, dealPicks, fightPick, scoreCalls, shownSide } from './picks.js';
 
 export const LIMITS = {
@@ -439,13 +442,18 @@ export function createApp(store, opts = {}) {
       return new HttpError(422, why);
     };
     const served = store.servedFor(run.id);
-    for (const [round, g] of Object.entries(ghosts)) {
+    // (A Duo lobby's run is replayed with the server's own record of it.)
+    if (!run.live?.duo) for (const [round, g] of Object.entries(ghosts)) {
       const s = served.find((x) => String(x.round) === round);
       if (!s || g?.id !== s.id || g?.code !== s.code || (g?.side ?? null) !== (s.side ?? null)) {
         throw spoil(`Round ${round}’s ghost isn’t one the server gave.`);
       }
     }
-    const claim = run.live
+    // A Duo lobby's run is replayed with what the server served it, whatever
+    // the claim says: its rounds depend on others' builds.
+    const claim = run.live?.duo
+      ? { seed: run.seed, warriorId: run.live.warriorId, duo: run.live.duo, log: body.log, ghosts: duoGhosts(run.id) }
+      : run.live
       ? { seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby, log: body.log, ghosts }
       : { seed: run.seed, unlocked: body.roster ?? null, warriorId: body.warriorId, heroic: body.heroic ?? 0, mutator: body.mutator ?? null, nemesis: body.nemesis ?? null, kit: body.kit ?? null, log: body.log, ghosts };
     const r = replayRun(claim);
@@ -484,6 +492,20 @@ export function createApp(store, opts = {}) {
     return { r, out };
   }
 
+  /** A Duo lobby run's rounds as served: { round: { face, builds: { seat: { id, name, code } } } }. */
+  function duoGhosts(runId) {
+    const out = {};
+    for (const [round, d] of Object.entries(store.duoServed(runId))) {
+      const builds = {};
+      for (const [seat, id] of Object.entries(d.builds)) {
+        const snap = store.snapshot(id);
+        if (snap) builds[seat] = { id: snap.id, name: snap.name, code: snap.code };
+      }
+      out[round] = { face: d.face, builds };
+    }
+    return out;
+  }
+
   /** A round's build becomes the run's ghost for it; once there, it can't change. */
   function pin(player, run, round, build, wins, losses, spoil, key = stamp) {
     const snapId = `${run.id}:${round}`;
@@ -514,9 +536,10 @@ export function createApp(store, opts = {}) {
       if (lobby.fightLog[key]) continue;
       const s = served.find((x) => x.round === f.round);
       const loot = CHAMPION_RULES.lootRounds.includes(f.round);
-      const against = f.champion || loot ? null : (s?.seat ?? pairings(lobby.order, rivalFights(f.round) % (lobby.order.length - 1))[seat]);
+      const against = f.champion || loot ? null : lobby.duo ? f.against : (s?.seat ?? pairings(lobby.order, rivalFights(f.round) % (lobby.order.length - 1))[seat]);
       const mine = `${player.name}’s ${name(f.build)}`;
-      const theirs = f.champion ? CHAMPIONS[f.champion].name : s ? `${s.name}’s ${name(f.foe)}` : `Rival ${name(f.foe)}`;
+      const named = lobby.duo ? (against && f.ghost ? lobby.seats[against]?.name : null) : s?.name;
+      const theirs = f.champion ? CHAMPIONS[f.champion].name : named ? `${named}’s ${name(f.foe)}` : `Rival ${name(f.foe)}`;
       const b = f.side === 'b';
       const code = encodeFight({ a: b ? f.foe : f.build, b: b ? f.build : f.foe, seed: `${run.seed}:fight:${f.round}`, arena: arenaFor(run.seed, f.round, null),
         names: b ? { a: theirs, b: mine } : { a: mine, b: theirs }, round: f.round });
@@ -560,18 +583,26 @@ export function createApp(store, opts = {}) {
 
   /** The draft is done: each player's run starts, on the lobby's seed. */
   function startLobbyRuns(lobby) {
-    for (const seat of SEATS) {
+    for (const seat of seatsOf(lobby)) {
       const p = lobby.seats[seat];
       if (!p || p.state !== 'playing') continue;
       p.runId = randomUUID();
-      store.addRun({ id: p.runId, playerId: p.id, seed: lobby.seed, stamp, created: now(),
-        live: { code: lobby.code, warriorId: lobby.picks[seat], lobby: lobbyFor(lobby, seat) } });
+      const live = lobby.duo ? { code: lobby.code, warriorId: lobby.picks[seat], duo: duoLobbyFor(lobby, seat) }
+        : { code: lobby.code, warriorId: lobby.picks[seat], lobby: lobbyFor(lobby, seat) };
+      store.addRun({ id: p.runId, playerId: p.id, seed: lobby.seed, stamp, created: now(), live });
     }
   }
 
   /** A round is paired: each player meets the other's build for it, pinned when they said ready. */
   function serveLobbyRound(lobby, round, serve) {
     for (const s of serve) {
+      if (s.duo) {
+        // The builds pinned when each said ready.
+        const builds = {};
+        for (const [seat, runId] of Object.entries(s.duo.builds)) if (store.snapshot(`${runId}:${round}`)) builds[seat] = `${runId}:${round}`;
+        store.duoServe(s.runId, round, s.duo.face, builds);
+        continue;
+      }
       const snapId = `${s.theirRunId}:${round}`;
       if (store.snapshot(snapId)) store.serve(s.runId, round, snapId, s.against, s.side);
     }
@@ -584,7 +615,7 @@ export function createApp(store, opts = {}) {
    * none for a seat that's at the final.
    */
   function nextFights(lobby, you, seats) {
-    if (lobby.status !== 'play' || CHAMPION_RULES.lootRounds.includes(lobby.round) || !lobby.order) return [];
+    if (lobby.duo || lobby.status !== 'play' || CHAMPION_RULES.lootRounds.includes(lobby.round) || !lobby.order) return [];
     const bySeat = Object.fromEntries(seats.map((x) => [x.seat, x]));
     const who = (seat) => {
       const x = bySeat[seat];
@@ -611,7 +642,7 @@ export function createApp(store, opts = {}) {
       let r = 0;
       for (const s of lobby.order) label[s] = s === you ? 'you' : `r${++r}`;
     }
-    const seats = SEATS.map((seat) => {
+    const seats = seatsOf(lobby).map((seat) => {
       const p = lobby.seats[seat];
       const run = p?.runId ? store.run(p.runId) : null;
       return { seat, label: label[seat] ?? null, name: p?.name ?? null, state: p?.state ?? 'bot', you: seat === you,
@@ -620,6 +651,17 @@ export function createApp(store, opts = {}) {
     const me = you ? lobby.seats[you] : null;
     const view = { code: lobby.code, status: lobby.status, quick: lobby.quick, host: lobby.host === player.id, you, seats,
       players: lobby.joinOrder.length, startsIn: lobby.status === 'open' && lobby.startAt != null ? Math.max(0, lobby.startAt - t) : null };
+    if (lobby.duo) {
+      // A Duo lobby: its pairs, and in play, whom yours meets this round:
+      // { team, home (yours chooses), face (the choice so far) }.
+      view.duo = true;
+      view.teams = DUO_TEAMS;
+      if (lobby.status === 'play' && you) {
+        const team = DUO_TEAMS.findIndex((tm) => tm.includes(you));
+        const m = teamMeetings({ teams: DUO_TEAMS }, lobby.round);
+        view.meeting = m ? { team: m.pairs[team], home: !!m.home[team], face: lobbies.faceFor(lobby, lobby.round, team) } : null;
+      }
+    }
     if (lobby.order) {
       view.draft = { order: lobby.order, offered: lobby.offered, picks: lobby.picks, turn: lobby.turn,
         left: lobby.status === 'draft' ? Math.max(0, lobby.pickBy - t) : 0 };
@@ -635,8 +677,13 @@ export function createApp(store, opts = {}) {
     }
     if (me?.runId) {
       const run = store.run(me.runId);
-      view.run = { id: run.id, seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby };
-      view.ghosts = Object.fromEntries(store.servedFor(run.id).map((g) => [g.round, { id: g.id, name: g.name, code: g.code, side: g.side ?? undefined }]));
+      if (run.live.duo) {
+        view.run = { id: run.id, seed: run.seed, warriorId: run.live.warriorId, duo: run.live.duo };
+        view.ghosts = duoGhosts(run.id);
+      } else {
+        view.run = { id: run.id, seed: run.seed, warriorId: run.live.warriorId, lobby: run.live.lobby };
+        view.ghosts = Object.fromEntries(store.servedFor(run.id).map((g) => [g.round, { id: g.id, name: g.name, code: g.code, side: g.side ?? undefined }]));
+      }
     }
     return view;
   }
@@ -652,9 +699,10 @@ export function createApp(store, opts = {}) {
     const player = auth(req);
     sameRules(body.stamp);
     const quick = !!body.quick;
-    let lobby = quick ? lobbies.openQuick(stamp, player.id) : null;
+    const duo = !!body.duo;
+    let lobby = quick ? lobbies.openQuick(stamp, player.id, duo) : null;
     if (lobby) lobbies.join(lobby, player);
-    else lobby = lobbies.create(player, { quick, stamp, seed: `live:${randomBytes(9).toString('base64url')}` });
+    else lobby = lobbies.create(player, { quick, duo, stamp, seed: `live:${randomBytes(9).toString('base64url')}` });
     lobbies.advance(lobby);
     return lobbyView(lobby, player);
   }
@@ -684,6 +732,12 @@ export function createApp(store, opts = {}) {
       return { left: true };
     } else if (action === 'ready') {
       ready(player, lobby, body);
+    } else if (action === 'sit') {
+      const err = lobbies.sit(lobby, player.id, String(body.seat ?? ''));
+      if (err) throw new HttpError(409, err);
+    } else if (action === 'face') {
+      const err = lobbies.setFace(lobby, player.id, Number(body.round), Number(body.face));
+      if (err) throw new HttpError(409, err);
     }
     return lobbyView(lobby, player);
   }
@@ -855,7 +909,7 @@ export function createApp(store, opts = {}) {
         return { round, fights: lobbyFights(lobby, lobbies.seatOf(lobby, player.id), round) };
       }
       if (m === 'POST' && p.length === 4 && p[3] === 'join') return joinLobby(req, p[2], body);
-      if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);
+      if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave', 'sit', 'face'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);
     }
     if (p[1] === 'challenges') {
       if (m === 'POST' && p.length === 2) return newChallenge(req, body);

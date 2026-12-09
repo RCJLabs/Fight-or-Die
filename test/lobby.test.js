@@ -233,3 +233,80 @@ test('lobbies: a lie in the ready claim spoils the run, and strangers can’t lo
   assert.equal(bad.http, 422);
   assert.equal(v.seats.filter((s) => s.state === 'bot').length, 5);
 });
+
+test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agrees each round', async () => {
+  const Duo = await import('../src/engine/duo.js');
+  const [ada, bo, cy, di] = await Promise.all(['Ada2', 'Bo2', 'Cy2', 'Di2'].map(seat));
+  const made = await call('POST', '/v1/lobbies', { stamp, duo: true }, ada.token);
+  assert.equal(made.http, 200, made.error);
+  assert.equal(made.duo, true);
+  assert.equal(made.seats.length, 8);
+  const code = made.code;
+  for (const p of [bo, cy, di]) assert.equal((await call('POST', `/v1/lobbies/${code}/join`, { stamp }, p.token)).http, 200);
+  // Players spread over the pairs as they join; Bo sits with Ada.
+  let v = await call('GET', `/v1/lobbies/${code}`, undefined, bo.token);
+  assert.deepEqual(v.seats.filter((s) => s.name).map((s) => s.seat), ['s1', 's3', 's5', 's7']);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/sit`, { seat: 's1' }, bo.token)).http, 409);
+  v = await call('POST', `/v1/lobbies/${code}/sit`, { seat: 's2' }, bo.token);
+  assert.equal(v.http, 200, v.error);
+  assert.equal(v.you, 's2');
+  assert.equal((await call('POST', `/v1/lobbies/${code}/start`, {}, ada.token)).status, 'draft');
+  const players = [ada, bo, cy, di];
+  await draft(code, players);
+  for (const p of players) {
+    const pv = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+    p.seat = pv.you;
+    p.run = Duo.createLobbyRun(pv.run.warriorId, pv.run.seed, pv.run.duo);
+    p.run.log = [];
+    p.run.ghosts = {};
+    p.runId = pv.run.id;
+  }
+  assert.equal(Duo.mateOf(ada.run.duo.lobby, 's1'), 's2');
+  let chose = 0;
+  let metPlayers = 0;
+  for (let round = 1; round <= 5; round++) {
+    // The home pair chooses the matchup; the other can't.
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      const pv = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+      if (!pv.meeting) continue;
+      const r = await call('POST', `/v1/lobbies/${code}/face`, { round, face: 1 }, p.token);
+      assert.equal(r.http, pv.meeting.home ? 200 : 409, r.error);
+      if (pv.meeting.home) {
+        assert.equal(r.meeting.face, 1);
+        chose++;
+      }
+    }
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      for (let i = 0; i < Run.RULES.shopSize; i++) Run.buy(p.run, i);
+      const r = await call('POST', `/v1/lobbies/${code}/ready`, { round, log: p.run.log, ghosts: p.run.ghosts }, p.token);
+      assert.equal(r.http, 200, r.error);
+    }
+    const out = {};
+    for (const p of players) {
+      if (p.run.status !== 'shopping') continue;
+      const pv = await call('GET', `/v1/lobbies/${code}`, undefined, p.token);
+      assert.equal(pv.resolved, round);
+      p.run.ghosts = pv.ghosts;
+      const played = Duo.playLobbyRound(p.run);
+      out[p.seat] = played;
+      if (played.fights[0].opponent.ghost) metPlayers++;
+      const c = await call('POST', `/v1/runs/${p.runId}/check`, { log: p.run.log, ghosts: p.run.ghosts }, p.token);
+      assert.equal(c.http, 200, c.error);
+      assert.equal(c.fights, round);
+    }
+    // Partners record one result; a pair met by another records the opposite.
+    for (const [s, o] of Object.entries(out)) {
+      const mate = Duo.mateOf(ada.run.duo.lobby, s);
+      if (out[mate]) assert.equal(out[mate].team.outcome, o.team.outcome);
+      const foe = o.fights[0].opponent.seat;
+      if (foe && out[foe]) assert.equal(out[foe].team.outcome, { win: 'loss', loss: 'win', draw: 'draw' }[o.team.outcome]);
+    }
+  }
+  assert.ok(chose > 0, 'a home pair chose a matchup');
+  assert.ok(metPlayers > 0, 'players met each other');
+  const end = await call('GET', `/v1/lobbies/${code}/fights/1`, undefined, ada.token);
+  assert.equal(end.http, 200, end.error);
+  for (const f of end.fights) assert.ok(decodeFight(f.code).ok);
+});

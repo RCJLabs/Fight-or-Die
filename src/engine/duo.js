@@ -11,11 +11,15 @@
  * bot of another warrior. You choose which of them you face, except a
  * champion, who's yours.
  */
+import { CHAMPION_RULES } from '../data/champions.js';
 import { DUO_RULES } from '../data/duo.js';
 import { WARRIOR_IDS } from '../data/warriors.js';
 import { fightRulesForRun } from './arena.js';
-import { championOpponent, draftBot, opponentFor } from './bot.js';
+import { championOpponent, draftBot, fightOpponent, opponentFor } from './bot.js';
 import { simulateFight } from './combat.js';
+import { rivalFights } from './lobby.js';
+import { pairings } from './playon.js';
+import { decodeBuild } from './replay.js';
 import { createRng } from './rng.js';
 import * as Run from './run.js';
 
@@ -167,4 +171,151 @@ export function duoSummary(fights, team) {
       blood: team.blood,
     },
   };
+}
+
+// ── Duo lobbies (server/lobbies.js): four pairs, live ──────────────────────
+//
+// A run in a Duo lobby keeps the lobby as the server dealt it, in
+// run.duo.lobby: { seat (yours), order (the eight seats in draft order),
+// teams ([[seat, seat] × 4]), picks ({ seat: warriorId }), names? }. Each
+// round the pairs meet in a round robin (pairings over the teams); every
+// run in the lobby works the round out alike, so the four runs of two pairs
+// that meet see the same two duels:
+//   - the home pair (alternating each time two pairs meet) chooses the
+//     matchup: face 0, their first faces the other pair's first; face 1,
+//     their first faces the other's second;
+//   - each duel's side a is the seat earlier in the draft order, its seed
+//     `${seed}:fight:${round}:${side a's seat}`;
+//   - a seat's build is the one the server served for it this round (a
+//     player who was ready), or its bot's: the seat's warrior drafted round
+//     after round from `${seed}:seat:${seat}`, the same for everyone.
+// In a champion's round both of a pair face the champion, each their own
+// duel. What the server served is in run.ghosts[round]: { face, builds:
+// { seat: { id, name, code } } }.
+
+/** A run in a Duo lobby: your seat's warrior, the lobby as dealt. */
+export function createLobbyRun(warriorId, seed, lobby) {
+  const mate = mateOf(lobby, lobby.seat);
+  if (!mate || lobby.picks[lobby.seat] !== warriorId) throw new Error('bad duo lobby');
+  const run = Run.createRun(warriorId, seed);
+  run.duo = { partner: lobby.picks[mate], lobby: structuredClone(lobby) };
+  return run;
+}
+
+/** The pair a seat is in, by index in lobby.teams, or -1. */
+export function teamOf(lobby, seat) {
+  return lobby.teams.findIndex((t) => t.includes(seat));
+}
+
+/** A seat's partner. */
+export function mateOf(lobby, seat) {
+  const t = lobby.teams[teamOf(lobby, seat)];
+  return t ? t.find((s) => s !== seat) ?? null : null;
+}
+
+/**
+ * Which pairs meet in `round`, and which of each meeting is home:
+ * { pairs: { team: other team }, home: { team: true|false } }, or null in a
+ * champion's round. The pairs meet in a round robin over rival rounds;
+ * the home side alternates each time the same two meet.
+ */
+export function teamMeetings(lobby, round) {
+  if (CHAMPION_RULES.lootRounds.includes(round)) return null;
+  const n = lobby.teams.length;
+  const k = rivalFights(round);
+  const ids = lobby.teams.map((_, i) => String(i));
+  const pairs = Object.fromEntries(Object.entries(pairings(ids, k % (n - 1))).map(([a, b]) => [Number(a), Number(b)]));
+  const flip = Math.floor(k / (n - 1)) % 2 === 1;
+  const home = Object.fromEntries(Object.entries(pairs).map(([a, b]) => [a, (Number(a) < b) !== flip]));
+  return { pairs, home };
+}
+
+/**
+ * A round's two duels for the pair `team` (a team index), its seat first:
+ * [{ seats: [ours, theirs], seed, side }], side being ours ('a' or 'b');
+ * theirs null in a champion's round. face: the home pair's choice (0, 1).
+ */
+export function lobbyDuels(lobby, seed, round, team, face = 0) {
+  const ours = lobby.teams[team];
+  const m = teamMeetings(lobby, round);
+  const duel = (u, v) => {
+    if (v == null) return { seats: [u, null], seed: `${seed}:fight:${round}:${u}`, side: 'a' };
+    const a = lobby.order.indexOf(u) < lobby.order.indexOf(v) ? u : v;
+    return { seats: [u, v], seed: `${seed}:fight:${round}:${a}`, side: a === u ? 'a' : 'b' };
+  };
+  if (!m) return ours.map((u) => duel(u, null));
+  const theirs = lobby.teams[m.pairs[team]];
+  const f = face === 1 ? 1 : 0;
+  // The home pair's first faces the away pair's face-th; the seconds meet.
+  const [home, away] = m.home[team] ? [ours, theirs] : [theirs, ours];
+  const foe = { [home[0]]: away[f], [away[f]]: home[0], [home[1]]: away[1 - f], [away[1 - f]]: home[1] };
+  return ours.map((u) => duel(u, foe[u]));
+}
+
+/** A seat's bot: its warrior, drafted round after round from the seat's seed. */
+export function seatBot(lobby, seed, seat, round) {
+  return draftBot(lobby.picks[seat], round, `${seed}:seat:${seat}`, 'smart');
+}
+
+/**
+ * A seat's build in the run's round: yours from the run, a served player's
+ * from their code, else the seat's bot. Returns { build, served } (the
+ * served entry, or null).
+ */
+export function seatBuild(run, seat, round = run.round) {
+  const lobby = run.duo.lobby;
+  if (seat === lobby.seat) return { build: Run.toBuild(run), served: null };
+  const g = run.ghosts?.[String(round)]?.builds?.[seat];
+  if (g?.code) {
+    const d = decodeBuild(g.code);
+    if (d.ok && d.entry.build.warriorId === lobby.picks[seat]) return { build: d.entry.build, served: g };
+  }
+  return { build: seatBot(lobby, run.seed, seat, round).build, served: null };
+}
+
+/** The home pair's choice this round, as served (0 if none). */
+export function lobbyFace(run, round = run.round) {
+  return run.ghosts?.[String(round)]?.face === 1 ? 1 : 0;
+}
+
+/**
+ * The run's round in its Duo lobby, set up: [yours, your partner's], each
+ * { who, seat, build, opponent, seed } as duoFights gives, the opponent
+ * with its seat, side and the served entry (ghost) if a player's.
+ */
+export function lobbyFights(run) {
+  const lobby = run.duo.lobby;
+  const round = run.round;
+  const team = teamOf(lobby, lobby.seat);
+  const champ = Run.championRound(run);
+  const champion = champ ? championOpponent(run.seed, round, champ) : null;
+  const duels = lobbyDuels(lobby, run.seed, round, team, lobbyFace(run));
+  const mine = duels.findIndex((d) => d.seats[0] === lobby.seat);
+  return [duels[mine], duels[1 - mine]].map((d, i) => {
+    const [u, v] = d.seats;
+    let opponent;
+    if (v == null) opponent = { ...champion, side: 'a' };
+    else {
+      const b = seatBuild(run, v, round);
+      opponent = { warriorId: lobby.picks[v], personality: b.served ? 'ghost' : 'bot', build: b.build, seat: v, side: d.side };
+      if (b.served) opponent.ghost = { id: b.served.id ?? null, name: b.served.name ?? null };
+    }
+    return { who: i === 0 ? 'you' : 'partner', seat: u, build: seatBuild(run, u, round).build, opponent, seed: d.seed };
+  });
+}
+
+/**
+ * Fights the run's round in its Duo lobby and records the pair's result,
+ * as verify.js replays it. Each fight's result is from the run's pair's
+ * side (fightOpponent mirrors a side b fight). Returns { fights, team }.
+ */
+export function playLobbyRound(run) {
+  const rules = fightRulesForRun(run);
+  const fights = lobbyFights(run).map((f) => {
+    const result = fightOpponent(f.build, f.opponent, f.seed, rules);
+    return { ...f, result, outcome: outcomeOf(result) };
+  });
+  const team = teamOutcome(fights.map((f) => f.result));
+  Run.recordResult(run, team.outcome, duoSummary(fights, team), fights[0].opponent.build);
+  return { fights, team };
 }

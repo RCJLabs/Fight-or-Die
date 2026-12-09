@@ -22,6 +22,10 @@
  *              server/lobbies.js deals them). The draft happened on the
  *              server, so the run starts from warriorId and this lobby, and
  *              unlocked is ignored.
+ *   duo        a Duo lobby's run (duo.js createLobbyRun): the lobby as dealt
+ *              ({ seat, order, teams, picks }); its ghosts by round are what
+ *              the server served ({ face, builds }), and each round's two
+ *              duels decide the pair's result (duo.js playLobbyRound).
  *
  * Everything else follows from those: shops, events, rivals, champions and
  * each fight are replayed with the same rules. An action that fails, or a
@@ -35,6 +39,7 @@
  * replaces).
  */
 import { playRound } from './bot.js';
+import { createLobbyRun, playLobbyRound } from './duo.js';
 import { createDraft, pick, rivalFor, startRun } from './lobby.js';
 import { MAX_HEROIC } from '../data/heroic.js';
 import { MUTATORS } from '../data/mutators.js';
@@ -85,7 +90,14 @@ export function replayRun(claim) {
   const nemesis = claim.nemesis ?? null;
   if (nemesis !== null && !validNemesis(nemesis)) return fail('Bad nemesis.');
   let run;
-  if (claim.lobby != null) {
+  if (claim.duo != null) {
+    if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
+    try {
+      run = createLobbyRun(warriorId, seed, claim.duo);
+    } catch {
+      return fail('Bad Duo lobby.');
+    }
+  } else if (claim.lobby != null) {
     if (typeof warriorId !== 'string' || !Object.hasOwn(WARRIORS, warriorId)) return fail('Unknown warrior.');
     run = Run.createRun(warriorId, seed, structuredClone(claim.lobby), heroic, mutator, kit);
   } else {
@@ -112,15 +124,23 @@ export function replayRun(claim) {
       const before = { round: run.round, build: Run.toBuild(run), wins: run.wins, losses: run.losses };
       const champion = Run.championRound(run)?.id ?? null;
       const nemesis = !champion && !!run.lobby && !!rivalFor(run.lobby, run.round).nemesis;
-      const { outcome, opponent, result } = playRound(run);
+      let outcome;
+      let opponent;
+      let result;
+      if (run.duo?.lobby) {
+        const played = playLobbyRound(run);
+        ({ opponent, result } = played.fights[0]);
+        outcome = played.team.outcome;
+      } else ({ outcome, opponent, result } = playRound(run));
       if (outcome !== op[1]) return fail(`Round ${before.round} was a ${outcome}, not a ${op[1]}.`, i);
       // foe and side: the fight as it was simulated, for a live lobby's
       // spectators (server/app.js).
-      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis, foe: opponent.build, side: opponent.side ?? 'a', method: result.method });
+      fights.push({ ...before, outcome, champion, ghost: opponent.ghost?.id ?? null, nemesis, foe: opponent.build, side: opponent.side ?? 'a', method: result.method,
+        ...(run.duo?.lobby ? { against: opponent.seat ?? null, duel: result.winner === 'a' ? 'win' : result.winner === 'b' ? 'loss' : 'draw' } : {}) });
       continue;
     }
     // Both players in a live lobby must see one fight: no cries there.
-    if (op[0] === 'battleCry' && claim.lobby != null) return fail('No battle cries in a live lobby.', i);
+    if (op[0] === 'battleCry' && (claim.lobby != null || claim.duo != null)) return fail('No battle cries in a live lobby.', i);
     const action = ACTIONS[op[0]];
     if (!action || op.length !== action[1] + 1) return fail(`Unknown action ${op[0]}.`, i);
     const res = action[0](run, ...op.slice(1));

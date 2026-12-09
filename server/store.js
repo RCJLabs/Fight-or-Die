@@ -7,6 +7,8 @@
  *              run has been checked (verify.js)
  *   snapshots  ghosts: the build each checked run took into each round
  *   served     the ghost each run was given for each round
+ *   duo_served what each Duo lobby run was given for each round: the
+ *              matchup and its meeting's players' builds (snapshot ids)
  *   daily      each player's checked result in each day's challenge
  *   ghost_fights  each checked fight against a ghost, for its owner's news
  *   challenges    a build a player sent friends to beat, by a short id,
@@ -69,6 +71,13 @@ CREATE TABLE IF NOT EXISTS served (
   round INTEGER NOT NULL,
   snapshot_id TEXT NOT NULL,
   seat TEXT,
+  PRIMARY KEY (run_id, round)
+);
+CREATE TABLE IF NOT EXISTS duo_served (
+  run_id TEXT NOT NULL,
+  round INTEGER NOT NULL,
+  face INTEGER NOT NULL,
+  builds TEXT NOT NULL,
   PRIMARY KEY (run_id, round)
 );
 CREATE TABLE IF NOT EXISTS ghost_fights (
@@ -181,6 +190,8 @@ export function openStore(path = ':memory:') {
     bestCrowned: q(`SELECT * FROM runs WHERE player_id = ? AND crowned = 1 AND good = 1 AND live IS NULL
       ORDER BY wins DESC, losses ASC, updated DESC LIMIT 10`),
     serve: q('INSERT OR IGNORE INTO served (run_id, round, snapshot_id, seat, side) VALUES (?, ?, ?, ?, ?)'),
+    duoServe: q('INSERT OR IGNORE INTO duo_served (run_id, round, face, builds) VALUES (?, ?, ?, ?)'),
+    duoServed: q('SELECT round, face, builds FROM duo_served WHERE run_id = ?'),
     save: q('SELECT data, updated FROM saves WHERE player_id = ?'),
     putSave: q('INSERT INTO saves (player_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, updated = excluded.updated'),
     daily: q('SELECT * FROM daily WHERE date = ? AND player_id = ?'),
@@ -240,6 +251,10 @@ export function openStore(path = ':memory:') {
     /** A player's crowned runs, best first (most wins, fewest losses). */
     bestCrowned: (playerId) => st.bestCrowned.all(playerId).map(plain),
     serve: (runId, round, snapshotId, seat, side) => st.serve.run(runId, round, snapshotId, seat ?? null, side ?? null),
+    /** A Duo lobby run's round: face, and { seat: snapshot id }. */
+    duoServe: (runId, round, face, builds) => st.duoServe.run(runId, round, face, JSON.stringify(builds)),
+    /** A Duo lobby run's rounds as served: { round: { face, builds: { seat: snapshot id } } }. */
+    duoServed: (runId) => Object.fromEntries(st.duoServed.all(runId).map((r) => [r.round, { face: r.face, builds: JSON.parse(r.builds) }])),
     save: (playerId) => plain(st.save.get(playerId)),
     putSave: (playerId, data, now) => st.putSave.run(playerId, data, now),
     daily: (date, playerId) => plain(st.daily.get(date, playerId)),
