@@ -29,6 +29,7 @@
  * them, the same for all four runs.
  */
 import { CHAMPION_RULES } from '../src/data/champions.js';
+import { DUO_RULES, PINGS } from '../src/data/duo.js';
 import { WARRIOR_IDS } from '../src/data/warriors.js';
 import { mateOf, teamMeetings, teamOf } from '../src/engine/duo.js';
 import { rivalFights } from '../src/engine/lobby.js';
@@ -219,6 +220,27 @@ export function createLobbies({ now, random }) {
     return null;
   }
 
+  /**
+   * A quick ping to your partner (data/duo.js PINGS), in a Duo lobby from
+   * the waiting room on: kept on the pair, the last DUO_RULES.pings.kept,
+   * one a seat every everyMs.
+   */
+  function ping(lobby, playerId, id) {
+    const seat = seatOf(lobby, playerId);
+    if (!seat) return { status: 404, error: 'You’re not in that lobby.' };
+    if (!lobby.duo || lobby.status === 'done') return { status: 409, error: 'Pings are for partners in a Duo lobby.' };
+    if (!PINGS.some((p) => p.id === id)) return { status: 400, error: 'No such ping.' };
+    const team = DUO_TEAMS.findIndex((t) => t.includes(seat));
+    lobby.pings ??= {};
+    const list = (lobby.pings[team] ??= []);
+    const last = list.findLast((p) => p.seat === seat);
+    if (last && now() - last.at < DUO_RULES.pings.everyMs) return { status: 429, error: 'One ping at a time.' };
+    list.push({ seat, id, at: now() });
+    if (list.length > DUO_RULES.pings.kept) list.splice(0, list.length - DUO_RULES.pings.kept);
+    lobby.touched = now();
+    return null;
+  }
+
   /** A Duo lobby's matchup in a round: the home pair's choice, 0 if none. */
   function faceFor(lobby, round, team) {
     const m = teamMeetings(lobby, round);
@@ -384,7 +406,7 @@ export function createLobbies({ now, random }) {
   }
 
   return {
-    create, openQuick, get, join, leave, sit, setFace, faceFor, start, pick, advance, runOver, byRun, seatOf, active, available,
+    create, openQuick, get, join, leave, sit, setFace, ping, faceFor, start, pick, advance, runOver, byRun, seatOf, active, available,
     setHooks: (h) => (hooks = h),
     size: () => lobbies.size,
   };

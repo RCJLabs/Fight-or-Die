@@ -103,6 +103,18 @@ func _play(server: String) -> String:
 	if _seat(ada) != "s1" or _seat(bo) != "s2" or ada.run["duo"]["partner"] != bo.run["warriorId"]:
 		return "Ada and Bo aren't partners: %s / %s" % [ada.run["duo"], bo.run["duo"]]
 	print("PASS     drafted: %s" % ", ".join(mains.map(func(m): return "%s %s" % [_seat(m), GameData.warrior(m.run["warriorId"])["name"]])))
+	# Quick pings: Ada says she'll go heavy, Bo answers; each sees the other's.
+	await ada.live_ping("heavy")
+	await _until(func(): return bo.live.get("pings", []).any(func(p): return p["ping"] == "heavy" and not p["you"]), 10.0)
+	if not bo.live.get("pings", []).any(func(p): return p["ping"] == "heavy" and not p["you"]):
+		return "Bo never saw Ada's ping: %s" % bo.live.get("pings")
+	await bo.live_ping("bow")
+	await _until(func(): return ada.live.get("pings", []).any(func(p): return p["ping"] == "bow" and p["name"] == bo.online["name"]), 10.0)
+	if not ada.live.get("pings", []).any(func(p): return p["ping"] == "bow" and p["name"] == bo.online["name"]):
+		return "Ada never saw Bo's ping: %s" % ada.live.get("pings")
+	if not mains[2].live.get("pings", []).is_empty():
+		return "Cy saw another pair's pings"
+	print("PASS     pings: Ada \"%s\", Bo \"%s\"; Cy's pair sees neither" % [GameData.ping_text("heavy"), GameData.ping_text("bow")])
 	var met := 0
 	var chose := 0
 	# Gifts: what Ada sent by round, Bo's gold at Fight, gifts that arrived.

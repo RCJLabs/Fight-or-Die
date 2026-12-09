@@ -854,7 +854,13 @@ func _duo_panel(box: Control, compact: bool) -> void:
 		tag_text = "YOUR PAIR CHOOSES" if compact else "THEIR PAIR · YOUR PAIR CHOOSES WHOM YOU FACE"
 	else:
 		tag_text = "THEY CHOOSE" if compact else "THEIR PAIR · THEY CHOOSE THE MATCHUP THIS ROUND"
-	var tag := Ui.label(card, tag_text, "Tag")
+	# The heading, with Gift… and Say… beside it, where they're seen.
+	var head := Ui.hbox(card, 6)
+	var tag := Ui.label(head, tag_text, "Tag", false)
+	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tag.clip_text = true
+	_gift_button(head)
+	_say_button(head)
 	tag.tooltip_text = "Two duels a round: you against one, your partner against the other. 2–0 wins the round; a split goes to the pair with more blood left." + \
 		("\nIn a Duo lobby the pairs take turns choosing the matchup." if lobby else "")
 	if not (champ and lobby):
@@ -883,6 +889,7 @@ func _duo_panel(box: Control, compact: bool) -> void:
 				"%s: %s" % [GameData.warrior(opp["warriorId"])["name"], Ui.gear_list(opp["build"]).replace("[b]", "").replace("[/b]", "")]
 			if choose:
 				tile.pressed.connect(func(): main.set_duo_face(i))
+	_ping_lines(card, compact)
 	var partner: Dictionary = d["partner"]
 	var other: Dictionary = d["pair"][1 - face]
 	var pr := Ui.hbox(card, 8)
@@ -899,21 +906,58 @@ func _duo_panel(box: Control, compact: bool) -> void:
 	_gift_row(card)
 
 
-## Duo: a gift to your partner (Run.gift_gold, Run.gift_slot), one a round.
+## Pings work in a Duo lobby with a player partner.
+func _pings_on() -> bool:
+	return main.is_duo_lobby() and main.is_live_run() and main.partner_name() != "your partner"
+
+
+## Your pair's last pings (Main.live_ping), newest last.
+func _ping_lines(card: Control, compact: bool) -> void:
+	if not _pings_on():
+		return
+	var pings: Array = main.live.get("pings", []) if main.live is Dictionary else []
+	var lines: Array = []
+	for p in pings.slice(maxi(0, pings.size() - 2)):
+		lines.append("[b]%s:[/b] %s" % [Ui.esc("You" if p["you"] else str(p["name"] if p["name"] != null else "Partner")), Ui.esc(GameData.ping_text(p["ping"]))])
+	if not lines.is_empty():
+		Ui.rich(card, "\n".join(lines), 12)
+
+
+## Say…: a quick word to your partner from GameData.pings().
+func _say_button(row: Control) -> void:
+	if not _pings_on():
+		return
+	var say := MenuButton.new()
+	say.text = "Say…"
+	say.flat = false
+	say.theme_type_variation = "SmallButton"
+	say.tooltip_text = "A quick word to %s" % main.partner_name()
+	var menu := say.get_popup()
+	var ids: Array = []
+	for p in GameData.pings():
+		menu.add_item(p["text"])
+		ids.append(p["id"])
+	menu.id_pressed.connect(func(i: int): main.live_ping(ids[i]))
+	row.add_child(say)
+
+
+## Duo: what you sent your partner this round, or why you can't send one.
 func _gift_row(card: Control) -> void:
 	var sent = _r.get("gifts", {}).get(str(int(_r["round"])))
 	var why = Run.gift_refusal(_r)
 	if sent is Dictionary:
 		var what: String = ("%dg" % int(sent["gold"])) if sent.has("gold") else "your %s %s" % [GameData.item(sent["item"]["id"])["name"], Describe.stars(int(sent["item"]["q"]))]
 		Ui.label(card, "You sent %s %s this round: it reaches them at their next shop." % [main.partner_name(), what], "SmallMuted")
-	elif why != null:
-		if str(why).contains("bot"):
-			Ui.label(card, why, "SmallMuted")
-	else:
-		var row := Ui.hbox(card, 8)
-		var b := Ui.button(row, "Send a gift…", _gift_dialog, "SmallButton")
-		b.tooltip_text = "Gold (up to %dg) or a piece of your gear for %s, one gift a round. It reaches them at their next shop." % [int(GameData.duo_rules()["gift"]["maxGold"]), main.partner_name()]
-		Ui.label(row, "One a round: gold or gear.", "SmallMuted")
+	elif why != null and str(why).contains("bot"):
+		Ui.label(card, why, "SmallMuted")
+
+
+## Gift…: a gift to your partner (Run.gift_gold, Run.gift_slot), one a round.
+func _gift_button(row: Control) -> void:
+	if Run.gift_refusal(_r) != null:
+		return
+	var b := Ui.button(row, "Gift…", _gift_dialog, "SmallButton")
+	b.tooltip_text = "Gold (up to %dg) or a piece of your gear for %s, one gift a round. It reaches them at their next shop." % [int(GameData.duo_rules()["gift"]["maxGold"]), main.partner_name()]
 
 
 func _gift_dialog() -> void:

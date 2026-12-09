@@ -46,7 +46,7 @@ import { HEROIC_LEVELS, MAX_HEROIC } from '../src/data/heroic.js';
 import { DAILY_DECK_FROM, DAILY_MUTATORS_FROM, MUTATORS, MUTATOR_IDS } from '../src/data/mutators.js';
 import { CUSTOM_IDS, CUSTOMS } from '../src/data/customs.js';
 import { CHARGE, MOUNT_IDS, MOUNTS } from '../src/data/mounts.js';
-import { DUO_RULES } from '../src/data/duo.js';
+import { DUO_RULES, PINGS } from '../src/data/duo.js';
 import { ALLIES, TEAM_SYNERGIES, TEAM_WEIGHTS } from '../src/data/teams.js';
 import * as Duo from '../src/engine/duo.js';
 import { ERAS } from '../src/data/eras.js';
@@ -117,7 +117,7 @@ function exportData() {
     'godot/data/mutators.json': dataFile({ dailyFrom: DAILY_MUTATORS_FROM, deckFrom: DAILY_DECK_FROM, mutators: MUTATOR_IDS.map((id) => MUTATORS[id]) }),
     'godot/data/customs.json': dataFile({ customs: CUSTOMS }),
     'godot/data/mounts.json': dataFile({ charge: CHARGE, mounts: MOUNTS }),
-    'godot/data/duo.json': dataFile({ ...DUO_RULES, teams: TEAM_SYNERGIES, teamWeights: TEAM_WEIGHTS, allies: ALLIES }),
+    'godot/data/duo.json': dataFile({ ...DUO_RULES, teams: TEAM_SYNERGIES, teamWeights: TEAM_WEIGHTS, allies: ALLIES, pingList: PINGS }),
     'godot/data/eras.json': dataFile({ eras: ERAS }),
     'godot/data/achievements.json': dataFile({ rules: ACHIEVEMENT_RULES, groups: ACHIEVEMENT_GROUPS, achievements: ACHIEVEMENTS }),
     'godot/data/items.json': dataFile(ALL_ITEMS),

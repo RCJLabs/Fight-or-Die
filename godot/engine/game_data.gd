@@ -419,6 +419,19 @@ static func duo_rules() -> Dictionary:
 	return _duo
 
 
+## Quick pings between Duo partners (src/data/duo.js PINGS): [{id, text}].
+static func pings() -> Array:
+	ensure_loaded()
+	return _duo.get("pingList", [])
+
+
+static func ping_text(id: String) -> String:
+	for p in pings():
+		if p["id"] == id:
+			return p["text"]
+	return id
+
+
 ## Team synergies (Duo: src/data/teams.js): [{id, name, req, effect, mods, note}].
 static func team_synergies() -> Array:
 	ensure_loaded()

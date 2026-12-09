@@ -155,6 +155,11 @@ duels a round (README, Duo run), against the other pairs
   run takes it after that round's fights (`receiveServedGift`), so its
   check replays it from the server's record. A gift whose sender wasn't
   ready is lost with their round; a bot partner takes none.
+- **Quick pings:** `POST …/ping { ping }`, an id from PINGS (data/duo.js),
+  from the waiting room until the lobby is done. The pair keeps its last
+  six, one a seat every 1.5 s (429 otherwise); the view's `pings` are your
+  pair's: `{ seat, ping, you, name, at, ago }`. The client toasts a
+  partner's new ones (if under 15 s old).
 - **Team synergies** (README, Duo run) ride on the builds: each run works
   out both pairs' from the four builds it has, and fight codes carry them.
 - **Builds:** a seat's build in a round is the one its player readied, or its
@@ -301,6 +306,7 @@ DB_PATH=:memory: npm run server      # keeps nothing
 | `POST /v1/lobbies/:code/leave` | `{ left }` |
 | `POST /v1/lobbies/:code/sit` | Duo lobby, before the draft: `{ seat }` → lobby |
 | `POST /v1/lobbies/:code/face` | Duo lobby, the home pair: `{ round, face }` → lobby |
+| `POST /v1/lobbies/:code/ping` | Duo lobby: `{ ping }` (data/duo.js PINGS) → lobby |
 | `GET /v1/lobbies/:code/fights/:round` | the round's fights, each with its fight code, for watching |
 | `GET /v1/picks/:date` | `{ date, count, hows, matchups, you }` (`you` once you've called) |
 | `POST /v1/picks/:date` | `{ calls: [{ w, how }] }` → `{ right, hows, verdicts, results, streak, board }` |

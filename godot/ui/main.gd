@@ -3556,6 +3556,39 @@ func live_create(quick: bool, duo := false) -> String:
 	return await _live_enter(await net.api(HTTPClient.METHOD_POST, "/v1/lobbies", {"stamp": Replay.rules_stamp(), "quick": quick, "duo": duo}))
 
 
+## A Duo lobby: a quick ping to your partner (GameData.pings()).
+func live_ping(id: String) -> void:
+	var e := await _live_post("ping", {"ping": id})
+	if e != "":
+		toast(e, "error")
+	else:
+		Sfx.play("click", -8.0, 0.0)
+		if screen_name == "shop":
+			refresh()
+
+
+## Pings already seen, by seat and server time, so each is said once.
+var _pings_seen := {}
+
+
+## Your partner's new pings, said as toasts (recent ones only: a view
+## opened late doesn't replay the old ones).
+func _say_pings(v: Dictionary) -> void:
+	var fresh := false
+	for p in v.get("pings", []):
+		var key := "%s:%s:%s" % [v["code"], p["seat"], str(p["at"])]
+		if _pings_seen.has(key):
+			continue
+		_pings_seen[key] = true
+		if not p["you"] and float(p["ago"]) < 15000.0:
+			toast("%s: %s" % [p["name"] if p["name"] != null else "Your partner", GameData.ping_text(p["ping"])])
+			fresh = true
+	if fresh:
+		Sfx.play("coin", -10.0, 0.0)
+		if screen_name == "shop":
+			refresh()
+
+
 ## A Duo lobby, before the draft: sit in an empty seat (beside a friend).
 func live_sit(seat: String) -> String:
 	return await _live_post("sit", {"seat": seat})
@@ -3649,6 +3682,8 @@ func _on_live_view(v: Dictionary) -> void:
 	live = v
 	live_error = ""
 	_score_live_round(v)
+	if v.get("duo", false):
+		_say_pings(v)
 	match str(v["status"]):
 		"draft":
 			_live_draft(v)

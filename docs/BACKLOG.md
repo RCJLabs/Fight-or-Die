@@ -897,7 +897,9 @@ order we'd take them.
   partner's draft takes them; in Duo lobbies served by the server from the
   sender's checked run (docs/MULTIPLAYER.md). Not yet simmed: whether
   feeding one partner pays.
-  Waits: quick pings, the relay.
+  Quick pings shipped too: ten fixed lines between partners in a Duo
+  lobby (no free text), Say… in the shop, toasts and the pair's last two.
+  Waits: the relay.
 - [x] **Pick the winner** (S–M): a daily mini-game: two real builds from
   the ghost pool, call the winner and how (kill, bleed-out, on points),
   then watch. Streaks and a predictors' board. In live lobbies, players

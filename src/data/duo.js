@@ -21,4 +21,25 @@ export const DUO_RULES = {
   // In a Duo lobby only a player partner takes gifts (a bot's build is
   // the same in every run, so it can't take one run's gift).
   gift: { maxGold: 10 },
+  // Quick pings between partners in a Duo lobby (server/lobbies.js ping):
+  // the last `kept` a pair has sent, one a seat every `everyMs`.
+  pings: { kept: 6, everyMs: 1500 },
 };
+
+/**
+ * Quick pings: what partners in a Duo lobby can say to each other, from a
+ * fixed list (no free text, so nothing to moderate). Several plan the
+ * team synergies (data/teams.js) and gifts.
+ */
+export const PINGS = [
+  { id: 'heavy', text: 'I’ll go heavy.' },
+  { id: 'light', text: 'I’ll go light.' },
+  { id: 'shield', text: 'I’ll carry the shield, no bow.' },
+  { id: 'bow', text: 'I’ll keep the bow.' },
+  { id: 'gold', text: 'Could you spare some gold?' },
+  { id: 'gift', text: 'A gift’s on its way.' },
+  { id: 'thanks', text: 'Thanks!' },
+  { id: 'ready', text: 'Ready when you are.' },
+  { id: 'hurry', text: 'The clock’s running!' },
+  { id: 'gg', text: 'Well fought!' },
+];

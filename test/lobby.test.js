@@ -6,6 +6,7 @@ import { rivalFor } from '../src/engine/lobby.js';
 import { simulateFight } from '../src/engine/combat.js';
 import { decodeFight, rulesStamp } from '../src/engine/replay.js';
 import * as Run from '../src/engine/run.js';
+import { DUO_RULES } from '../src/data/duo.js';
 import { ITEMS } from '../src/data/items/index.js';
 import { createApp } from '../server/app.js';
 import { LOBBY_RULES, SEATS, lobbyFor, pairings } from '../server/lobbies.js';
@@ -340,4 +341,32 @@ test('lobbies: a Duo lobby seats pairs, friends sit together, and every run agre
   const end = await call('GET', `/v1/lobbies/${code}/fights/1`, undefined, ada.token);
   assert.equal(end.http, 200, end.error);
   for (const f of end.fights) assert.ok(decodeFight(f.code).ok);
+});
+
+test('lobbies: Duo partners send quick pings, kept on the pair, one at a time', async () => {
+  const [ada, bo, cy] = await Promise.all(['Ada3', 'Bo3', 'Cy3'].map(seat));
+  const made = await call('POST', '/v1/lobbies', { stamp, duo: true }, ada.token);
+  const code = made.code;
+  for (const p of [bo, cy]) assert.equal((await call('POST', `/v1/lobbies/${code}/join`, { stamp }, p.token)).http, 200);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/sit`, { seat: 's2' }, bo.token)).http, 200);
+  assert.equal((await call('POST', `/v1/lobbies/${code}/ping`, { ping: 'nonsense' }, ada.token)).http, 400);
+  let v = await call('POST', `/v1/lobbies/${code}/ping`, { ping: 'heavy' }, ada.token);
+  assert.equal(v.http, 200, v.error);
+  assert.deepEqual(v.pings.map((p) => [p.seat, p.ping, p.you]), [['s1', 'heavy', true]]);
+  // One at a time: again at once is refused; later it's fine.
+  assert.equal((await call('POST', `/v1/lobbies/${code}/ping`, { ping: 'light' }, ada.token)).http, 429);
+  clock += 2000;
+  // Bo, her partner, sees hers and answers; Cy, in another pair, sees none.
+  v = await call('POST', `/v1/lobbies/${code}/ping`, { ping: 'bow' }, bo.token);
+  assert.deepEqual(v.pings.map((p) => [p.seat, p.ping, p.you, p.name]), [['s1', 'heavy', false, 'Ada3'], ['s2', 'bow', true, 'Bo3']]);
+  assert.deepEqual((await call('GET', `/v1/lobbies/${code}`, undefined, cy.token)).pings, []);
+  // The pair keeps the last few.
+  for (let i = 0; i < 8; i++) {
+    clock += 2000;
+    await call('POST', `/v1/lobbies/${code}/ping`, { ping: 'ready' }, ada.token);
+  }
+  assert.equal((await call('GET', `/v1/lobbies/${code}`, undefined, bo.token)).pings.length, DUO_RULES.pings.kept);
+  // Not in an ordinary lobby.
+  const solo = await call('POST', '/v1/lobbies', { stamp }, cy.token);
+  assert.equal((await call('POST', `/v1/lobbies/${solo.code}/ping`, { ping: 'heavy' }, cy.token)).http, 409);
 });

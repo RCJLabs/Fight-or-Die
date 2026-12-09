@@ -28,6 +28,7 @@
  *   POST  /v1/lobbies/:code/leave
  *   POST  /v1/lobbies/:code/sit      { seat }: a Duo lobby, before the draft
  *   POST  /v1/lobbies/:code/face     { round, face }: a Duo lobby's home pair's matchup
+ *   POST  /v1/lobbies/:code/ping     { ping }: a Duo lobby, a quick ping to your partner (data/duo.js PINGS)
  *   GET   /v1/lobbies/:code/fights/:round   the round's fights, with codes to watch
  *
  * Pick the winner (server/picks.js), a day's five matchups of real builds:
@@ -656,6 +657,10 @@ export function createApp(store, opts = {}) {
       // { team, home (yours chooses), face (the choice so far) }.
       view.duo = true;
       view.teams = DUO_TEAMS;
+      // Your pair's quick pings, oldest first: { seat, ping, you, name, at
+      // (an id), ago (ms) }.
+      const team = DUO_TEAMS.findIndex((tm) => tm.includes(you));
+      view.pings = (lobby.pings?.[team] ?? []).map((p) => ({ seat: p.seat, ping: p.id, you: p.seat === you, name: lobby.seats[p.seat]?.name ?? null, at: p.at, ago: Math.max(0, t - p.at) }));
       if (lobby.status === 'play' && you) {
         const team = DUO_TEAMS.findIndex((tm) => tm.includes(you));
         const m = teamMeetings({ teams: DUO_TEAMS }, lobby.round);
@@ -738,6 +743,9 @@ export function createApp(store, opts = {}) {
     } else if (action === 'face') {
       const err = lobbies.setFace(lobby, player.id, Number(body.round), Number(body.face));
       if (err) throw new HttpError(409, err);
+    } else if (action === 'ping') {
+      const err = lobbies.ping(lobby, player.id, String(body.ping ?? ''));
+      if (err) throw new HttpError(err.status, err.error);
     }
     return lobbyView(lobby, player);
   }
@@ -912,7 +920,7 @@ export function createApp(store, opts = {}) {
         return { round, fights: lobbyFights(lobby, lobbies.seatOf(lobby, player.id), round) };
       }
       if (m === 'POST' && p.length === 4 && p[3] === 'join') return joinLobby(req, p[2], body);
-      if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave', 'sit', 'face'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);
+      if (m === 'POST' && p.length === 4 && ['start', 'pick', 'ready', 'leave', 'sit', 'face', 'ping'].includes(p[3])) return lobbyAction(req, p[2], p[3], body);
     }
     if (p[1] === 'challenges') {
       if (m === 'POST' && p.length === 2) return newChallenge(req, body);
