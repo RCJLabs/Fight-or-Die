@@ -167,12 +167,16 @@ func _side_card(box: VBoxContainer, key: String, running: bool) -> void:
 		var d := 30
 		b.custom_minimum_size = Vector2(d, d)
 		b.disabled = running or id == L[key]
+		# A drag that starts on a warrior scrolls the settings (Ui.button).
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		var t := Ui.token(id, d - 6)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t.modulate.a = 1.0 if id == L[key] else 0.55
 		b.add_child(t)
 		t.position = Vector2(3, 3)
-		b.pressed.connect(func(): _set_option(key, id))
+		b.pressed.connect(func():
+			if not Ui.was_drag():
+				_set_option(key, id))
 		grid.add_child(b)
 	_kit_lines(card, key)
 

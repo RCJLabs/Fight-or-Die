@@ -1,7 +1,8 @@
 class_name TopBar
 extends PanelContainer
 ## The bar across the top of every screen: the game's name (home), the
-## run's status when one is in progress, and Home / Lab navigation.
+## run's status when one is in progress, and Home / Armory navigation
+## (Settle the debate is on the home and end screens).
 ## Gold changes float up from the gold counter.
 
 var main: Main
@@ -79,9 +80,9 @@ func _init(m: Main) -> void:
 		Sfx.play("click", -6.0))
 	_sound_text.call_deferred(sound)
 	row.add_child(sound)
-	for key in ["title", "armory", "lab"]:
+	for key in ["title", "armory"]:
 		var b := Button.new()
-		b.text = {"title": "Home", "armory": "Armory", "lab": "Debate"}[key]
+		b.text = {"title": "Home", "armory": "Armory"}[key]
 		b.theme_type_variation = "NavButton"
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_go.bind(key))
@@ -175,8 +176,8 @@ func relayout() -> void:
 ## warrior's name (long ones like Persian Immortal, plus the clock, run past
 ## a 1280-wide window), then spacing, then the "Fight or Die" title (Home
 ## does the same). A bar wider than the window pushes every screen off its
-## right edge. Then the dividers, for 16:9 phones, and last the Lab and
-## Armory buttons while a run shows (Home leads to both).
+## right edge. Then the dividers, for 16:9 phones, and last the Armory
+## button while a run shows (Home leads to it).
 func _fit() -> void:
 	var c := main.compact
 	_warrior.visible = not c
@@ -184,7 +185,7 @@ func _fit() -> void:
 	for sep in _seps:
 		sep.visible = true
 	# On a phone the game's name is the way home (as Esc is), and the menu
-	# leads to the Armory and the debate: the bar keeps the run's status.
+	# leads to the Armory: the bar keeps the run's status.
 	for key in _nav:
 		_nav[key].visible = not c
 	_row.add_theme_constant_override("separation", 18)
@@ -199,7 +200,6 @@ func _fit() -> void:
 		func():
 			for sep in _seps:
 				sep.visible = false,
-		func(): _nav["lab"].visible = not _run_box.visible,
 		func(): _nav["armory"].visible = not _run_box.visible,
 	]
 	for step in steps:
@@ -262,7 +262,5 @@ func _go(key: String) -> void:
 	match key:
 		"title":
 			main.home()
-		"armory":
-			main.open_armory()
 		_:
-			main.open_lab()
+			main.open_armory()

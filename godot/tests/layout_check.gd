@@ -127,6 +127,24 @@ static func _run_size(tree: SceneTree, size_name: String, px: Vector2i) -> Array
 	await look.call("last stand over")
 	main.open_lab()
 	await look.call("lab")
+	if main.compact:
+		# The warrior picker scrolls to its last warrior (34 don't fit a phone).
+		var picker := Ui.warrior_picker(main.screen, "Side A", "viking", func(_id): pass)
+		for i in 4:
+			await tree.process_frame
+		var lists := picker.find_children("*", "ScrollContainer", true, false)
+		if lists.is_empty():
+			problems.append("%s, warrior picker: no scroll" % size_name)
+		else:
+			var list: ScrollContainer = lists[0]
+			list.scroll_vertical = 100000
+			for i in 4:
+				await tree.process_frame
+			var grid: Control = list.get_child(0)
+			var last: Control = grid.get_child(grid.get_child_count() - 1)
+			if last.get_global_rect().end.y > list.get_global_rect().end.y + 1.0:
+				problems.append("%s, warrior picker: the last warrior can't be reached (%d past)" % [size_name, int(last.get_global_rect().end.y - list.get_global_rect().end.y)])
+		picker.queue_free()
 	# Pick the winner, from a made-up day: calls half made, then the results.
 	main.picks = fake_picks()
 	main.call_pick(0, "a", "killed")

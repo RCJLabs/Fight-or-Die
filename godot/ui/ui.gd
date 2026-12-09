@@ -557,7 +557,12 @@ static func warrior_picker(host: Control, title: String, selected: String, on_pi
 	grid.columns = clampi(int((host.size.x - 20) / 100.0), 5, 9)
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
-	page.add_child(grid)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The warriors scroll: a phone's screen doesn't hold them all (the
+	# tiles pass a drag on to the list, ClickCard).
+	var list := _scroll_container()
+	page.add_child(list)
+	list.add_child(grid)
 	for id in ids:
 		var tile := ClickCard.new()
 		tile.set_padding(6, 6)
